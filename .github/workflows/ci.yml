@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: autoapply
+          POSTGRES_PASSWORD: autoapply
+          POSTGRES_DB: autoapply
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U autoapply"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_DBHOST: localhost
+      DB_DBPORT: "5432"
+      DB_DBUSER: autoapply
+      DB_DBPASSWORD: autoapply
+      DB_DBNAME: autoapply
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.14
+          working-directory: backend
+
+      - name: Test
+        run: go test -race -count=1 ./...
+
+      - name: Check swagger docs are current
+        run: |
+          go install github.com/swaggo/swag/cmd/swag@v1.16.4
+          "$(go env GOPATH)/bin/swag" init -g cmd/main.go -o docs --parseInternal
+          git diff --exit-code -- docs
+
+      - name: Build
+        run: go build -o bin/autoapply cmd/main.go
+
+      - name: Migrations up, down, up
+        run: |
+          ./bin/autoapply migrate
+          ./bin/autoapply rollback
+          ./bin/autoapply migrate

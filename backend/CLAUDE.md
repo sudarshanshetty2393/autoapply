@@ -1,0 +1,61 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Development Commands
+
+### Application Commands
+- `make run` - Run migrations, then start the API server (`go run cmd/main.go appserver`)
+- `make dev` - Create the database if missing, then run the appserver with hot reload (Air)
+- `make app-build` - Build the application into `bin/autoapply`
+- `make test` - Run all unit tests with the race detector
+- `make lint` - Run golangci-lint for static code analysis
+- `make fmt` - Format code (gofumpt + goimports)
+- `make swagger` - Generate swagger documentation from code annotations
+
+### Database Management
+- `make migrate` - Run database migrations (`go run cmd/main.go migrate`)
+- `make rollback` - Roll back the last migration; `make rollback version=<migration id>` rolls back to a specific migration
+- `make generate-migration name=<name>` - Generate a new gormigrate migration file using a timestamp
+  (then add it to `getMigrations()` in `migrations/migration.go`)
+- `make db-create` - Create the database named by `DB_DBNAME` if it does not exist
+
+The database is chosen only by `DB_*` values in `backend/.env` (currently `autoapply_test`).
+
+## Architecture Overview
+
+Go service following Clean Architecture, laid out like the cognito service.
+
+### Core Architecture Layers
+1. **Application Layer** (`internal/application/<module>/`): one folder per feature with
+   `controller.go`, `service.go`, `dto.go`, `constants.go`.
+2. **Infrastructure Layer** (`internal/infrastructure/`):
+   - `appserver/` - HTTP server setup and routing (`routes.go` has one `registerXRoutes` per module)
+   - `repository/` - Database access layer (GORM-based), one file per table
+   - `storage/` - PostgreSQL connection via GORM (singleton)
+   - `httperror/` - `AppError` returned by controllers, services and repositories
+   - `logger/` - process-wide logger (`logger.GetLogger()`)
+   - `client/` - External service clients (added per phase step)
+3. **Domain Layer** (`internal/entity/`): core entities and `BaseModel` (nanoid IDs).
+
+### Key Components
+- **Service Registration**: all services are built in `internal/service.go`; outside clients in `internal/infra_service.go`
+- **Configuration**: singleton in `internal/config/`; defaults in struct tags, overridden by env vars
+  (field path upper-cased, e.g. `Config.DB.DBName` -> `DB_DBNAME`)
+- **Database**: PostgreSQL with GORM and gormigrate; migrations are Go files in `migrations/` with timestamp IDs
+- **Validation**: `pkg/customvalidator` (go-playground/validator, `validate` tags) set as gin's binding validator
+- **Logging**: `pkg/loggerlib` (slog-backed): `Infof`, `Errorf`, `InfoCtx`, `ErrorCtx`, ...
+
+### Development Patterns
+- Controller -> Service -> Repository; every layer returns `httperror.AppError`
+- `wrapHandler` in routes renders errors as `{"code", "message", "errorCode"}`
+- DTOs separate request/response from entities
+- Enums live in `internal/enum/<name>enum/` (string type + constants + map)
+- Repository methods take an optional `db *gorm.DB` as the last argument (a transaction; nil = default DB)
+- Migrations define their own snapshot structs (not entities) and use `tx.AutoMigrate` / `tx.Exec`
+- External clients are abstracted behind interfaces
+- Dry-run is the default for applying; never submit a real application unless dry-run is explicitly off
+
+### API Documentation
+- Swagger UI at `/swagger/index.html`; run `make swagger` after changing annotations
+- API endpoints follow RESTful patterns under `/api/v1/`; health is at `/health`

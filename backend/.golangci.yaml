@@ -1,0 +1,73 @@
+version: "2"
+
+linters:
+  enable:
+    - lll
+    - funlen
+    - gocritic
+    - gocyclo
+    - mnd
+    - gosec
+    - revive
+    - nakedret
+    - nolintlint
+    - unconvert
+    - unparam
+  settings:
+    gocyclo:
+      min-complexity: 20
+    nakedret:
+      max-func-lines: 1
+    lll:
+      line-length: 140
+    mnd:
+      ignored-files:
+        - _test\.go$
+    revive:
+      rules:
+        - name: var-naming
+          severity: warning
+          disabled: false
+          arguments:
+            - ["ID", "UUID"]
+    govet:
+      enable:
+        - nilness
+  exclusions:
+    generated: strict
+    paths:
+      - docs
+    rules:
+      - linters:
+          - lll
+        source: "^//go:generate "
+      # status-code constants mirror net/http names (BAD_REQUEST, NOT_FOUND, ...)
+      - path: internal/infrastructure/httperror/
+        linters:
+          - revive
+        text: "var-naming: don't use ALL_CAPS"
+      - path: internal/enum/
+        linters:
+          - revive
+        text: "var-naming: don't use ALL_CAPS"
+      - path: _test\.go
+        linters:
+          - funlen
+      # migration functions are named after their timestamped IDs, like cognito
+      - path: migrations/
+        linters:
+          - revive
+        text: "var-naming: don't use underscores"
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/sudarshanshetty2393/autoapply
+  exclusions:
+    generated: strict
+    paths:
+      - docs

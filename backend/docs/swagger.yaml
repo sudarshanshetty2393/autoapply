@@ -1,0 +1,37 @@
+basePath: /
+definitions:
+  health.HealthResponse:
+    properties:
+      database:
+        type: string
+      service:
+        type: string
+      status:
+        type: string
+    type: object
+info:
+  contact: {}
+  description: 'Backend API for AutoApply: profile, resumes, search profiles, matched
+    jobs, queue and history.'
+  title: AutoApply API
+  version: "1.0"
+paths:
+  /health:
+    get:
+      description: Reports whether the API is up and the database is reachable.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Service and database are up
+          schema:
+            $ref: '#/definitions/health.HealthResponse'
+        "503":
+          description: Database is unreachable
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Health check
+      tags:
+      - Health
+swagger: "2.0"

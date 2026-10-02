@@ -1,0 +1,48 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+
+	"github.com/joho/godotenv"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/docs"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/appserver"
+	"github.com/sudarshanshetty2393/autoapply/backend/migrations"
+)
+
+// @title AutoApply API
+// @version 1.0
+// @description Backend API for AutoApply: profile, resumes, search profiles, matched jobs, queue and history.
+// @BasePath /
+func main() {
+	flag.Parse()
+
+	args := flag.Args()
+	if err := godotenv.Load(); err != nil {
+		fmt.Println("no .env file loaded, using environment variables: " + err.Error())
+	}
+	if len(args) < 1 {
+		fmt.Println("Please specify a command: appserver | migrate | rollback [version]")
+		os.Exit(1)
+	}
+
+	switch args[0] {
+	case "appserver":
+		fmt.Println("Running migrations...")
+		migrations.Migrate()
+		fmt.Println("Starting appserver...")
+		docs.SwaggerInfo.Host = os.Getenv("SWAGGER_HOST")
+		appserver.StartServer()
+	case "migrate":
+		fmt.Println("Running migrations...")
+		migrations.Migrate()
+	case "rollback":
+		fmt.Println("Removing last migrations...")
+		migrations.Rollback(args[1:])
+	default:
+		fmt.Printf("Unknown command: %s\n", args[0])
+		os.Exit(1)
+	}
+}

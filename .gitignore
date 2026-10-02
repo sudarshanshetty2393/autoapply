@@ -1,0 +1,22 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Env files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Go build output
+bin/
+tmp/
+*.exe
+*.test
+*.out
+coverage.*
+build-errors.log
+
+# Frontend / extension (later phases)
+node_modules/
+dist/

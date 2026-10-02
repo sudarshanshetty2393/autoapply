@@ -1,0 +1,60 @@
+package migrations
+
+import (
+	"log"
+
+	"github.com/go-gormigrate/gormigrate/v2"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/storage"
+)
+
+func Migrate() {
+	c, err := config.NewConfig()
+	if err != nil {
+		log.Fatalf("Could not load config: %v", err)
+	}
+	logger.InitLogger()
+
+	db := storage.ConnectPostgresDB(c.DB)
+
+	m := gormigrate.New(db, gormigrate.DefaultOptions, getMigrations())
+
+	if err := m.Migrate(); err != nil {
+		log.Fatalf("Could not migrate: %v", err)
+	}
+
+	logger.GetLogger().Infof("Migration did run successfully")
+}
+
+func Rollback(args []string) {
+	c, err := config.NewConfig()
+	if err != nil {
+		log.Fatalf("Could not load config: %v", err)
+	}
+	logger.InitLogger()
+
+	db := storage.ConnectPostgresDB(c.DB)
+
+	m := gormigrate.New(db, gormigrate.DefaultOptions, getMigrations())
+
+	if len(args) > 0 {
+		if err := m.RollbackTo(args[0]); err != nil {
+			log.Fatalf("Could not rollback to %s: %v", args[0], err)
+		}
+		logger.GetLogger().Infof("Rolled back to migration %s", args[0])
+	} else {
+		if err := m.RollbackLast(); err != nil {
+			log.Fatalf("Could not rollback last migration: %v", err)
+		}
+		logger.GetLogger().Infof("Rolled back last migration")
+	}
+}
+
+// getMigrations lists every migration in the order it runs. Add new ones at the end.
+func getMigrations() []*gormigrate.Migration {
+	return []*gormigrate.Migration{
+		Migration20261002000001_init(),
+	}
+}
