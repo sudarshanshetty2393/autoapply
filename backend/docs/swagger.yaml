@@ -1770,6 +1770,25 @@ definitions:
         type: integer
         x-nullable: true
     type: object
+  onboarding.StatusResponse:
+    properties:
+      complete:
+        type: boolean
+      profile:
+        type: boolean
+      resume:
+        type: boolean
+      searchProfile:
+        type: boolean
+      telegram:
+        type: boolean
+    required:
+    - complete
+    - profile
+    - resume
+    - searchProfile
+    - telegram
+    type: object
   profile.CompensationSection:
     properties:
       canJoinImmediately:
@@ -3889,6 +3908,20 @@ paths:
       summary: Send a test alert
       tags:
       - Notifications
+  /api/v1/onboarding:
+    get:
+      description: 'Which first-run steps are done: profile basics, a usable resume,
+        a search profile, Telegram (optional).'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Progress
+          schema:
+            $ref: '#/definitions/onboarding.StatusResponse'
+      summary: Setup progress
+      tags:
+      - Onboarding
   /api/v1/profile:
     get:
       description: Your profile. Before the first save every section is empty, with

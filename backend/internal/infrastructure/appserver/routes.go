@@ -20,6 +20,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/job"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/onboarding"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
@@ -61,6 +62,7 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerJobRoutes(user, s.JobService)
 	registerApplyRoutes(user, s.ApplyService)
 	registerHistoryRoutes(user, s.HistoryService)
+	user.GET("/onboarding", wrapHandler(onboarding.NewOnboardingController(s.OnboardingService).GetStatus))
 	registerNotificationRoutes(user, s.NotificationService)
 	registerExtensionTokenRoutes(user, s.ExtensionService, s.ApplyService)
 

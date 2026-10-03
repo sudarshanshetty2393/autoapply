@@ -1862,6 +1862,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/onboarding": {
+            "get": {
+                "description": "Which first-run steps are done: profile basics, a usable resume, a search profile, Telegram (optional).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Onboarding"
+                ],
+                "summary": "Setup progress",
+                "responses": {
+                    "200": {
+                        "description": "Progress",
+                        "schema": {
+                            "$ref": "#/definitions/onboarding.StatusResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/profile": {
             "get": {
                 "description": "Your profile. Before the first save every section is empty, with EEO fields set to PREFER_NOT_TO_SAY.",
@@ -5427,6 +5447,33 @@ const docTemplate = `{
                     "maximum": 23,
                     "minimum": 0,
                     "x-nullable": true
+                }
+            }
+        },
+        "onboarding.StatusResponse": {
+            "type": "object",
+            "required": [
+                "complete",
+                "profile",
+                "resume",
+                "searchProfile",
+                "telegram"
+            ],
+            "properties": {
+                "complete": {
+                    "type": "boolean"
+                },
+                "profile": {
+                    "type": "boolean"
+                },
+                "resume": {
+                    "type": "boolean"
+                },
+                "searchProfile": {
+                    "type": "boolean"
+                },
+                "telegram": {
+                    "type": "boolean"
                 }
             }
         },

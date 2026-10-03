@@ -2449,6 +2449,45 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/onboarding': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Setup progress
+     * @description Which first-run steps are done: profile basics, a usable resume, a search profile, Telegram (optional).
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Progress */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['onboarding.StatusResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/profile': {
     parameters: {
       query?: never
@@ -4464,6 +4503,13 @@ export interface components {
       onFailure?: boolean | null
       onQueue?: boolean | null
       summaryHour?: number | null
+    }
+    'onboarding.StatusResponse': {
+      complete: boolean
+      profile: boolean
+      resume: boolean
+      searchProfile: boolean
+      telegram: boolean
     }
     'profile.CompensationSection': {
       canJoinImmediately: boolean | null

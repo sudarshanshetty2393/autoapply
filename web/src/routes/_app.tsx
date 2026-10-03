@@ -1,23 +1,19 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 
-import { ApiError } from '@/api/client'
 import { MobileNav } from '@/app/shell/mobile-nav'
 import { Sidebar } from '@/app/shell/sidebar'
 import { TopBar } from '@/app/shell/top-bar'
-import { meQuery } from '@/features/auth/queries'
+import { requireMe } from '@/features/auth/guard'
+import { onboardingQuery, onboardingSkipped } from '@/features/onboarding/queries'
 
-// Every page inside the app needs a signed-in user; otherwise go to /login and come back after.
+// Every page inside the app needs a signed-in user; a user who hasn't finished setup goes to the
+// wizard first (unless they chose "Finish later" in this session).
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ context, location }) => {
-    try {
-      const me = await context.queryClient.ensureQueryData(meQuery)
-      return { me }
-    } catch (err) {
-      if (err instanceof ApiError && err.isUnauthorized) {
-        throw redirect({ to: '/login', search: { next: location.href } })
-      }
-      throw err
-    }
+    const me = await requireMe(context.queryClient, location.href)
+    const setup = await context.queryClient.ensureQueryData(onboardingQuery)
+    if (!setup.complete && !onboardingSkipped()) throw redirect({ to: '/welcome' })
+    return { me }
   },
   component: AppLayout,
 })

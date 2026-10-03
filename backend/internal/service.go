@@ -16,6 +16,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/maintenance"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/onboarding"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
@@ -42,6 +43,7 @@ type Services struct {
 	NotificationService notification.NotificationService
 	ExtensionService    extension.ExtensionService
 	MaintenanceService  maintenance.MaintenanceService
+	OnboardingService   onboarding.OnboardingService
 
 	AuthSettings    auth.Settings
 	ResumeSettings  resume.Settings
@@ -113,34 +115,28 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 
 	jobService := job.NewJobService(repository.JobRepository, repository.CompanyRepository)
 
-	historyService := history.NewHistoryService(repository, controlService, infraServices.FileStorage, infraServices.HistorySettings)
-	notificationService := notification.NewNotificationService(
-		repository, infraServices.JobQueue, infraServices.TelegramClient, infraServices.NotifySettings)
-	applyService := newApplyService(repository, infraServices, controlService, historyService, notificationService)
-
-	return Services{
-		HealthService:       healthService,
-		AuthService:         authService,
-		AdminService:        adminService,
-		ProfileService:      profileService,
-		AnswerService:       answerService,
-		SkillYearService:    skillYearService,
-		ResumeService:       resumeService,
-		SearchService:       searchService,
-		ControlService:      controlService,
-		CompanyService:      companyService,
-		JobService:          jobService,
-		MatchingService:     matchingService,
-		ApplyService:        applyService,
-		HistoryService:      historyService,
-		NotificationService: notificationService,
-		ExtensionService:    extension.NewExtensionService(repository, infraServices.ExtensionSettings),
-		MaintenanceService:  maintenance.NewMaintenanceService(repository, infraServices.CleanupSettings),
-		AuthSettings:        infraServices.AuthSettings,
-		ResumeSettings:      infraServices.ResumeSettings,
-		ApplyJobTimeout:     infraServices.ApplyJobTimeout,
-		RateLimit:           infraServices.RateLimit,
+	services := Services{
+		HealthService:    healthService,
+		AuthService:      authService,
+		AdminService:     adminService,
+		ProfileService:   profileService,
+		AnswerService:    answerService,
+		SkillYearService: skillYearService,
+		ResumeService:    resumeService,
+		SearchService:    searchService,
+		ControlService:   controlService,
+		CompanyService:   companyService,
+		JobService:       jobService,
+		MatchingService:  matchingService,
+		AuthSettings:     infraServices.AuthSettings,
+		ResumeSettings:   infraServices.ResumeSettings,
+		ApplyJobTimeout:  infraServices.ApplyJobTimeout,
+		RateLimit:        infraServices.RateLimit,
 	}
+	addApplyServices(&services, repository, infraServices, controlService)
+	addSupportServices(&services, repository, infraServices)
+
+	return services
 }
 
 func newApplyService(
@@ -159,4 +155,19 @@ func newApplyService(
 		infraServices.ApplySettings,
 		infraServices.MaxAnswerLength,
 	)
+}
+
+// addSupportServices adds the small services that don't depend on the others.
+func addSupportServices(s *Services, repository repository.Repository, infraServices InfraServices) {
+	s.MaintenanceService = maintenance.NewMaintenanceService(repository, infraServices.CleanupSettings)
+	s.OnboardingService = onboarding.NewOnboardingService(repository)
+}
+
+// addApplyServices wires applying with the history it records and the alerts it sends.
+func addApplyServices(s *Services, repository repository.Repository, infraServices InfraServices, controls control.ControlService) {
+	s.HistoryService = history.NewHistoryService(repository, controls, infraServices.FileStorage, infraServices.HistorySettings)
+	s.NotificationService = notification.NewNotificationService(
+		repository, infraServices.JobQueue, infraServices.TelegramClient, infraServices.NotifySettings)
+	s.ApplyService = newApplyService(repository, infraServices, controls, s.HistoryService, s.NotificationService)
+	s.ExtensionService = extension.NewExtensionService(repository, infraServices.ExtensionSettings)
 }
