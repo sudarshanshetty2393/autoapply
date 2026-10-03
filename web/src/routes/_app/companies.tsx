@@ -101,6 +101,7 @@ function CompaniesPage() {
           onChange={(v) => set({ type: v === ANY ? undefined : v, page: undefined })}
           options={[{ value: ANY, label: 'Any kind' }, ...COMPANY_TYPES]}
           className="w-36"
+          aria-label="Kind of company"
         />
         <Select
           value={search.ats ?? ANY}
@@ -113,6 +114,7 @@ function CompaniesPage() {
             })),
           ]}
           className="w-44"
+          aria-label="Job board"
         />
       </div>
 

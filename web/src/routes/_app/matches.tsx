@@ -22,7 +22,7 @@ import { Panel } from '@/ui/panel'
 import { Pill } from '@/ui/pill'
 import { Segmented } from '@/ui/segmented'
 import { Skeleton } from '@/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { toast } from '@/ui/toaster'
 
 const PAGE_SIZE = 25
@@ -77,7 +77,11 @@ function MatchesPage() {
         }
       />
 
-      <Tabs value={tab} onValueChange={(v) => set({ tab: v as MatchTab, page: undefined, stage: undefined })}>
+      <Tabs
+        className="flex flex-col gap-6"
+        value={tab}
+        onValueChange={(v) => set({ tab: v as MatchTab, page: undefined, stage: undefined })}
+      >
         <TabsList>
           {TABS.map((t) => (
             <TabsTrigger key={t.key} value={t.key} count={counts[t.key]}>
@@ -85,26 +89,27 @@ function MatchesPage() {
             </TabsTrigger>
           ))}
         </TabsList>
+        <TabsContent value={tab} className="flex flex-col gap-6 outline-none">
+          {tab === 'skipped' ? (
+            <SkippedList
+              stage={search.stage}
+              page={search.page ?? 1}
+              onStage={(stage) => set({ stage: stage || undefined, page: undefined })}
+              onPage={(page) => set({ page })}
+            />
+          ) : (
+            <MatchList
+              key={tab}
+              tab={tab}
+              page={search.page ?? 1}
+              onPage={(page) => set({ page })}
+              onOpen={(id) => set({ id })}
+              onHelp={() => setHelp(true)}
+              drawerOpen={!!search.id}
+            />
+          )}
+        </TabsContent>
       </Tabs>
-
-      {tab === 'skipped' ? (
-        <SkippedList
-          stage={search.stage}
-          page={search.page ?? 1}
-          onStage={(stage) => set({ stage: stage || undefined, page: undefined })}
-          onPage={(page) => set({ page })}
-        />
-      ) : (
-        <MatchList
-          key={tab}
-          tab={tab}
-          page={search.page ?? 1}
-          onPage={(page) => set({ page })}
-          onOpen={(id) => set({ id })}
-          onHelp={() => setHelp(true)}
-          drawerOpen={!!search.id}
-        />
-      )}
 
       <MatchDrawer id={search.id} onClose={() => set({ id: undefined })} />
       <ShortcutsDialog open={help} onOpenChange={setHelp} />
@@ -166,7 +171,7 @@ function MatchList({
   const reviewing = tab === 'review'
   const reduce = useReducedMotion()
   const [index, setIndex] = useState(0)
-  const rows = useRef<(HTMLLIElement | null)[]>([])
+  const rows = useRef<(HTMLDivElement | null)[]>([])
   const matches = useMemo(() => list.data?.matches ?? [], [list.data])
 
   // keep the keyboard cursor on the list after rows leave
@@ -235,7 +240,7 @@ function MatchList({
         <ul aria-label="Matches" className="flex flex-col">
           <AnimatePresence initial={false}>
             {matches.map((m, i) => (
-              <motion.div
+              <motion.li
                 key={m.id}
                 layout={!reduce}
                 exit={reduce ? undefined : { opacity: 0, height: 0, transition: { duration: 0.2 } }}
@@ -252,7 +257,7 @@ function MatchList({
                   onApprove={() => decide.mutate({ id: m.id, approve: true })}
                   onReject={() => decide.mutate({ id: m.id, approve: false })}
                 />
-              </motion.div>
+              </motion.li>
             ))}
           </AnimatePresence>
         </ul>

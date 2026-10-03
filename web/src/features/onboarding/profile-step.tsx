@@ -136,6 +136,7 @@ export function ProfileStep({ me, onDone }: { me: Me; onDone: () => void }) {
                   onChange={field.onChange}
                   options={COUNTRY_CODES}
                   className="w-28 shrink-0"
+                  aria-label="Country code"
                 />
               )}
             />

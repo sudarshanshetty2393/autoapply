@@ -116,6 +116,105 @@ jobs:
       - name: Build
         run: npx vite build
 
+      - name: Performance budget
+        run: npm run budget
+
+  # A real browser against the real API and worker: a new user's whole setup, the command menu and
+  # g-keys, and an accessibility check of every page in both themes. Throwaway Postgres and MinIO
+  # (S3) and no seeded companies, so nothing leaves the runner.
+  e2e:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: autoapply
+          POSTGRES_PASSWORD: autoapply
+          POSTGRES_DB: autoapply
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U autoapply"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      ENV: local
+      DB_DBHOST: localhost
+      DB_DBPORT: "5432"
+      DB_DBUSER: autoapply
+      DB_DBPASSWORD: autoapply
+      DB_DBNAME: autoapply
+      AUTH_DEVLOGIN: "true"
+      AUTH_COOKIESECURE: "false"
+      AUTH_BOOTSTRAPADMINEMAIL: e2e-admin@example.test
+      AUTH_WEBBASEURL: http://localhost:5173
+      STORAGE_ENDPOINT: http://localhost:9000
+      STORAGE_REGION: us-east-1
+      STORAGE_ACCESSKEYID: minioadmin
+      STORAGE_SECRETACCESSKEY: minioadmin
+      STORAGE_BUCKET: autoapply
+      APPLY_SUBMITENABLED: "false"
+      E2E_ADMIN_EMAIL: e2e-admin@example.test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: S3 (MinIO) with a bucket
+        run: |
+          docker run -d --name minio -p 9000:9000 minio/minio server /data
+          for i in $(seq 1 30); do curl -sf http://localhost:9000/minio/health/live && break; sleep 1; done
+          docker run --rm --network host --entrypoint sh minio/mc -c \
+            "mc alias set local http://localhost:9000 minioadmin minioadmin && mc mb local/autoapply"
+
+      - name: Install pdftotext
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      - name: Build, migrate, start the API and the worker
+        working-directory: backend
+        run: |
+          go build -o bin/autoapply cmd/main.go
+          export CRYPTO_KEYS="1:$(./bin/autoapply crypto genkey)"
+          ./bin/autoapply migrate
+          nohup ./bin/autoapply appserver > ../api.log 2>&1 &
+          nohup ./bin/autoapply worker > ../worker.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8080/health && break; sleep 1; done
+
+      - name: Install the web app and Chromium
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        working-directory: web
+        env:
+          VITE_API_PROXY: http://localhost:8080
+        run: npx playwright test
+
+      - name: Logs and traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: |
+            web/test-results
+            api.log
+            worker.log
+          retention-days: 7
+
   docker:
     runs-on: ubuntu-latest
     steps:

@@ -58,6 +58,7 @@ export function AlertSettingsPanel() {
                     onChange={(v) => set({ summaryHour: Number(v) })}
                     options={HOURS}
                     className="h-9 w-24"
+                    aria-label="Summary time"
                   />
                 ) : null}
                 <Switch id="al-summary" checked={s.dailySummary} onCheckedChange={(v) => set({ dailySummary: v })} />

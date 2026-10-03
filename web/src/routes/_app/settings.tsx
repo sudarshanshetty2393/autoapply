@@ -5,7 +5,7 @@ import { ApplyingSettings } from '@/features/settings/applying'
 import { ExtensionSettings } from '@/features/settings/extension'
 import { SalaryBands } from '@/features/settings/salary-bands'
 import { Page, PageHeader } from '@/ui/page'
-import { Tabs, TabsList, TabsTrigger } from '@/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 
 const TABS = [
   { key: 'applying', label: 'Applying' },
@@ -35,6 +35,7 @@ function SettingsPage() {
         description="How fast and when the bot applies, where alerts go, and the browser extension."
       />
       <Tabs
+        className="flex flex-col gap-6"
         value={tab}
         onValueChange={(v) =>
           void navigate({ search: { tab: isTab(v) && v !== 'applying' ? v : undefined }, replace: true })
@@ -47,16 +48,18 @@ function SettingsPage() {
             </TabsTrigger>
           ))}
         </TabsList>
+        <TabsContent value={tab} className="flex flex-col gap-6 outline-none">
+          {tab === 'applying' ? (
+            <ApplyingSettings />
+          ) : tab === 'alerts' ? (
+            <AlertSettingsPanel />
+          ) : tab === 'extension' ? (
+            <ExtensionSettings />
+          ) : (
+            <SalaryBands />
+          )}
+        </TabsContent>
       </Tabs>
-      {tab === 'applying' ? (
-        <ApplyingSettings />
-      ) : tab === 'alerts' ? (
-        <AlertSettingsPanel />
-      ) : tab === 'extension' ? (
-        <ExtensionSettings />
-      ) : (
-        <SalaryBands />
-      )}
     </Page>
   )
 }

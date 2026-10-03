@@ -1,0 +1,52 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Page, test } from '@playwright/test'
+
+import { devLogin, E2E_ADMIN_EMAIL, settled, skipSetup } from './helpers'
+
+// Every page, in both themes, checked against WCAG 2.1 A and AA. The admin user sees every page (Admin too).
+const PAGES = [
+  '/',
+  '/matches',
+  '/queue',
+  '/questions',
+  '/history',
+  '/resumes',
+  '/profile',
+  '/profile?tab=answers',
+  '/profile?tab=skills',
+  '/search',
+  '/companies',
+  '/settings',
+  '/settings?tab=alerts',
+  '/settings?tab=extension',
+  '/settings?tab=salary',
+  '/admin',
+]
+
+async function audit(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  // one readable line per problem when it fails
+  return violations.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+}
+
+for (const theme of ['dark', 'light'] as const) {
+  test.describe(`${theme} theme`, () => {
+    test.use({ colorScheme: theme })
+
+    test('the login page', async ({ page }) => {
+      await page.goto('/login')
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      expect(await audit(page)).toEqual([])
+    })
+
+    for (const path of PAGES) {
+      test(path, async ({ page }) => {
+        await skipSetup(page)
+        await devLogin(page, E2E_ADMIN_EMAIL, { goHome: false })
+        await page.goto(path)
+        await settled(page)
+        expect(await audit(page)).toEqual([])
+      })
+    }
+  })
+}

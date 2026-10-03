@@ -20,8 +20,25 @@ Point the app at another backend with `VITE_API_PROXY=http://localhost:8090 npm 
 | `npm run build` | Typecheck and production build into `dist/` |
 | `npm run typecheck` / `npm run lint` / `npm run format` | Checks and formatting |
 | `npm test` | Unit and component tests (Vitest) |
-| `npm run e2e` | End-to-end journeys in Chrome (Playwright); needs the backend running |
+| `npm run e2e` | End-to-end tests in Chrome (Playwright); needs the API and the worker running |
+| `npm run budget` | After a build: fails if the first load or a lazy chunk is over the performance budget |
 | `npm run gen:api` | Regenerate API types from `backend/docs/swagger.json` (run after `make swagger`) |
 
-`E2E_EMAIL` must be an invited user (or the backend's `AUTH_BOOTSTRAPADMINEMAIL`); `E2E_BASE_URL` targets a
-running app instead of starting `npm run dev`.
+## End-to-end tests
+
+- `journey.spec.ts`: a brand-new user from first sign-in through the setup wizard (the worker reads the
+  uploaded PDF) to the dashboard, then the command menu and g-keys.
+- `a11y.spec.ts`: every page in dark and light, on desktop and phone, checked with axe (WCAG 2.1 AA).
+- `login.spec.ts`, `shell.spec.ts`: sign-in errors and redirects, the app shell.
+
+`E2E_ADMIN_EMAIL` must be the backend's `AUTH_BOOTSTRAPADMINEMAIL` (or an admin); it invites the other test
+users. `E2E_BASE_URL` targets a running app instead of starting `npm run dev`. CI runs all of this against a
+throwaway Postgres and MinIO with no seeded companies, so nothing is crawled or applied to.
+
+Locally, the journey creates an `e2e-journey-<time>@example.test` user and uploads one small PDF each run.
+
+## Keyboard
+
+`⌘K` / `Ctrl+K` opens the command menu anywhere. `g` then a letter jumps to a page (`g d` dashboard,
+`g m` matches, `g h` history, `g s` settings…); the full list is under “Keyboard shortcuts” in the menu.
+On Matches, `j`/`k` move, `a` approves, `r` rejects, `Enter` opens.

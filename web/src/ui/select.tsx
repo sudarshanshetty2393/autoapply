@@ -16,6 +16,7 @@ export function Select({
   options,
   placeholder = 'Choose…',
   className,
+  'aria-label': ariaLabel,
 }: {
   id?: string
   value: string | undefined
@@ -23,11 +24,14 @@ export function Select({
   options: Option[]
   placeholder?: string
   className?: string
+  /** needed when no <label> points at the select */
+  'aria-label'?: string
 }) {
   return (
     <SelectPrimitive.Root value={value} onValueChange={onChange}>
       <SelectPrimitive.Trigger
         id={id}
+        aria-label={ariaLabel}
         className={cn(
           'inline-flex h-10 w-full items-center justify-between gap-2 rounded-[10px] border border-line bg-surface px-3 text-left text-sm text-fg outline-none hover:border-line-strong focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/20 data-[placeholder]:text-faint',
           className,

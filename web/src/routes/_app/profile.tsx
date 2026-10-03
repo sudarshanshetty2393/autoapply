@@ -12,7 +12,7 @@ import { ErrorState } from '@/ui/empty-state'
 import { Page, PageHeader } from '@/ui/page'
 import { Panel } from '@/ui/panel'
 import { Skeleton } from '@/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 
 type Tab = 'profile' | 'answers' | 'skills'
 const TABS: { key: Tab; label: string }[] = [
@@ -39,6 +39,7 @@ function ProfilePage() {
         description="Everything the bot types into forms. The more that is here, the fewer applications stop to ask you."
       />
       <Tabs
+        className="flex flex-col gap-6"
         value={tab}
         onValueChange={(v) =>
           void navigate({ search: { tab: v === 'profile' ? undefined : (v as Tab) }, replace: true })
@@ -51,8 +52,10 @@ function ProfilePage() {
             </TabsTrigger>
           ))}
         </TabsList>
+        <TabsContent value={tab} className="flex flex-col gap-6 outline-none">
+          {tab === 'profile' ? <ProfileTab /> : tab === 'answers' ? <AnswerBank /> : <SkillYears />}
+        </TabsContent>
       </Tabs>
-      {tab === 'profile' ? <ProfileTab /> : tab === 'answers' ? <AnswerBank /> : <SkillYears />}
     </Page>
   )
 }

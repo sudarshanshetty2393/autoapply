@@ -29,7 +29,7 @@ import { Segmented } from '@/ui/segmented'
 import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
 import { Switch } from '@/ui/switch'
-import { Tabs, TabsList, TabsTrigger } from '@/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { toast } from '@/ui/toaster'
 
 type Tab = 'users' | 'invites'
@@ -79,6 +79,7 @@ function AdminPage() {
         }
       />
       <Tabs
+        className="flex flex-col gap-6"
         value={tab}
         onValueChange={(v) =>
           void navigate({ search: { tab: v === 'invites' ? 'invites' : undefined }, replace: true })
@@ -88,8 +89,10 @@ function AdminPage() {
           <TabsTrigger value="users">Users</TabsTrigger>
           <TabsTrigger value="invites">Invites</TabsTrigger>
         </TabsList>
+        <TabsContent value={tab} className="flex flex-col gap-6 outline-none">
+          {tab === 'users' ? <UsersTable meId={me.data?.id} /> : <InvitesList />}
+        </TabsContent>
       </Tabs>
-      {tab === 'users' ? <UsersTable meId={me.data?.id} /> : <InvitesList />}
       <InviteDialog open={inviting} onOpenChange={setInviting} />
     </Page>
   )
@@ -152,6 +155,7 @@ function UsersTable({ meId }: { meId?: string }) {
                 }
                 options={ROLES}
                 className="h-9 w-28"
+                aria-label={`Role of ${u.email}`}
               />
               <label className="flex items-center gap-2 text-[13px] text-muted">
                 <Switch

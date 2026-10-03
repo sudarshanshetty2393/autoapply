@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { E2E_EMAIL } from './helpers'
+import { E2E_EMAIL, ensureInvited, skipSetup } from './helpers'
 
 test('the login page explains a refused sign-in', async ({ page }) => {
   await page.goto('/login?error=not_invited')
@@ -13,6 +13,8 @@ test('the login page explains a refused sign-in', async ({ page }) => {
 })
 
 test('dev sign-in returns to the page that was asked for', async ({ page }) => {
+  await ensureInvited(E2E_EMAIL)
+  await skipSetup(page)
   await page.context().clearCookies()
   await page.goto('/history')
   await expect(page).toHaveURL(/\/login\?next=%2Fhistory/)
@@ -20,4 +22,5 @@ test('dev sign-in returns to the page that was asked for', async ({ page }) => {
   await page.getByLabel('Email').fill(E2E_EMAIL)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page).toHaveURL(/\/history$/)
+  await expect(page.getByRole('heading', { name: 'History', level: 1 })).toBeVisible()
 })

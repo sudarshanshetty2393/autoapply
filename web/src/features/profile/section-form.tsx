@@ -93,6 +93,7 @@ export function SectionForm({ section, profile }: { section: SectionDef; profile
               onChange={(v) => set(`${f.key}.code`, v)}
               options={COUNTRY_CODES}
               className="w-28 shrink-0"
+              aria-label="Country code"
             />
             <Input
               id={id}

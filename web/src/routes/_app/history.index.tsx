@@ -150,7 +150,12 @@ function StatsPanel({ dryRun, days, onDays }: { dryRun: 'true' | 'false'; days: 
         <div className="h-36" aria-hidden>
           {s ? (
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barCategoryGap="18%">
+              <BarChart
+                data={rows}
+                margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+                barCategoryGap="18%"
+                accessibilityLayer={false}
+              >
                 <XAxis dataKey="label" hide />
                 <Tooltip
                   cursor={{ fill: 'var(--raised)', opacity: 0.6 }}
@@ -285,6 +290,7 @@ function Filters({
             ...APP_STATUSES.map((s) => ({ value: s, label: APP_STATUS[s].label })),
           ]}
           className="w-40"
+          aria-label="Status"
         />
       ) : null}
       <Select
@@ -295,6 +301,7 @@ function Filters({
           ...(resumes.data?.resumes ?? []).map((r) => ({ value: r.id, label: r.name })),
         ]}
         className="w-44"
+        aria-label="Resume"
       />
       <div className="flex items-center gap-1.5">
         <Input

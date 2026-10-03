@@ -12,7 +12,7 @@ import type { Match } from './queries'
 import { STATUS_LABEL } from './status'
 
 export const MatchRow = forwardRef<
-  HTMLLIElement,
+  HTMLDivElement,
   {
     match: Match
     focused: boolean
@@ -26,7 +26,7 @@ export const MatchRow = forwardRef<
   const status = STATUS_LABEL[m.status]
 
   return (
-    <li
+    <div
       ref={ref}
       className={cn(
         'group relative grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-4 gap-y-2 rounded-xl px-4 py-3.5 transition-colors sm:grid-cols-[44px_minmax(0,1fr)_auto]',
@@ -93,7 +93,7 @@ export const MatchRow = forwardRef<
           </div>
         ) : null}
       </div>
-    </li>
+    </div>
   )
 })
 MatchRow.displayName = 'MatchRow'

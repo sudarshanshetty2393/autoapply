@@ -15,7 +15,7 @@ import { Page, PageHeader } from '@/ui/page'
 import { Panel } from '@/ui/panel'
 import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { toast } from '@/ui/toaster'
 
 type Tab = 'OPEN' | 'ANSWERED'
@@ -40,6 +40,7 @@ function QuestionsPage() {
         description="Form questions the bot couldn't answer from your profile. Answer once: the answer is saved and reused on every form that asks it."
       />
       <Tabs
+        className="flex flex-col gap-6"
         value={tab}
         onValueChange={(v) =>
           void navigate({ search: { tab: v === 'ANSWERED' ? 'ANSWERED' : undefined }, replace: true })
@@ -51,45 +52,46 @@ function QuestionsPage() {
           </TabsTrigger>
           <TabsTrigger value="ANSWERED">Answered</TabsTrigger>
         </TabsList>
+        <TabsContent value={tab} className="flex flex-col gap-6 outline-none">
+          {list.isPending ? (
+            <div className="flex flex-col gap-4">
+              {Array.from({ length: 3 }, (_, i) => (
+                <Skeleton key={i} className="h-40 rounded-panel" />
+              ))}
+            </div>
+          ) : list.isError ? (
+            <Panel>
+              <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />
+            </Panel>
+          ) : list.data.length === 0 ? (
+            <Panel>
+              <EmptyState
+                icon={tab === 'OPEN' ? CheckCircle2 : MessageCircleQuestion}
+                title={tab === 'OPEN' ? 'No questions waiting' : 'No answered questions yet'}
+                description={
+                  tab === 'OPEN'
+                    ? 'New questions appear here when a form asks something your profile and saved answers don’t cover.'
+                    : undefined
+                }
+              />
+            </Panel>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              <AnimatePresence initial={false}>
+                {list.data.map((q) => (
+                  <motion.li
+                    key={q.id}
+                    layout={!reduce}
+                    exit={reduce ? undefined : { opacity: 0, x: 40, transition: { duration: 0.22 } }}
+                  >
+                    {tab === 'OPEN' ? <OpenQuestion q={q} /> : <AnsweredQuestion q={q} />}
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+            </ul>
+          )}
+        </TabsContent>
       </Tabs>
-
-      {list.isPending ? (
-        <div className="flex flex-col gap-4">
-          {Array.from({ length: 3 }, (_, i) => (
-            <Skeleton key={i} className="h-40 rounded-panel" />
-          ))}
-        </div>
-      ) : list.isError ? (
-        <Panel>
-          <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />
-        </Panel>
-      ) : list.data.length === 0 ? (
-        <Panel>
-          <EmptyState
-            icon={tab === 'OPEN' ? CheckCircle2 : MessageCircleQuestion}
-            title={tab === 'OPEN' ? 'No questions waiting' : 'No answered questions yet'}
-            description={
-              tab === 'OPEN'
-                ? 'New questions appear here when a form asks something your profile and saved answers don’t cover.'
-                : undefined
-            }
-          />
-        </Panel>
-      ) : (
-        <ul className="flex flex-col gap-4">
-          <AnimatePresence initial={false}>
-            {list.data.map((q) => (
-              <motion.li
-                key={q.id}
-                layout={!reduce}
-                exit={reduce ? undefined : { opacity: 0, x: 40, transition: { duration: 0.22 } }}
-              >
-                {tab === 'OPEN' ? <OpenQuestion q={q} /> : <AnsweredQuestion q={q} />}
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </ul>
-      )}
     </Page>
   )
 }

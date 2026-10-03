@@ -140,7 +140,7 @@ export function SwitchPanel({ data }: { data: Dashboard }) {
       <div className="relative grid gap-6 p-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-10">
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-medium tracking-[0.14em] text-faint uppercase">Master switch</span>
+            <span className="text-[11px] font-medium tracking-[0.14em] text-muted uppercase">Master switch</span>
             <DryRunBadge dryRun={c.dryRun} />
           </div>
           <div className="flex flex-col gap-2">
