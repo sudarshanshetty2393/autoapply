@@ -188,11 +188,13 @@ jobs:
         working-directory: backend
         run: |
           go build -o bin/autoapply cmd/main.go
-          export CRYPTO_KEYS="1:$(./bin/autoapply crypto genkey)"
+          # the key is the last line (a "no .env file" notice may come first)
+          export CRYPTO_KEYS="1:$(./bin/autoapply crypto genkey | tail -n 1)"
           ./bin/autoapply migrate
           nohup ./bin/autoapply appserver > ../api.log 2>&1 &
           nohup ./bin/autoapply worker > ../worker.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:8080/health && break; sleep 1; done
+          curl -sf http://localhost:8080/health || (cat ../api.log; exit 1)
 
       - name: Install the web app and Chromium
         working-directory: web
