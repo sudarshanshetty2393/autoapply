@@ -174,11 +174,10 @@ jobs:
 
       - name: S3 (moto) with a bucket
         run: |
-          pip install --quiet 'moto[s3,server]'
-          nohup moto_server -H 127.0.0.1 -p 9000 > moto.log 2>&1 &
+          python3 -m pip install --quiet 'moto[s3,server]'
+          nohup python3 -m moto.server -H 127.0.0.1 -p 9000 > moto.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:9000/ >/dev/null && break; sleep 1; done
-          AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1 \
-            aws --endpoint-url http://localhost:9000 s3 mb s3://autoapply
+          curl -sf -X PUT http://localhost:9000/autoapply || (cat moto.log; exit 1)
 
       - name: Install pdftotext
         run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
