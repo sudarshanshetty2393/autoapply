@@ -31,6 +31,10 @@ var stopWords = map[string]bool{
 
 var companyPlaceholder = regexp.MustCompile(`\s+`)
 
+// followUp labels depend on another answer ("If yes, please describe"): only a saved answer may fill them.
+var followUp = regexp.MustCompile(`^(if (yes|no|so|applicable|other|selected)\b|` +
+	`please (describe|specify|explain|elaborate|provide details))`)
+
 // mapper answers form fields: ATS field names, label rules, skill years, the answer
 // bank, then (labels only) the LLM. A required field it can't answer is left missing:
 // it never guesses.
@@ -66,6 +70,13 @@ func (m *mapper) Resolve(ctx context.Context, fields []applier.Field) applier.Re
 }
 
 func (m *mapper) valueFor(ctx context.Context, f applier.Field) (applier.Value, bool) {
+	if followUp.MatchString(applier.NormalizeText(f.Label)) {
+		if raw, source := m.fromAnswerBank(f.Label); raw != "" {
+			return adapt(f, raw, source)
+		}
+		return applier.Value{}, false
+	}
+
 	tries := []func() (string, string){
 		func() (string, string) { return m.fromProfile(f.Key, f) },
 		func() (string, string) { return m.fromProfile(keyForLabel(f.Label), f) },
@@ -143,8 +154,9 @@ func (m *mapper) fromAnswerBank(label string) (string, string) {
 }
 
 // fromAI asks the LLM which key fits the label (the label and key names only, no data).
+// Only for required fields: an optional field nothing else can answer is left blank.
 func (m *mapper) fromAI(ctx context.Context, f applier.Field) (string, string) {
-	if m.fieldAI == nil || !m.fieldAI.CanMapFields() {
+	if !f.Required || m.fieldAI == nil || !m.fieldAI.CanMapFields() {
 		return "", ""
 	}
 

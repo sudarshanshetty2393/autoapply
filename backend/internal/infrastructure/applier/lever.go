@@ -69,7 +69,7 @@ func (l *Lever) pickLocation(ctx context.Context, page *rod.Page, f Field) {
 
 	_ = sleep(ctx, l.engine.settings.OptionWait)
 
-	if suggestion, err := page.Sleeper(rod.NotFoundSleeper).Element(".dropdown-location"); err == nil {
+	if suggestion, err := l.engine.act(page).Sleeper(rod.NotFoundSleeper).Element(".dropdown-location"); err == nil {
 		_ = suggestion.Click(proto.InputMouseButtonLeft, 1)
 	}
 }

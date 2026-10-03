@@ -216,6 +216,8 @@ func newSearchSettings(c config.SearchConfig) searchprofile.Settings {
 
 func newApplierRegistry(c *config.Config) *applier.Registry {
 	return applier.NewRegistry(applier.Settings{
+		PageTimeout:       time.Duration(c.Browser.PageTimeoutSeconds) * time.Second,
+		ActionTimeout:     time.Duration(c.Browser.ActionTimeoutSeconds) * time.Second,
 		Settle:            time.Duration(c.Browser.SettleMs) * time.Millisecond,
 		OptionWait:        time.Duration(c.Browser.OptionWaitMs) * time.Millisecond,
 		ScreenshotQuality: c.Browser.ScreenshotQuality,
@@ -279,6 +281,7 @@ func newMatchingSettings(c *config.Config) matching.Settings {
 		MatchMaxAttempts:   c.Match.MaxAttempts,
 		AnalyzeMaxAttempts: c.LLM.AnalyzeMaxAttempts,
 		DefaultCompanyCap:  c.Controls.DefaultPerCompanyMonthlyLimit,
+		RematchDebounce:    time.Duration(c.Match.RematchDebounceSec) * time.Second,
 	}
 }
 

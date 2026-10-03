@@ -23,6 +23,8 @@ var (
 )
 
 const (
+	maxShownOptions  = 3
+	optionPolls      = 6
 	captchaVisible   = "visible"
 	captchaInvisible = "invisible"
 	sourceResume     = "resume"
@@ -112,11 +114,12 @@ func (e engine) run(ctx context.Context, page *rod.Page, in ApplyInput, spec for
 func (e engine) open(ctx context.Context, page *rod.Page, url string, root string) (pageState, error) {
 	var state pageState
 
-	if err := page.Navigate(url); err != nil {
+	loading := page.Timeout(e.settings.PageTimeout)
+	if err := loading.Navigate(url); err != nil {
 		return state, fmt.Errorf("opening %s: %w", url, err)
 	}
 
-	if err := page.WaitLoad(); err != nil {
+	if err := loading.WaitLoad(); err != nil {
 		return state, fmt.Errorf("loading %s: %w", url, err)
 	}
 
@@ -124,7 +127,7 @@ func (e engine) open(ctx context.Context, page *rod.Page, url string, root strin
 		return state, err
 	}
 
-	if err := evalJSON(page, &state, pageJS, root); err != nil {
+	if err := evalJSON(e.act(page), &state, pageJS, root); err != nil {
 		return state, fmt.Errorf("reading page: %w", err)
 	}
 
@@ -133,7 +136,7 @@ func (e engine) open(ctx context.Context, page *rod.Page, url string, root strin
 
 func (e engine) fillForm(ctx context.Context, page *rod.Page, in ApplyInput, spec formSpec, result *ApplyResult) error {
 	var fields []Field
-	if err := evalJSON(page, &fields, scanJS, spec.root, e.settings.MaxOptions); err != nil {
+	if err := evalJSON(e.act(page), &fields, scanJS, spec.root, e.settings.MaxOptions); err != nil {
 		return fmt.Errorf("reading form fields: %w", err)
 	}
 
@@ -198,7 +201,7 @@ func (e engine) fillForm(ctx context.Context, page *rod.Page, in ApplyInput, spe
 }
 
 func (e engine) fill(ctx context.Context, page *rod.Page, f Field, v Value) error {
-	el, err := page.Element(refSelector(f.Ref))
+	el, err := e.act(page).Element(refSelector(f.Ref))
 	if err != nil {
 		return err
 	}
@@ -212,15 +215,15 @@ func (e engine) fill(ctx context.Context, page *rod.Page, f Field, v Value) erro
 		}
 		return el.Input(v.Text)
 	case KindSelect:
-		return expectTrue(page, selectJS, f.Ref, v.Text)
+		return expectTrue(e.act(page), selectJS, f.Ref, v.Text)
 	case KindRadio:
-		return expectTrue(page, tickJS, f.Ref, []string{v.Text})
+		return expectTrue(e.act(page), tickJS, f.Ref, []string{v.Text})
 	case KindCheckbox:
 		choices := v.Choices
 		if len(choices) == 0 {
 			choices = []string{v.Text}
 		}
-		return expectTrue(page, tickJS, f.Ref, choices)
+		return expectTrue(e.act(page), tickJS, f.Ref, choices)
 	case KindCombobox:
 		return e.pickCombobox(ctx, page, el, f, v.Text)
 	default:
@@ -233,7 +236,7 @@ func (e engine) upload(page *rod.Page, f Field, path string) error {
 		return errors.New("no resume file")
 	}
 
-	el, err := page.Element(refSelector(f.Ref))
+	el, err := e.act(page).Element(refSelector(f.Ref))
 	if err != nil {
 		return err
 	}
@@ -244,7 +247,7 @@ func (e engine) upload(page *rod.Page, f Field, path string) error {
 // comboOptions opens a dropdown, reads its options and closes it again. Dropdowns that
 // load options as you type return none.
 func (e engine) comboOptions(ctx context.Context, page *rod.Page, f Field) []string {
-	el, err := page.Element(refSelector(f.Ref))
+	el, err := e.act(page).Element(refSelector(f.Ref))
 	if err != nil {
 		return nil
 	}
@@ -257,8 +260,8 @@ func (e engine) comboOptions(ctx context.Context, page *rod.Page, f Field) []str
 	_ = sleep(ctx, e.settings.OptionWait)
 
 	var options []string
-	_ = evalJSON(page, &options, optionsJS, f.Ref, e.settings.MaxOptions)
-	_ = page.Keyboard.Type(input.Escape)
+	_ = evalJSON(e.act(page), &options, optionsJS, f.Ref, e.settings.MaxOptions)
+	_ = e.act(page).Keyboard.Type(input.Escape)
 
 	return options
 }
@@ -273,26 +276,32 @@ func (e engine) pickCombobox(ctx context.Context, page *rod.Page, el *rod.Elemen
 		return err
 	}
 
-	if err := sleep(ctx, e.settings.OptionWait); err != nil {
-		return err
-	}
-
+	// dropdowns that search a server (city pickers) need a few waits before options show
 	var options []string
-	if err := evalJSON(page, &options, optionsJS, f.Ref, e.settings.MaxOptions); err != nil {
-		return err
+	for range optionPolls {
+		if err := sleep(ctx, e.settings.OptionWait); err != nil {
+			return err
+		}
+		if err := evalJSON(e.act(page), &options, optionsJS, f.Ref, e.settings.MaxOptions); err != nil {
+			return err
+		}
+		if len(options) > 0 {
+			break
+		}
 	}
 
 	choice, ok := PickOption(options, text)
 	if !ok {
-		_ = page.Keyboard.Type(input.Escape)
-		return fmt.Errorf("no option matches %q", text)
+		_ = e.act(page).Keyboard.Type(input.Escape)
+		shown := strings.Join(options[:min(len(options), maxShownOptions)], " / ")
+		return fmt.Errorf("no option matches %q (saw %d: %s)", text, len(options), shown)
 	}
 
-	if err := expectTrue(page, markOptionJS, f.Ref, choice); err != nil {
+	if err := expectTrue(e.act(page), markOptionJS, f.Ref, choice); err != nil {
 		return err
 	}
 
-	option, err := page.Element(`[data-aa-pick="1"]`)
+	option, err := e.act(page).Element(`[data-aa-pick="1"]`)
 	if err != nil {
 		return err
 	}
@@ -315,7 +324,7 @@ func (e engine) stillEmpty(page *rod.Page, fields []Field, known []Field) []Fiel
 	}
 
 	var empty []string
-	if len(refs) == 0 || evalJSON(page, &empty, emptyJS, refs) != nil {
+	if len(refs) == 0 || evalJSON(e.act(page), &empty, emptyJS, refs) != nil {
 		return nil
 	}
 
@@ -333,7 +342,7 @@ func (e engine) stillEmpty(page *rod.Page, fields []Field, known []Field) []Fiel
 
 func (e engine) screenshot(page *rod.Page) []byte {
 	quality := e.settings.ScreenshotQuality
-	shot, err := page.Screenshot(true, &proto.PageCaptureScreenshot{Format: proto.PageCaptureScreenshotFormatJpeg, Quality: &quality})
+	shot, err := e.act(page).Screenshot(true, &proto.PageCaptureScreenshot{Format: proto.PageCaptureScreenshotFormatJpeg, Quality: &quality})
 	if err != nil {
 		return nil
 	}
@@ -402,6 +411,15 @@ const (
 		return !el.value || !el.value.trim();
 	}))`
 )
+
+// act gives one browser action its own deadline (BROWSER_ACTIONTIMEOUTSECONDS).
+func (e engine) act(page *rod.Page) *rod.Page {
+	if e.settings.ActionTimeout <= 0 {
+		return page
+	}
+
+	return page.Timeout(e.settings.ActionTimeout)
+}
 
 func refSelector(ref string) string {
 	return `[data-aa="` + ref + `"]`

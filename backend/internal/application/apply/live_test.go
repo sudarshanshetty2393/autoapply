@@ -43,7 +43,7 @@ func TestLiveDryRun(t *testing.T) {
 	})
 	defer pool.Close()
 
-	settings := applier.Settings{Settle: 2500 * time.Millisecond, OptionWait: 700 * time.Millisecond, ScreenshotQuality: 60, MaxOptions: 300}
+	settings := applier.Settings{PageTimeout: 90 * time.Second, ActionTimeout: 20 * time.Second, Settle: 2500 * time.Millisecond, OptionWait: 700 * time.Millisecond, ScreenshotQuality: 60, MaxOptions: 300}
 	handlers := map[string]applier.Applier{"greenhouse": applier.NewGreenhouse(settings), "lever": applier.NewLever(settings)}
 
 	for _, form := range strings.Split(forms, ",") {

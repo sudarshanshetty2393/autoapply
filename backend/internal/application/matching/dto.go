@@ -20,6 +20,7 @@ type Settings struct {
 	MatchMaxAttempts   int
 	AnalyzeMaxAttempts int
 	DefaultCompanyCap  int
+	RematchDebounce    time.Duration
 }
 
 // Analyzer is the LLM router (or a test double).

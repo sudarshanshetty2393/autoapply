@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"sync"
-	"time"
 
 	"github.com/go-rod/rod"
 	"github.com/go-rod/rod/lib/launcher"
@@ -80,7 +79,8 @@ func (p *rodPool) Acquire(ctx context.Context) (*rod.Page, func(), error) {
 		freeSlot()
 	}
 
-	return page.Context(ctx).Timeout(time.Duration(p.cfg.PageTimeoutSeconds) * time.Second), release, nil
+	// no deadline on the page itself: the form engine times each load and action (BROWSER_*TIMEOUTSECONDS)
+	return page.Context(ctx), release, nil
 }
 
 func (p *rodPool) connect() (*rod.Browser, error) {

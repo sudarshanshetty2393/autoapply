@@ -122,6 +122,8 @@ type Applier interface {
 
 // Settings are timings and limits for driving forms (BROWSER_* env).
 type Settings struct {
+	PageTimeout       time.Duration
+	ActionTimeout     time.Duration
 	Settle            time.Duration
 	OptionWait        time.Duration
 	ScreenshotQuality int

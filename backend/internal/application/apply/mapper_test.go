@@ -141,3 +141,50 @@ func TestCtcFormat(t *testing.T) {
 		}
 	}
 }
+
+// fakeAI maps every label to one key, like an over-eager model would.
+type fakeAI struct {
+	key   string
+	calls int
+}
+
+func (f *fakeAI) CanMapFields() bool { return true }
+
+func (f *fakeAI) MapField(context.Context, string, []string) (string, error) {
+	f.calls++
+	return f.key, nil
+}
+
+func TestAIOnlyForRequiredFieldsAndNeverForFollowUps(t *testing.T) {
+	m := liveMapper("Okta")
+	ai := &fakeAI{key: keyFullName}
+	m.fieldAI = ai
+
+	fields := []applier.Field{
+		{Ref: "a", Label: "If yes, please identify name of person / vendor", Kind: applier.KindText},
+		{Ref: "b", Label: "If yes, please describe:", Kind: applier.KindText, Required: true},
+		{Ref: "c", Label: "Anything else we should know?", Kind: applier.KindTextarea},
+		{Ref: "d", Label: "Name as on your government ID", Kind: applier.KindText, Required: true},
+	}
+
+	res := m.Resolve(context.Background(), fields)
+
+	if _, ok := res.Values["a"]; ok {
+		t.Fatal("an optional follow-up must stay blank")
+	}
+	if _, ok := res.Values["b"]; ok {
+		t.Fatal("a follow-up is answered only from saved answers")
+	}
+	if _, ok := res.Values["c"]; ok {
+		t.Fatal("the AI must not fill optional fields")
+	}
+	if res.Values["d"].Text != "Test Candidate" || res.Values["d"].Source != SourceAI {
+		t.Fatalf("required field via AI = %+v", res.Values["d"])
+	}
+	if ai.calls != 1 {
+		t.Fatalf("AI asked %d times, want only for the required non-follow-up field", ai.calls)
+	}
+	if len(res.Missing) != 1 || res.Missing[0].Ref != "b" {
+		t.Fatalf("missing = %+v", res.Missing)
+	}
+}

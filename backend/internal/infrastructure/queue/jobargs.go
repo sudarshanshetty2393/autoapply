@@ -55,8 +55,11 @@ type MatchJobsArgs struct {
 func (MatchJobsArgs) Kind() string { return KindMatchJobs }
 
 // RematchUserArgs re-runs one user's matching over open jobs after their settings changed.
+// Window is the debounce window the change fell in: changes in one window share a job,
+// and a change while that job runs gets a new window instead of being dropped as a duplicate.
 type RematchUserArgs struct {
-	UserId string `json:"userId"`
+	UserId string `json:"userId" river:"unique"`
+	Window int64  `json:"window" river:"unique"`
 }
 
 func (RematchUserArgs) Kind() string { return KindRematchUser }

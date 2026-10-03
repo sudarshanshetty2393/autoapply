@@ -98,8 +98,17 @@ func (s *matchingService) CancelQueued(ctx context.Context, userId string, db *g
 }
 
 func (s *matchingService) queueRematch(ctx context.Context, userId string) httperror.AppError {
-	return s.jobQueue.Enqueue(ctx, queue.RematchUserArgs{UserId: userId}, &river.InsertOpts{
+	// run once the debounce window closes, so every change made in it is visible to the job
+	debounce := s.settings.RematchDebounce
+	if debounce <= 0 {
+		debounce = time.Second
+	}
+	window := s.now().UnixNano() / int64(debounce)
+	runAt := time.Unix(0, (window+1)*int64(debounce))
+
+	return s.jobQueue.Enqueue(ctx, queue.RematchUserArgs{UserId: userId, Window: window}, &river.InsertOpts{
 		MaxAttempts: s.settings.MatchMaxAttempts,
+		ScheduledAt: runAt,
 		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: waitingStates()},
 	}, nil)
 }

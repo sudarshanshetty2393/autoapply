@@ -198,6 +198,7 @@ type MatchConfig struct {
 	MaxAttempts         int     `default:"3"`
 	JobsPerBatch        int     `default:"50"`
 	RematchLookbackDays int     `default:"30"`
+	RematchDebounceSec  int     `default:"5"` // settings changes within this window share one rematch
 	UsdToInr            float64 `default:"85"`
 	MaxSuggestedSkills  int     `default:"25"`
 	SalaryBandsFile     string  `default:"seed/salary_bands.csv"`
@@ -205,17 +206,18 @@ type MatchConfig struct {
 
 // BrowserConfig sizes the headless Chrome pool used to fill application forms.
 type BrowserConfig struct {
-	MaxPages           int    `default:"2"` // pages open at once; each needs ~150-300 MB RAM
-	Headless           bool   `default:"true"`
-	BinPath            string `default:""`      // empty: installed Chrome if found, else go-rod downloads Chromium
-	NoSandbox          bool   `default:"false"` // true inside Docker
-	PageTimeoutSeconds int    `default:"90"`
-	SettleMs           int    `default:"2500"` // wait after load for script-built forms
-	OptionWaitMs       int    `default:"700"`  // wait for dropdown options after typing
-	ViewportWidth      int    `default:"1280"`
-	ViewportHeight     int    `default:"900"`
-	ScreenshotQuality  int    `default:"70"`  // JPEG quality 1-100
-	MaxOptions         int    `default:"200"` // options read per dropdown
+	MaxPages             int    `default:"2"` // pages open at once; each needs ~150-300 MB RAM
+	Headless             bool   `default:"true"`
+	BinPath              string `default:""`      // empty: installed Chrome if found, else go-rod downloads Chromium
+	NoSandbox            bool   `default:"false"` // true inside Docker
+	PageTimeoutSeconds   int    `default:"90"`    // loading the form page
+	ActionTimeoutSeconds int    `default:"20"`    // each click, fill, dropdown or screenshot
+	SettleMs             int    `default:"2500"`  // wait after load for script-built forms
+	OptionWaitMs         int    `default:"700"`   // wait for dropdown options after typing
+	ViewportWidth        int    `default:"1280"`
+	ViewportHeight       int    `default:"900"`
+	ScreenshotQuality    int    `default:"70"`  // JPEG quality 1-100
+	MaxOptions           int    `default:"200"` // options read per dropdown
 }
 
 // ApplyConfig drives the apply engine. SubmitEnabled is the server-wide submit lock:
