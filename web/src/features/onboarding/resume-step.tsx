@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CheckCircle2, ExternalLink, FileText, Lock, Search, X } from 'lucide-react'
+import { CheckCircle2, ExternalLink, FileText, Lock, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { errorMessage } from '@/api/client'
@@ -8,12 +8,12 @@ import {
   MAX_RESUME_BYTES,
   type Resume,
   resumesQuery,
-  skillSearchQuery,
   useConfirmResume,
   useConfirmSkills,
   useUploadResume,
 } from '@/features/resumes/queries'
-import { cn } from '@/lib/cn'
+import { ROLE_TAGS } from '@/features/resumes/options'
+import { SkillPicker } from '@/features/resumes/skill-picker'
 import { Button } from '@/ui/button'
 import { ChipInput } from '@/ui/chip-input'
 import { Dropzone } from '@/ui/dropzone'
@@ -25,8 +25,6 @@ import { Skeleton } from '@/ui/skeleton'
 import { toast } from '@/ui/toaster'
 
 import { StepActions } from './step-actions'
-
-const ROLE_TAGS = ['Backend', 'Frontend', 'Full Stack', 'SDE-1', 'SDE-2', 'Platform', 'Data', 'DevOps', 'Mobile']
 
 /** The resume this step works on: the first one not fully set up, else the first one. */
 const working = (list: Resume[]) => list.find((r) => r.state === 'DRAFT' || !r.skillsConfirmedAt) ?? list[0]
@@ -192,8 +190,6 @@ function PickSkills({ resume, onDone, onBack }: { resume: Resume; onDone: () => 
   const [picked, setPicked] = useState<string[]>(() => (resume.skills.length ? resume.skills : suggested))
   const failed = resume.currentVersion?.extractionStatus === 'FAILED'
 
-  const toggle = (s: string) => setPicked((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]))
-
   return (
     <div className="flex flex-col gap-6">
       {failed ? (
@@ -207,30 +203,7 @@ function PickSkills({ resume, onDone, onBack }: { resume: Resume; onDone: () => 
         </p>
       )}
 
-      <fieldset className="flex flex-wrap gap-2">
-        <legend className="sr-only">Skills</legend>
-        {[...new Set([...suggested, ...picked])].map((s) => {
-          const on = picked.includes(s)
-          return (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={on}
-              onClick={() => toggle(s)}
-              className={cn(
-                'rounded-lg border px-3 py-1.5 text-[13.5px] transition-colors',
-                on
-                  ? 'border-accent/45 bg-accent-soft text-fg'
-                  : 'border-dashed border-line text-faint line-through decoration-faint/60',
-              )}
-            >
-              {s}
-            </button>
-          )
-        })}
-      </fieldset>
-
-      <SkillSearch onAdd={(s) => setPicked((p) => (p.includes(s) ? p : [...p, s]))} exclude={picked} />
+      <SkillPicker suggested={suggested} picked={picked} onChange={setPicked} />
 
       <StepActions
         type="button"
@@ -251,44 +224,6 @@ function PickSkills({ resume, onDone, onBack }: { resume: Resume; onDone: () => 
           )
         }
       />
-    </div>
-  )
-}
-
-function SkillSearch({ onAdd, exclude }: { onAdd: (s: string) => void; exclude: string[] }) {
-  const [q, setQ] = useState('')
-  const results = useQuery(skillSearchQuery(q))
-  const found = (results.data ?? []).filter((s) => !exclude.includes(s.name))
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-3 left-3 size-4 text-faint" aria-hidden />
-        <Input
-          aria-label="Add a skill"
-          placeholder="Add a skill: Kafka, Spring Boot…"
-          className="pl-9"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </div>
-      {q && found.length ? (
-        <div className="flex flex-wrap gap-1.5">
-          {found.map((s) => (
-            <button
-              key={s.name}
-              type="button"
-              onClick={() => {
-                onAdd(s.name)
-                setQ('')
-              }}
-              className="rounded-md border border-line bg-surface px-2.5 py-1 text-[13px] hover:border-accent/50"
-            >
-              {s.name} <span className="text-xs text-faint">{s.category}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
     </div>
   )
 }

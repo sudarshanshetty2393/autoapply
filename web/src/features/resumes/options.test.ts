@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest'
+
+import { fileSize, timeLeft } from './options'
+
+describe('timeLeft', () => {
+  const now = Date.UTC(2026, 9, 3, 12)
+  it('shows hours and minutes', () => expect(timeLeft(now + (18 * 60 + 20) * 60_000, now)).toBe('18 h 20 min'))
+  it('drops zero minutes', () => expect(timeLeft(now + 2 * 3_600_000, now)).toBe('2 h'))
+  it('shows minutes under an hour', () => expect(timeLeft(now + 45 * 60_000, now)).toBe('45 min'))
+  it('rounds the last minute', () => expect(timeLeft(now + 20_000, now)).toBe('under a minute'))
+})
+
+describe('fileSize', () => {
+  it('uses KB below a megabyte', () => expect(fileSize(120 * 1024)).toBe('120 KB'))
+  it('uses MB above', () => expect(fileSize(1.5 * 1024 * 1024)).toBe('1.5 MB'))
+})

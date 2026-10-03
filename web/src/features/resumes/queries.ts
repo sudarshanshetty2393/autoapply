@@ -31,20 +31,72 @@ function useInvalidate() {
   }
 }
 
+/** Multipart upload: the FormData goes as is, so it can't use the typed client. */
+async function sendFile(url: string, form: FormData) {
+  const res = await fetch(url, { method: 'POST', body: form, credentials: 'include' })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiError(res.status, body.message || 'Upload failed', body.errorCode || 'UNKNOWN')
+  return body as Resume
+}
+
 export function useUploadResume() {
   const invalidate = useInvalidate()
   return useMutation({
-    mutationFn: async ({ file, name, roleTags }: { file: File; name: string; roleTags: string[] }) => {
+    mutationFn: ({ file, name, roleTags }: { file: File; name: string; roleTags: string[] }) => {
       const form = new FormData()
       form.set('file', file)
       form.set('name', name)
       form.set('roleTags', roleTags.join(','))
-      // multipart: send the FormData as is
-      const res = await fetch('/api/v1/resumes', { method: 'POST', body: form, credentials: 'include' })
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok) throw new ApiError(res.status, body.message || 'Upload failed', body.errorCode || 'UNKNOWN')
-      return body as Resume
+      return sendFile('/api/v1/resumes', form)
     },
+    onSuccess: invalidate,
+  })
+}
+
+/** A new file becomes a draft; the confirmed version stays in use until the draft is confirmed. */
+export function useReplaceFile() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: ({ id, file }: { id: string; file: File }) => {
+      const form = new FormData()
+      form.set('file', file)
+      return sendFile(`/api/v1/resumes/${encodeURIComponent(id)}/file`, form)
+    },
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateResume() {
+  const qc = useQueryClient()
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string } & Schemas['resume.UpdateResumeRequest']) =>
+      unwrap(api.POST('/api/v1/resumes/{id}', { params: { path: { id } }, body })),
+    onMutate: async ({ id, ...body }) => {
+      await qc.cancelQueries({ queryKey: resumesQuery.queryKey })
+      const prev = qc.getQueryData(resumesQuery.queryKey)
+      if (prev) {
+        const patch = Object.fromEntries(Object.entries(body).filter(([, v]) => v != null))
+        qc.setQueryData(resumesQuery.queryKey, {
+          ...prev,
+          resumes: prev.resumes.map((r) =>
+            r.id === id ? { ...r, ...patch } : body.isDefault ? { ...r, isDefault: false } : r,
+          ),
+        })
+      }
+      return { prev }
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(resumesQuery.queryKey, ctx.prev)
+    },
+    onSettled: invalidate,
+  })
+}
+
+export function useDeleteResume() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: (id: string) => unwrap(api.DELETE('/api/v1/resumes/{id}', { params: { path: { id } } })),
     onSuccess: invalidate,
   })
 }

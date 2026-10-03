@@ -36,14 +36,18 @@ export function DropdownMenuItem({
   onSelect,
   tone,
   disabled,
+  asChild,
 }: {
   children: ReactNode
   onSelect?: () => void
   tone?: 'bad'
   disabled?: boolean
+  /** render the child (a link) as the item */
+  asChild?: boolean
 }) {
   return (
     <Menu.Item
+      asChild={asChild}
       disabled={disabled}
       onSelect={onSelect}
       className={cn(

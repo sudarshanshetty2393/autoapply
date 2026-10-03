@@ -15,6 +15,7 @@ export function ChipInput({
   placeholder,
   max = 50,
   invalid,
+  disabled,
 }: {
   id: string
   value: string[]
@@ -23,6 +24,7 @@ export function ChipInput({
   placeholder?: string
   max?: number
   invalid?: boolean
+  disabled?: boolean
 }) {
   const [draft, setDraft] = useState('')
   const listId = useId()
@@ -44,9 +46,9 @@ export function ChipInput({
     }
   }
 
-  const open = suggestions.filter(
-    (s) => !lower.has(s.toLowerCase()) && s.toLowerCase().includes(draft.trim().toLowerCase()),
-  )
+  const open = disabled
+    ? []
+    : suggestions.filter((s) => !lower.has(s.toLowerCase()) && s.toLowerCase().includes(draft.trim().toLowerCase()))
 
   return (
     <div className="flex flex-col gap-2">
@@ -54,7 +56,9 @@ export function ChipInput({
         className={cn(
           'flex min-h-10 flex-wrap items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2 py-1.5 transition-colors focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/20 hover:border-line-strong',
           invalid && 'border-bad',
+          disabled && 'pointer-events-none opacity-60',
         )}
+        aria-disabled={disabled || undefined}
       >
         {value.map((v) => (
           <span
@@ -62,18 +66,21 @@ export function ChipInput({
             className="inline-flex items-center gap-1 rounded-md bg-raised py-0.5 pr-1 pl-2 text-[13px] text-fg"
           >
             {v}
-            <button
-              type="button"
-              onClick={() => onChange(value.filter((x) => x !== v))}
-              className="rounded p-0.5 text-muted hover:bg-overlay hover:text-fg"
-              aria-label={`Remove ${v}`}
-            >
-              <X className="size-3" />
-            </button>
+            {disabled ? null : (
+              <button
+                type="button"
+                onClick={() => onChange(value.filter((x) => x !== v))}
+                className="rounded p-0.5 text-muted hover:bg-overlay hover:text-fg"
+                aria-label={`Remove ${v}`}
+              >
+                <X className="size-3" />
+              </button>
+            )}
           </span>
         ))}
         <input
           id={id}
+          disabled={disabled}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown}
