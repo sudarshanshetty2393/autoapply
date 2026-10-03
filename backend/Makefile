@@ -95,7 +95,7 @@ fmt:
 # Target: swagger
 # Description: Generates swagger documentation from code annotations.
 swagger:
-	$(GOBIN)/swag init -g cmd/main.go -o docs --parseInternal
+	$(GOBIN)/swag init -g cmd/main.go -o docs --parseInternal --requiredByDefault
 
 # Target: tools
 # Description: Installs the Go developer tools used by this Makefile.

@@ -6,5 +6,5 @@ type SkillYearItem struct {
 }
 
 type SaveSkillYearsRequest struct {
-	Items []SkillYearItem `json:"items" validate:"dive"`
+	Items []SkillYearItem `json:"items,omitempty" validate:"dive"`
 }

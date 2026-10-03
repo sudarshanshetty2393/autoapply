@@ -47,14 +47,14 @@ type ListSkippedRequest struct {
 }
 
 type ApproveRequest struct {
-	ResumeId string `json:"resumeId" validate:"omitempty,max=32"`
+	ResumeId string `json:"resumeId,omitempty" validate:"omitempty,max=32"`
 }
 
 type SaveSalaryBandRequest struct {
 	CompanyId string  `json:"companyId" validate:"required,max=32"`
 	Level     string  `json:"level" validate:"required,oneof=SDE-1 SDE-2 SENIOR STAFF"`
-	MinLpa    float64 `json:"minLpa" validate:"gt=0,lte=1000"`
-	MaxLpa    float64 `json:"maxLpa" validate:"gt=0,lte=1000"`
+	MinLpa    float64 `json:"minLpa,omitempty" validate:"gt=0,lte=1000"`
+	MaxLpa    float64 `json:"maxLpa,omitempty" validate:"gt=0,lte=1000"`
 }
 
 type MatchJob struct {
@@ -62,7 +62,7 @@ type MatchJob struct {
 	Title     string  `json:"title"`
 	Company   string  `json:"company"`
 	Locations string  `json:"locations"`
-	WorkMode  *string `json:"workMode"`
+	WorkMode  *string `json:"workMode" extensions:"x-nullable"`
 	ApplyURL  string  `json:"applyUrl"`
 }
 
@@ -80,13 +80,13 @@ type MatchResponse struct {
 	Tier            int                         `json:"tier"`
 	Reason          string                      `json:"reason"`
 	MissingSkills   []string                    `json:"missingSkills"`
-	CtcEstimateLpa  *float64                    `json:"ctcEstimateLpa"`
+	CtcEstimateLpa  *float64                    `json:"ctcEstimateLpa" extensions:"x-nullable"`
 	CtcSource       ctcsourceenum.CtcSource     `json:"ctcSource"`
 	SearchProfileId string                      `json:"searchProfileId"`
-	PostedAt        *time.Time                  `json:"postedAt"`
+	PostedAt        *time.Time                  `json:"postedAt" extensions:"x-nullable"`
 	Job             MatchJob                    `json:"job"`
 	Resume          MatchResume                 `json:"resume"`
-	StatusReason    *string                     `json:"statusReason"`
+	StatusReason    *string                     `json:"statusReason" extensions:"x-nullable"`
 	CreatedAt       time.Time                   `json:"createdAt"`
 }
 
@@ -103,15 +103,15 @@ type AnalysisResponse struct {
 	NiceToHaveSkills   []string `json:"niceToHaveSkills"`
 	Seniority          string   `json:"seniority"`
 	Domain             string   `json:"domain"`
-	ExperienceMinYears *int     `json:"experienceMinYears"`
-	ExperienceMaxYears *int     `json:"experienceMaxYears"`
+	ExperienceMinYears *int     `json:"experienceMinYears" extensions:"x-nullable"`
+	ExperienceMaxYears *int     `json:"experienceMaxYears" extensions:"x-nullable"`
 	Provider           string   `json:"provider"`
 }
 
 type MatchDetailResponse struct {
 	MatchResponse
 	ScoreBreakdown map[string]string `json:"scoreBreakdown"`
-	Analysis       *AnalysisResponse `json:"analysis"`
+	Analysis       *AnalysisResponse `json:"analysis" extensions:"x-nullable"`
 }
 
 type SkippedResponse struct {

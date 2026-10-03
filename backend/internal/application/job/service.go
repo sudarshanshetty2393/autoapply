@@ -17,20 +17,20 @@ type JobResponse struct {
 	CompanyId      string                  `json:"companyId"`
 	CompanyName    string                  `json:"companyName"`
 	Title          string                  `json:"title"`
-	Department     *string                 `json:"department"`
+	Department     *string                 `json:"department" extensions:"x-nullable"`
 	Locations      []string                `json:"locations"`
-	WorkMode       *string                 `json:"workMode"`
-	ExperienceText *string                 `json:"experienceText"`
-	SalaryMin      *float64                `json:"salaryMin"`
-	SalaryMax      *float64                `json:"salaryMax"`
-	SalaryCurrency *string                 `json:"salaryCurrency"`
-	PostedAt       *time.Time              `json:"postedAt"`
+	WorkMode       *string                 `json:"workMode" extensions:"x-nullable"`
+	ExperienceText *string                 `json:"experienceText" extensions:"x-nullable"`
+	SalaryMin      *float64                `json:"salaryMin" extensions:"x-nullable"`
+	SalaryMax      *float64                `json:"salaryMax" extensions:"x-nullable"`
+	SalaryCurrency *string                 `json:"salaryCurrency" extensions:"x-nullable"`
+	PostedAt       *time.Time              `json:"postedAt" extensions:"x-nullable"`
 	ApplyURL       string                  `json:"applyUrl"`
 	ATS            atsenum.ATS             `json:"ats"`
 	Status         jobstatusenum.JobStatus `json:"status"`
 	JdText         string                  `json:"jdText"`
 	FirstSeenAt    time.Time               `json:"firstSeenAt"`
-	ClosedAt       *time.Time              `json:"closedAt"`
+	ClosedAt       *time.Time              `json:"closedAt" extensions:"x-nullable"`
 }
 
 type JobService interface {

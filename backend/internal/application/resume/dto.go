@@ -47,10 +47,10 @@ type UploadResumeRequest struct {
 }
 
 type UpdateResumeRequest struct {
-	Name      *string   `json:"name"`
-	RoleTags  *[]string `json:"roleTags"`
-	IsActive  *bool     `json:"isActive"`
-	IsDefault *bool     `json:"isDefault"`
+	Name      *string   `json:"name,omitempty" extensions:"x-nullable"`
+	RoleTags  *[]string `json:"roleTags,omitempty" extensions:"x-nullable"`
+	IsActive  *bool     `json:"isActive,omitempty" extensions:"x-nullable"`
+	IsDefault *bool     `json:"isDefault,omitempty" extensions:"x-nullable"`
 }
 
 type ConfirmSkillsRequest struct {
@@ -66,9 +66,9 @@ type VersionResponse struct {
 	Status           versionstatusenum.VersionStatus       `json:"status"`
 	ExtractionStatus extractionstatusenum.ExtractionStatus `json:"extractionStatus"`
 	SuggestedSkills  []string                              `json:"suggestedSkills"`
-	ExtractionError  *string                               `json:"extractionError"`
-	ExtractedAt      *time.Time                            `json:"extractedAt"`
-	ConfirmedAt      *time.Time                            `json:"confirmedAt"`
+	ExtractionError  *string                               `json:"extractionError" extensions:"x-nullable"`
+	ExtractedAt      *time.Time                            `json:"extractedAt" extensions:"x-nullable"`
+	ConfirmedAt      *time.Time                            `json:"confirmedAt" extensions:"x-nullable"`
 	CreatedAt        time.Time                             `json:"createdAt"`
 	ViewURL          string                                `json:"viewUrl"`
 }
@@ -82,11 +82,11 @@ type ResumeResponse struct {
 	IsActive          bool                        `json:"isActive"`
 	State             resumestateenum.ResumeState `json:"state"`
 	LockState         string                      `json:"lockState"`
-	ConfirmedAt       *time.Time                  `json:"confirmedAt"`
-	LockedUntil       *time.Time                  `json:"lockedUntil"`
-	SkillsConfirmedAt *time.Time                  `json:"skillsConfirmedAt"`
-	CurrentVersion    *VersionResponse            `json:"currentVersion"`
-	DraftVersion      *VersionResponse            `json:"draftVersion"`
+	ConfirmedAt       *time.Time                  `json:"confirmedAt" extensions:"x-nullable"`
+	LockedUntil       *time.Time                  `json:"lockedUntil" extensions:"x-nullable"`
+	SkillsConfirmedAt *time.Time                  `json:"skillsConfirmedAt" extensions:"x-nullable"`
+	CurrentVersion    *VersionResponse            `json:"currentVersion" extensions:"x-nullable"`
+	DraftVersion      *VersionResponse            `json:"draftVersion" extensions:"x-nullable"`
 	ViewURL           string                      `json:"viewUrl"`
 	CreatedAt         time.Time                   `json:"createdAt"`
 }

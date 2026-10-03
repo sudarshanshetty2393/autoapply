@@ -28,15 +28,15 @@ type JobListener interface {
 
 type AddCompanyRequest struct {
 	CareersURL  string `json:"careersUrl" validate:"required,url,max=500"`
-	Name        string `json:"name" validate:"omitempty,max=100"`
-	CompanyType string `json:"companyType" validate:"omitempty,oneof=PRODUCT STARTUP MNC SERVICE"`
+	Name        string `json:"name,omitempty" validate:"omitempty,max=100"`
+	CompanyType string `json:"companyType,omitempty" validate:"omitempty,oneof=PRODUCT STARTUP MNC SERVICE"`
 }
 
 type UpdateCompanyRequest struct {
-	Name        *string `json:"name" validate:"omitempty,min=1,max=100"`
-	CompanyType *string `json:"companyType" validate:"omitempty,oneof=PRODUCT STARTUP MNC SERVICE"`
-	BoardToken  *string `json:"boardToken" validate:"omitempty,min=1,max=120"`
-	IsActive    *bool   `json:"isActive"`
+	Name        *string `json:"name,omitempty" validate:"omitempty,min=1,max=100" extensions:"x-nullable"`
+	CompanyType *string `json:"companyType,omitempty" validate:"omitempty,oneof=PRODUCT STARTUP MNC SERVICE" extensions:"x-nullable"`
+	BoardToken  *string `json:"boardToken,omitempty" validate:"omitempty,min=1,max=120" extensions:"x-nullable"`
+	IsActive    *bool   `json:"isActive,omitempty" extensions:"x-nullable"`
 }
 
 type ListCompaniesRequest struct {
@@ -53,15 +53,15 @@ type CompanyResponse struct {
 	Slug          string                      `json:"slug"`
 	CareersURL    string                      `json:"careersUrl"`
 	ATS           atsenum.ATS                 `json:"ats"`
-	BoardToken    *string                     `json:"boardToken"`
-	CompanyType   *string                     `json:"companyType"`
+	BoardToken    *string                     `json:"boardToken" extensions:"x-nullable"`
+	CompanyType   *string                     `json:"companyType" extensions:"x-nullable"`
 	IsActive      bool                        `json:"isActive"`
 	Crawlable     bool                        `json:"crawlable"`
 	CrawlStatus   crawlstatusenum.CrawlStatus `json:"crawlStatus"`
 	OpenJobs      int                         `json:"openJobs"`
-	LastCheckedAt *time.Time                  `json:"lastCheckedAt"`
-	LastSuccessAt *time.Time                  `json:"lastSuccessAt"`
-	LastError     *string                     `json:"lastError"`
+	LastCheckedAt *time.Time                  `json:"lastCheckedAt" extensions:"x-nullable"`
+	LastSuccessAt *time.Time                  `json:"lastSuccessAt" extensions:"x-nullable"`
+	LastError     *string                     `json:"lastError" extensions:"x-nullable"`
 }
 
 type CompanyListResponse struct {
@@ -75,8 +75,8 @@ type JobSummary struct {
 	Id        string     `json:"id"`
 	Title     string     `json:"title"`
 	Locations []string   `json:"locations"`
-	WorkMode  *string    `json:"workMode"`
-	PostedAt  *time.Time `json:"postedAt"`
+	WorkMode  *string    `json:"workMode" extensions:"x-nullable"`
+	PostedAt  *time.Time `json:"postedAt" extensions:"x-nullable"`
 	ApplyURL  string     `json:"applyUrl"`
 }
 

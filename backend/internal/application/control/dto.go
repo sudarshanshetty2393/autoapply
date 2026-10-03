@@ -48,8 +48,8 @@ type UsageResponse struct {
 
 type ControlsResponse struct {
 	State                  controlstateenum.ControlState `json:"state"`
-	PauseUntil             *time.Time                    `json:"pauseUntil"`
-	StateReason            *string                       `json:"stateReason"`
+	PauseUntil             *time.Time                    `json:"pauseUntil" extensions:"x-nullable"`
+	StateReason            *string                       `json:"stateReason" extensions:"x-nullable"`
 	DryRun                 bool                          `json:"dryRun"`
 	DailyLimit             int                           `json:"dailyLimit"`
 	PerCompanyMonthlyLimit int                           `json:"perCompanyMonthlyLimit"`
@@ -57,7 +57,7 @@ type ControlsResponse struct {
 	ActiveHoursStart       string                        `json:"activeHoursStart"`
 	ActiveHoursEnd         string                        `json:"activeHoursEnd"`
 	Timezone               string                        `json:"timezone"`
-	AutoStopAfterTotal     *int                          `json:"autoStopAfterTotal"`
+	AutoStopAfterTotal     *int                          `json:"autoStopAfterTotal" extensions:"x-nullable"`
 	AutoStopOnOffer        bool                          `json:"autoStopOnOffer"`
 	Usage                  UsageResponse                 `json:"usage"`
 	CanRun                 CanRunResult                  `json:"canRun"`
@@ -65,17 +65,17 @@ type ControlsResponse struct {
 
 // UpdateControlsRequest changes settings; send only what changes. autoStopAfterTotal 0 turns it off.
 type UpdateControlsRequest struct {
-	DryRun                 *bool   `json:"dryRun"`
-	DailyLimit             *int    `json:"dailyLimit"`
-	PerCompanyMonthlyLimit *int    `json:"perCompanyMonthlyLimit"`
-	MaxPerHour             *int    `json:"maxPerHour"`
-	ActiveHoursStart       *string `json:"activeHoursStart"`
-	ActiveHoursEnd         *string `json:"activeHoursEnd"`
-	Timezone               *string `json:"timezone"`
-	AutoStopAfterTotal     *int    `json:"autoStopAfterTotal"`
-	AutoStopOnOffer        *bool   `json:"autoStopOnOffer"`
+	DryRun                 *bool   `json:"dryRun,omitempty" extensions:"x-nullable"`
+	DailyLimit             *int    `json:"dailyLimit,omitempty" extensions:"x-nullable"`
+	PerCompanyMonthlyLimit *int    `json:"perCompanyMonthlyLimit,omitempty" extensions:"x-nullable"`
+	MaxPerHour             *int    `json:"maxPerHour,omitempty" extensions:"x-nullable"`
+	ActiveHoursStart       *string `json:"activeHoursStart,omitempty" extensions:"x-nullable"`
+	ActiveHoursEnd         *string `json:"activeHoursEnd,omitempty" extensions:"x-nullable"`
+	Timezone               *string `json:"timezone,omitempty" extensions:"x-nullable"`
+	AutoStopAfterTotal     *int    `json:"autoStopAfterTotal,omitempty" extensions:"x-nullable"`
+	AutoStopOnOffer        *bool   `json:"autoStopOnOffer,omitempty" extensions:"x-nullable"`
 }
 
 type PauseRequest struct {
-	Until *string `json:"until"`
+	Until *string `json:"until,omitempty" extensions:"x-nullable"`
 }

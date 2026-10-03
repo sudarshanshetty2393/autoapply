@@ -62,11 +62,11 @@ type UpcomingItem struct {
 	Tier       int        `json:"tier"`
 	ResumeName string     `json:"resumeName"`
 	ApplyURL   string     `json:"applyUrl"`
-	PostedAt   *time.Time `json:"postedAt"`
+	PostedAt   *time.Time `json:"postedAt" extensions:"x-nullable"`
 }
 
 type UpcomingResponse struct {
-	NextApplyAt   *time.Time           `json:"nextApplyAt"`
+	NextApplyAt   *time.Time           `json:"nextApplyAt" extensions:"x-nullable"`
 	DryRun        bool                 `json:"dryRun"`
 	SubmitEnabled bool                 `json:"submitEnabled"`
 	CanRun        control.CanRunResult `json:"canRun"`
@@ -112,7 +112,7 @@ type QueueItemResponse struct {
 	HasScreenshot bool                                `json:"hasScreenshot"`
 	Questions     []QuestionResponse                  `json:"questions,omitempty"`
 	CreatedAt     time.Time                           `json:"createdAt"`
-	ResolvedAt    *time.Time                          `json:"resolvedAt"`
+	ResolvedAt    *time.Time                          `json:"resolvedAt" extensions:"x-nullable"`
 }
 
 type QueueListResponse struct {
@@ -134,8 +134,8 @@ type QuestionResponse struct {
 	Options     []string                          `json:"options"`
 	Status      questionstatusenum.QuestionStatus `json:"status"`
 	Occurrences int                               `json:"occurrences"`
-	LastCompany *string                           `json:"lastCompany"`
-	AnswerKey   *string                           `json:"answerKey"`
+	LastCompany *string                           `json:"lastCompany" extensions:"x-nullable"`
+	AnswerKey   *string                           `json:"answerKey" extensions:"x-nullable"`
 	UpdatedAt   time.Time                         `json:"updatedAt"`
 }
 

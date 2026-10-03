@@ -2971,9 +2971,21 @@
         },
         "admin.InviteResponse": {
             "type": "object",
+            "required": [
+                "acceptedAt",
+                "createdAt",
+                "email",
+                "id",
+                "invitedBy",
+                "revokedAt",
+                "revokedBy",
+                "role",
+                "status"
+            ],
             "properties": {
                 "acceptedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "createdAt": {
                     "type": "string"
@@ -2985,13 +2997,16 @@
                     "type": "string"
                 },
                 "invitedBy": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "revokedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "revokedBy": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "role": {
                     "$ref": "#/definitions/roleenum.Role"
@@ -3041,6 +3056,15 @@
         },
         "admin.UserResponse": {
             "type": "object",
+            "required": [
+                "createdAt",
+                "email",
+                "id",
+                "lastLoginAt",
+                "name",
+                "role",
+                "status"
+            ],
             "properties": {
                 "createdAt": {
                     "type": "string"
@@ -3052,10 +3076,12 @@
                     "type": "string"
                 },
                 "lastLoginAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "role": {
                     "$ref": "#/definitions/roleenum.Role"
@@ -3067,6 +3093,15 @@
         },
         "answer.AnswerResponse": {
             "type": "object",
+            "required": [
+                "key",
+                "options",
+                "question",
+                "type",
+                "updatedAt",
+                "value",
+                "variants"
+            ],
             "properties": {
                 "key": {
                     "type": "string"
@@ -3099,6 +3134,9 @@
         },
         "answer.MessageResponse": {
             "type": "object",
+            "required": [
+                "message"
+            ],
             "properties": {
                 "message": {
                     "type": "string"
@@ -3214,6 +3252,10 @@
         },
         "apply.AnswerQuestionResponse": {
             "type": "object",
+            "required": [
+                "question",
+                "requeued"
+            ],
             "properties": {
                 "question": {
                     "$ref": "#/definitions/apply.QuestionResponse"
@@ -3225,6 +3267,10 @@
         },
         "apply.DryRunResponse": {
             "type": "object",
+            "required": [
+                "matchId",
+                "message"
+            ],
             "properties": {
                 "matchId": {
                     "type": "string"
@@ -3264,6 +3310,11 @@
         },
         "apply.FillAnswer": {
             "type": "object",
+            "required": [
+                "key",
+                "question",
+                "value"
+            ],
             "properties": {
                 "key": {
                     "type": "string"
@@ -3278,6 +3329,14 @@
         },
         "apply.FillDataResponse": {
             "type": "object",
+            "required": [
+                "answers",
+                "applyUrl",
+                "item",
+                "profile",
+                "resumeName",
+                "resumeUrl"
+            ],
             "properties": {
                 "answers": {
                     "type": "array",
@@ -3307,9 +3366,21 @@
         },
         "apply.QuestionResponse": {
             "type": "object",
+            "required": [
+                "answerKey",
+                "fieldKind",
+                "id",
+                "label",
+                "lastCompany",
+                "occurrences",
+                "options",
+                "status",
+                "updatedAt"
+            ],
             "properties": {
                 "answerKey": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "fieldKind": {
                     "type": "string"
@@ -3321,7 +3392,8 @@
                     "type": "string"
                 },
                 "lastCompany": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "occurrences": {
                     "type": "integer"
@@ -3342,6 +3414,19 @@
         },
         "apply.QueueItemResponse": {
             "type": "object",
+            "required": [
+                "answers",
+                "createdAt",
+                "detail",
+                "hasScreenshot",
+                "id",
+                "job",
+                "matchId",
+                "reason",
+                "resolvedAt",
+                "resume",
+                "status"
+            ],
             "properties": {
                 "answers": {
                     "type": "array",
@@ -3377,7 +3462,8 @@
                     "$ref": "#/definitions/queuereasonenum.QueueReason"
                 },
                 "resolvedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "resume": {
                     "$ref": "#/definitions/apply.QueueResume"
@@ -3389,6 +3475,12 @@
         },
         "apply.QueueJob": {
             "type": "object",
+            "required": [
+                "applyUrl",
+                "company",
+                "id",
+                "title"
+            ],
             "properties": {
                 "applyUrl": {
                     "type": "string"
@@ -3406,6 +3498,13 @@
         },
         "apply.QueueListResponse": {
             "type": "object",
+            "required": [
+                "items",
+                "openCount",
+                "page",
+                "pageSize",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -3429,6 +3528,12 @@
         },
         "apply.QueueResume": {
             "type": "object",
+            "required": [
+                "id",
+                "name",
+                "versionId",
+                "versionNo"
+            ],
             "properties": {
                 "id": {
                     "type": "string"
@@ -3446,6 +3551,17 @@
         },
         "apply.UpcomingItem": {
             "type": "object",
+            "required": [
+                "applyUrl",
+                "company",
+                "jobId",
+                "jobTitle",
+                "matchId",
+                "postedAt",
+                "resumeName",
+                "score",
+                "tier"
+            ],
             "properties": {
                 "applyUrl": {
                     "type": "string"
@@ -3463,7 +3579,8 @@
                     "type": "string"
                 },
                 "postedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "resumeName": {
                     "type": "string"
@@ -3478,6 +3595,14 @@
         },
         "apply.UpcomingResponse": {
             "type": "object",
+            "required": [
+                "canRun",
+                "dryRun",
+                "items",
+                "nextApplyAt",
+                "submitEnabled",
+                "total"
+            ],
             "properties": {
                 "canRun": {
                     "$ref": "#/definitions/control.CanRunResult"
@@ -3492,7 +3617,8 @@
                     }
                 },
                 "nextApplyAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "submitEnabled": {
                     "type": "boolean"
@@ -3546,6 +3672,9 @@
         },
         "auth.MessageResponse": {
             "type": "object",
+            "required": [
+                "message"
+            ],
             "properties": {
                 "message": {
                     "type": "string"
@@ -3554,9 +3683,19 @@
         },
         "auth.UserResponse": {
             "type": "object",
+            "required": [
+                "avatarUrl",
+                "email",
+                "id",
+                "lastLoginAt",
+                "name",
+                "role",
+                "status"
+            ],
             "properties": {
                 "avatarUrl": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "email": {
                     "type": "string"
@@ -3565,10 +3704,12 @@
                     "type": "string"
                 },
                 "lastLoginAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "role": {
                     "$ref": "#/definitions/roleenum.Role"
@@ -3605,6 +3746,13 @@
         },
         "company.AddCompanyResponse": {
             "type": "object",
+            "required": [
+                "company",
+                "crawlQueued",
+                "created",
+                "detectedFrom",
+                "message"
+            ],
             "properties": {
                 "company": {
                     "$ref": "#/definitions/company.CompanyResponse"
@@ -3625,18 +3773,37 @@
         },
         "company.CompanyDetailResponse": {
             "type": "object",
+            "required": [
+                "ats",
+                "boardToken",
+                "careersUrl",
+                "companyType",
+                "crawlStatus",
+                "crawlable",
+                "id",
+                "isActive",
+                "jobs",
+                "lastCheckedAt",
+                "lastError",
+                "lastSuccessAt",
+                "name",
+                "openJobs",
+                "slug"
+            ],
             "properties": {
                 "ats": {
                     "$ref": "#/definitions/atsenum.ATS"
                 },
                 "boardToken": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "careersUrl": {
                     "type": "string"
                 },
                 "companyType": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "crawlStatus": {
                     "$ref": "#/definitions/crawlstatusenum.CrawlStatus"
@@ -3657,13 +3824,16 @@
                     }
                 },
                 "lastCheckedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "lastError": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "lastSuccessAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "name": {
                     "type": "string"
@@ -3678,6 +3848,12 @@
         },
         "company.CompanyListResponse": {
             "type": "object",
+            "required": [
+                "companies",
+                "page",
+                "pageSize",
+                "total"
+            ],
             "properties": {
                 "companies": {
                     "type": "array",
@@ -3698,18 +3874,36 @@
         },
         "company.CompanyResponse": {
             "type": "object",
+            "required": [
+                "ats",
+                "boardToken",
+                "careersUrl",
+                "companyType",
+                "crawlStatus",
+                "crawlable",
+                "id",
+                "isActive",
+                "lastCheckedAt",
+                "lastError",
+                "lastSuccessAt",
+                "name",
+                "openJobs",
+                "slug"
+            ],
             "properties": {
                 "ats": {
                     "$ref": "#/definitions/atsenum.ATS"
                 },
                 "boardToken": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "careersUrl": {
                     "type": "string"
                 },
                 "companyType": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "crawlStatus": {
                     "$ref": "#/definitions/crawlstatusenum.CrawlStatus"
@@ -3724,13 +3918,16 @@
                     "type": "boolean"
                 },
                 "lastCheckedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "lastError": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "lastSuccessAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "name": {
                     "type": "string"
@@ -3745,6 +3942,14 @@
         },
         "company.JobSummary": {
             "type": "object",
+            "required": [
+                "applyUrl",
+                "id",
+                "locations",
+                "postedAt",
+                "title",
+                "workMode"
+            ],
             "properties": {
                 "applyUrl": {
                     "type": "string"
@@ -3759,18 +3964,23 @@
                     }
                 },
                 "postedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "title": {
                     "type": "string"
                 },
                 "workMode": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 }
             }
         },
         "company.MessageResponse": {
             "type": "object",
+            "required": [
+                "message"
+            ],
             "properties": {
                 "message": {
                     "type": "string"
@@ -3783,7 +3993,8 @@
                 "boardToken": {
                     "type": "string",
                     "maxLength": 120,
-                    "minLength": 1
+                    "minLength": 1,
+                    "x-nullable": true
                 },
                 "companyType": {
                     "type": "string",
@@ -3792,20 +4003,27 @@
                         "STARTUP",
                         "MNC",
                         "SERVICE"
-                    ]
+                    ],
+                    "x-nullable": true
                 },
                 "isActive": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "name": {
                     "type": "string",
                     "maxLength": 100,
-                    "minLength": 1
+                    "minLength": 1,
+                    "x-nullable": true
                 }
             }
         },
         "control.CanRunResult": {
             "type": "object",
+            "required": [
+                "allowed",
+                "reason"
+            ],
             "properties": {
                 "allowed": {
                     "type": "boolean"
@@ -3817,6 +4035,22 @@
         },
         "control.ControlsResponse": {
             "type": "object",
+            "required": [
+                "activeHoursEnd",
+                "activeHoursStart",
+                "autoStopAfterTotal",
+                "autoStopOnOffer",
+                "canRun",
+                "dailyLimit",
+                "dryRun",
+                "maxPerHour",
+                "pauseUntil",
+                "perCompanyMonthlyLimit",
+                "state",
+                "stateReason",
+                "timezone",
+                "usage"
+            ],
             "properties": {
                 "activeHoursEnd": {
                     "type": "string"
@@ -3825,7 +4059,8 @@
                     "type": "string"
                 },
                 "autoStopAfterTotal": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "autoStopOnOffer": {
                     "type": "boolean"
@@ -3843,7 +4078,8 @@
                     "type": "integer"
                 },
                 "pauseUntil": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "perCompanyMonthlyLimit": {
                     "type": "integer"
@@ -3852,7 +4088,8 @@
                     "$ref": "#/definitions/controlstateenum.ControlState"
                 },
                 "stateReason": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "timezone": {
                     "type": "string"
@@ -3866,7 +4103,8 @@
             "type": "object",
             "properties": {
                 "until": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 }
             }
         },
@@ -3874,36 +4112,50 @@
             "type": "object",
             "properties": {
                 "activeHoursEnd": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "activeHoursStart": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "autoStopAfterTotal": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "autoStopOnOffer": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "dailyLimit": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "dryRun": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "maxPerHour": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "perCompanyMonthlyLimit": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "timezone": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 }
             }
         },
         "control.UsageResponse": {
             "type": "object",
+            "required": [
+                "appliedThisHour",
+                "appliedToday",
+                "appliedTotal"
+            ],
             "properties": {
                 "appliedThisHour": {
                     "type": "integer"
@@ -3959,6 +4211,12 @@
         },
         "entity.FilledAnswer": {
             "type": "object",
+            "required": [
+                "label",
+                "required",
+                "source",
+                "value"
+            ],
             "properties": {
                 "label": {
                     "type": "string"
@@ -3988,6 +4246,9 @@
         },
         "extension.MessageResponse": {
             "type": "object",
+            "required": [
+                "message"
+            ],
             "properties": {
                 "message": {
                     "type": "string"
@@ -3996,6 +4257,14 @@
         },
         "extension.NewTokenResponse": {
             "type": "object",
+            "required": [
+                "createdAt",
+                "expiresAt",
+                "id",
+                "lastUsedAt",
+                "name",
+                "token"
+            ],
             "properties": {
                 "createdAt": {
                     "type": "string"
@@ -4007,7 +4276,8 @@
                     "type": "string"
                 },
                 "lastUsedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "name": {
                     "type": "string"
@@ -4019,6 +4289,13 @@
         },
         "extension.TokenResponse": {
             "type": "object",
+            "required": [
+                "createdAt",
+                "expiresAt",
+                "id",
+                "lastUsedAt",
+                "name"
+            ],
             "properties": {
                 "createdAt": {
                     "type": "string"
@@ -4030,7 +4307,8 @@
                     "type": "string"
                 },
                 "lastUsedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "name": {
                     "type": "string"
@@ -4054,6 +4332,11 @@
         },
         "health.HealthResponse": {
             "type": "object",
+            "required": [
+                "database",
+                "service",
+                "status"
+            ],
             "properties": {
                 "database": {
                     "type": "string"
@@ -4068,6 +4351,33 @@
         },
         "history.ApplicationDetailResponse": {
             "type": "object",
+            "required": [
+                "answers",
+                "appliedAt",
+                "applyUrl",
+                "company",
+                "confirmationText",
+                "ctcEstimateLpa",
+                "ctcListed",
+                "hasScreenshotAfter",
+                "hasScreenshotBefore",
+                "id",
+                "isDryRun",
+                "jdSnapshot",
+                "jobId",
+                "jobTitle",
+                "locations",
+                "matchId",
+                "matchReason",
+                "matchScore",
+                "origin",
+                "resume",
+                "source",
+                "status",
+                "statusChangedAt",
+                "tier",
+                "timeline"
+            ],
             "properties": {
                 "answers": {
                     "type": "array",
@@ -4085,13 +4395,16 @@
                     "type": "string"
                 },
                 "confirmationText": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "ctcEstimateLpa": {
-                    "type": "number"
+                    "type": "number",
+                    "x-nullable": true
                 },
                 "ctcListed": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "hasScreenshotAfter": {
                     "type": "boolean"
@@ -4118,13 +4431,16 @@
                     "type": "string"
                 },
                 "matchId": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "matchReason": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "matchScore": {
-                    "type": "number"
+                    "type": "number",
+                    "x-nullable": true
                 },
                 "origin": {
                     "$ref": "#/definitions/applicationoriginenum.ApplicationOrigin"
@@ -4154,6 +4470,12 @@
         },
         "history.ApplicationListResponse": {
             "type": "object",
+            "required": [
+                "applications",
+                "page",
+                "pageSize",
+                "total"
+            ],
             "properties": {
                 "applications": {
                     "type": "array",
@@ -4174,6 +4496,23 @@
         },
         "history.ApplicationResponse": {
             "type": "object",
+            "required": [
+                "appliedAt",
+                "applyUrl",
+                "company",
+                "ctcEstimateLpa",
+                "ctcListed",
+                "id",
+                "isDryRun",
+                "jobTitle",
+                "locations",
+                "matchScore",
+                "origin",
+                "resume",
+                "source",
+                "status",
+                "statusChangedAt"
+            ],
             "properties": {
                 "appliedAt": {
                     "type": "string"
@@ -4185,10 +4524,12 @@
                     "type": "string"
                 },
                 "ctcEstimateLpa": {
-                    "type": "number"
+                    "type": "number",
+                    "x-nullable": true
                 },
                 "ctcListed": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "id": {
                     "type": "string"
@@ -4203,7 +4544,8 @@
                     "type": "string"
                 },
                 "matchScore": {
-                    "type": "number"
+                    "type": "number",
+                    "x-nullable": true
                 },
                 "origin": {
                     "$ref": "#/definitions/applicationoriginenum.ApplicationOrigin"
@@ -4248,6 +4590,10 @@
         },
         "history.DayCount": {
             "type": "object",
+            "required": [
+                "count",
+                "date"
+            ],
             "properties": {
                 "count": {
                     "type": "integer"
@@ -4259,15 +4605,23 @@
         },
         "history.EventResponse": {
             "type": "object",
+            "required": [
+                "at",
+                "fromStatus",
+                "note",
+                "toStatus"
+            ],
             "properties": {
                 "at": {
                     "type": "string"
                 },
                 "fromStatus": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "note": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "toStatus": {
                     "type": "string"
@@ -4276,6 +4630,13 @@
         },
         "history.RateRow": {
             "type": "object",
+            "required": [
+                "key",
+                "name",
+                "responded",
+                "responseRate",
+                "total"
+            ],
             "properties": {
                 "key": {
                     "type": "string"
@@ -4296,6 +4657,12 @@
         },
         "history.ResumeRef": {
             "type": "object",
+            "required": [
+                "id",
+                "name",
+                "versionId",
+                "versionNo"
+            ],
             "properties": {
                 "id": {
                     "type": "string"
@@ -4313,6 +4680,16 @@
         },
         "history.StatsResponse": {
             "type": "object",
+            "required": [
+                "days",
+                "dryRun",
+                "perDay",
+                "perResume",
+                "perTier",
+                "responded",
+                "responseRate",
+                "total"
+            ],
             "properties": {
                 "days": {
                     "type": "integer"
@@ -4364,6 +4741,26 @@
         },
         "job.JobResponse": {
             "type": "object",
+            "required": [
+                "applyUrl",
+                "ats",
+                "closedAt",
+                "companyId",
+                "companyName",
+                "department",
+                "experienceText",
+                "firstSeenAt",
+                "id",
+                "jdText",
+                "locations",
+                "postedAt",
+                "salaryCurrency",
+                "salaryMax",
+                "salaryMin",
+                "status",
+                "title",
+                "workMode"
+            ],
             "properties": {
                 "applyUrl": {
                     "type": "string"
@@ -4372,7 +4769,8 @@
                     "$ref": "#/definitions/atsenum.ATS"
                 },
                 "closedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "companyId": {
                     "type": "string"
@@ -4381,10 +4779,12 @@
                     "type": "string"
                 },
                 "department": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "experienceText": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "firstSeenAt": {
                     "type": "string"
@@ -4402,16 +4802,20 @@
                     }
                 },
                 "postedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "salaryCurrency": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "salaryMax": {
-                    "type": "number"
+                    "type": "number",
+                    "x-nullable": true
                 },
                 "salaryMin": {
-                    "type": "number"
+                    "type": "number",
+                    "x-nullable": true
                 },
                 "status": {
                     "$ref": "#/definitions/jobstatusenum.JobStatus"
@@ -4420,7 +4824,8 @@
                     "type": "string"
                 },
                 "workMode": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 }
             }
         },
@@ -4437,15 +4842,27 @@
         },
         "matching.AnalysisResponse": {
             "type": "object",
+            "required": [
+                "domain",
+                "experienceMaxYears",
+                "experienceMinYears",
+                "mustHaveSkills",
+                "niceToHaveSkills",
+                "provider",
+                "roleCategory",
+                "seniority"
+            ],
             "properties": {
                 "domain": {
                     "type": "string"
                 },
                 "experienceMaxYears": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "experienceMinYears": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "mustHaveSkills": {
                     "type": "array",
@@ -4481,15 +4898,39 @@
         },
         "matching.MatchDetailResponse": {
             "type": "object",
+            "required": [
+                "analysis",
+                "createdAt",
+                "ctcEstimateLpa",
+                "ctcSource",
+                "id",
+                "job",
+                "missingSkills",
+                "postedAt",
+                "reason",
+                "resume",
+                "score",
+                "scoreBreakdown",
+                "searchProfileId",
+                "status",
+                "statusReason",
+                "tier"
+            ],
             "properties": {
                 "analysis": {
-                    "$ref": "#/definitions/matching.AnalysisResponse"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/matching.AnalysisResponse"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "createdAt": {
                     "type": "string"
                 },
                 "ctcEstimateLpa": {
-                    "type": "number"
+                    "type": "number",
+                    "x-nullable": true
                 },
                 "ctcSource": {
                     "$ref": "#/definitions/ctcsourceenum.CtcSource"
@@ -4507,7 +4948,8 @@
                     }
                 },
                 "postedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "reason": {
                     "type": "string"
@@ -4531,7 +4973,8 @@
                     "$ref": "#/definitions/matchstatusenum.MatchStatus"
                 },
                 "statusReason": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "tier": {
                     "type": "integer"
@@ -4540,6 +4983,14 @@
         },
         "matching.MatchJob": {
             "type": "object",
+            "required": [
+                "applyUrl",
+                "company",
+                "id",
+                "locations",
+                "title",
+                "workMode"
+            ],
             "properties": {
                 "applyUrl": {
                     "type": "string"
@@ -4557,12 +5008,19 @@
                     "type": "string"
                 },
                 "workMode": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 }
             }
         },
         "matching.MatchListResponse": {
             "type": "object",
+            "required": [
+                "matches",
+                "page",
+                "pageSize",
+                "total"
+            ],
             "properties": {
                 "matches": {
                     "type": "array",
@@ -4583,12 +5041,29 @@
         },
         "matching.MatchResponse": {
             "type": "object",
+            "required": [
+                "createdAt",
+                "ctcEstimateLpa",
+                "ctcSource",
+                "id",
+                "job",
+                "missingSkills",
+                "postedAt",
+                "reason",
+                "resume",
+                "score",
+                "searchProfileId",
+                "status",
+                "statusReason",
+                "tier"
+            ],
             "properties": {
                 "createdAt": {
                     "type": "string"
                 },
                 "ctcEstimateLpa": {
-                    "type": "number"
+                    "type": "number",
+                    "x-nullable": true
                 },
                 "ctcSource": {
                     "$ref": "#/definitions/ctcsourceenum.CtcSource"
@@ -4606,7 +5081,8 @@
                     }
                 },
                 "postedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "reason": {
                     "type": "string"
@@ -4624,7 +5100,8 @@
                     "$ref": "#/definitions/matchstatusenum.MatchStatus"
                 },
                 "statusReason": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "tier": {
                     "type": "integer"
@@ -4633,6 +5110,12 @@
         },
         "matching.MatchResume": {
             "type": "object",
+            "required": [
+                "id",
+                "name",
+                "versionId",
+                "versionNo"
+            ],
             "properties": {
                 "id": {
                     "type": "string"
@@ -4650,6 +5133,14 @@
         },
         "matching.SalaryBandResponse": {
             "type": "object",
+            "required": [
+                "companyId",
+                "level",
+                "maxLpa",
+                "minLpa",
+                "source",
+                "yours"
+            ],
             "properties": {
                 "companyId": {
                     "type": "string"
@@ -4703,6 +5194,12 @@
         },
         "matching.SkippedListResponse": {
             "type": "object",
+            "required": [
+                "page",
+                "pageSize",
+                "skipped",
+                "total"
+            ],
             "properties": {
                 "page": {
                     "type": "integer"
@@ -4723,6 +5220,15 @@
         },
         "matching.SkippedResponse": {
             "type": "object",
+            "required": [
+                "company",
+                "jobId",
+                "jobTitle",
+                "reason",
+                "searchProfileId",
+                "stage",
+                "updatedAt"
+            ],
             "properties": {
                 "company": {
                     "type": "string"
@@ -4778,6 +5284,10 @@
         },
         "notification.LinkResponse": {
             "type": "object",
+            "required": [
+                "expiresAt",
+                "url"
+            ],
             "properties": {
                 "expiresAt": {
                     "type": "string"
@@ -4789,6 +5299,9 @@
         },
         "notification.MessageResponse": {
             "type": "object",
+            "required": [
+                "message"
+            ],
             "properties": {
                 "message": {
                     "type": "string"
@@ -4797,12 +5310,24 @@
         },
         "notification.SettingsResponse": {
             "type": "object",
+            "required": [
+                "dailySummary",
+                "linkedAt",
+                "onApplied",
+                "onFailure",
+                "onQueue",
+                "summaryHour",
+                "telegramAvailable",
+                "telegramLinked",
+                "telegramUsername"
+            ],
             "properties": {
                 "dailySummary": {
                     "type": "boolean"
                 },
                 "linkedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "onApplied": {
                     "type": "boolean"
@@ -4823,7 +5348,8 @@
                     "type": "boolean"
                 },
                 "telegramUsername": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 }
             }
         },
@@ -4831,122 +5357,185 @@
             "type": "object",
             "properties": {
                 "dailySummary": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "onApplied": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "onFailure": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "onQueue": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "summaryHour": {
                     "type": "integer",
                     "maximum": 23,
-                    "minimum": 0
+                    "minimum": 0,
+                    "x-nullable": true
                 }
             }
         },
         "profile.CompensationSection": {
             "type": "object",
+            "required": [
+                "canJoinImmediately",
+                "currentCtcLpa",
+                "expectedCtcLpa",
+                "lastWorkingDay",
+                "noticePeriodDays"
+            ],
             "properties": {
                 "canJoinImmediately": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "currentCtcLpa": {
                     "type": "number",
                     "maximum": 1000,
-                    "minimum": 0
+                    "minimum": 0,
+                    "x-nullable": true
                 },
                 "expectedCtcLpa": {
                     "type": "number",
                     "maximum": 1000,
-                    "minimum": 0
+                    "minimum": 0,
+                    "x-nullable": true
                 },
                 "lastWorkingDay": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "noticePeriodDays": {
                     "type": "integer",
                     "maximum": 365,
-                    "minimum": 0
+                    "minimum": 0,
+                    "x-nullable": true
                 }
             }
         },
         "profile.DiversitySection": {
             "type": "object",
+            "required": [
+                "disabilityStatus",
+                "ethnicity",
+                "veteranStatus"
+            ],
             "properties": {
                 "disabilityStatus": {
                     "type": "string",
-                    "maxLength": 40
+                    "maxLength": 40,
+                    "x-nullable": true
                 },
                 "ethnicity": {
                     "type": "string",
-                    "maxLength": 40
+                    "maxLength": 40,
+                    "x-nullable": true
                 },
                 "veteranStatus": {
                     "type": "string",
-                    "maxLength": 40
+                    "maxLength": 40,
+                    "x-nullable": true
                 }
             }
         },
         "profile.EducationSection": {
             "type": "object",
+            "required": [
+                "branch",
+                "cgpa",
+                "college",
+                "degree",
+                "graduationYear",
+                "tenthScore",
+                "twelfthScore"
+            ],
             "properties": {
                 "branch": {
                     "type": "string",
-                    "maxLength": 80
+                    "maxLength": 80,
+                    "x-nullable": true
                 },
                 "cgpa": {
                     "type": "string",
-                    "maxLength": 16
+                    "maxLength": 16,
+                    "x-nullable": true
                 },
                 "college": {
                     "type": "string",
-                    "maxLength": 150
+                    "maxLength": 150,
+                    "x-nullable": true
                 },
                 "degree": {
                     "type": "string",
-                    "maxLength": 80
+                    "maxLength": 80,
+                    "x-nullable": true
                 },
                 "graduationYear": {
                     "type": "integer",
                     "maximum": 2100,
-                    "minimum": 1970
+                    "minimum": 1970,
+                    "x-nullable": true
                 },
                 "tenthScore": {
                     "type": "string",
-                    "maxLength": 16
+                    "maxLength": 16,
+                    "x-nullable": true
                 },
                 "twelfthScore": {
                     "type": "string",
-                    "maxLength": 16
+                    "maxLength": 16,
+                    "x-nullable": true
                 }
             }
         },
         "profile.EmploymentSection": {
             "type": "object",
+            "required": [
+                "currentCompany",
+                "currentTitle",
+                "relevantExperience",
+                "totalExperience"
+            ],
             "properties": {
                 "currentCompany": {
                     "type": "string",
-                    "maxLength": 100
+                    "maxLength": 100,
+                    "x-nullable": true
                 },
                 "currentTitle": {
                     "type": "string",
-                    "maxLength": 100
+                    "maxLength": 100,
+                    "x-nullable": true
                 },
                 "relevantExperience": {
-                    "$ref": "#/definitions/profile.Experience"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.Experience"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "totalExperience": {
-                    "$ref": "#/definitions/profile.Experience"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.Experience"
+                        }
+                    ],
+                    "x-nullable": true
                 }
             }
         },
         "profile.Experience": {
             "type": "object",
+            "required": [
+                "months",
+                "years"
+            ],
             "properties": {
                 "months": {
                     "type": "integer",
@@ -4962,15 +5551,25 @@
         },
         "profile.LinksSection": {
             "type": "object",
+            "required": [
+                "github",
+                "leetcode",
+                "linkedin",
+                "otherProfiles",
+                "portfolio"
+            ],
             "properties": {
                 "github": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "leetcode": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "linkedin": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "otherProfiles": {
                     "type": "array",
@@ -4980,20 +5579,29 @@
                     }
                 },
                 "portfolio": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 }
             }
         },
         "profile.LocationSection": {
             "type": "object",
+            "required": [
+                "address",
+                "currentCity",
+                "preferredCities",
+                "willingToRelocate"
+            ],
             "properties": {
                 "address": {
                     "type": "string",
-                    "maxLength": 300
+                    "maxLength": 300,
+                    "x-nullable": true
                 },
                 "currentCity": {
                     "type": "string",
-                    "maxLength": 80
+                    "maxLength": 80,
+                    "x-nullable": true
                 },
                 "preferredCities": {
                     "type": "array",
@@ -5003,22 +5611,33 @@
                     }
                 },
                 "willingToRelocate": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 }
             }
         },
         "profile.PersonalSection": {
             "type": "object",
+            "required": [
+                "dateOfBirth",
+                "email",
+                "fullName",
+                "gender",
+                "phone"
+            ],
             "properties": {
                 "dateOfBirth": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "email": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "fullName": {
                     "type": "string",
-                    "maxLength": 120
+                    "maxLength": 120,
+                    "x-nullable": true
                 },
                 "gender": {
                     "type": "string",
@@ -5028,10 +5647,16 @@
                         "NON_BINARY",
                         "OTHER",
                         "PREFER_NOT_TO_SAY"
-                    ]
+                    ],
+                    "x-nullable": true
                 },
                 "phone": {
-                    "$ref": "#/definitions/profile.Phone"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.Phone"
+                        }
+                    ],
+                    "x-nullable": true
                 }
             }
         },
@@ -5057,33 +5682,84 @@
             "type": "object",
             "properties": {
                 "compensation": {
-                    "$ref": "#/definitions/profile.CompensationSection"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.CompensationSection"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "diversity": {
-                    "$ref": "#/definitions/profile.DiversitySection"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.DiversitySection"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "education": {
-                    "$ref": "#/definitions/profile.EducationSection"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.EducationSection"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "employment": {
-                    "$ref": "#/definitions/profile.EmploymentSection"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.EmploymentSection"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "links": {
-                    "$ref": "#/definitions/profile.LinksSection"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.LinksSection"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "location": {
-                    "$ref": "#/definitions/profile.LocationSection"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.LocationSection"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "personal": {
-                    "$ref": "#/definitions/profile.PersonalSection"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.PersonalSection"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "workAuthorization": {
-                    "$ref": "#/definitions/profile.WorkAuthorizationSection"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.WorkAuthorizationSection"
+                        }
+                    ],
+                    "x-nullable": true
                 }
             }
         },
         "profile.ProfileResponse": {
             "type": "object",
+            "required": [
+                "compensation",
+                "diversity",
+                "education",
+                "employment",
+                "links",
+                "location",
+                "personal",
+                "updatedAt",
+                "workAuthorization"
+            ],
             "properties": {
                 "compensation": {
                     "$ref": "#/definitions/profile.CompensationSection"
@@ -5107,7 +5783,8 @@
                     "$ref": "#/definitions/profile.PersonalSection"
                 },
                 "updatedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "workAuthorization": {
                     "$ref": "#/definitions/profile.WorkAuthorizationSection"
@@ -5116,17 +5793,25 @@
         },
         "profile.WorkAuthorizationSection": {
             "type": "object",
+            "required": [
+                "citizenship",
+                "needsSponsorship",
+                "workPermitStatus"
+            ],
             "properties": {
                 "citizenship": {
                     "type": "string",
-                    "maxLength": 60
+                    "maxLength": 60,
+                    "x-nullable": true
                 },
                 "needsSponsorship": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "workPermitStatus": {
                     "type": "string",
-                    "maxLength": 60
+                    "maxLength": 60,
+                    "x-nullable": true
                 }
             }
         },
@@ -5192,6 +5877,9 @@
         },
         "resume.MessageResponse": {
             "type": "object",
+            "required": [
+                "message"
+            ],
             "properties": {
                 "message": {
                     "type": "string"
@@ -5200,18 +5888,47 @@
         },
         "resume.ResumeDetailResponse": {
             "type": "object",
+            "required": [
+                "confirmedAt",
+                "createdAt",
+                "currentVersion",
+                "draftVersion",
+                "id",
+                "isActive",
+                "isDefault",
+                "lockState",
+                "lockedUntil",
+                "name",
+                "roleTags",
+                "skills",
+                "skillsConfirmedAt",
+                "state",
+                "versions",
+                "viewUrl"
+            ],
             "properties": {
                 "confirmedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "createdAt": {
                     "type": "string"
                 },
                 "currentVersion": {
-                    "$ref": "#/definitions/resume.VersionResponse"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/resume.VersionResponse"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "draftVersion": {
-                    "$ref": "#/definitions/resume.VersionResponse"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/resume.VersionResponse"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "id": {
                     "type": "string"
@@ -5226,7 +5943,8 @@
                     "type": "string"
                 },
                 "lockedUntil": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "name": {
                     "type": "string"
@@ -5244,7 +5962,8 @@
                     }
                 },
                 "skillsConfirmedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "state": {
                     "$ref": "#/definitions/resumestateenum.ResumeState"
@@ -5262,6 +5981,11 @@
         },
         "resume.ResumeListResponse": {
             "type": "object",
+            "required": [
+                "limit",
+                "resumes",
+                "used"
+            ],
             "properties": {
                 "limit": {
                     "type": "integer"
@@ -5279,18 +6003,46 @@
         },
         "resume.ResumeResponse": {
             "type": "object",
+            "required": [
+                "confirmedAt",
+                "createdAt",
+                "currentVersion",
+                "draftVersion",
+                "id",
+                "isActive",
+                "isDefault",
+                "lockState",
+                "lockedUntil",
+                "name",
+                "roleTags",
+                "skills",
+                "skillsConfirmedAt",
+                "state",
+                "viewUrl"
+            ],
             "properties": {
                 "confirmedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "createdAt": {
                     "type": "string"
                 },
                 "currentVersion": {
-                    "$ref": "#/definitions/resume.VersionResponse"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/resume.VersionResponse"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "draftVersion": {
-                    "$ref": "#/definitions/resume.VersionResponse"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/resume.VersionResponse"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "id": {
                     "type": "string"
@@ -5305,7 +6057,8 @@
                     "type": "string"
                 },
                 "lockedUntil": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "name": {
                     "type": "string"
@@ -5323,7 +6076,8 @@
                     }
                 },
                 "skillsConfirmedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "state": {
                     "$ref": "#/definitions/resumestateenum.ResumeState"
@@ -5337,36 +6091,58 @@
             "type": "object",
             "properties": {
                 "isActive": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "isDefault": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "roleTags": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 }
             }
         },
         "resume.VersionResponse": {
             "type": "object",
+            "required": [
+                "confirmedAt",
+                "createdAt",
+                "extractedAt",
+                "extractionError",
+                "extractionStatus",
+                "fileName",
+                "id",
+                "sha256",
+                "sizeBytes",
+                "status",
+                "suggestedSkills",
+                "versionNo",
+                "viewUrl"
+            ],
             "properties": {
                 "confirmedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "createdAt": {
                     "type": "string"
                 },
                 "extractedAt": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "extractionError": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "extractionStatus": {
                     "$ref": "#/definitions/extractionstatusenum.ExtractionStatus"
@@ -5424,6 +6200,9 @@
         },
         "searchprofile.MessageResponse": {
             "type": "object",
+            "required": [
+                "message"
+            ],
             "properties": {
                 "message": {
                     "type": "string"
@@ -5434,117 +6213,174 @@
             "type": "object",
             "properties": {
                 "applyMode": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "autoApplyMinScore": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "blockedCompanyIds": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "companyTypes": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "excludedSkills": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "excludedTitleWords": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "experienceMaxYears": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "experienceMinYears": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "freshnessDays": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "isEnabled": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "locations": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "maxCtcLpa": {
-                    "type": "number"
+                    "type": "number",
+                    "x-nullable": true
                 },
                 "minCtcLpa": {
-                    "type": "number"
+                    "type": "number",
+                    "x-nullable": true
                 },
                 "minMatchScore": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "requiredSkills": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "sources": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "targetRoles": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "tier1CompanyIds": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "tier2CompanyIds": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "tier3CompanyIds": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "unknownSalaryRule": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "weights": {
-                    "$ref": "#/definitions/searchprofile.Weights"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/searchprofile.Weights"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "workModes": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 }
             }
         },
         "searchprofile.SearchProfileResponse": {
             "type": "object",
+            "required": [
+                "applyMode",
+                "autoApplyMinScore",
+                "blockedCompanyIds",
+                "companyTypes",
+                "createdAt",
+                "excludedSkills",
+                "excludedTitleWords",
+                "experienceMaxYears",
+                "experienceMinYears",
+                "freshnessDays",
+                "id",
+                "isEnabled",
+                "locations",
+                "maxCtcLpa",
+                "minCtcLpa",
+                "minMatchScore",
+                "name",
+                "requiredSkills",
+                "sources",
+                "targetRoles",
+                "tier1CompanyIds",
+                "tier2CompanyIds",
+                "tier3CompanyIds",
+                "unknownSalaryRule",
+                "updatedAt",
+                "weights",
+                "workModes"
+            ],
             "properties": {
                 "applyMode": {
                     "type": "string"
@@ -5601,7 +6437,8 @@
                     }
                 },
                 "maxCtcLpa": {
-                    "type": "number"
+                    "type": "number",
+                    "x-nullable": true
                 },
                 "minCtcLpa": {
                     "type": "number"
@@ -5667,6 +6504,12 @@
         },
         "searchprofile.Weights": {
             "type": "object",
+            "required": [
+                "mustHave",
+                "niceToHave",
+                "role",
+                "similarity"
+            ],
             "properties": {
                 "mustHave": {
                     "type": "integer"
@@ -5684,6 +6527,10 @@
         },
         "skill.SkillResponse": {
             "type": "object",
+            "required": [
+                "category",
+                "name"
+            ],
             "properties": {
                 "category": {
                     "type": "string"
@@ -5707,7 +6554,8 @@
         "skillyear.SkillYearItem": {
             "type": "object",
             "required": [
-                "skill"
+                "skill",
+                "years"
             ],
             "properties": {
                 "skill": {

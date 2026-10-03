@@ -10,9 +10,9 @@ type SaveAnswerRequest struct {
 	Key      string                    `json:"key" validate:"required,min=2,max=50"`
 	Question string                    `json:"question" validate:"required,max=500"`
 	Type     answertypeenum.AnswerType `json:"type" validate:"required,oneof=TEXT YES_NO CHOICE"`
-	Options  []string                  `json:"options" validate:"omitempty,dive,min=1,max=100"`
-	Value    string                    `json:"value"`
-	Variants map[string]string         `json:"variants"`
+	Options  []string                  `json:"options,omitempty" validate:"omitempty,dive,min=1,max=100"`
+	Value    string                    `json:"value,omitempty"`
+	Variants map[string]string         `json:"variants,omitempty"`
 }
 
 type AnswerResponse struct {

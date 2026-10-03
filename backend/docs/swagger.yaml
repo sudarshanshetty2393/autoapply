@@ -18,6 +18,7 @@ definitions:
     properties:
       acceptedAt:
         type: string
+        x-nullable: true
       createdAt:
         type: string
       email:
@@ -26,14 +27,27 @@ definitions:
         type: string
       invitedBy:
         type: string
+        x-nullable: true
       revokedAt:
         type: string
+        x-nullable: true
       revokedBy:
         type: string
+        x-nullable: true
       role:
         $ref: '#/definitions/roleenum.Role'
       status:
         $ref: '#/definitions/invitestatusenum.InviteStatus'
+    required:
+    - acceptedAt
+    - createdAt
+    - email
+    - id
+    - invitedBy
+    - revokedAt
+    - revokedBy
+    - role
+    - status
     type: object
   admin.UpdateUserRoleRequest:
     properties:
@@ -67,12 +81,22 @@ definitions:
         type: string
       lastLoginAt:
         type: string
+        x-nullable: true
       name:
         type: string
+        x-nullable: true
       role:
         $ref: '#/definitions/roleenum.Role'
       status:
         $ref: '#/definitions/userstatusenum.UserStatus'
+    required:
+    - createdAt
+    - email
+    - id
+    - lastLoginAt
+    - name
+    - role
+    - status
     type: object
   answer.AnswerResponse:
     properties:
@@ -94,11 +118,21 @@ definitions:
         additionalProperties:
           type: string
         type: object
+    required:
+    - key
+    - options
+    - question
+    - type
+    - updatedAt
+    - value
+    - variants
     type: object
   answer.MessageResponse:
     properties:
       message:
         type: string
+    required:
+    - message
     type: object
   answer.SaveAnswerRequest:
     properties:
@@ -185,6 +219,9 @@ definitions:
         $ref: '#/definitions/apply.QuestionResponse'
       requeued:
         type: integer
+    required:
+    - question
+    - requeued
     type: object
   apply.DryRunResponse:
     properties:
@@ -192,6 +229,9 @@ definitions:
         type: string
       message:
         type: string
+    required:
+    - matchId
+    - message
     type: object
   apply.ExtensionAnswer:
     properties:
@@ -220,6 +260,10 @@ definitions:
         type: string
       value:
         type: string
+    required:
+    - key
+    - question
+    - value
     type: object
   apply.FillDataResponse:
     properties:
@@ -239,11 +283,19 @@ definitions:
         type: string
       resumeUrl:
         type: string
+    required:
+    - answers
+    - applyUrl
+    - item
+    - profile
+    - resumeName
+    - resumeUrl
     type: object
   apply.QuestionResponse:
     properties:
       answerKey:
         type: string
+        x-nullable: true
       fieldKind:
         type: string
       id:
@@ -252,6 +304,7 @@ definitions:
         type: string
       lastCompany:
         type: string
+        x-nullable: true
       occurrences:
         type: integer
       options:
@@ -262,6 +315,16 @@ definitions:
         $ref: '#/definitions/questionstatusenum.QuestionStatus'
       updatedAt:
         type: string
+    required:
+    - answerKey
+    - fieldKind
+    - id
+    - label
+    - lastCompany
+    - occurrences
+    - options
+    - status
+    - updatedAt
     type: object
   apply.QueueItemResponse:
     properties:
@@ -289,10 +352,23 @@ definitions:
         $ref: '#/definitions/queuereasonenum.QueueReason'
       resolvedAt:
         type: string
+        x-nullable: true
       resume:
         $ref: '#/definitions/apply.QueueResume'
       status:
         $ref: '#/definitions/queueitemstatusenum.QueueItemStatus'
+    required:
+    - answers
+    - createdAt
+    - detail
+    - hasScreenshot
+    - id
+    - job
+    - matchId
+    - reason
+    - resolvedAt
+    - resume
+    - status
     type: object
   apply.QueueJob:
     properties:
@@ -304,6 +380,11 @@ definitions:
         type: string
       title:
         type: string
+    required:
+    - applyUrl
+    - company
+    - id
+    - title
     type: object
   apply.QueueListResponse:
     properties:
@@ -319,6 +400,12 @@ definitions:
         type: integer
       total:
         type: integer
+    required:
+    - items
+    - openCount
+    - page
+    - pageSize
+    - total
     type: object
   apply.QueueResume:
     properties:
@@ -330,6 +417,11 @@ definitions:
         type: string
       versionNo:
         type: integer
+    required:
+    - id
+    - name
+    - versionId
+    - versionNo
     type: object
   apply.UpcomingItem:
     properties:
@@ -345,12 +437,23 @@ definitions:
         type: string
       postedAt:
         type: string
+        x-nullable: true
       resumeName:
         type: string
       score:
         type: number
       tier:
         type: integer
+    required:
+    - applyUrl
+    - company
+    - jobId
+    - jobTitle
+    - matchId
+    - postedAt
+    - resumeName
+    - score
+    - tier
     type: object
   apply.UpcomingResponse:
     properties:
@@ -364,10 +467,18 @@ definitions:
         type: array
       nextApplyAt:
         type: string
+        x-nullable: true
       submitEnabled:
         type: boolean
       total:
         type: integer
+    required:
+    - canRun
+    - dryRun
+    - items
+    - nextApplyAt
+    - submitEnabled
+    - total
     type: object
   atsenum.ATS:
     enum:
@@ -408,23 +519,36 @@ definitions:
     properties:
       message:
         type: string
+    required:
+    - message
     type: object
   auth.UserResponse:
     properties:
       avatarUrl:
         type: string
+        x-nullable: true
       email:
         type: string
       id:
         type: string
       lastLoginAt:
         type: string
+        x-nullable: true
       name:
         type: string
+        x-nullable: true
       role:
         $ref: '#/definitions/roleenum.Role'
       status:
         $ref: '#/definitions/userstatusenum.UserStatus'
+    required:
+    - avatarUrl
+    - email
+    - id
+    - lastLoginAt
+    - name
+    - role
+    - status
     type: object
   company.AddCompanyRequest:
     properties:
@@ -456,6 +580,12 @@ definitions:
         type: string
       message:
         type: string
+    required:
+    - company
+    - crawlQueued
+    - created
+    - detectedFrom
+    - message
     type: object
   company.CompanyDetailResponse:
     properties:
@@ -463,10 +593,12 @@ definitions:
         $ref: '#/definitions/atsenum.ATS'
       boardToken:
         type: string
+        x-nullable: true
       careersUrl:
         type: string
       companyType:
         type: string
+        x-nullable: true
       crawlStatus:
         $ref: '#/definitions/crawlstatusenum.CrawlStatus'
       crawlable:
@@ -481,16 +613,35 @@ definitions:
         type: array
       lastCheckedAt:
         type: string
+        x-nullable: true
       lastError:
         type: string
+        x-nullable: true
       lastSuccessAt:
         type: string
+        x-nullable: true
       name:
         type: string
       openJobs:
         type: integer
       slug:
         type: string
+    required:
+    - ats
+    - boardToken
+    - careersUrl
+    - companyType
+    - crawlStatus
+    - crawlable
+    - id
+    - isActive
+    - jobs
+    - lastCheckedAt
+    - lastError
+    - lastSuccessAt
+    - name
+    - openJobs
+    - slug
     type: object
   company.CompanyListResponse:
     properties:
@@ -504,6 +655,11 @@ definitions:
         type: integer
       total:
         type: integer
+    required:
+    - companies
+    - page
+    - pageSize
+    - total
     type: object
   company.CompanyResponse:
     properties:
@@ -511,10 +667,12 @@ definitions:
         $ref: '#/definitions/atsenum.ATS'
       boardToken:
         type: string
+        x-nullable: true
       careersUrl:
         type: string
       companyType:
         type: string
+        x-nullable: true
       crawlStatus:
         $ref: '#/definitions/crawlstatusenum.CrawlStatus'
       crawlable:
@@ -525,16 +683,34 @@ definitions:
         type: boolean
       lastCheckedAt:
         type: string
+        x-nullable: true
       lastError:
         type: string
+        x-nullable: true
       lastSuccessAt:
         type: string
+        x-nullable: true
       name:
         type: string
       openJobs:
         type: integer
       slug:
         type: string
+    required:
+    - ats
+    - boardToken
+    - careersUrl
+    - companyType
+    - crawlStatus
+    - crawlable
+    - id
+    - isActive
+    - lastCheckedAt
+    - lastError
+    - lastSuccessAt
+    - name
+    - openJobs
+    - slug
     type: object
   company.JobSummary:
     properties:
@@ -548,15 +724,26 @@ definitions:
         type: array
       postedAt:
         type: string
+        x-nullable: true
       title:
         type: string
       workMode:
         type: string
+        x-nullable: true
+    required:
+    - applyUrl
+    - id
+    - locations
+    - postedAt
+    - title
+    - workMode
     type: object
   company.MessageResponse:
     properties:
       message:
         type: string
+    required:
+    - message
     type: object
   company.UpdateCompanyRequest:
     properties:
@@ -564,6 +751,7 @@ definitions:
         maxLength: 120
         minLength: 1
         type: string
+        x-nullable: true
       companyType:
         enum:
         - PRODUCT
@@ -571,12 +759,15 @@ definitions:
         - MNC
         - SERVICE
         type: string
+        x-nullable: true
       isActive:
         type: boolean
+        x-nullable: true
       name:
         maxLength: 100
         minLength: 1
         type: string
+        x-nullable: true
     type: object
   control.CanRunResult:
     properties:
@@ -584,6 +775,9 @@ definitions:
         type: boolean
       reason:
         type: string
+    required:
+    - allowed
+    - reason
     type: object
   control.ControlsResponse:
     properties:
@@ -593,6 +787,7 @@ definitions:
         type: string
       autoStopAfterTotal:
         type: integer
+        x-nullable: true
       autoStopOnOffer:
         type: boolean
       canRun:
@@ -605,42 +800,69 @@ definitions:
         type: integer
       pauseUntil:
         type: string
+        x-nullable: true
       perCompanyMonthlyLimit:
         type: integer
       state:
         $ref: '#/definitions/controlstateenum.ControlState'
       stateReason:
         type: string
+        x-nullable: true
       timezone:
         type: string
       usage:
         $ref: '#/definitions/control.UsageResponse'
+    required:
+    - activeHoursEnd
+    - activeHoursStart
+    - autoStopAfterTotal
+    - autoStopOnOffer
+    - canRun
+    - dailyLimit
+    - dryRun
+    - maxPerHour
+    - pauseUntil
+    - perCompanyMonthlyLimit
+    - state
+    - stateReason
+    - timezone
+    - usage
     type: object
   control.PauseRequest:
     properties:
       until:
         type: string
+        x-nullable: true
     type: object
   control.UpdateControlsRequest:
     properties:
       activeHoursEnd:
         type: string
+        x-nullable: true
       activeHoursStart:
         type: string
+        x-nullable: true
       autoStopAfterTotal:
         type: integer
+        x-nullable: true
       autoStopOnOffer:
         type: boolean
+        x-nullable: true
       dailyLimit:
         type: integer
+        x-nullable: true
       dryRun:
         type: boolean
+        x-nullable: true
       maxPerHour:
         type: integer
+        x-nullable: true
       perCompanyMonthlyLimit:
         type: integer
+        x-nullable: true
       timezone:
         type: string
+        x-nullable: true
     type: object
   control.UsageResponse:
     properties:
@@ -650,6 +872,10 @@ definitions:
         type: integer
       appliedTotal:
         type: integer
+    required:
+    - appliedThisHour
+    - appliedToday
+    - appliedTotal
     type: object
   controlstateenum.ControlState:
     enum:
@@ -693,6 +919,11 @@ definitions:
         type: string
       value:
         type: string
+    required:
+    - label
+    - required
+    - source
+    - value
     type: object
   extension.CreateTokenRequest:
     properties:
@@ -706,6 +937,8 @@ definitions:
     properties:
       message:
         type: string
+    required:
+    - message
     type: object
   extension.NewTokenResponse:
     properties:
@@ -717,10 +950,18 @@ definitions:
         type: string
       lastUsedAt:
         type: string
+        x-nullable: true
       name:
         type: string
       token:
         type: string
+    required:
+    - createdAt
+    - expiresAt
+    - id
+    - lastUsedAt
+    - name
+    - token
     type: object
   extension.TokenResponse:
     properties:
@@ -732,8 +973,15 @@ definitions:
         type: string
       lastUsedAt:
         type: string
+        x-nullable: true
       name:
         type: string
+    required:
+    - createdAt
+    - expiresAt
+    - id
+    - lastUsedAt
+    - name
     type: object
   extractionstatusenum.ExtractionStatus:
     enum:
@@ -755,6 +1003,10 @@ definitions:
         type: string
       status:
         type: string
+    required:
+    - database
+    - service
+    - status
     type: object
   history.ApplicationDetailResponse:
     properties:
@@ -770,10 +1022,13 @@ definitions:
         type: string
       confirmationText:
         type: string
+        x-nullable: true
       ctcEstimateLpa:
         type: number
+        x-nullable: true
       ctcListed:
         type: string
+        x-nullable: true
       hasScreenshotAfter:
         type: boolean
       hasScreenshotBefore:
@@ -792,10 +1047,13 @@ definitions:
         type: string
       matchId:
         type: string
+        x-nullable: true
       matchReason:
         type: string
+        x-nullable: true
       matchScore:
         type: number
+        x-nullable: true
       origin:
         $ref: '#/definitions/applicationoriginenum.ApplicationOrigin'
       resume:
@@ -812,6 +1070,32 @@ definitions:
         items:
           $ref: '#/definitions/history.EventResponse'
         type: array
+    required:
+    - answers
+    - appliedAt
+    - applyUrl
+    - company
+    - confirmationText
+    - ctcEstimateLpa
+    - ctcListed
+    - hasScreenshotAfter
+    - hasScreenshotBefore
+    - id
+    - isDryRun
+    - jdSnapshot
+    - jobId
+    - jobTitle
+    - locations
+    - matchId
+    - matchReason
+    - matchScore
+    - origin
+    - resume
+    - source
+    - status
+    - statusChangedAt
+    - tier
+    - timeline
     type: object
   history.ApplicationListResponse:
     properties:
@@ -825,6 +1109,11 @@ definitions:
         type: integer
       total:
         type: integer
+    required:
+    - applications
+    - page
+    - pageSize
+    - total
     type: object
   history.ApplicationResponse:
     properties:
@@ -836,8 +1125,10 @@ definitions:
         type: string
       ctcEstimateLpa:
         type: number
+        x-nullable: true
       ctcListed:
         type: string
+        x-nullable: true
       id:
         type: string
       isDryRun:
@@ -848,6 +1139,7 @@ definitions:
         type: string
       matchScore:
         type: number
+        x-nullable: true
       origin:
         $ref: '#/definitions/applicationoriginenum.ApplicationOrigin'
       resume:
@@ -858,6 +1150,22 @@ definitions:
         $ref: '#/definitions/applicationstatusenum.ApplicationStatus'
       statusChangedAt:
         type: string
+    required:
+    - appliedAt
+    - applyUrl
+    - company
+    - ctcEstimateLpa
+    - ctcListed
+    - id
+    - isDryRun
+    - jobTitle
+    - locations
+    - matchScore
+    - origin
+    - resume
+    - source
+    - status
+    - statusChangedAt
     type: object
   history.ChangeStatusRequest:
     properties:
@@ -883,6 +1191,9 @@ definitions:
         type: integer
       date:
         type: string
+    required:
+    - count
+    - date
     type: object
   history.EventResponse:
     properties:
@@ -890,10 +1201,17 @@ definitions:
         type: string
       fromStatus:
         type: string
+        x-nullable: true
       note:
         type: string
+        x-nullable: true
       toStatus:
         type: string
+    required:
+    - at
+    - fromStatus
+    - note
+    - toStatus
     type: object
   history.RateRow:
     properties:
@@ -907,6 +1225,12 @@ definitions:
         type: number
       total:
         type: integer
+    required:
+    - key
+    - name
+    - responded
+    - responseRate
+    - total
     type: object
   history.ResumeRef:
     properties:
@@ -918,6 +1242,11 @@ definitions:
         type: string
       versionNo:
         type: integer
+    required:
+    - id
+    - name
+    - versionId
+    - versionNo
     type: object
   history.StatsResponse:
     properties:
@@ -943,6 +1272,15 @@ definitions:
         type: number
       total:
         type: integer
+    required:
+    - days
+    - dryRun
+    - perDay
+    - perResume
+    - perTier
+    - responded
+    - responseRate
+    - total
     type: object
   invitestatusenum.InviteStatus:
     enum:
@@ -962,14 +1300,17 @@ definitions:
         $ref: '#/definitions/atsenum.ATS'
       closedAt:
         type: string
+        x-nullable: true
       companyId:
         type: string
       companyName:
         type: string
       department:
         type: string
+        x-nullable: true
       experienceText:
         type: string
+        x-nullable: true
       firstSeenAt:
         type: string
       id:
@@ -982,18 +1323,42 @@ definitions:
         type: array
       postedAt:
         type: string
+        x-nullable: true
       salaryCurrency:
         type: string
+        x-nullable: true
       salaryMax:
         type: number
+        x-nullable: true
       salaryMin:
         type: number
+        x-nullable: true
       status:
         $ref: '#/definitions/jobstatusenum.JobStatus'
       title:
         type: string
       workMode:
         type: string
+        x-nullable: true
+    required:
+    - applyUrl
+    - ats
+    - closedAt
+    - companyId
+    - companyName
+    - department
+    - experienceText
+    - firstSeenAt
+    - id
+    - jdText
+    - locations
+    - postedAt
+    - salaryCurrency
+    - salaryMax
+    - salaryMin
+    - status
+    - title
+    - workMode
     type: object
   jobstatusenum.JobStatus:
     enum:
@@ -1009,8 +1374,10 @@ definitions:
         type: string
       experienceMaxYears:
         type: integer
+        x-nullable: true
       experienceMinYears:
         type: integer
+        x-nullable: true
       mustHaveSkills:
         items:
           type: string
@@ -1025,6 +1392,15 @@ definitions:
         type: string
       seniority:
         type: string
+    required:
+    - domain
+    - experienceMaxYears
+    - experienceMinYears
+    - mustHaveSkills
+    - niceToHaveSkills
+    - provider
+    - roleCategory
+    - seniority
     type: object
   matching.ApproveRequest:
     properties:
@@ -1035,11 +1411,14 @@ definitions:
   matching.MatchDetailResponse:
     properties:
       analysis:
-        $ref: '#/definitions/matching.AnalysisResponse'
+        allOf:
+        - $ref: '#/definitions/matching.AnalysisResponse'
+        x-nullable: true
       createdAt:
         type: string
       ctcEstimateLpa:
         type: number
+        x-nullable: true
       ctcSource:
         $ref: '#/definitions/ctcsourceenum.CtcSource'
       id:
@@ -1052,6 +1431,7 @@ definitions:
         type: array
       postedAt:
         type: string
+        x-nullable: true
       reason:
         type: string
       resume:
@@ -1068,8 +1448,26 @@ definitions:
         $ref: '#/definitions/matchstatusenum.MatchStatus'
       statusReason:
         type: string
+        x-nullable: true
       tier:
         type: integer
+    required:
+    - analysis
+    - createdAt
+    - ctcEstimateLpa
+    - ctcSource
+    - id
+    - job
+    - missingSkills
+    - postedAt
+    - reason
+    - resume
+    - score
+    - scoreBreakdown
+    - searchProfileId
+    - status
+    - statusReason
+    - tier
     type: object
   matching.MatchJob:
     properties:
@@ -1085,6 +1483,14 @@ definitions:
         type: string
       workMode:
         type: string
+        x-nullable: true
+    required:
+    - applyUrl
+    - company
+    - id
+    - locations
+    - title
+    - workMode
     type: object
   matching.MatchListResponse:
     properties:
@@ -1098,6 +1504,11 @@ definitions:
         type: integer
       total:
         type: integer
+    required:
+    - matches
+    - page
+    - pageSize
+    - total
     type: object
   matching.MatchResponse:
     properties:
@@ -1105,6 +1516,7 @@ definitions:
         type: string
       ctcEstimateLpa:
         type: number
+        x-nullable: true
       ctcSource:
         $ref: '#/definitions/ctcsourceenum.CtcSource'
       id:
@@ -1117,6 +1529,7 @@ definitions:
         type: array
       postedAt:
         type: string
+        x-nullable: true
       reason:
         type: string
       resume:
@@ -1129,8 +1542,24 @@ definitions:
         $ref: '#/definitions/matchstatusenum.MatchStatus'
       statusReason:
         type: string
+        x-nullable: true
       tier:
         type: integer
+    required:
+    - createdAt
+    - ctcEstimateLpa
+    - ctcSource
+    - id
+    - job
+    - missingSkills
+    - postedAt
+    - reason
+    - resume
+    - score
+    - searchProfileId
+    - status
+    - statusReason
+    - tier
     type: object
   matching.MatchResume:
     properties:
@@ -1142,6 +1571,11 @@ definitions:
         type: string
       versionNo:
         type: integer
+    required:
+    - id
+    - name
+    - versionId
+    - versionNo
     type: object
   matching.SalaryBandResponse:
     properties:
@@ -1157,6 +1591,13 @@ definitions:
         type: string
       yours:
         type: boolean
+    required:
+    - companyId
+    - level
+    - maxLpa
+    - minLpa
+    - source
+    - yours
     type: object
   matching.SaveSalaryBandRequest:
     properties:
@@ -1192,6 +1633,11 @@ definitions:
         type: array
       total:
         type: integer
+    required:
+    - page
+    - pageSize
+    - skipped
+    - total
     type: object
   matching.SkippedResponse:
     properties:
@@ -1209,6 +1655,14 @@ definitions:
         type: string
       updatedAt:
         type: string
+    required:
+    - company
+    - jobId
+    - jobTitle
+    - reason
+    - searchProfileId
+    - stage
+    - updatedAt
     type: object
   matchstatusenum.MatchStatus:
     enum:
@@ -1242,11 +1696,16 @@ definitions:
         type: string
       url:
         type: string
+    required:
+    - expiresAt
+    - url
     type: object
   notification.MessageResponse:
     properties:
       message:
         type: string
+    required:
+    - message
     type: object
   notification.SettingsResponse:
     properties:
@@ -1254,6 +1713,7 @@ definitions:
         type: boolean
       linkedAt:
         type: string
+        x-nullable: true
       onApplied:
         type: boolean
       onFailure:
@@ -1268,90 +1728,150 @@ definitions:
         type: boolean
       telegramUsername:
         type: string
+        x-nullable: true
+    required:
+    - dailySummary
+    - linkedAt
+    - onApplied
+    - onFailure
+    - onQueue
+    - summaryHour
+    - telegramAvailable
+    - telegramLinked
+    - telegramUsername
     type: object
   notification.UpdateSettingsRequest:
     properties:
       dailySummary:
         type: boolean
+        x-nullable: true
       onApplied:
         type: boolean
+        x-nullable: true
       onFailure:
         type: boolean
+        x-nullable: true
       onQueue:
         type: boolean
+        x-nullable: true
       summaryHour:
         maximum: 23
         minimum: 0
         type: integer
+        x-nullable: true
     type: object
   profile.CompensationSection:
     properties:
       canJoinImmediately:
         type: boolean
+        x-nullable: true
       currentCtcLpa:
         maximum: 1000
         minimum: 0
         type: number
+        x-nullable: true
       expectedCtcLpa:
         maximum: 1000
         minimum: 0
         type: number
+        x-nullable: true
       lastWorkingDay:
         type: string
+        x-nullable: true
       noticePeriodDays:
         maximum: 365
         minimum: 0
         type: integer
+        x-nullable: true
+    required:
+    - canJoinImmediately
+    - currentCtcLpa
+    - expectedCtcLpa
+    - lastWorkingDay
+    - noticePeriodDays
     type: object
   profile.DiversitySection:
     properties:
       disabilityStatus:
         maxLength: 40
         type: string
+        x-nullable: true
       ethnicity:
         maxLength: 40
         type: string
+        x-nullable: true
       veteranStatus:
         maxLength: 40
         type: string
+        x-nullable: true
+    required:
+    - disabilityStatus
+    - ethnicity
+    - veteranStatus
     type: object
   profile.EducationSection:
     properties:
       branch:
         maxLength: 80
         type: string
+        x-nullable: true
       cgpa:
         maxLength: 16
         type: string
+        x-nullable: true
       college:
         maxLength: 150
         type: string
+        x-nullable: true
       degree:
         maxLength: 80
         type: string
+        x-nullable: true
       graduationYear:
         maximum: 2100
         minimum: 1970
         type: integer
+        x-nullable: true
       tenthScore:
         maxLength: 16
         type: string
+        x-nullable: true
       twelfthScore:
         maxLength: 16
         type: string
+        x-nullable: true
+    required:
+    - branch
+    - cgpa
+    - college
+    - degree
+    - graduationYear
+    - tenthScore
+    - twelfthScore
     type: object
   profile.EmploymentSection:
     properties:
       currentCompany:
         maxLength: 100
         type: string
+        x-nullable: true
       currentTitle:
         maxLength: 100
         type: string
+        x-nullable: true
       relevantExperience:
-        $ref: '#/definitions/profile.Experience'
+        allOf:
+        - $ref: '#/definitions/profile.Experience'
+        x-nullable: true
       totalExperience:
-        $ref: '#/definitions/profile.Experience'
+        allOf:
+        - $ref: '#/definitions/profile.Experience'
+        x-nullable: true
+    required:
+    - currentCompany
+    - currentTitle
+    - relevantExperience
+    - totalExperience
     type: object
   profile.Experience:
     properties:
@@ -1363,15 +1883,21 @@ definitions:
         maximum: 60
         minimum: 0
         type: integer
+    required:
+    - months
+    - years
     type: object
   profile.LinksSection:
     properties:
       github:
         type: string
+        x-nullable: true
       leetcode:
         type: string
+        x-nullable: true
       linkedin:
         type: string
+        x-nullable: true
       otherProfiles:
         items:
           type: string
@@ -1379,15 +1905,24 @@ definitions:
         type: array
       portfolio:
         type: string
+        x-nullable: true
+    required:
+    - github
+    - leetcode
+    - linkedin
+    - otherProfiles
+    - portfolio
     type: object
   profile.LocationSection:
     properties:
       address:
         maxLength: 300
         type: string
+        x-nullable: true
       currentCity:
         maxLength: 80
         type: string
+        x-nullable: true
       preferredCities:
         items:
           type: string
@@ -1395,16 +1930,25 @@ definitions:
         type: array
       willingToRelocate:
         type: boolean
+        x-nullable: true
+    required:
+    - address
+    - currentCity
+    - preferredCities
+    - willingToRelocate
     type: object
   profile.PersonalSection:
     properties:
       dateOfBirth:
         type: string
+        x-nullable: true
       email:
         type: string
+        x-nullable: true
       fullName:
         maxLength: 120
         type: string
+        x-nullable: true
       gender:
         enum:
         - MALE
@@ -1413,8 +1957,17 @@ definitions:
         - OTHER
         - PREFER_NOT_TO_SAY
         type: string
+        x-nullable: true
       phone:
-        $ref: '#/definitions/profile.Phone'
+        allOf:
+        - $ref: '#/definitions/profile.Phone'
+        x-nullable: true
+    required:
+    - dateOfBirth
+    - email
+    - fullName
+    - gender
+    - phone
     type: object
   profile.Phone:
     properties:
@@ -1432,21 +1985,37 @@ definitions:
   profile.ProfileRequest:
     properties:
       compensation:
-        $ref: '#/definitions/profile.CompensationSection'
+        allOf:
+        - $ref: '#/definitions/profile.CompensationSection'
+        x-nullable: true
       diversity:
-        $ref: '#/definitions/profile.DiversitySection'
+        allOf:
+        - $ref: '#/definitions/profile.DiversitySection'
+        x-nullable: true
       education:
-        $ref: '#/definitions/profile.EducationSection'
+        allOf:
+        - $ref: '#/definitions/profile.EducationSection'
+        x-nullable: true
       employment:
-        $ref: '#/definitions/profile.EmploymentSection'
+        allOf:
+        - $ref: '#/definitions/profile.EmploymentSection'
+        x-nullable: true
       links:
-        $ref: '#/definitions/profile.LinksSection'
+        allOf:
+        - $ref: '#/definitions/profile.LinksSection'
+        x-nullable: true
       location:
-        $ref: '#/definitions/profile.LocationSection'
+        allOf:
+        - $ref: '#/definitions/profile.LocationSection'
+        x-nullable: true
       personal:
-        $ref: '#/definitions/profile.PersonalSection'
+        allOf:
+        - $ref: '#/definitions/profile.PersonalSection'
+        x-nullable: true
       workAuthorization:
-        $ref: '#/definitions/profile.WorkAuthorizationSection'
+        allOf:
+        - $ref: '#/definitions/profile.WorkAuthorizationSection'
+        x-nullable: true
     type: object
   profile.ProfileResponse:
     properties:
@@ -1466,19 +2035,37 @@ definitions:
         $ref: '#/definitions/profile.PersonalSection'
       updatedAt:
         type: string
+        x-nullable: true
       workAuthorization:
         $ref: '#/definitions/profile.WorkAuthorizationSection'
+    required:
+    - compensation
+    - diversity
+    - education
+    - employment
+    - links
+    - location
+    - personal
+    - updatedAt
+    - workAuthorization
     type: object
   profile.WorkAuthorizationSection:
     properties:
       citizenship:
         maxLength: 60
         type: string
+        x-nullable: true
       needsSponsorship:
         type: boolean
+        x-nullable: true
       workPermitStatus:
         maxLength: 60
         type: string
+        x-nullable: true
+    required:
+    - citizenship
+    - needsSponsorship
+    - workPermitStatus
     type: object
   questionstatusenum.QuestionStatus:
     enum:
@@ -1530,17 +2117,24 @@ definitions:
     properties:
       message:
         type: string
+    required:
+    - message
     type: object
   resume.ResumeDetailResponse:
     properties:
       confirmedAt:
         type: string
+        x-nullable: true
       createdAt:
         type: string
       currentVersion:
-        $ref: '#/definitions/resume.VersionResponse'
+        allOf:
+        - $ref: '#/definitions/resume.VersionResponse'
+        x-nullable: true
       draftVersion:
-        $ref: '#/definitions/resume.VersionResponse'
+        allOf:
+        - $ref: '#/definitions/resume.VersionResponse'
+        x-nullable: true
       id:
         type: string
       isActive:
@@ -1551,6 +2145,7 @@ definitions:
         type: string
       lockedUntil:
         type: string
+        x-nullable: true
       name:
         type: string
       roleTags:
@@ -1563,6 +2158,7 @@ definitions:
         type: array
       skillsConfirmedAt:
         type: string
+        x-nullable: true
       state:
         $ref: '#/definitions/resumestateenum.ResumeState'
       versions:
@@ -1571,6 +2167,23 @@ definitions:
         type: array
       viewUrl:
         type: string
+    required:
+    - confirmedAt
+    - createdAt
+    - currentVersion
+    - draftVersion
+    - id
+    - isActive
+    - isDefault
+    - lockState
+    - lockedUntil
+    - name
+    - roleTags
+    - skills
+    - skillsConfirmedAt
+    - state
+    - versions
+    - viewUrl
     type: object
   resume.ResumeListResponse:
     properties:
@@ -1582,17 +2195,26 @@ definitions:
         type: array
       used:
         type: integer
+    required:
+    - limit
+    - resumes
+    - used
     type: object
   resume.ResumeResponse:
     properties:
       confirmedAt:
         type: string
+        x-nullable: true
       createdAt:
         type: string
       currentVersion:
-        $ref: '#/definitions/resume.VersionResponse'
+        allOf:
+        - $ref: '#/definitions/resume.VersionResponse'
+        x-nullable: true
       draftVersion:
-        $ref: '#/definitions/resume.VersionResponse'
+        allOf:
+        - $ref: '#/definitions/resume.VersionResponse'
+        x-nullable: true
       id:
         type: string
       isActive:
@@ -1603,6 +2225,7 @@ definitions:
         type: string
       lockedUntil:
         type: string
+        x-nullable: true
       name:
         type: string
       roleTags:
@@ -1615,34 +2238,58 @@ definitions:
         type: array
       skillsConfirmedAt:
         type: string
+        x-nullable: true
       state:
         $ref: '#/definitions/resumestateenum.ResumeState'
       viewUrl:
         type: string
+    required:
+    - confirmedAt
+    - createdAt
+    - currentVersion
+    - draftVersion
+    - id
+    - isActive
+    - isDefault
+    - lockState
+    - lockedUntil
+    - name
+    - roleTags
+    - skills
+    - skillsConfirmedAt
+    - state
+    - viewUrl
     type: object
   resume.UpdateResumeRequest:
     properties:
       isActive:
         type: boolean
+        x-nullable: true
       isDefault:
         type: boolean
+        x-nullable: true
       name:
         type: string
+        x-nullable: true
       roleTags:
         items:
           type: string
         type: array
+        x-nullable: true
     type: object
   resume.VersionResponse:
     properties:
       confirmedAt:
         type: string
+        x-nullable: true
       createdAt:
         type: string
       extractedAt:
         type: string
+        x-nullable: true
       extractionError:
         type: string
+        x-nullable: true
       extractionStatus:
         $ref: '#/definitions/extractionstatusenum.ExtractionStatus'
       fileName:
@@ -1663,6 +2310,20 @@ definitions:
         type: integer
       viewUrl:
         type: string
+    required:
+    - confirmedAt
+    - createdAt
+    - extractedAt
+    - extractionError
+    - extractionStatus
+    - fileName
+    - id
+    - sha256
+    - sizeBytes
+    - status
+    - suggestedSkills
+    - versionNo
+    - viewUrl
     type: object
   resumestateenum.ResumeState:
     enum:
@@ -1684,81 +2345,108 @@ definitions:
     properties:
       message:
         type: string
+    required:
+    - message
     type: object
   searchprofile.SearchProfileRequest:
     properties:
       applyMode:
         type: string
+        x-nullable: true
       autoApplyMinScore:
         type: integer
+        x-nullable: true
       blockedCompanyIds:
         items:
           type: string
         type: array
+        x-nullable: true
       companyTypes:
         items:
           type: string
         type: array
+        x-nullable: true
       excludedSkills:
         items:
           type: string
         type: array
+        x-nullable: true
       excludedTitleWords:
         items:
           type: string
         type: array
+        x-nullable: true
       experienceMaxYears:
         type: integer
+        x-nullable: true
       experienceMinYears:
         type: integer
+        x-nullable: true
       freshnessDays:
         type: integer
+        x-nullable: true
       isEnabled:
         type: boolean
+        x-nullable: true
       locations:
         items:
           type: string
         type: array
+        x-nullable: true
       maxCtcLpa:
         type: number
+        x-nullable: true
       minCtcLpa:
         type: number
+        x-nullable: true
       minMatchScore:
         type: integer
+        x-nullable: true
       name:
         type: string
+        x-nullable: true
       requiredSkills:
         items:
           type: string
         type: array
+        x-nullable: true
       sources:
         items:
           type: string
         type: array
+        x-nullable: true
       targetRoles:
         items:
           type: string
         type: array
+        x-nullable: true
       tier1CompanyIds:
         items:
           type: string
         type: array
+        x-nullable: true
       tier2CompanyIds:
         items:
           type: string
         type: array
+        x-nullable: true
       tier3CompanyIds:
         items:
           type: string
         type: array
+        x-nullable: true
       unknownSalaryRule:
         type: string
+        x-nullable: true
       weights:
-        $ref: '#/definitions/searchprofile.Weights'
+        allOf:
+        - $ref: '#/definitions/searchprofile.Weights'
+        x-nullable: true
       workModes:
         items:
           type: string
         type: array
+        x-nullable: true
     type: object
   searchprofile.SearchProfileResponse:
     properties:
@@ -1800,6 +2488,7 @@ definitions:
         type: array
       maxCtcLpa:
         type: number
+        x-nullable: true
       minCtcLpa:
         type: number
       minMatchScore:
@@ -1840,6 +2529,34 @@ definitions:
         items:
           type: string
         type: array
+    required:
+    - applyMode
+    - autoApplyMinScore
+    - blockedCompanyIds
+    - companyTypes
+    - createdAt
+    - excludedSkills
+    - excludedTitleWords
+    - experienceMaxYears
+    - experienceMinYears
+    - freshnessDays
+    - id
+    - isEnabled
+    - locations
+    - maxCtcLpa
+    - minCtcLpa
+    - minMatchScore
+    - name
+    - requiredSkills
+    - sources
+    - targetRoles
+    - tier1CompanyIds
+    - tier2CompanyIds
+    - tier3CompanyIds
+    - unknownSalaryRule
+    - updatedAt
+    - weights
+    - workModes
     type: object
   searchprofile.Weights:
     properties:
@@ -1851,6 +2568,11 @@ definitions:
         type: integer
       similarity:
         type: integer
+    required:
+    - mustHave
+    - niceToHave
+    - role
+    - similarity
     type: object
   skill.SkillResponse:
     properties:
@@ -1858,6 +2580,9 @@ definitions:
         type: string
       name:
         type: string
+    required:
+    - category
+    - name
     type: object
   skillyear.SaveSkillYearsRequest:
     properties:
@@ -1878,6 +2603,7 @@ definitions:
         type: number
     required:
     - skill
+    - years
     type: object
   userstatusenum.UserStatus:
     enum:

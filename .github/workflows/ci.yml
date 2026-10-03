@@ -53,7 +53,7 @@ jobs:
       - name: Check swagger docs are current
         run: |
           go install github.com/swaggo/swag/cmd/swag@v1.16.4
-          "$(go env GOPATH)/bin/swag" init -g cmd/main.go -o docs --parseInternal
+          "$(go env GOPATH)/bin/swag" init -g cmd/main.go -o docs --parseInternal --requiredByDefault
           git diff --exit-code -- docs
 
       - name: Build
@@ -79,6 +79,42 @@ jobs:
           TEST_INTEGRATION: "1"
           TEST_DB: container
         run: go test -count=1 ./internal/application/...
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: API types match the backend spec
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api
+
+      - name: Typecheck
+        run: npx tsc -b
+
+      - name: Lint and format
+        run: |
+          npm run lint
+          npm run format:check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npx vite build
 
   docker:
     runs-on: ubuntu-latest

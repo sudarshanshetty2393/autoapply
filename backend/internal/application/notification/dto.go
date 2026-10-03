@@ -19,8 +19,8 @@ type Settings struct {
 type SettingsResponse struct {
 	TelegramAvailable bool       `json:"telegramAvailable"`
 	TelegramLinked    bool       `json:"telegramLinked"`
-	TelegramUsername  *string    `json:"telegramUsername"`
-	LinkedAt          *time.Time `json:"linkedAt"`
+	TelegramUsername  *string    `json:"telegramUsername" extensions:"x-nullable"`
+	LinkedAt          *time.Time `json:"linkedAt" extensions:"x-nullable"`
 	DailySummary      bool       `json:"dailySummary"`
 	SummaryHour       int        `json:"summaryHour"`
 	OnApplied         bool       `json:"onApplied"`
@@ -30,11 +30,11 @@ type SettingsResponse struct {
 
 // UpdateSettingsRequest changes alert settings; send only what changes.
 type UpdateSettingsRequest struct {
-	DailySummary *bool `json:"dailySummary"`
-	SummaryHour  *int  `json:"summaryHour" validate:"omitempty,gte=0,lte=23"`
-	OnApplied    *bool `json:"onApplied"`
-	OnQueue      *bool `json:"onQueue"`
-	OnFailure    *bool `json:"onFailure"`
+	DailySummary *bool `json:"dailySummary,omitempty" extensions:"x-nullable"`
+	SummaryHour  *int  `json:"summaryHour,omitempty" validate:"omitempty,gte=0,lte=23" extensions:"x-nullable"`
+	OnApplied    *bool `json:"onApplied,omitempty" extensions:"x-nullable"`
+	OnQueue      *bool `json:"onQueue,omitempty" extensions:"x-nullable"`
+	OnFailure    *bool `json:"onFailure,omitempty" extensions:"x-nullable"`
 }
 
 type LinkResponse struct {

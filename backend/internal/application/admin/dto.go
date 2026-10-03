@@ -30,19 +30,19 @@ type InviteResponse struct {
 	Email      string                        `json:"email"`
 	Role       roleenum.Role                 `json:"role"`
 	Status     invitestatusenum.InviteStatus `json:"status"`
-	InvitedBy  *string                       `json:"invitedBy"`
-	AcceptedAt *time.Time                    `json:"acceptedAt"`
-	RevokedAt  *time.Time                    `json:"revokedAt"`
-	RevokedBy  *string                       `json:"revokedBy"`
+	InvitedBy  *string                       `json:"invitedBy" extensions:"x-nullable"`
+	AcceptedAt *time.Time                    `json:"acceptedAt" extensions:"x-nullable"`
+	RevokedAt  *time.Time                    `json:"revokedAt" extensions:"x-nullable"`
+	RevokedBy  *string                       `json:"revokedBy" extensions:"x-nullable"`
 	CreatedAt  time.Time                     `json:"createdAt"`
 }
 
 type UserResponse struct {
 	Id          string                    `json:"id"`
 	Email       string                    `json:"email"`
-	Name        *string                   `json:"name"`
+	Name        *string                   `json:"name" extensions:"x-nullable"`
 	Role        roleenum.Role             `json:"role"`
 	Status      userstatusenum.UserStatus `json:"status"`
-	LastLoginAt *time.Time                `json:"lastLoginAt"`
+	LastLoginAt *time.Time                `json:"lastLoginAt" extensions:"x-nullable"`
 	CreatedAt   time.Time                 `json:"createdAt"`
 }

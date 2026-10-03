@@ -35,30 +35,30 @@ type Weights struct {
 // profiles start from the env defaults, updates change only the fields sent.
 // maxCtcLpa 0 means "no maximum".
 type SearchProfileRequest struct {
-	Name               *string   `json:"name"`
-	IsEnabled          *bool     `json:"isEnabled"`
-	TargetRoles        *[]string `json:"targetRoles"`
-	ExcludedTitleWords *[]string `json:"excludedTitleWords"`
-	MinCtcLpa          *float64  `json:"minCtcLpa"`
-	MaxCtcLpa          *float64  `json:"maxCtcLpa"`
-	UnknownSalaryRule  *string   `json:"unknownSalaryRule"`
-	ExperienceMinYears *int      `json:"experienceMinYears"`
-	ExperienceMaxYears *int      `json:"experienceMaxYears"`
-	Locations          *[]string `json:"locations"`
-	WorkModes          *[]string `json:"workModes"`
-	Tier1CompanyIds    *[]string `json:"tier1CompanyIds"`
-	Tier2CompanyIds    *[]string `json:"tier2CompanyIds"`
-	Tier3CompanyIds    *[]string `json:"tier3CompanyIds"`
-	BlockedCompanyIds  *[]string `json:"blockedCompanyIds"`
-	CompanyTypes       *[]string `json:"companyTypes"`
-	RequiredSkills     *[]string `json:"requiredSkills"`
-	ExcludedSkills     *[]string `json:"excludedSkills"`
-	FreshnessDays      *int      `json:"freshnessDays"`
-	Sources            *[]string `json:"sources"`
-	ApplyMode          *string   `json:"applyMode"`
-	AutoApplyMinScore  *int      `json:"autoApplyMinScore"`
-	MinMatchScore      *int      `json:"minMatchScore"`
-	Weights            *Weights  `json:"weights"`
+	Name               *string   `json:"name,omitempty" extensions:"x-nullable"`
+	IsEnabled          *bool     `json:"isEnabled,omitempty" extensions:"x-nullable"`
+	TargetRoles        *[]string `json:"targetRoles,omitempty" extensions:"x-nullable"`
+	ExcludedTitleWords *[]string `json:"excludedTitleWords,omitempty" extensions:"x-nullable"`
+	MinCtcLpa          *float64  `json:"minCtcLpa,omitempty" extensions:"x-nullable"`
+	MaxCtcLpa          *float64  `json:"maxCtcLpa,omitempty" extensions:"x-nullable"`
+	UnknownSalaryRule  *string   `json:"unknownSalaryRule,omitempty" extensions:"x-nullable"`
+	ExperienceMinYears *int      `json:"experienceMinYears,omitempty" extensions:"x-nullable"`
+	ExperienceMaxYears *int      `json:"experienceMaxYears,omitempty" extensions:"x-nullable"`
+	Locations          *[]string `json:"locations,omitempty" extensions:"x-nullable"`
+	WorkModes          *[]string `json:"workModes,omitempty" extensions:"x-nullable"`
+	Tier1CompanyIds    *[]string `json:"tier1CompanyIds,omitempty" extensions:"x-nullable"`
+	Tier2CompanyIds    *[]string `json:"tier2CompanyIds,omitempty" extensions:"x-nullable"`
+	Tier3CompanyIds    *[]string `json:"tier3CompanyIds,omitempty" extensions:"x-nullable"`
+	BlockedCompanyIds  *[]string `json:"blockedCompanyIds,omitempty" extensions:"x-nullable"`
+	CompanyTypes       *[]string `json:"companyTypes,omitempty" extensions:"x-nullable"`
+	RequiredSkills     *[]string `json:"requiredSkills,omitempty" extensions:"x-nullable"`
+	ExcludedSkills     *[]string `json:"excludedSkills,omitempty" extensions:"x-nullable"`
+	FreshnessDays      *int      `json:"freshnessDays,omitempty" extensions:"x-nullable"`
+	Sources            *[]string `json:"sources,omitempty" extensions:"x-nullable"`
+	ApplyMode          *string   `json:"applyMode,omitempty" extensions:"x-nullable"`
+	AutoApplyMinScore  *int      `json:"autoApplyMinScore,omitempty" extensions:"x-nullable"`
+	MinMatchScore      *int      `json:"minMatchScore,omitempty" extensions:"x-nullable"`
+	Weights            *Weights  `json:"weights,omitempty" extensions:"x-nullable"`
 }
 
 type SearchProfileResponse struct {
@@ -68,7 +68,7 @@ type SearchProfileResponse struct {
 	TargetRoles        []string  `json:"targetRoles"`
 	ExcludedTitleWords []string  `json:"excludedTitleWords"`
 	MinCtcLpa          float64   `json:"minCtcLpa"`
-	MaxCtcLpa          *float64  `json:"maxCtcLpa"`
+	MaxCtcLpa          *float64  `json:"maxCtcLpa" extensions:"x-nullable"`
 	UnknownSalaryRule  string    `json:"unknownSalaryRule"`
 	ExperienceMinYears int       `json:"experienceMinYears"`
 	ExperienceMaxYears int       `json:"experienceMaxYears"`

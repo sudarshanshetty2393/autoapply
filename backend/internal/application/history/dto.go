@@ -49,7 +49,7 @@ type ListApplicationsRequest struct {
 
 type ChangeStatusRequest struct {
 	Status string `json:"status" validate:"required,oneof=APPLIED VIEWED ASSESSMENT INTERVIEW OFFER REJECTED NO_RESPONSE"`
-	Note   string `json:"note" validate:"omitempty,max=500"`
+	Note   string `json:"note,omitempty" validate:"omitempty,max=500"`
 }
 
 type StatsRequest struct {
@@ -74,9 +74,9 @@ type ApplicationResponse struct {
 	Status          applicationstatusenum.ApplicationStatus `json:"status"`
 	Origin          applicationoriginenum.ApplicationOrigin `json:"origin"`
 	IsDryRun        bool                                    `json:"isDryRun"`
-	MatchScore      *float64                                `json:"matchScore"`
-	CtcListed       *string                                 `json:"ctcListed"`
-	CtcEstimateLpa  *float64                                `json:"ctcEstimateLpa"`
+	MatchScore      *float64                                `json:"matchScore" extensions:"x-nullable"`
+	CtcListed       *string                                 `json:"ctcListed" extensions:"x-nullable"`
+	CtcEstimateLpa  *float64                                `json:"ctcEstimateLpa" extensions:"x-nullable"`
 	Resume          ResumeRef                               `json:"resume"`
 	AppliedAt       time.Time                               `json:"appliedAt"`
 	StatusChangedAt time.Time                               `json:"statusChangedAt"`
@@ -90,21 +90,21 @@ type ApplicationListResponse struct {
 }
 
 type EventResponse struct {
-	FromStatus *string   `json:"fromStatus"`
+	FromStatus *string   `json:"fromStatus" extensions:"x-nullable"`
 	ToStatus   string    `json:"toStatus"`
-	Note       *string   `json:"note"`
+	Note       *string   `json:"note" extensions:"x-nullable"`
 	At         time.Time `json:"at"`
 }
 
 type ApplicationDetailResponse struct {
 	ApplicationResponse
 	JobId               string                `json:"jobId"`
-	MatchId             *string               `json:"matchId"`
-	MatchReason         *string               `json:"matchReason"`
+	MatchId             *string               `json:"matchId" extensions:"x-nullable"`
+	MatchReason         *string               `json:"matchReason" extensions:"x-nullable"`
 	Tier                int                   `json:"tier"`
 	JdSnapshot          string                `json:"jdSnapshot"`
 	Answers             []entity.FilledAnswer `json:"answers"`
-	ConfirmationText    *string               `json:"confirmationText"`
+	ConfirmationText    *string               `json:"confirmationText" extensions:"x-nullable"`
 	HasScreenshotBefore bool                  `json:"hasScreenshotBefore"`
 	HasScreenshotAfter  bool                  `json:"hasScreenshotAfter"`
 	Timeline            []EventResponse       `json:"timeline"`

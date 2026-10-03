@@ -54,11 +54,11 @@ type AuthUser struct {
 type UserResponse struct {
 	Id          string                    `json:"id"`
 	Email       string                    `json:"email"`
-	Name        *string                   `json:"name"`
-	AvatarURL   *string                   `json:"avatarUrl"`
+	Name        *string                   `json:"name" extensions:"x-nullable"`
+	AvatarURL   *string                   `json:"avatarUrl" extensions:"x-nullable"`
 	Role        roleenum.Role             `json:"role"`
 	Status      userstatusenum.UserStatus `json:"status"`
-	LastLoginAt *time.Time                `json:"lastLoginAt"`
+	LastLoginAt *time.Time                `json:"lastLoginAt" extensions:"x-nullable"`
 }
 
 type MessageResponse struct {

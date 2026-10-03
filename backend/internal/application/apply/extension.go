@@ -30,7 +30,7 @@ type ExtensionAnswer struct {
 
 // ExtensionCompleteRequest marks an item applied; answers typed in the form are saved to the answer bank.
 type ExtensionCompleteRequest struct {
-	Answers []ExtensionAnswer `json:"answers" validate:"omitempty,dive"`
+	Answers []ExtensionAnswer `json:"answers,omitempty" validate:"omitempty,dive"`
 }
 
 type FillAnswer struct {

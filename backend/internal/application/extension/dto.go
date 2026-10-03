@@ -18,7 +18,7 @@ type TokenResponse struct {
 	Name       string     `json:"name"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	ExpiresAt  time.Time  `json:"expiresAt"`
-	LastUsedAt *time.Time `json:"lastUsedAt"`
+	LastUsedAt *time.Time `json:"lastUsedAt" extensions:"x-nullable"`
 }
 
 // NewTokenResponse includes the token itself; it is shown only once.
