@@ -5,6 +5,7 @@ import { MobileNav } from '@/app/shell/mobile-nav'
 import { Sidebar } from '@/app/shell/sidebar'
 import { TopBar } from '@/app/shell/top-bar'
 import { requireMe } from '@/features/auth/guard'
+import { CommandPalette } from '@/features/command/command-palette'
 import { TopBarSwitch } from '@/features/controls/master-switch'
 import { dashboardQuery } from '@/features/dashboard/queries'
 import { onboardingQuery, onboardingSkipped } from '@/features/onboarding/queries'
@@ -37,7 +38,16 @@ function AppLayout() {
     <div className="flex min-h-dvh">
       <Sidebar badges={badges} isAdmin={me.role === 'ADMIN'} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar me={me} center={dashboard.data ? <TopBarSwitch controls={dashboard.data.controls} /> : null} />
+        <TopBar
+          me={me}
+          center={
+            <>
+              {dashboard.data ? <TopBarSwitch controls={dashboard.data.controls} /> : null}
+              <span className="flex-1" />
+              <CommandPalette isAdmin={me.role === 'ADMIN'} />
+            </>
+          }
+        />
         <main id="main" className="flex-1">
           <Outlet />
         </main>
