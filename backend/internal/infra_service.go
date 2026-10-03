@@ -237,6 +237,7 @@ func newApplySettings(c *config.Config) apply.Settings {
 		MaxQuestionLength:    c.Apply.MaxQuestionLength,
 		MaxListItems:         c.Apply.MaxListItems,
 		UnsupportedPerTick:   c.Apply.UnsupportedPerTick,
+		MaxNewAnswers:        c.Extension.MaxNewAnswers,
 	}
 }
 

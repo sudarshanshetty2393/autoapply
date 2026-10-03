@@ -12,6 +12,7 @@ const (
 	MsgInvalidQueueReason = "reason must be one of CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT, UNSUPPORTED, INTERRUPTED"
 	MsgAnswerNotAnOption  = "answer must be one of the question's options"
 	MsgAnswerTooLong      = "answer is too long"
+	MsgTooManyAnswers     = "send at most %d answers at once"
 	MsgDryRunQueued       = "dry run queued; the worker fills the form within a minute without submitting"
 
 	reasonManualApplied = "applied by hand from the Continue-later queue"

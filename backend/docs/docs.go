@@ -3263,7 +3263,6 @@ const docTemplate = `{
             "properties": {
                 "answers": {
                     "type": "array",
-                    "maxItems": 50,
                     "items": {
                         "$ref": "#/definitions/apply.ExtensionAnswer"
                     }

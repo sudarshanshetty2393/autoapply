@@ -2,6 +2,7 @@ package apply
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"gorm.io/gorm"
@@ -20,7 +21,6 @@ import (
 const (
 	reasonExtensionApplied = "applied with the browser extension"
 	resumePathPrefix       = "/api/v1/extension/queue/"
-	maxNewAnswers          = 50
 )
 
 type ExtensionAnswer struct {
@@ -30,7 +30,7 @@ type ExtensionAnswer struct {
 
 // ExtensionCompleteRequest marks an item applied; answers typed in the form are saved to the answer bank.
 type ExtensionCompleteRequest struct {
-	Answers []ExtensionAnswer `json:"answers" validate:"omitempty,max=50,dive"`
+	Answers []ExtensionAnswer `json:"answers" validate:"omitempty,dive"`
 }
 
 type FillAnswer struct {
@@ -124,8 +124,9 @@ func (s *applyService) ResumeFile(ctx context.Context, userId string, id string)
 func (s *applyService) CompleteFromExtension(
 	ctx context.Context, userId string, id string, req ExtensionCompleteRequest,
 ) (QueueItemResponse, httperror.AppError) {
-	if len(req.Answers) > maxNewAnswers {
-		return QueueItemResponse{}, httperror.NewHTTPError(httperror.BAD_REQUEST, MsgAnswerTooLong)
+	if len(req.Answers) > s.settings.MaxNewAnswers {
+		return QueueItemResponse{}, httperror.NewHTTPError(httperror.BAD_REQUEST,
+			fmt.Sprintf(MsgTooManyAnswers, s.settings.MaxNewAnswers))
 	}
 
 	saveAnswers := func(tx *gorm.DB, item entity.ContinueItem) httperror.AppError {

@@ -27,6 +27,7 @@ type Settings struct {
 	MaxQuestionLength    int
 	MaxListItems         int
 	UnsupportedPerTick   int
+	MaxNewAnswers        int
 }
 
 // FieldAI maps an unusual form label to one of the given keys (the LLM router).
