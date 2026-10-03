@@ -101,7 +101,7 @@ swagger:
 # Description: Installs the Go developer tools used by this Makefile.
 tools:
 	go install github.com/air-verse/air@latest
-	go install github.com/swaggo/swag/cmd/swag@latest
+	go install github.com/swaggo/swag/cmd/swag@v1.16.6
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 
 .PHONY: run worker dev migrate rollback generate-migration db-check db-create seed-companies seed-salary-bands app-build test lint fmt swagger tools

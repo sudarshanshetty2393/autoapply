@@ -52,7 +52,7 @@ jobs:
 
       - name: Check swagger docs are current
         run: |
-          go install github.com/swaggo/swag/cmd/swag@v1.16.4
+          go install github.com/swaggo/swag/cmd/swag@v1.16.6
           "$(go env GOPATH)/bin/swag" init -g cmd/main.go -o docs --parseInternal --requiredByDefault
           git diff --exit-code -- docs
 
@@ -164,7 +164,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: backend/go.mod
+          go-version-file: go.mod
 
       - uses: actions/setup-node@v4
         with:
