@@ -19,6 +19,8 @@ type Config struct {
 	Storage               StorageConfig
 	Resume                ResumeConfig
 	Worker                WorkerConfig
+	Search                SearchConfig
+	Controls              ControlsConfig
 }
 
 type DBConfig struct {
@@ -88,6 +90,45 @@ type WorkerConfig struct {
 	JobTimeoutSeconds   int `default:"300"`
 	CompletedJobsKeepHr int `default:"72"`
 	PgxMaxConns         int `default:"5"`
+}
+
+// SearchConfig: defaults for a new search profile (users can change theirs) and limits.
+type SearchConfig struct {
+	DefaultName               string  `default:"My search"`
+	DefaultTargetRoles        string  `default:"SDE-1,SDE-2,Software Engineer,Backend Engineer,Full Stack Engineer"`
+	DefaultExcludedTitleWords string  `default:"Senior,Lead,Staff,Principal,Manager,Intern,QA"`
+	DefaultMinCtcLpa          float64 `default:"0"`
+	DefaultUnknownSalaryRule  string  `default:"REVIEW"`
+	DefaultExperienceMinYears int     `default:"0"`
+	DefaultExperienceMaxYears int     `default:"3"`
+	DefaultLocations          string  `default:"Bengaluru,Hyderabad,Pune,Remote"`
+	DefaultWorkModes          string  `default:"ONSITE,HYBRID,REMOTE"`
+	DefaultSources            string  `default:"GREENHOUSE,LEVER,ASHBY"`
+	DefaultFreshnessDays      int     `default:"7"`
+	DefaultApplyMode          string  `default:"REVIEW_FIRST"`
+	DefaultAutoApplyMinScore  int     `default:"80"`
+	DefaultMinMatchScore      int     `default:"60"`
+	DefaultWeightRole         int     `default:"30"`
+	DefaultWeightMustHave     int     `default:"40"`
+	DefaultWeightNiceToHave   int     `default:"15"`
+	DefaultWeightSimilarity   int     `default:"15"`
+	MaxSearchProfiles         int     `default:"5"`
+	MaxListItems              int     `default:"50"`
+	MaxFreshnessDays          int     `default:"90"`
+}
+
+// ControlsConfig: defaults for a user's master controls, and hard caps users can't exceed.
+type ControlsConfig struct {
+	DefaultDryRun                 bool   `default:"true"`
+	DefaultDailyLimit             int    `default:"20"`
+	DefaultPerCompanyMonthlyLimit int    `default:"5"`
+	DefaultMaxPerHour             int    `default:"6"`
+	DefaultActiveHoursStart       string `default:"09:00"`
+	DefaultActiveHoursEnd         string `default:"21:00"`
+	DefaultRunEveryHours          int    `default:"6"`
+	MaxDailyLimit                 int    `default:"50"`
+	MaxPerHourLimit               int    `default:"15"`
+	MaxPerCompanyMonthlyLimit     int    `default:"20"`
 }
 
 type LogConfig struct {

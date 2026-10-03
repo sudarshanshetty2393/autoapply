@@ -9,9 +9,11 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/admin"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/answer"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skill"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skillyear"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/roleenum"
@@ -41,6 +43,28 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerSkillYearRoutes(user, s.SkillYearService)
 	registerSkillRoutes(user)
 	registerResumeRoutes(user, s.ResumeService, s.ResumeSettings)
+	registerSearchProfileRoutes(user, s.SearchService)
+	registerControlRoutes(user, s.ControlService)
+}
+
+func registerSearchProfileRoutes(user *gin.RouterGroup, s searchprofile.SearchProfileService) {
+	ctrl := searchprofile.NewSearchProfileController(s)
+
+	user.GET("/search-profiles", wrapHandler(ctrl.ListSearchProfiles))
+	user.POST("/search-profiles", wrapHandler(ctrl.CreateSearchProfile))
+	user.GET("/search-profiles/:id", wrapHandler(ctrl.GetSearchProfile))
+	user.POST("/search-profiles/:id", wrapHandler(ctrl.UpdateSearchProfile))
+	user.DELETE("/search-profiles/:id", wrapHandler(ctrl.DeleteSearchProfile))
+}
+
+func registerControlRoutes(user *gin.RouterGroup, s control.ControlService) {
+	ctrl := control.NewControlController(s)
+
+	user.GET("/controls", wrapHandler(ctrl.GetControls))
+	user.POST("/controls", wrapHandler(ctrl.UpdateControls))
+	user.POST("/controls/start", wrapHandler(ctrl.Start))
+	user.POST("/controls/pause", wrapHandler(ctrl.Pause))
+	user.POST("/controls/stop", wrapHandler(ctrl.Stop))
 }
 
 func registerHealthCheckRoutes(r *gin.Engine, s health.HealthService) {

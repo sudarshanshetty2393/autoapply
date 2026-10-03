@@ -4,9 +4,11 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/admin"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/answer"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skillyear"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 )
@@ -19,6 +21,8 @@ type Services struct {
 	AnswerService    answer.AnswerService
 	SkillYearService skillyear.SkillYearService
 	ResumeService    resume.ResumeService
+	SearchService    searchprofile.SearchProfileService
+	ControlService   control.ControlService
 
 	AuthSettings   auth.Settings
 	ResumeSettings resume.Settings
@@ -59,6 +63,18 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		infraServices.ResumeSettings,
 	)
 
+	searchService := searchprofile.NewSearchProfileService(repository.SearchProfileRepository, nil, infraServices.SearchSettings)
+
+	controlService := control.NewControlService(
+		repository.UserControlsRepository,
+		repository.ResumeRepository,
+		repository.ProfileRepository,
+		repository.Transactor,
+		nil,
+		nil,
+		infraServices.ControlSettings,
+	)
+
 	return Services{
 		HealthService:    healthService,
 		AuthService:      authService,
@@ -67,6 +83,8 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		AnswerService:    answerService,
 		SkillYearService: skillYearService,
 		ResumeService:    resumeService,
+		SearchService:    searchService,
+		ControlService:   controlService,
 		AuthSettings:     infraServices.AuthSettings,
 		ResumeSettings:   infraServices.ResumeSettings,
 	}

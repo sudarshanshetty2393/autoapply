@@ -7,7 +7,10 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/google"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage"
@@ -28,6 +31,8 @@ type InfraServices struct {
 	ResumeSettings  resume.Settings
 	MaxAnswerLength int
 	MaxSkillYears   int
+	SearchSettings  searchprofile.Settings
+	ControlSettings control.Settings
 }
 
 func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
@@ -75,5 +80,45 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 		},
 		MaxAnswerLength: c.Resume.MaxAnswerLength,
 		MaxSkillYears:   c.Resume.MaxSkillYears,
+		SearchSettings:  newSearchSettings(c.Search),
+		ControlSettings: control.Settings{
+			DefaultDryRun:                 c.Controls.DefaultDryRun,
+			DefaultDailyLimit:             c.Controls.DefaultDailyLimit,
+			DefaultPerCompanyMonthlyLimit: c.Controls.DefaultPerCompanyMonthlyLimit,
+			DefaultMaxPerHour:             c.Controls.DefaultMaxPerHour,
+			DefaultActiveHoursStart:       c.Controls.DefaultActiveHoursStart,
+			DefaultActiveHoursEnd:         c.Controls.DefaultActiveHoursEnd,
+			DefaultRunEveryHours:          c.Controls.DefaultRunEveryHours,
+			DefaultTimezone:               c.Timezone,
+			MaxDailyLimit:                 c.Controls.MaxDailyLimit,
+			MaxPerHourLimit:               c.Controls.MaxPerHourLimit,
+			MaxPerCompanyMonthlyLimit:     c.Controls.MaxPerCompanyMonthlyLimit,
+		},
 	}, nil
+}
+
+func newSearchSettings(c config.SearchConfig) searchprofile.Settings {
+	return searchprofile.Settings{
+		DefaultName:               c.DefaultName,
+		DefaultTargetRoles:        common.SplitList(c.DefaultTargetRoles),
+		DefaultExcludedTitleWords: common.SplitList(c.DefaultExcludedTitleWords),
+		DefaultMinCtcLpa:          c.DefaultMinCtcLpa,
+		DefaultUnknownSalaryRule:  c.DefaultUnknownSalaryRule,
+		DefaultExperienceMinYears: c.DefaultExperienceMinYears,
+		DefaultExperienceMaxYears: c.DefaultExperienceMaxYears,
+		DefaultLocations:          common.SplitList(c.DefaultLocations),
+		DefaultWorkModes:          common.SplitList(c.DefaultWorkModes),
+		DefaultSources:            common.SplitList(c.DefaultSources),
+		DefaultFreshnessDays:      c.DefaultFreshnessDays,
+		DefaultApplyMode:          c.DefaultApplyMode,
+		DefaultAutoApplyMinScore:  c.DefaultAutoApplyMinScore,
+		DefaultMinMatchScore:      c.DefaultMinMatchScore,
+		DefaultWeights: searchprofile.Weights{
+			Role: c.DefaultWeightRole, MustHave: c.DefaultWeightMustHave,
+			NiceToHave: c.DefaultWeightNiceToHave, Similarity: c.DefaultWeightSimilarity,
+		},
+		MaxSearchProfiles: c.MaxSearchProfiles,
+		MaxListItems:      c.MaxListItems,
+		MaxFreshnessDays:  c.MaxFreshnessDays,
+	}
 }

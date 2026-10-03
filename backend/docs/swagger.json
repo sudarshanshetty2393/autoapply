@@ -553,6 +553,145 @@
                 }
             }
         },
+        "/api/v1/controls": {
+            "get": {
+                "description": "Switch state, dry run, limits, active hours, today's usage and whether applying can run now (with the reason).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Controls"
+                ],
+                "summary": "Get master controls",
+                "responses": {
+                    "200": {
+                        "description": "Controls",
+                        "schema": {
+                            "$ref": "#/definitions/control.ControlsResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Dry run, limits (capped by CONTROLS_MAX* env), active hours, time zone, auto-stop. Send only what changes.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Controls"
+                ],
+                "summary": "Update control settings",
+                "parameters": [
+                    {
+                        "description": "Changes",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/control.UpdateControlsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Controls",
+                        "schema": {
+                            "$ref": "#/definitions/control.ControlsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid settings",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/controls/pause": {
+            "post": {
+                "description": "Keeps the queue. Optional until (YYYY-MM-DD or RFC 3339) resumes automatically.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Controls"
+                ],
+                "summary": "Pause applying",
+                "parameters": [
+                    {
+                        "description": "Pause until",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/control.PauseRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Controls",
+                        "schema": {
+                            "$ref": "#/definitions/control.ControlsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/controls/start": {
+            "post": {
+                "description": "Needs a confirmed active resume with confirmed skills, and name/email/phone in the profile.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Controls"
+                ],
+                "summary": "Start applying",
+                "responses": {
+                    "200": {
+                        "description": "Controls",
+                        "schema": {
+                            "$ref": "#/definitions/control.ControlsResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Setup incomplete",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/controls/stop": {
+            "post": {
+                "description": "Stops and cancels every queued application.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Controls"
+                ],
+                "summary": "Stop applying",
+                "responses": {
+                    "200": {
+                        "description": "Controls",
+                        "schema": {
+                            "$ref": "#/definitions/control.ControlsResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/profile": {
             "get": {
                 "description": "Your profile. Before the first save every section is empty, with EEO fields set to PREFER_NOT_TO_SAY.",
@@ -1034,6 +1173,181 @@
                 }
             }
         },
+        "/api/v1/search-profiles": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Search profiles"
+                ],
+                "summary": "List search profiles",
+                "responses": {
+                    "200": {
+                        "description": "Search profiles",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/searchprofile.SearchProfileResponse"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Every field is optional; missing ones come from the SEARCH_DEFAULT* env settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Search profiles"
+                ],
+                "summary": "Create a search profile",
+                "parameters": [
+                    {
+                        "description": "Settings",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/searchprofile.SearchProfileRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/searchprofile.SearchProfileResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid settings",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Too many search profiles",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/search-profiles/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Search profiles"
+                ],
+                "summary": "Get a search profile",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search profile id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Search profile",
+                        "schema": {
+                            "$ref": "#/definitions/searchprofile.SearchProfileResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Send only the fields that change. maxCtcLpa 0 removes the maximum.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Search profiles"
+                ],
+                "summary": "Update a search profile",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search profile id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Changes",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/searchprofile.SearchProfileRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Updated",
+                        "schema": {
+                            "$ref": "#/definitions/searchprofile.SearchProfileResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid settings",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Search profiles"
+                ],
+                "summary": "Delete a search profile",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search profile id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Deleted",
+                        "schema": {
+                            "$ref": "#/definitions/searchprofile.MessageResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/skill-years": {
             "get": {
                 "description": "Years of experience per skill, most first.",
@@ -1427,6 +1741,137 @@
                     "$ref": "#/definitions/userstatusenum.UserStatus"
                 }
             }
+        },
+        "control.CanRunResult": {
+            "type": "object",
+            "properties": {
+                "allowed": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "control.ControlsResponse": {
+            "type": "object",
+            "properties": {
+                "activeHoursEnd": {
+                    "type": "string"
+                },
+                "activeHoursStart": {
+                    "type": "string"
+                },
+                "autoStopAfterTotal": {
+                    "type": "integer"
+                },
+                "autoStopOnOffer": {
+                    "type": "boolean"
+                },
+                "canRun": {
+                    "$ref": "#/definitions/control.CanRunResult"
+                },
+                "dailyLimit": {
+                    "type": "integer"
+                },
+                "dryRun": {
+                    "type": "boolean"
+                },
+                "maxPerHour": {
+                    "type": "integer"
+                },
+                "pauseUntil": {
+                    "type": "string"
+                },
+                "perCompanyMonthlyLimit": {
+                    "type": "integer"
+                },
+                "runEveryHours": {
+                    "type": "integer"
+                },
+                "state": {
+                    "$ref": "#/definitions/controlstateenum.ControlState"
+                },
+                "stateReason": {
+                    "type": "string"
+                },
+                "timezone": {
+                    "type": "string"
+                },
+                "usage": {
+                    "$ref": "#/definitions/control.UsageResponse"
+                }
+            }
+        },
+        "control.PauseRequest": {
+            "type": "object",
+            "properties": {
+                "until": {
+                    "type": "string"
+                }
+            }
+        },
+        "control.UpdateControlsRequest": {
+            "type": "object",
+            "properties": {
+                "activeHoursEnd": {
+                    "type": "string"
+                },
+                "activeHoursStart": {
+                    "type": "string"
+                },
+                "autoStopAfterTotal": {
+                    "type": "integer"
+                },
+                "autoStopOnOffer": {
+                    "type": "boolean"
+                },
+                "dailyLimit": {
+                    "type": "integer"
+                },
+                "dryRun": {
+                    "type": "boolean"
+                },
+                "maxPerHour": {
+                    "type": "integer"
+                },
+                "perCompanyMonthlyLimit": {
+                    "type": "integer"
+                },
+                "runEveryHours": {
+                    "type": "integer"
+                },
+                "timezone": {
+                    "type": "string"
+                }
+            }
+        },
+        "control.UsageResponse": {
+            "type": "object",
+            "properties": {
+                "appliedThisHour": {
+                    "type": "integer"
+                },
+                "appliedToday": {
+                    "type": "integer"
+                },
+                "appliedTotal": {
+                    "type": "integer"
+                }
+            }
+        },
+        "controlstateenum.ControlState": {
+            "type": "string",
+            "enum": [
+                "RUNNING",
+                "PAUSED",
+                "STOPPED"
+            ],
+            "x-enum-varnames": [
+                "RUNNING",
+                "PAUSED",
+                "STOPPED"
+            ]
         },
         "extractionstatusenum.ExtractionStatus": {
             "type": "string",
@@ -1997,6 +2442,266 @@
                 "ADMIN",
                 "USER"
             ]
+        },
+        "searchprofile.MessageResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "searchprofile.SearchProfileRequest": {
+            "type": "object",
+            "properties": {
+                "applyMode": {
+                    "type": "string"
+                },
+                "autoApplyMinScore": {
+                    "type": "integer"
+                },
+                "blockedCompanyIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "companyTypes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "excludedSkills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "excludedTitleWords": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "experienceMaxYears": {
+                    "type": "integer"
+                },
+                "experienceMinYears": {
+                    "type": "integer"
+                },
+                "freshnessDays": {
+                    "type": "integer"
+                },
+                "isEnabled": {
+                    "type": "boolean"
+                },
+                "locations": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "maxCtcLpa": {
+                    "type": "number"
+                },
+                "minCtcLpa": {
+                    "type": "number"
+                },
+                "minMatchScore": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "requiredSkills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "sources": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "targetRoles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "tier1CompanyIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "tier2CompanyIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "tier3CompanyIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "unknownSalaryRule": {
+                    "type": "string"
+                },
+                "weights": {
+                    "$ref": "#/definitions/searchprofile.Weights"
+                },
+                "workModes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "searchprofile.SearchProfileResponse": {
+            "type": "object",
+            "properties": {
+                "applyMode": {
+                    "type": "string"
+                },
+                "autoApplyMinScore": {
+                    "type": "integer"
+                },
+                "blockedCompanyIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "companyTypes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "excludedSkills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "excludedTitleWords": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "experienceMaxYears": {
+                    "type": "integer"
+                },
+                "experienceMinYears": {
+                    "type": "integer"
+                },
+                "freshnessDays": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "isEnabled": {
+                    "type": "boolean"
+                },
+                "locations": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "maxCtcLpa": {
+                    "type": "number"
+                },
+                "minCtcLpa": {
+                    "type": "number"
+                },
+                "minMatchScore": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "requiredSkills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "sources": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "targetRoles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "tier1CompanyIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "tier2CompanyIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "tier3CompanyIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "unknownSalaryRule": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "weights": {
+                    "$ref": "#/definitions/searchprofile.Weights"
+                },
+                "workModes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "searchprofile.Weights": {
+            "type": "object",
+            "properties": {
+                "mustHave": {
+                    "type": "integer"
+                },
+                "niceToHave": {
+                    "type": "integer"
+                },
+                "role": {
+                    "type": "integer"
+                },
+                "similarity": {
+                    "type": "integer"
+                }
+            }
         },
         "skill.SkillResponse": {
             "type": "object",

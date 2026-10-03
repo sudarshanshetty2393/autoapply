@@ -21,6 +21,7 @@ type ResumeRepository interface {
 	GetOldestConfirmedActive(ctx context.Context, userId string, excludeId string, db *gorm.DB) (*entity.Resume, httperror.AppError)
 	SoftDelete(ctx context.Context, id string, db *gorm.DB) httperror.AppError
 	HardDelete(ctx context.Context, id string, db *gorm.DB) httperror.AppError
+	GetUsableByUserId(ctx context.Context, userId string, db *gorm.DB) ([]entity.Resume, httperror.AppError)
 }
 
 type resumeRepository struct {
@@ -170,4 +171,24 @@ func (u resumeRepository) HardDelete(ctx context.Context, id string, db *gorm.DB
 	}
 
 	return nil
+}
+
+// GetUsableByUserId returns resumes matching can use: confirmed, active, with confirmed skills.
+func (u resumeRepository) GetUsableByUserId(ctx context.Context, userId string, db *gorm.DB) ([]entity.Resume, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var resumes []entity.Resume
+
+	err := tx.WithContext(ctx).
+		Where("user_id = ? AND state = ? AND is_active = true AND cardinality(skills) > 0", userId, resumestateenum.CONFIRMED).
+		Order("is_default desc, created_at asc").Find(&resumes).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting usable resumes for user %s failed: %v", userId, err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting resumes failed")
+	}
+
+	return resumes, nil
 }

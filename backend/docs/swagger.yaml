@@ -170,6 +170,93 @@ definitions:
       status:
         $ref: '#/definitions/userstatusenum.UserStatus'
     type: object
+  control.CanRunResult:
+    properties:
+      allowed:
+        type: boolean
+      reason:
+        type: string
+    type: object
+  control.ControlsResponse:
+    properties:
+      activeHoursEnd:
+        type: string
+      activeHoursStart:
+        type: string
+      autoStopAfterTotal:
+        type: integer
+      autoStopOnOffer:
+        type: boolean
+      canRun:
+        $ref: '#/definitions/control.CanRunResult'
+      dailyLimit:
+        type: integer
+      dryRun:
+        type: boolean
+      maxPerHour:
+        type: integer
+      pauseUntil:
+        type: string
+      perCompanyMonthlyLimit:
+        type: integer
+      runEveryHours:
+        type: integer
+      state:
+        $ref: '#/definitions/controlstateenum.ControlState'
+      stateReason:
+        type: string
+      timezone:
+        type: string
+      usage:
+        $ref: '#/definitions/control.UsageResponse'
+    type: object
+  control.PauseRequest:
+    properties:
+      until:
+        type: string
+    type: object
+  control.UpdateControlsRequest:
+    properties:
+      activeHoursEnd:
+        type: string
+      activeHoursStart:
+        type: string
+      autoStopAfterTotal:
+        type: integer
+      autoStopOnOffer:
+        type: boolean
+      dailyLimit:
+        type: integer
+      dryRun:
+        type: boolean
+      maxPerHour:
+        type: integer
+      perCompanyMonthlyLimit:
+        type: integer
+      runEveryHours:
+        type: integer
+      timezone:
+        type: string
+    type: object
+  control.UsageResponse:
+    properties:
+      appliedThisHour:
+        type: integer
+      appliedToday:
+        type: integer
+      appliedTotal:
+        type: integer
+    type: object
+  controlstateenum.ControlState:
+    enum:
+    - RUNNING
+    - PAUSED
+    - STOPPED
+    type: string
+    x-enum-varnames:
+    - RUNNING
+    - PAUSED
+    - STOPPED
   extractionstatusenum.ExtractionStatus:
     enum:
     - NOT_STARTED
@@ -561,6 +648,178 @@ definitions:
     x-enum-varnames:
     - ADMIN
     - USER
+  searchprofile.MessageResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  searchprofile.SearchProfileRequest:
+    properties:
+      applyMode:
+        type: string
+      autoApplyMinScore:
+        type: integer
+      blockedCompanyIds:
+        items:
+          type: string
+        type: array
+      companyTypes:
+        items:
+          type: string
+        type: array
+      excludedSkills:
+        items:
+          type: string
+        type: array
+      excludedTitleWords:
+        items:
+          type: string
+        type: array
+      experienceMaxYears:
+        type: integer
+      experienceMinYears:
+        type: integer
+      freshnessDays:
+        type: integer
+      isEnabled:
+        type: boolean
+      locations:
+        items:
+          type: string
+        type: array
+      maxCtcLpa:
+        type: number
+      minCtcLpa:
+        type: number
+      minMatchScore:
+        type: integer
+      name:
+        type: string
+      requiredSkills:
+        items:
+          type: string
+        type: array
+      sources:
+        items:
+          type: string
+        type: array
+      targetRoles:
+        items:
+          type: string
+        type: array
+      tier1CompanyIds:
+        items:
+          type: string
+        type: array
+      tier2CompanyIds:
+        items:
+          type: string
+        type: array
+      tier3CompanyIds:
+        items:
+          type: string
+        type: array
+      unknownSalaryRule:
+        type: string
+      weights:
+        $ref: '#/definitions/searchprofile.Weights'
+      workModes:
+        items:
+          type: string
+        type: array
+    type: object
+  searchprofile.SearchProfileResponse:
+    properties:
+      applyMode:
+        type: string
+      autoApplyMinScore:
+        type: integer
+      blockedCompanyIds:
+        items:
+          type: string
+        type: array
+      companyTypes:
+        items:
+          type: string
+        type: array
+      createdAt:
+        type: string
+      excludedSkills:
+        items:
+          type: string
+        type: array
+      excludedTitleWords:
+        items:
+          type: string
+        type: array
+      experienceMaxYears:
+        type: integer
+      experienceMinYears:
+        type: integer
+      freshnessDays:
+        type: integer
+      id:
+        type: string
+      isEnabled:
+        type: boolean
+      locations:
+        items:
+          type: string
+        type: array
+      maxCtcLpa:
+        type: number
+      minCtcLpa:
+        type: number
+      minMatchScore:
+        type: integer
+      name:
+        type: string
+      requiredSkills:
+        items:
+          type: string
+        type: array
+      sources:
+        items:
+          type: string
+        type: array
+      targetRoles:
+        items:
+          type: string
+        type: array
+      tier1CompanyIds:
+        items:
+          type: string
+        type: array
+      tier2CompanyIds:
+        items:
+          type: string
+        type: array
+      tier3CompanyIds:
+        items:
+          type: string
+        type: array
+      unknownSalaryRule:
+        type: string
+      updatedAt:
+        type: string
+      weights:
+        $ref: '#/definitions/searchprofile.Weights'
+      workModes:
+        items:
+          type: string
+        type: array
+    type: object
+  searchprofile.Weights:
+    properties:
+      mustHave:
+        type: integer
+      niceToHave:
+        type: integer
+      role:
+        type: integer
+      similarity:
+        type: integer
+    type: object
   skill.SkillResponse:
     properties:
       category:
@@ -988,6 +1247,101 @@ paths:
       summary: Current user
       tags:
       - Auth
+  /api/v1/controls:
+    get:
+      description: Switch state, dry run, limits, active hours, today's usage and
+        whether applying can run now (with the reason).
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Controls
+          schema:
+            $ref: '#/definitions/control.ControlsResponse'
+      summary: Get master controls
+      tags:
+      - Controls
+    post:
+      consumes:
+      - application/json
+      description: Dry run, limits (capped by CONTROLS_MAX* env), active hours, time
+        zone, auto-stop. Send only what changes.
+      parameters:
+      - description: Changes
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/control.UpdateControlsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Controls
+          schema:
+            $ref: '#/definitions/control.ControlsResponse'
+        "400":
+          description: Invalid settings
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Update control settings
+      tags:
+      - Controls
+  /api/v1/controls/pause:
+    post:
+      consumes:
+      - application/json
+      description: Keeps the queue. Optional until (YYYY-MM-DD or RFC 3339) resumes
+        automatically.
+      parameters:
+      - description: Pause until
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/control.PauseRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Controls
+          schema:
+            $ref: '#/definitions/control.ControlsResponse'
+      summary: Pause applying
+      tags:
+      - Controls
+  /api/v1/controls/start:
+    post:
+      description: Needs a confirmed active resume with confirmed skills, and name/email/phone
+        in the profile.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Controls
+          schema:
+            $ref: '#/definitions/control.ControlsResponse'
+        "409":
+          description: Setup incomplete
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Start applying
+      tags:
+      - Controls
+  /api/v1/controls/stop:
+    post:
+      description: Stops and cancels every queued application.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Controls
+          schema:
+            $ref: '#/definitions/control.ControlsResponse'
+      summary: Stop applying
+      tags:
+      - Controls
   /api/v1/profile:
     get:
       description: Your profile. Before the first save every section is empty, with
@@ -1322,6 +1676,123 @@ paths:
       summary: View a resume
       tags:
       - Resumes
+  /api/v1/search-profiles:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Search profiles
+          schema:
+            items:
+              $ref: '#/definitions/searchprofile.SearchProfileResponse'
+            type: array
+      summary: List search profiles
+      tags:
+      - Search profiles
+    post:
+      consumes:
+      - application/json
+      description: Every field is optional; missing ones come from the SEARCH_DEFAULT*
+        env settings.
+      parameters:
+      - description: Settings
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/searchprofile.SearchProfileRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Created
+          schema:
+            $ref: '#/definitions/searchprofile.SearchProfileResponse'
+        "400":
+          description: Invalid settings
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Too many search profiles
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Create a search profile
+      tags:
+      - Search profiles
+  /api/v1/search-profiles/{id}:
+    delete:
+      parameters:
+      - description: Search profile id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Deleted
+          schema:
+            $ref: '#/definitions/searchprofile.MessageResponse'
+      summary: Delete a search profile
+      tags:
+      - Search profiles
+    get:
+      parameters:
+      - description: Search profile id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Search profile
+          schema:
+            $ref: '#/definitions/searchprofile.SearchProfileResponse'
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get a search profile
+      tags:
+      - Search profiles
+    post:
+      consumes:
+      - application/json
+      description: Send only the fields that change. maxCtcLpa 0 removes the maximum.
+      parameters:
+      - description: Search profile id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Changes
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/searchprofile.SearchProfileRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Updated
+          schema:
+            $ref: '#/definitions/searchprofile.SearchProfileResponse'
+        "400":
+          description: Invalid settings
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Update a search profile
+      tags:
+      - Search profiles
   /api/v1/skill-years:
     get:
       description: Years of experience per skill, most first.
