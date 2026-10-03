@@ -15,7 +15,6 @@ import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppCompaniesRouteImport } from './routes/_app/companies'
-import { Route as AppHistoryRouteImport } from './routes/_app/history'
 import { Route as AppMatchesRouteImport } from './routes/_app/matches'
 import { Route as AppProfileRouteImport } from './routes/_app/profile'
 import { Route as AppQuestionsRouteImport } from './routes/_app/questions'
@@ -23,6 +22,8 @@ import { Route as AppQueueRouteImport } from './routes/_app/queue'
 import { Route as AppResumesRouteImport } from './routes/_app/resumes'
 import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppHistoryIndexRouteImport } from './routes/_app/history.index'
+import { Route as AppHistoryIdRouteImport } from './routes/_app/history.$id'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -51,11 +52,6 @@ const AppAdminRoute = AppAdminRouteImport.update({
 const AppCompaniesRoute = AppCompaniesRouteImport.update({
   id: '/companies',
   path: '/companies',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppHistoryRoute = AppHistoryRouteImport.update({
-  id: '/history',
-  path: '/history',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMatchesRoute = AppMatchesRouteImport.update({
@@ -93,6 +89,16 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppHistoryIndexRoute = AppHistoryIndexRouteImport.update({
+  id: '/history/',
+  path: '/history/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppHistoryIdRoute = AppHistoryIdRouteImport.update({
+  id: '/history/$id',
+  path: '/history/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -100,7 +106,6 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof WelcomeRoute
   '/admin': typeof AppAdminRoute
   '/companies': typeof AppCompaniesRoute
-  '/history': typeof AppHistoryRoute
   '/matches': typeof AppMatchesRoute
   '/profile': typeof AppProfileRoute
   '/questions': typeof AppQuestionsRoute
@@ -108,13 +113,14 @@ export interface FileRoutesByFullPath {
   '/resumes': typeof AppResumesRoute
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
+  '/history/$id': typeof AppHistoryIdRoute
+  '/history/': typeof AppHistoryIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/welcome': typeof WelcomeRoute
   '/admin': typeof AppAdminRoute
   '/companies': typeof AppCompaniesRoute
-  '/history': typeof AppHistoryRoute
   '/matches': typeof AppMatchesRoute
   '/profile': typeof AppProfileRoute
   '/questions': typeof AppQuestionsRoute
@@ -123,6 +129,8 @@ export interface FileRoutesByTo {
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
+  '/history/$id': typeof AppHistoryIdRoute
+  '/history': typeof AppHistoryIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -131,7 +139,6 @@ export interface FileRoutesById {
   '/welcome': typeof WelcomeRoute
   '/_app/admin': typeof AppAdminRoute
   '/_app/companies': typeof AppCompaniesRoute
-  '/_app/history': typeof AppHistoryRoute
   '/_app/matches': typeof AppMatchesRoute
   '/_app/profile': typeof AppProfileRoute
   '/_app/questions': typeof AppQuestionsRoute
@@ -140,6 +147,8 @@ export interface FileRoutesById {
   '/_app/search': typeof AppSearchRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/history/$id': typeof AppHistoryIdRoute
+  '/_app/history/': typeof AppHistoryIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -149,7 +158,6 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/admin'
     | '/companies'
-    | '/history'
     | '/matches'
     | '/profile'
     | '/questions'
@@ -157,13 +165,14 @@ export interface FileRouteTypes {
     | '/resumes'
     | '/search'
     | '/settings'
+    | '/history/$id'
+    | '/history/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
     | '/welcome'
     | '/admin'
     | '/companies'
-    | '/history'
     | '/matches'
     | '/profile'
     | '/questions'
@@ -172,6 +181,8 @@ export interface FileRouteTypes {
     | '/search'
     | '/settings'
     | '/'
+    | '/history/$id'
+    | '/history'
   id:
     | '__root__'
     | '/_app'
@@ -179,7 +190,6 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/_app/admin'
     | '/_app/companies'
-    | '/_app/history'
     | '/_app/matches'
     | '/_app/profile'
     | '/_app/questions'
@@ -188,6 +198,8 @@ export interface FileRouteTypes {
     | '/_app/search'
     | '/_app/settings'
     | '/_app/'
+    | '/_app/history/$id'
+    | '/_app/history/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -240,13 +252,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCompaniesRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/history': {
-      id: '/_app/history'
-      path: '/history'
-      fullPath: '/history'
-      preLoaderRoute: typeof AppHistoryRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/matches': {
       id: '/_app/matches'
       path: '/matches'
@@ -296,13 +301,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/history/': {
+      id: '/_app/history/'
+      path: '/history'
+      fullPath: '/history/'
+      preLoaderRoute: typeof AppHistoryIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/history/$id': {
+      id: '/_app/history/$id'
+      path: '/history/$id'
+      fullPath: '/history/$id'
+      preLoaderRoute: typeof AppHistoryIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRoute
   AppCompaniesRoute: typeof AppCompaniesRoute
-  AppHistoryRoute: typeof AppHistoryRoute
   AppMatchesRoute: typeof AppMatchesRoute
   AppProfileRoute: typeof AppProfileRoute
   AppQuestionsRoute: typeof AppQuestionsRoute
@@ -311,12 +329,13 @@ interface AppRouteChildren {
   AppSearchRoute: typeof AppSearchRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppHistoryIdRoute: typeof AppHistoryIdRoute
+  AppHistoryIndexRoute: typeof AppHistoryIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRoute,
   AppCompaniesRoute: AppCompaniesRoute,
-  AppHistoryRoute: AppHistoryRoute,
   AppMatchesRoute: AppMatchesRoute,
   AppProfileRoute: AppProfileRoute,
   AppQuestionsRoute: AppQuestionsRoute,
@@ -325,6 +344,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppSearchRoute: AppSearchRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppHistoryIdRoute: AppHistoryIdRoute,
+  AppHistoryIndexRoute: AppHistoryIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

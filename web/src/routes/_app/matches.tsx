@@ -17,6 +17,7 @@ import { Dialog, DialogContent } from '@/ui/dialog'
 import { EmptyState, ErrorState } from '@/ui/empty-state'
 import { Kbd } from '@/ui/kbd'
 import { Page, PageHeader } from '@/ui/page'
+import { Pager } from '@/ui/pager'
 import { Panel } from '@/ui/panel'
 import { Pill } from '@/ui/pill'
 import { Segmented } from '@/ui/segmented'
@@ -331,35 +332,6 @@ function SkippedList({
           />
         </>
       )}
-    </div>
-  )
-}
-
-function Pager({
-  page,
-  pages,
-  total,
-  onPage,
-}: {
-  page: number
-  pages: number
-  total: number
-  onPage: (p: number) => void
-}) {
-  if (pages <= 1) return <p className="text-right text-[13px] text-faint">{total} in total</p>
-  return (
-    <div className="flex items-center justify-between gap-3 text-[13px] text-muted">
-      <span>
-        Page {page} of {pages} · {total} in total
-      </span>
-      <div className="flex gap-2">
-        <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          Previous
-        </Button>
-        <Button size="sm" variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>
-          Next
-        </Button>
-      </div>
     </div>
   )
 }
