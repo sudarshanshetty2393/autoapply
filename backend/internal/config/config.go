@@ -24,6 +24,8 @@ type Config struct {
 	Crawl                 CrawlConfig
 	LLM                   LLMConfig
 	Match                 MatchConfig
+	Browser               BrowserConfig
+	Apply                 ApplyConfig
 }
 
 type DBConfig struct {
@@ -192,6 +194,38 @@ type MatchConfig struct {
 	UsdToInr            float64 `default:"85"`
 	MaxSuggestedSkills  int     `default:"25"`
 	SalaryBandsFile     string  `default:"seed/salary_bands.csv"`
+}
+
+// BrowserConfig sizes the headless Chrome pool used to fill application forms.
+type BrowserConfig struct {
+	MaxPages           int    `default:"2"` // pages open at once; each needs ~150-300 MB RAM
+	Headless           bool   `default:"true"`
+	BinPath            string `default:""`      // empty: installed Chrome if found, else go-rod downloads Chromium
+	NoSandbox          bool   `default:"false"` // true inside Docker
+	PageTimeoutSeconds int    `default:"90"`
+	SettleMs           int    `default:"2500"` // wait after load for script-built forms
+	OptionWaitMs       int    `default:"700"`  // wait for dropdown options after typing
+	ViewportWidth      int    `default:"1280"`
+	ViewportHeight     int    `default:"900"`
+	ScreenshotQuality  int    `default:"70"`  // JPEG quality 1-100
+	MaxOptions         int    `default:"200"` // options read per dropdown
+}
+
+// ApplyConfig drives the apply engine. SubmitEnabled is the server-wide submit lock:
+// while false no form is ever submitted, whatever a user's dry-run setting says.
+type ApplyConfig struct {
+	SubmitEnabled        bool    `default:"false"`
+	SchedulerMinutes     int     `default:"5"`
+	MinGapSeconds        int     `default:"60"`
+	MaxGapSeconds        int     `default:"180"`
+	MaxAttempts          int     `default:"3"`
+	JobTimeoutSeconds    int     `default:"300"`
+	StaleAttemptMinutes  int     `default:"20"`
+	CompanyLimitDays     int     `default:"30"`
+	AnswerMatchThreshold float64 `default:"0.75"` // word overlap needed to reuse a saved answer for a new label
+	MaxQuestionLength    int     `default:"500"`
+	MaxListItems         int     `default:"100"`
+	UnsupportedPerTick   int     `default:"20"` // matches on unsupported ATS parked per scheduling pass
 }
 
 type LogConfig struct {

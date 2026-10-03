@@ -27,6 +27,10 @@ type Repository struct {
 	SalaryBandRepository   SalaryBandRepository
 	UserJobMatchRepository UserJobMatchRepository
 	SkippedJobRepository   SkippedJobRepository
+
+	ApplyAttemptRepository       ApplyAttemptRepository
+	ContinueItemRepository       ContinueItemRepository
+	UnansweredQuestionRepository UnansweredQuestionRepository
 }
 
 func NewRepository(db *gorm.DB) Repository {
@@ -53,5 +57,9 @@ func NewRepository(db *gorm.DB) Repository {
 		SalaryBandRepository:   NewSalaryBandRepository(db),
 		UserJobMatchRepository: NewUserJobMatchRepository(db),
 		SkippedJobRepository:   NewSkippedJobRepository(db),
+
+		ApplyAttemptRepository:       NewApplyAttemptRepository(db),
+		ContinueItemRepository:       NewContinueItemRepository(db),
+		UnansweredQuestionRepository: NewUnansweredQuestionRepository(db),
 	}
 }

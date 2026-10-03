@@ -19,5 +19,12 @@ func LoadPeriodicJobs(c *config.Config) []*river.PeriodicJob {
 			},
 			&river.PeriodicJobOpts{ID: queue.KindCrawlDueCompanies, RunOnStart: true},
 		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(time.Duration(c.Apply.SchedulerMinutes)*time.Minute),
+			func() (river.JobArgs, *river.InsertOpts) {
+				return queue.ApplyNextArgs{}, &river.InsertOpts{MaxAttempts: 1}
+			},
+			&river.PeriodicJobOpts{ID: queue.KindApplyNext, RunOnStart: true},
+		),
 	}
 }

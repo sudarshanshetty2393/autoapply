@@ -63,6 +63,7 @@ func StartWorker() {
 	}
 
 	services := internal.NewServices(repository.NewRepository(db), infraServices)
+	defer infraServices.BrowserPool.Close()
 
 	workers := river.NewWorkers()
 	LoadWorkers(workers, services)
@@ -71,6 +72,7 @@ func StartWorker() {
 		Queues: map[string]river.QueueConfig{
 			river.QueueDefault: {MaxWorkers: c.Worker.MaxWorkers},
 			queue.QueueLLM:     {MaxWorkers: c.LLM.Workers},
+			queue.QueueApply:   {MaxWorkers: c.Browser.MaxPages},
 		},
 		Workers:                     workers,
 		PeriodicJobs:                LoadPeriodicJobs(c),

@@ -8,6 +8,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/admin"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/answer"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/apply"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
@@ -52,6 +53,21 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerCompanyRoutes(user, s.CompanyService)
 	registerMatchingRoutes(user, s.MatchingService)
 	registerJobRoutes(user, s.JobService)
+	registerApplyRoutes(user, s.ApplyService)
+}
+
+func registerApplyRoutes(user *gin.RouterGroup, s apply.ApplyService) {
+	ctrl := apply.NewApplyController(s)
+
+	user.GET("/apply/queue", wrapHandler(ctrl.ListUpcoming))
+	user.POST("/apply/dry-run/:matchId", wrapHandler(ctrl.DryRun))
+	user.GET("/queue", wrapHandler(ctrl.ListQueue))
+	user.GET("/queue/:id", wrapHandler(ctrl.GetQueueItem))
+	user.GET("/queue/:id/screenshot", wrapHandler(ctrl.GetScreenshot))
+	user.POST("/queue/:id/complete", wrapHandler(ctrl.CompleteQueueItem))
+	user.POST("/queue/:id/dismiss", wrapHandler(ctrl.DismissQueueItem))
+	user.GET("/questions", wrapHandler(ctrl.ListQuestions))
+	user.POST("/questions/:id/answer", wrapHandler(ctrl.AnswerQuestion))
 }
 
 func registerMatchingRoutes(user *gin.RouterGroup, s matching.MatchingService) {

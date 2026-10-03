@@ -141,6 +141,157 @@ definitions:
     - TEXT
     - YES_NO
     - CHOICE
+  apply.AnswerQuestionRequest:
+    properties:
+      value:
+        maxLength: 5000
+        type: string
+    required:
+    - value
+    type: object
+  apply.AnswerQuestionResponse:
+    properties:
+      question:
+        $ref: '#/definitions/apply.QuestionResponse'
+      requeued:
+        type: integer
+    type: object
+  apply.DryRunResponse:
+    properties:
+      matchId:
+        type: string
+      message:
+        type: string
+    type: object
+  apply.QuestionResponse:
+    properties:
+      answerKey:
+        type: string
+      fieldKind:
+        type: string
+      id:
+        type: string
+      label:
+        type: string
+      lastCompany:
+        type: string
+      occurrences:
+        type: integer
+      options:
+        items:
+          type: string
+        type: array
+      status:
+        $ref: '#/definitions/questionstatusenum.QuestionStatus'
+      updatedAt:
+        type: string
+    type: object
+  apply.QueueItemResponse:
+    properties:
+      answers:
+        items:
+          $ref: '#/definitions/entity.FilledAnswer'
+        type: array
+      createdAt:
+        type: string
+      detail:
+        type: string
+      hasScreenshot:
+        type: boolean
+      id:
+        type: string
+      job:
+        $ref: '#/definitions/apply.QueueJob'
+      matchId:
+        type: string
+      questions:
+        items:
+          $ref: '#/definitions/apply.QuestionResponse'
+        type: array
+      reason:
+        $ref: '#/definitions/queuereasonenum.QueueReason'
+      resolvedAt:
+        type: string
+      resume:
+        $ref: '#/definitions/apply.QueueResume'
+      status:
+        $ref: '#/definitions/queueitemstatusenum.QueueItemStatus'
+    type: object
+  apply.QueueJob:
+    properties:
+      applyUrl:
+        type: string
+      company:
+        type: string
+      id:
+        type: string
+      title:
+        type: string
+    type: object
+  apply.QueueListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/apply.QueueItemResponse'
+        type: array
+      openCount:
+        type: integer
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      total:
+        type: integer
+    type: object
+  apply.QueueResume:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+      versionId:
+        type: string
+      versionNo:
+        type: integer
+    type: object
+  apply.UpcomingItem:
+    properties:
+      applyUrl:
+        type: string
+      company:
+        type: string
+      jobId:
+        type: string
+      jobTitle:
+        type: string
+      matchId:
+        type: string
+      postedAt:
+        type: string
+      resumeName:
+        type: string
+      score:
+        type: number
+      tier:
+        type: integer
+    type: object
+  apply.UpcomingResponse:
+    properties:
+      canRun:
+        $ref: '#/definitions/control.CanRunResult'
+      dryRun:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/apply.UpcomingItem'
+        type: array
+      nextApplyAt:
+        type: string
+      submitEnabled:
+        type: boolean
+      total:
+        type: integer
+    type: object
   atsenum.ATS:
     enum:
     - GREENHOUSE
@@ -459,6 +610,17 @@ definitions:
     - LISTED
     - BAND
     - UNKNOWN
+  entity.FilledAnswer:
+    properties:
+      label:
+        type: string
+      required:
+        type: boolean
+      source:
+        type: string
+      value:
+        type: string
+    type: object
   extractionstatusenum.ExtractionStatus:
     enum:
     - NOT_STARTED
@@ -752,6 +914,7 @@ definitions:
     - QUEUED
     - APPLYING
     - APPLIED
+    - DRY_RUN
     - NEEDS_INPUT
     - BLOCKED
     - FAILED
@@ -764,6 +927,7 @@ definitions:
     - QUEUED
     - APPLYING
     - APPLIED
+    - DRY_RUN
     - NEEDS_INPUT
     - BLOCKED
     - FAILED
@@ -966,6 +1130,42 @@ definitions:
         maxLength: 60
         type: string
     type: object
+  questionstatusenum.QuestionStatus:
+    enum:
+    - OPEN
+    - ANSWERED
+    type: string
+    x-enum-varnames:
+    - OPEN
+    - ANSWERED
+  queueitemstatusenum.QueueItemStatus:
+    enum:
+    - OPEN
+    - REQUEUED
+    - DONE
+    - DISMISSED
+    - EXPIRED
+    type: string
+    x-enum-varnames:
+    - OPEN
+    - REQUEUED
+    - DONE
+    - DISMISSED
+    - EXPIRED
+  queuereasonenum.QueueReason:
+    enum:
+    - CAPTCHA
+    - LOGIN_REQUIRED
+    - NEEDS_INPUT
+    - UNSUPPORTED
+    - INTERRUPTED
+    type: string
+    x-enum-varnames:
+    - CAPTCHA
+    - LOGIN_REQUIRED
+    - NEEDS_INPUT
+    - UNSUPPORTED
+    - INTERRUPTED
   resume.ConfirmSkillsRequest:
     properties:
       skills:
@@ -1658,6 +1858,46 @@ paths:
       summary: Delete an answer
       tags:
       - Answers
+  /api/v1/apply/dry-run/{matchId}:
+    post:
+      description: |-
+        The worker fills this form now without submitting (no pacing or limits).
+        The result shows in the match status and the Continue-later queue.
+      parameters:
+      - description: Match id
+        in: path
+        name: matchId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Queued
+          schema:
+            $ref: '#/definitions/apply.DryRunResponse'
+        "409":
+          description: Running, applied or setup incomplete
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Dry-run one match now
+      tags:
+      - Apply
+  /api/v1/apply/queue:
+    get:
+      description: Queued matches in apply order (tier, score, freshness), the next
+        scheduled run and why applying may be on hold.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Apply queue
+          schema:
+            $ref: '#/definitions/apply.UpcomingResponse'
+      summary: Upcoming applications
+      tags:
+      - Apply
   /api/v1/auth/callback:
     get:
       description: Google redirects here after sign-in. Sets the aa_session cookie
@@ -2160,6 +2400,190 @@ paths:
       summary: Save profile
       tags:
       - Profile
+  /api/v1/questions:
+    get:
+      description: Required form questions the bot could not answer, most frequent
+        first.
+      parameters:
+      - description: OPEN (default) or ANSWERED
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Questions
+          schema:
+            items:
+              $ref: '#/definitions/apply.QuestionResponse'
+            type: array
+      summary: Unanswered questions inbox
+      tags:
+      - Questions
+  /api/v1/questions/{id}/answer:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Saved to your answer bank and reused on every future form.
+        Applications waiting only on answered questions go back to the queue.
+      parameters:
+      - description: Question id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Answer
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/apply.AnswerQuestionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Answered
+          schema:
+            $ref: '#/definitions/apply.AnswerQuestionResponse'
+        "400":
+          description: Not one of the options
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Answer a question
+      tags:
+      - Questions
+  /api/v1/queue:
+    get:
+      description: |-
+        Applications the bot had to stop (CAPTCHA, login, unanswered questions, unsupported form).
+        Newest first, with the open-item badge count.
+      parameters:
+      - description: OPEN, REQUEUED, DONE, DISMISSED or EXPIRED
+        in: query
+        name: status
+        type: string
+      - description: CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT, UNSUPPORTED or INTERRUPTED
+        in: query
+        name: reason
+        type: string
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      - description: Page size
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Items
+          schema:
+            $ref: '#/definitions/apply.QueueListResponse'
+      summary: Continue-later queue
+      tags:
+      - Continue-later queue
+  /api/v1/queue/{id}:
+    get:
+      description: 'Everything kept for finishing by hand: job, resume version, every
+        mapped answer and the open questions.'
+      parameters:
+      - description: Item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Item
+          schema:
+            $ref: '#/definitions/apply.QueueItemResponse'
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get a queue item
+      tags:
+      - Continue-later queue
+  /api/v1/queue/{id}/complete:
+    post:
+      description: You finished this application yourself; the match counts as applied.
+      parameters:
+      - description: Item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Closed item
+          schema:
+            $ref: '#/definitions/apply.QueueItemResponse'
+        "409":
+          description: Already closed
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Mark applied by hand
+      tags:
+      - Continue-later queue
+  /api/v1/queue/{id}/dismiss:
+    post:
+      description: Drop this application; the match is rejected.
+      parameters:
+      - description: Item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Closed item
+          schema:
+            $ref: '#/definitions/apply.QueueItemResponse'
+        "409":
+          description: Already closed
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Dismiss a queue item
+      tags:
+      - Continue-later queue
+  /api/v1/queue/{id}/screenshot:
+    get:
+      description: Streams the screenshot of how far the bot got.
+      parameters:
+      - description: Item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - image/jpeg
+      responses:
+        "200":
+          description: JPEG
+          schema:
+            type: file
+        "404":
+          description: No screenshot
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Queue item screenshot
+      tags:
+      - Continue-later queue
   /api/v1/resumes:
     get:
       description: Your resumes (drafts included) with lock state and versions in

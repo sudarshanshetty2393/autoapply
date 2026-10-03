@@ -19,6 +19,9 @@ func LoadWorkers(workers *river.Workers, s internal.Services) {
 	river.AddWorker(workers, &AnalyzeJobWorker{matchingService: s.MatchingService})
 	river.AddWorker(workers, &MatchJobsWorker{matchingService: s.MatchingService})
 	river.AddWorker(workers, &RematchUserWorker{matchingService: s.MatchingService})
+	river.AddWorker(workers, &ApplyNextWorker{applyService: s.ApplyService})
+	river.AddWorker(workers, &ApplyJobWorker{applyService: s.ApplyService, timeout: s.ApplyJobTimeout})
+	river.AddWorker(workers, &ApplyNowWorker{applyService: s.ApplyService, timeout: s.ApplyJobTimeout})
 }
 
 // ExtractResumeTextWorker reads text out of a confirmed resume version.

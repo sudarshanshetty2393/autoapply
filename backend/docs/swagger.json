@@ -454,6 +454,62 @@
                 }
             }
         },
+        "/api/v1/apply/dry-run/{matchId}": {
+            "post": {
+                "description": "The worker fills this form now without submitting (no pacing or limits).\nThe result shows in the match status and the Continue-later queue.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Apply"
+                ],
+                "summary": "Dry-run one match now",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "matchId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Queued",
+                        "schema": {
+                            "$ref": "#/definitions/apply.DryRunResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Running, applied or setup incomplete",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/apply/queue": {
+            "get": {
+                "description": "Queued matches in apply order (tier, score, freshness), the next scheduled run and why applying may be on hold.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Apply"
+                ],
+                "summary": "Upcoming applications",
+                "responses": {
+                    "200": {
+                        "description": "Apply queue",
+                        "schema": {
+                            "$ref": "#/definitions/apply.UpcomingResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/auth/callback": {
             "get": {
                 "description": "Google redirects here after sign-in. Sets the aa_session cookie and redirects.",
@@ -1184,6 +1240,275 @@
                     },
                     "400": {
                         "description": "Invalid fields",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/questions": {
+            "get": {
+                "description": "Required form questions the bot could not answer, most frequent first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Questions"
+                ],
+                "summary": "Unanswered questions inbox",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "OPEN (default) or ANSWERED",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Questions",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/apply.QuestionResponse"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/questions/{id}/answer": {
+            "post": {
+                "description": "Saved to your answer bank and reused on every future form.\nApplications waiting only on answered questions go back to the queue.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Questions"
+                ],
+                "summary": "Answer a question",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Question id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Answer",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/apply.AnswerQuestionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Answered",
+                        "schema": {
+                            "$ref": "#/definitions/apply.AnswerQuestionResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Not one of the options",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/queue": {
+            "get": {
+                "description": "Applications the bot had to stop (CAPTCHA, login, unanswered questions, unsupported form).\nNewest first, with the open-item badge count.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Continue-later queue"
+                ],
+                "summary": "Continue-later queue",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "OPEN, REQUEUED, DONE, DISMISSED or EXPIRED",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT, UNSUPPORTED or INTERRUPTED",
+                        "name": "reason",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Items",
+                        "schema": {
+                            "$ref": "#/definitions/apply.QueueListResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/queue/{id}": {
+            "get": {
+                "description": "Everything kept for finishing by hand: job, resume version, every mapped answer and the open questions.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Continue-later queue"
+                ],
+                "summary": "Get a queue item",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Item",
+                        "schema": {
+                            "$ref": "#/definitions/apply.QueueItemResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/queue/{id}/complete": {
+            "post": {
+                "description": "You finished this application yourself; the match counts as applied.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Continue-later queue"
+                ],
+                "summary": "Mark applied by hand",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Closed item",
+                        "schema": {
+                            "$ref": "#/definitions/apply.QueueItemResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Already closed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/queue/{id}/dismiss": {
+            "post": {
+                "description": "Drop this application; the match is rejected.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Continue-later queue"
+                ],
+                "summary": "Dismiss a queue item",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Closed item",
+                        "schema": {
+                            "$ref": "#/definitions/apply.QueueItemResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Already closed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/queue/{id}/screenshot": {
+            "get": {
+                "description": "Streams the screenshot of how far the bot got.",
+                "produces": [
+                    "image/jpeg"
+                ],
+                "tags": [
+                    "Continue-later queue"
+                ],
+                "summary": "Queue item screenshot",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "JPEG",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "404": {
+                        "description": "No screenshot",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -2194,6 +2519,237 @@
                 "CHOICE"
             ]
         },
+        "apply.AnswerQuestionRequest": {
+            "type": "object",
+            "required": [
+                "value"
+            ],
+            "properties": {
+                "value": {
+                    "type": "string",
+                    "maxLength": 5000
+                }
+            }
+        },
+        "apply.AnswerQuestionResponse": {
+            "type": "object",
+            "properties": {
+                "question": {
+                    "$ref": "#/definitions/apply.QuestionResponse"
+                },
+                "requeued": {
+                    "type": "integer"
+                }
+            }
+        },
+        "apply.DryRunResponse": {
+            "type": "object",
+            "properties": {
+                "matchId": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "apply.QuestionResponse": {
+            "type": "object",
+            "properties": {
+                "answerKey": {
+                    "type": "string"
+                },
+                "fieldKind": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "lastCompany": {
+                    "type": "string"
+                },
+                "occurrences": {
+                    "type": "integer"
+                },
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "status": {
+                    "$ref": "#/definitions/questionstatusenum.QuestionStatus"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "apply.QueueItemResponse": {
+            "type": "object",
+            "properties": {
+                "answers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/entity.FilledAnswer"
+                    }
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "detail": {
+                    "type": "string"
+                },
+                "hasScreenshot": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "job": {
+                    "$ref": "#/definitions/apply.QueueJob"
+                },
+                "matchId": {
+                    "type": "string"
+                },
+                "questions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apply.QuestionResponse"
+                    }
+                },
+                "reason": {
+                    "$ref": "#/definitions/queuereasonenum.QueueReason"
+                },
+                "resolvedAt": {
+                    "type": "string"
+                },
+                "resume": {
+                    "$ref": "#/definitions/apply.QueueResume"
+                },
+                "status": {
+                    "$ref": "#/definitions/queueitemstatusenum.QueueItemStatus"
+                }
+            }
+        },
+        "apply.QueueJob": {
+            "type": "object",
+            "properties": {
+                "applyUrl": {
+                    "type": "string"
+                },
+                "company": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "apply.QueueListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apply.QueueItemResponse"
+                    }
+                },
+                "openCount": {
+                    "type": "integer"
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "pageSize": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "apply.QueueResume": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "versionId": {
+                    "type": "string"
+                },
+                "versionNo": {
+                    "type": "integer"
+                }
+            }
+        },
+        "apply.UpcomingItem": {
+            "type": "object",
+            "properties": {
+                "applyUrl": {
+                    "type": "string"
+                },
+                "company": {
+                    "type": "string"
+                },
+                "jobId": {
+                    "type": "string"
+                },
+                "jobTitle": {
+                    "type": "string"
+                },
+                "matchId": {
+                    "type": "string"
+                },
+                "postedAt": {
+                    "type": "string"
+                },
+                "resumeName": {
+                    "type": "string"
+                },
+                "score": {
+                    "type": "number"
+                },
+                "tier": {
+                    "type": "integer"
+                }
+            }
+        },
+        "apply.UpcomingResponse": {
+            "type": "object",
+            "properties": {
+                "canRun": {
+                    "$ref": "#/definitions/control.CanRunResult"
+                },
+                "dryRun": {
+                    "type": "boolean"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apply.UpcomingItem"
+                    }
+                },
+                "nextApplyAt": {
+                    "type": "string"
+                },
+                "submitEnabled": {
+                    "type": "boolean"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
         "atsenum.ATS": {
             "type": "string",
             "enum": [
@@ -2655,6 +3211,23 @@
                 "UNKNOWN"
             ]
         },
+        "entity.FilledAnswer": {
+            "type": "object",
+            "properties": {
+                "label": {
+                    "type": "string"
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
         "extractionstatusenum.ExtractionStatus": {
             "type": "string",
             "enum": [
@@ -3089,6 +3662,7 @@
                 "QUEUED",
                 "APPLYING",
                 "APPLIED",
+                "DRY_RUN",
                 "NEEDS_INPUT",
                 "BLOCKED",
                 "FAILED",
@@ -3101,6 +3675,7 @@
                 "QUEUED",
                 "APPLYING",
                 "APPLIED",
+                "DRY_RUN",
                 "NEEDS_INPUT",
                 "BLOCKED",
                 "FAILED",
@@ -3389,6 +3964,51 @@
                     "maxLength": 60
                 }
             }
+        },
+        "questionstatusenum.QuestionStatus": {
+            "type": "string",
+            "enum": [
+                "OPEN",
+                "ANSWERED"
+            ],
+            "x-enum-varnames": [
+                "OPEN",
+                "ANSWERED"
+            ]
+        },
+        "queueitemstatusenum.QueueItemStatus": {
+            "type": "string",
+            "enum": [
+                "OPEN",
+                "REQUEUED",
+                "DONE",
+                "DISMISSED",
+                "EXPIRED"
+            ],
+            "x-enum-varnames": [
+                "OPEN",
+                "REQUEUED",
+                "DONE",
+                "DISMISSED",
+                "EXPIRED"
+            ]
+        },
+        "queuereasonenum.QueueReason": {
+            "type": "string",
+            "enum": [
+                "CAPTCHA",
+                "LOGIN_REQUIRED",
+                "NEEDS_INPUT",
+                "UNSUPPORTED",
+                "INTERRUPTED"
+            ],
+            "x-enum-varnames": [
+                "CAPTCHA",
+                "LOGIN_REQUIRED",
+                "NEEDS_INPUT",
+                "UNSUPPORTED",
+                "INTERRUPTED"
+            ]
         },
         "resume.ConfirmSkillsRequest": {
             "type": "object",

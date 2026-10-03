@@ -1,0 +1,140 @@
+package apply
+
+import (
+	"context"
+	"time"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/questionstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queueitemstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queuereasonenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
+)
+
+// Settings come from APPLY_* env settings.
+type Settings struct {
+	SubmitEnabled        bool
+	MinGap               time.Duration
+	MaxGap               time.Duration
+	MaxAttempts          int
+	StaleAfter           time.Duration
+	CompanyLimitWindow   time.Duration
+	AnswerMatchThreshold float64
+	MaxQuestionLength    int
+	MaxListItems         int
+	UnsupportedPerTick   int
+}
+
+// FieldAI maps an unusual form label to one of the given keys (the LLM router).
+type FieldAI interface {
+	CanMapFields() bool
+	MapField(ctx context.Context, label string, keys []string) (string, error)
+}
+
+// Controls is what the apply engine needs from the master switch.
+type Controls interface {
+	CanRun(ctx context.Context, userId string) (control.CanRunResult, httperror.AppError)
+	CheckSetup(ctx context.Context, userId string) (string, httperror.AppError)
+	GetOrCreate(ctx context.Context, userId string) (entity.UserControls, httperror.AppError)
+}
+
+// Notifier tells the user about finished, blocked or failed applications (Telegram, B8).
+type Notifier interface {
+	AttemptFinished(ctx context.Context, attempt entity.ApplyAttempt, item *entity.ContinueItem) httperror.AppError
+}
+
+type UpcomingItem struct {
+	MatchId    string     `json:"matchId"`
+	JobId      string     `json:"jobId"`
+	JobTitle   string     `json:"jobTitle"`
+	Company    string     `json:"company"`
+	Score      float64    `json:"score"`
+	Tier       int        `json:"tier"`
+	ResumeName string     `json:"resumeName"`
+	ApplyURL   string     `json:"applyUrl"`
+	PostedAt   *time.Time `json:"postedAt"`
+}
+
+type UpcomingResponse struct {
+	NextApplyAt   *time.Time           `json:"nextApplyAt"`
+	DryRun        bool                 `json:"dryRun"`
+	SubmitEnabled bool                 `json:"submitEnabled"`
+	CanRun        control.CanRunResult `json:"canRun"`
+	Items         []UpcomingItem       `json:"items"`
+	Total         int64                `json:"total"`
+}
+
+type DryRunResponse struct {
+	Message string `json:"message"`
+	MatchId string `json:"matchId"`
+}
+
+type ListQueueRequest struct {
+	Status   string `form:"status" validate:"omitempty,max=16"`
+	Reason   string `form:"reason" validate:"omitempty,max=16"`
+	Page     int    `form:"page" validate:"omitempty,gte=1"`
+	PageSize int    `form:"pageSize" validate:"omitempty,gte=1,lte=200"`
+}
+
+type QueueJob struct {
+	Id       string `json:"id"`
+	Title    string `json:"title"`
+	Company  string `json:"company"`
+	ApplyURL string `json:"applyUrl"`
+}
+
+type QueueResume struct {
+	Id        string `json:"id"`
+	Name      string `json:"name"`
+	VersionId string `json:"versionId"`
+	VersionNo int    `json:"versionNo"`
+}
+
+type QueueItemResponse struct {
+	Id            string                              `json:"id"`
+	MatchId       string                              `json:"matchId"`
+	Status        queueitemstatusenum.QueueItemStatus `json:"status"`
+	Reason        queuereasonenum.QueueReason         `json:"reason"`
+	Detail        string                              `json:"detail"`
+	Job           QueueJob                            `json:"job"`
+	Resume        QueueResume                         `json:"resume"`
+	Answers       []entity.FilledAnswer               `json:"answers"`
+	HasScreenshot bool                                `json:"hasScreenshot"`
+	Questions     []QuestionResponse                  `json:"questions,omitempty"`
+	CreatedAt     time.Time                           `json:"createdAt"`
+	ResolvedAt    *time.Time                          `json:"resolvedAt"`
+}
+
+type QueueListResponse struct {
+	Items     []QueueItemResponse `json:"items"`
+	Total     int64               `json:"total"`
+	OpenCount int64               `json:"openCount"`
+	Page      int                 `json:"page"`
+	PageSize  int                 `json:"pageSize"`
+}
+
+type ListQuestionsRequest struct {
+	Status string `form:"status" validate:"omitempty,oneof=OPEN ANSWERED"`
+}
+
+type QuestionResponse struct {
+	Id          string                            `json:"id"`
+	Label       string                            `json:"label"`
+	FieldKind   string                            `json:"fieldKind"`
+	Options     []string                          `json:"options"`
+	Status      questionstatusenum.QuestionStatus `json:"status"`
+	Occurrences int                               `json:"occurrences"`
+	LastCompany *string                           `json:"lastCompany"`
+	AnswerKey   *string                           `json:"answerKey"`
+	UpdatedAt   time.Time                         `json:"updatedAt"`
+}
+
+type AnswerQuestionRequest struct {
+	Value string `json:"value" validate:"required,max=5000"`
+}
+
+type AnswerQuestionResponse struct {
+	Question QuestionResponse `json:"question"`
+	Requeued int              `json:"requeued"`
+}

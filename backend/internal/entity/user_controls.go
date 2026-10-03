@@ -24,6 +24,7 @@ type UserControls struct {
 	AutoStopAfterTotal     *int
 	AutoStopOnOffer        bool
 	LastRunStartedAt       *time.Time
+	NextApplyAt            *time.Time
 }
 
 func (UserControls) TableName() string { return "user_controls" }

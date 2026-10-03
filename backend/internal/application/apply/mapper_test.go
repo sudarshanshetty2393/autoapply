@@ -1,0 +1,143 @@
+package apply
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/applier"
+)
+
+func TestKeyForLabel(t *testing.T) {
+	cases := map[string]string{
+		"First Name*":                           keyFirstName,
+		"Last Name":                             keyLastName,
+		"Preferred Name":                        keyPreferredName,
+		"Full name ✱":                           keyFullName,
+		"Email":                                 keyEmail,
+		"Phone":                                 keyPhone,
+		"LinkedIn Profile":                      keyLinkedin,
+		"GitHub URL":                            keyGithub,
+		"Current Company":                       keyCompany,
+		"Current CTC (in LPA)":                  keyCurrentCtc,
+		"Expected Compensation (Yearly)":        keyExpectedCtc,
+		"Notice Period (In days)":               keyNoticeDays,
+		"Total Years of experience":             keyTotalExp,
+		"Are you willing to relocate?":          keyRelocate,
+		"Will you require sponsorship?":         keySponsorship,
+		"Do you require sponsorship in the US?": "",
+		"Gender":                                keyGender,
+		"If yes, please describe:":              "",
+		"Why do you want to join us?":           "",
+		"Name Pronunciation":                    "",
+	}
+
+	for label, want := range cases {
+		if got := keyForLabel(label); got != want {
+			t.Errorf("keyForLabel(%q) = %q, want %q", label, got, want)
+		}
+	}
+}
+
+func TestSkillInLabel(t *testing.T) {
+	cases := map[string]string{
+		"How many years of experience do you have with Golang?": "golang",
+		"Years of professional experience in Kubernetes":        "kubernetes",
+		"Total years of experience":                             "",
+	}
+
+	for label, want := range cases {
+		if got := skillInLabel(label); got != want {
+			t.Errorf("skillInLabel(%q) = %q, want %q", label, got, want)
+		}
+	}
+}
+
+func TestMapperResolve(t *testing.T) {
+	m := liveMapper("Razorpay")
+	m.threshold = 0.75
+
+	fields := []applier.Field{
+		{Ref: "a", Label: "First Name", Kind: applier.KindText, Required: true},
+		{Ref: "b", Label: "How many years of experience do you have with Golang?", Kind: applier.KindText, Required: true},
+		{Ref: "c", Label: "Have you applied to Razorpay before?", Kind: applier.KindRadio, Required: true, Options: []string{"Yes", "No"}},
+		{Ref: "d", Label: "Are you based out of Bangalore?", Kind: applier.KindRadio, Required: true, Options: []string{"Yes", "No"}},
+		{Ref: "e", Label: "I agree to the privacy policy", Kind: applier.KindCheckbox, Required: true, Options: []string{"I agree"}},
+		{Ref: "f", Label: "Pronouns", Kind: applier.KindSelect, Required: true, Options: []string{"He/him", "She/her"}},
+		{Ref: "g", Label: "Twitter", Kind: applier.KindText},
+		{Ref: "h", Label: "Cover letter", Kind: applier.KindFile, Key: applier.KeyCoverLetter},
+		{Ref: "i", Label: "Current CTC (in LPA)", Kind: applier.KindText, Required: true},
+		{Ref: "j", Label: "Gender", Kind: applier.KindSelect, Options: []string{"Male", "Female", "Decline to self-identify"}},
+	}
+
+	res := m.Resolve(context.Background(), fields)
+
+	want := map[string]string{"a": "Test", "b": "3", "c": "No", "d": "Yes", "i": "18", "j": "Decline to self-identify"}
+	for ref, text := range want {
+		if got := res.Values[ref].Text; got != text {
+			t.Errorf("field %s = %q, want %q", ref, got, text)
+		}
+	}
+
+	var missing []string
+	for _, f := range res.Missing {
+		missing = append(missing, f.Ref)
+	}
+	// e has no saved consent answer and f no pronouns: never guessed; g and h are optional
+	if strings.Join(missing, ",") != "e,f" {
+		t.Fatalf("missing = %v, want e,f", missing)
+	}
+
+	m.answers = append(m.answers, entity.Answer{Key: "consent", Question: "I agree to the privacy policy", Value: "Yes"})
+	if v, ok := m.valueFor(context.Background(), fields[4]); !ok || v.Choices[0] != "I agree" {
+		t.Fatalf("consent checkbox = %+v, %t", v, ok)
+	}
+}
+
+func TestAnswerVariants(t *testing.T) {
+	m := liveMapper("Acme")
+	m.answers = []entity.Answer{{
+		Key: "about_me", Question: "Tell us about yourself", Value: "general",
+		Variants: entity.StringMap{"Backend": "backend text"},
+	}}
+
+	if got := m.answerText(m.answers[0]); got != "general" {
+		t.Fatalf("no variant: %q", got)
+	}
+
+	m.variants = []string{"backend"}
+	if got := m.answerText(m.answers[0]); got != "backend text" {
+		t.Fatalf("variant: %q", got)
+	}
+}
+
+func TestQuestionKeys(t *testing.T) {
+	if a, b := QuestionKey("Why do you want to join Razorpay?", "Razorpay"), QuestionKey("Why do you want to join Swiggy?", "Swiggy"); a != b {
+		t.Fatalf("company names should not change the key: %q vs %q", a, b)
+	}
+
+	key := answerKeyFor(QuestionKey("How did you first learn about Affirm as an employer and why did you decide to apply here?", "Affirm"))
+	if len(key) > 50 || !strings.HasPrefix(key, "q_how_did_you_first_learn_") {
+		t.Fatalf("answer key %q", key)
+	}
+
+	if got := questionText("Have you worked at Affirm before?", "affirm"); got != "Have you worked at this company before?" {
+		t.Fatalf("questionText = %q", got)
+	}
+}
+
+func TestCtcFormat(t *testing.T) {
+	lpa := 18.5
+	cases := map[string]applier.Field{
+		"18.5":     {Label: "Current CTC (LPA)"},
+		"1850000":  {Label: "Current CTC", InputType: "number"},
+		"18.5 LPA": {Label: "Current compensation"},
+	}
+
+	for want, f := range cases {
+		if got := ctc(&lpa, f); got != want {
+			t.Errorf("ctc for %q = %q, want %q", f.Label, got, want)
+		}
+	}
+}

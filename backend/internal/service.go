@@ -1,8 +1,11 @@
 package internal
 
 import (
+	"time"
+
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/admin"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/answer"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/apply"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
@@ -29,9 +32,11 @@ type Services struct {
 	CompanyService   company.CompanyService
 	JobService       job.JobService
 	MatchingService  matching.MatchingService
+	ApplyService     apply.ApplyService
 
-	AuthSettings   auth.Settings
-	ResumeSettings resume.Settings
+	AuthSettings    auth.Settings
+	ResumeSettings  resume.Settings
+	ApplyJobTimeout time.Duration
 }
 
 func NewServices(repository repository.Repository, infraServices InfraServices) Services {
@@ -81,7 +86,7 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		repository.ResumeRepository,
 		repository.ProfileRepository,
 		repository.Transactor,
-		nil,
+		apply.NewUsageCounter(repository.ApplyAttemptRepository),
 		matchingService,
 		infraServices.ControlSettings,
 	)
@@ -98,6 +103,8 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 
 	jobService := job.NewJobService(repository.JobRepository, repository.CompanyRepository)
 
+	applyService := newApplyService(repository, infraServices, controlService)
+
 	return Services{
 		HealthService:    healthService,
 		AuthService:      authService,
@@ -111,7 +118,24 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		CompanyService:   companyService,
 		JobService:       jobService,
 		MatchingService:  matchingService,
+		ApplyService:     applyService,
 		AuthSettings:     infraServices.AuthSettings,
 		ResumeSettings:   infraServices.ResumeSettings,
+		ApplyJobTimeout:  infraServices.ApplyJobTimeout,
 	}
+}
+
+func newApplyService(repository repository.Repository, infraServices InfraServices, controls apply.Controls) apply.ApplyService {
+	return apply.NewApplyService(
+		repository,
+		infraServices.JobQueue,
+		controls,
+		infraServices.ApplierRegistry,
+		infraServices.BrowserPool,
+		infraServices.FileStorage,
+		infraServices.LLMRouter,
+		nil,
+		infraServices.ApplySettings,
+		infraServices.MaxAnswerLength,
+	)
 }

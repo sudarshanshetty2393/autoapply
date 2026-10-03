@@ -7,6 +7,7 @@ const (
 	QUEUED      MatchStatus = "QUEUED"
 	APPLYING    MatchStatus = "APPLYING"
 	APPLIED     MatchStatus = "APPLIED"
+	DRY_RUN     MatchStatus = "DRY_RUN"
 	NEEDS_INPUT MatchStatus = "NEEDS_INPUT"
 	BLOCKED     MatchStatus = "BLOCKED"
 	FAILED      MatchStatus = "FAILED"
@@ -20,6 +21,7 @@ var MatchStatusEnumMap = map[string]MatchStatus{
 	"QUEUED":      QUEUED,
 	"APPLYING":    APPLYING,
 	"APPLIED":     APPLIED,
+	"DRY_RUN":     DRY_RUN,
 	"NEEDS_INPUT": NEEDS_INPUT,
 	"BLOCKED":     BLOCKED,
 	"FAILED":      FAILED,
@@ -29,4 +31,4 @@ var MatchStatusEnumMap = map[string]MatchStatus{
 }
 
 // Locked statuses are past the decision point: re-matching never changes them.
-var Locked = []MatchStatus{APPLYING, APPLIED, NEEDS_INPUT, BLOCKED, FAILED, REJECTED, EXPIRED}
+var Locked = []MatchStatus{APPLYING, APPLIED, DRY_RUN, NEEDS_INPUT, BLOCKED, FAILED, REJECTED, EXPIRED}

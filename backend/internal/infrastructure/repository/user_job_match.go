@@ -46,6 +46,8 @@ type UserJobMatchRepository interface {
 	Delete(ctx context.Context, id string, db *gorm.DB) httperror.AppError
 	CancelQueued(ctx context.Context, userId string, db *gorm.DB) (int64, httperror.AppError)
 	ExpireForJobs(ctx context.Context, jobIds []string, db *gorm.DB) httperror.AppError
+	NextQueued(ctx context.Context, userId string, excludeCompanyIds []string, excludeIds []string, db *gorm.DB) (
+		*entity.UserJobMatch, httperror.AppError)
 	UpdateStatus(ctx context.Context, id string, from []matchstatusenum.MatchStatus, to matchstatusenum.MatchStatus,
 		reason *string, db *gorm.DB) (bool, httperror.AppError)
 }
@@ -158,7 +160,7 @@ func (u userJobMatchRepository) CountAppliedByCompany(
 
 	err := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).Select("company_id, count(*) AS count").
 		Where("user_id = ? AND status IN ? AND updated_at >= ?", userId,
-			[]matchstatusenum.MatchStatus{matchstatusenum.APPLYING, matchstatusenum.APPLIED}, since).
+			[]matchstatusenum.MatchStatus{matchstatusenum.APPLYING, matchstatusenum.APPLIED, matchstatusenum.DRY_RUN}, since).
 		Group("company_id").Scan(&rows).Error
 	if err != nil {
 		logger.GetLogger().ErrorCtx(ctx, "counting applications per company failed: %v", err)
@@ -272,6 +274,37 @@ func (u userJobMatchRepository) ExpireForJobs(ctx context.Context, jobIds []stri
 	}
 
 	return nil
+}
+
+// NextQueued returns the next match to apply for: company tier, then score, then freshest posting.
+func (u userJobMatchRepository) NextQueued(
+	ctx context.Context, userId string, excludeCompanyIds []string, excludeIds []string, db *gorm.DB,
+) (*entity.UserJobMatch, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	query := tx.WithContext(ctx).Where("user_id = ? AND status = ?", userId, matchstatusenum.QUEUED)
+	if len(excludeCompanyIds) > 0 {
+		query = query.Where("company_id NOT IN ?", excludeCompanyIds)
+	}
+	if len(excludeIds) > 0 {
+		query = query.Where("id NOT IN ?", excludeIds)
+	}
+
+	var match entity.UserJobMatch
+
+	err := query.Order("tier asc, score desc, job_posted_at desc nulls last").First(&match).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		logger.GetLogger().ErrorCtx(ctx, "getting next queued match for user %s failed: %v", userId, err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting apply queue failed")
+	}
+
+	return &match, nil
 }
 
 // UpdateStatus moves a match to a new status only from one of the given statuses (race-safe).

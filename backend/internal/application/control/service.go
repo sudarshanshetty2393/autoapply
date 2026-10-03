@@ -23,6 +23,7 @@ type ControlService interface {
 	Stop(ctx context.Context, userId string) (ControlsResponse, httperror.AppError)
 	StopWithReason(ctx context.Context, userId string, reason string) httperror.AppError
 	CanRun(ctx context.Context, userId string) (CanRunResult, httperror.AppError)
+	CheckSetup(ctx context.Context, userId string) (string, httperror.AppError)
 	GetOrCreate(ctx context.Context, userId string) (entity.UserControls, httperror.AppError)
 }
 

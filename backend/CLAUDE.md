@@ -92,6 +92,17 @@ Go service following Clean Architecture, laid out like the cognito service.
   no key is set; keyword results are re-analyzed once an LLM key exists.
 - Matches in `matchstatusenum.Locked` statuses are never changed by re-matching. Skips are kept in `skipped_jobs`.
 
+### Applying (B7)
+- `infrastructure/browser` is a lazy go-rod Chrome pool (`BROWSER_MAXPAGES`); `infrastructure/applier` has one handler per
+  ATS form (Greenhouse, Lever) on a shared engine: scan fields (`scan.js`), upload resume, fill, verify, screenshot.
+- `application/apply` maps fields (ATS field names → label rules → skill years → answer bank → LLM with labels only) and
+  never guesses: an unanswered required field goes to the Unanswered inbox and the Continue-later queue.
+- Submit needs three locks open: user `dryRun=false`, `APPLY_SUBMITENABLED=true`, a handler with `SupportsSubmit()`.
+  Phase 1 handlers return false, so nothing is ever submitted.
+- `apply_next` (periodic) and the end of each attempt schedule the user's next application after a 1-3 min gap;
+  `apply_attempts` has partial unique indexes so a job is never filled twice at once or submitted twice.
+- `TEST_BROWSER=1 go test ./internal/application/apply -run TestLiveDryRun -v` fills real forms without submitting.
+
 ### API Documentation
 - Swagger UI at `/swagger/index.html`; run `make swagger` after changing annotations
 - API endpoints follow RESTful patterns under `/api/v1/`; health is at `/health`

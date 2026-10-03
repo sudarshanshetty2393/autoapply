@@ -86,6 +86,11 @@ func (s *controlService) checkState(ctx context.Context, controls *entity.UserCo
 	return false, "", nil
 }
 
+// CheckSetup returns why applying can't start yet (missing resume or profile basics), or "".
+func (s *controlService) CheckSetup(ctx context.Context, userId string) (string, httperror.AppError) {
+	return s.setupProblem(ctx, userId)
+}
+
 // setupProblem returns why applying can't start yet (missing resume or profile basics), or "".
 func (s *controlService) setupProblem(ctx context.Context, userId string) (string, httperror.AppError) {
 	resumes, err := s.resumeRepo.GetUsableByUserId(ctx, userId, nil)

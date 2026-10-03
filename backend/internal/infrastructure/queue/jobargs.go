@@ -60,3 +60,34 @@ type RematchUserArgs struct {
 }
 
 func (RematchUserArgs) Kind() string { return KindRematchUser }
+
+const (
+	KindApplyNext = "apply_next"
+	KindApplyJob  = "apply_job"
+	KindApplyNow  = "apply_now"
+
+	// QueueApply runs browser jobs; its size is BROWSER_MAXPAGES.
+	QueueApply = "apply"
+)
+
+// ApplyNextArgs schedules the next application for every running user (periodic).
+type ApplyNextArgs struct{}
+
+func (ApplyNextArgs) Kind() string { return KindApplyNext }
+
+// ApplyJobArgs fills one queued application. Only UserId is unique, so each user has at
+// most one application waiting or running.
+type ApplyJobArgs struct {
+	UserId  string `json:"userId" river:"unique"`
+	MatchId string `json:"matchId"`
+}
+
+func (ApplyJobArgs) Kind() string { return KindApplyJob }
+
+// ApplyNowArgs is a dry run the user asked for (POST /apply/dry-run/:matchId).
+type ApplyNowArgs struct {
+	UserId  string `json:"userId"`
+	MatchId string `json:"matchId"`
+}
+
+func (ApplyNowArgs) Kind() string { return KindApplyNow }

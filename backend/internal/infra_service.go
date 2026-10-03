@@ -7,6 +7,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/apply"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
@@ -15,6 +16,8 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/applier"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/browser"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/google"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage"
@@ -42,6 +45,10 @@ type InfraServices struct {
 	CompanySettings  company.Settings
 	LLMRouter        *llm.Router
 	MatchingSettings matching.Settings
+	ApplierRegistry  *applier.Registry
+	BrowserPool      browser.Pool
+	ApplySettings    apply.Settings
+	ApplyJobTimeout  time.Duration
 }
 
 func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
@@ -117,6 +124,10 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			AnalyzeMaxAttempts: c.LLM.AnalyzeMaxAttempts,
 			DefaultCompanyCap:  c.Controls.DefaultPerCompanyMonthlyLimit,
 		},
+		ApplierRegistry: newApplierRegistry(c),
+		BrowserPool:     browser.NewPool(c.Browser),
+		ApplySettings:   newApplySettings(c),
+		ApplyJobTimeout: time.Duration(c.Apply.JobTimeoutSeconds) * time.Second,
 		ControlSettings: control.Settings{
 			DefaultDryRun:                 c.Controls.DefaultDryRun,
 			DefaultDailyLimit:             c.Controls.DefaultDailyLimit,
@@ -191,5 +202,29 @@ func newSearchSettings(c config.SearchConfig) searchprofile.Settings {
 		MaxSearchProfiles: c.MaxSearchProfiles,
 		MaxListItems:      c.MaxListItems,
 		MaxFreshnessDays:  c.MaxFreshnessDays,
+	}
+}
+
+func newApplierRegistry(c *config.Config) *applier.Registry {
+	return applier.NewRegistry(applier.Settings{
+		Settle:            time.Duration(c.Browser.SettleMs) * time.Millisecond,
+		OptionWait:        time.Duration(c.Browser.OptionWaitMs) * time.Millisecond,
+		ScreenshotQuality: c.Browser.ScreenshotQuality,
+		MaxOptions:        c.Browser.MaxOptions,
+	})
+}
+
+func newApplySettings(c *config.Config) apply.Settings {
+	return apply.Settings{
+		SubmitEnabled:        c.Apply.SubmitEnabled,
+		MinGap:               time.Duration(c.Apply.MinGapSeconds) * time.Second,
+		MaxGap:               time.Duration(c.Apply.MaxGapSeconds) * time.Second,
+		MaxAttempts:          c.Apply.MaxAttempts,
+		StaleAfter:           time.Duration(c.Apply.StaleAttemptMinutes) * time.Minute,
+		CompanyLimitWindow:   time.Duration(c.Apply.CompanyLimitDays) * 24 * time.Hour,
+		AnswerMatchThreshold: c.Apply.AnswerMatchThreshold,
+		MaxQuestionLength:    c.Apply.MaxQuestionLength,
+		MaxListItems:         c.Apply.MaxListItems,
+		UnsupportedPerTick:   c.Apply.UnsupportedPerTick,
 	}
 }
