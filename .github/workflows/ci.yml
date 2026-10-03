@@ -120,8 +120,8 @@ jobs:
         run: npm run budget
 
   # A real browser against the real API and worker: a new user's whole setup, the command menu and
-  # g-keys, and an accessibility check of every page in both themes. Throwaway Postgres and MinIO
-  # (S3) and no seeded companies, so nothing leaves the runner.
+  # g-keys, and an accessibility check of every page in both themes. Throwaway Postgres and a local S3
+  # (moto) and no seeded companies, so nothing leaves the runner.
   e2e:
     runs-on: ubuntu-latest
 
@@ -153,8 +153,8 @@ jobs:
       AUTH_WEBBASEURL: http://localhost:5173
       STORAGE_ENDPOINT: http://localhost:9000
       STORAGE_REGION: us-east-1
-      STORAGE_ACCESSKEYID: minioadmin
-      STORAGE_SECRETACCESSKEY: minioadmin
+      STORAGE_ACCESSKEYID: test
+      STORAGE_SECRETACCESSKEY: test
       STORAGE_BUCKET: autoapply
       APPLY_SUBMITENABLED: "false"
       E2E_ADMIN_EMAIL: e2e-admin@example.test
@@ -172,12 +172,13 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: S3 (MinIO) with a bucket
+      - name: S3 (moto) with a bucket
         run: |
-          docker run -d --name minio -p 9000:9000 minio/minio server /data
-          for i in $(seq 1 30); do curl -sf http://localhost:9000/minio/health/live && break; sleep 1; done
-          docker run --rm --network host --entrypoint sh minio/mc -c \
-            "mc alias set local http://localhost:9000 minioadmin minioadmin && mc mb local/autoapply"
+          pip install --quiet 'moto[s3,server]'
+          nohup moto_server -H 127.0.0.1 -p 9000 > moto.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:9000/ >/dev/null && break; sleep 1; done
+          AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1 \
+            aws --endpoint-url http://localhost:9000 s3 mb s3://autoapply
 
       - name: Install pdftotext
         run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
@@ -213,6 +214,7 @@ jobs:
             web/test-results
             api.log
             worker.log
+            moto.log
           retention-days: 7
 
   docker:

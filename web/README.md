@@ -33,7 +33,7 @@ Point the app at another backend with `VITE_API_PROXY=http://localhost:8090 npm 
 
 `E2E_ADMIN_EMAIL` must be the backend's `AUTH_BOOTSTRAPADMINEMAIL` (or an admin); it invites the other test
 users. `E2E_BASE_URL` targets a running app instead of starting `npm run dev`. CI runs all of this against a
-throwaway Postgres and MinIO with no seeded companies, so nothing is crawled or applied to.
+throwaway Postgres and a local S3 (moto) with no seeded companies, so nothing is crawled or applied to.
 
 Locally, the journey creates an `e2e-journey-<time>@example.test` user and uploads one small PDF each run.
 
