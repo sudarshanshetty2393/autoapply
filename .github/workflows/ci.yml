@@ -174,8 +174,10 @@ jobs:
 
       - name: S3 (moto) with a bucket
         run: |
-          python3 -m pip install --quiet 'moto[s3,server]'
-          nohup python3 -m moto.server -H 127.0.0.1 -p 9000 > moto.log 2>&1 &
+          # its own virtualenv: the runner's system Python packages clash with moto's
+          python3 -m venv "$RUNNER_TEMP/moto"
+          "$RUNNER_TEMP/moto/bin/pip" install --quiet 'moto[s3,server]'
+          nohup "$RUNNER_TEMP/moto/bin/python" -m moto.server -H 127.0.0.1 -p 9000 > moto.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:9000/ >/dev/null && break; sleep 1; done
           curl -sf -X PUT http://localhost:9000/autoapply || (cat moto.log; exit 1)
 
