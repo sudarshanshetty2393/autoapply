@@ -2,6 +2,7 @@ package internal
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -9,11 +10,13 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/google"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/source"
@@ -23,20 +26,22 @@ import (
 
 // InfraServices holds outside clients and config values that services need.
 type InfraServices struct {
-	ServiceName     string
-	GoogleClient    google.GoogleClient
-	Cipher          *crypto.Cipher
-	AuthSettings    auth.Settings
-	FileStorage     storage.FileStorage
-	JobQueue        queue.JobQueue
-	PdfExtractor    pdftext.Extractor
-	ResumeSettings  resume.Settings
-	MaxAnswerLength int
-	MaxSkillYears   int
-	SearchSettings  searchprofile.Settings
-	ControlSettings control.Settings
-	SourceRegistry  *source.Registry
-	CompanySettings company.Settings
+	ServiceName      string
+	GoogleClient     google.GoogleClient
+	Cipher           *crypto.Cipher
+	AuthSettings     auth.Settings
+	FileStorage      storage.FileStorage
+	JobQueue         queue.JobQueue
+	PdfExtractor     pdftext.Extractor
+	ResumeSettings   resume.Settings
+	MaxAnswerLength  int
+	MaxSkillYears    int
+	SearchSettings   searchprofile.Settings
+	ControlSettings  control.Settings
+	SourceRegistry   *source.Registry
+	CompanySettings  company.Settings
+	LLMRouter        *llm.Router
+	MatchingSettings matching.Settings
 }
 
 func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
@@ -100,6 +105,18 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			DueBatchSize:      c.Crawl.DueBatchSize,
 			DetectTimeout:     time.Duration(c.Crawl.DetectTimeoutSeconds) * time.Second,
 		},
+		LLMRouter: newLLMRouter(c),
+		MatchingSettings: matching.Settings{
+			TieMargin:          c.Match.TieMarginPoints,
+			SimilarityFloor:    c.Match.SimilarityFloor,
+			UsdToInr:           c.Match.UsdToInr,
+			CompanyCooldown:    time.Duration(c.Match.CompanyCooldownDays) * 24 * time.Hour,
+			JobsPerBatch:       c.Match.JobsPerBatch,
+			RematchLookback:    time.Duration(c.Match.RematchLookbackDays) * 24 * time.Hour,
+			MatchMaxAttempts:   c.Match.MaxAttempts,
+			AnalyzeMaxAttempts: c.LLM.AnalyzeMaxAttempts,
+			DefaultCompanyCap:  c.Controls.DefaultPerCompanyMonthlyLimit,
+		},
 		ControlSettings: control.Settings{
 			DefaultDryRun:                 c.Controls.DefaultDryRun,
 			DefaultDailyLimit:             c.Controls.DefaultDailyLimit,
@@ -114,6 +131,41 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			MaxPerCompanyMonthlyLimit:     c.Controls.MaxPerCompanyMonthlyLimit,
 		},
 	}, nil
+}
+
+// newLLMRouter builds the providers in the order set by LLM_ANALYZEPROVIDERS / LLM_MAPFIELDPROVIDERS.
+func newLLMRouter(c *config.Config) *llm.Router {
+	timeout := time.Duration(c.LLM.RequestTimeoutSeconds) * time.Second
+
+	gemini := llm.NewGemini(llm.GeminiConfig{
+		APIKey: c.LLM.GeminiAPIKey, BaseURL: c.LLM.GeminiBaseURL, Model: c.LLM.GeminiModel,
+		EmbeddingModel: c.LLM.GeminiEmbeddingModel, Dimensions: c.LLM.EmbeddingDimensions, RPM: c.LLM.GeminiRPM,
+		Timeout: timeout, MaxJdChars: c.LLM.MaxJdChars, Temperature: c.LLM.Temperature,
+	})
+	providers := map[string]llm.LLM{
+		"gemini": gemini,
+		"groq": llm.NewGroq(llm.GroqConfig{
+			APIKey: c.LLM.GroqAPIKey, BaseURL: c.LLM.GroqBaseURL, Model: c.LLM.GroqModel, RPM: c.LLM.GroqRPM,
+			Timeout: timeout, MaxJdChars: c.LLM.MaxJdChars, Temperature: c.LLM.Temperature,
+		}),
+		"claude": llm.NewClaude(llm.ClaudeConfig{
+			APIKey: c.LLM.AnthropicAPIKey, Model: c.LLM.AnthropicModel, RPM: c.LLM.AnthropicRPM,
+			Timeout: timeout, MaxRetries: c.LLM.MaxRetries, MaxJdChars: c.LLM.MaxJdChars,
+		}),
+	}
+
+	pick := func(order string) []llm.LLM {
+		list := []llm.LLM{}
+		for _, name := range common.SplitList(order) {
+			if p, ok := providers[strings.ToLower(name)]; ok {
+				list = append(list, p)
+			}
+		}
+		return list
+	}
+
+	return llm.NewRouter(pick(c.LLM.AnalyzeProviders), pick(c.LLM.MapFieldProviders), gemini, c.Match.MaxSuggestedSkills,
+		time.Duration(c.LLM.RateLimitSnoozeSec)*time.Second)
 }
 
 func newSearchSettings(c config.SearchConfig) searchprofile.Settings {

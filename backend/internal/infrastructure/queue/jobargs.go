@@ -29,3 +29,34 @@ type CrawlCompanyArgs struct {
 }
 
 func (CrawlCompanyArgs) Kind() string { return KindCrawlCompany }
+
+const (
+	KindAnalyzeJob  = "analyze_jd"
+	KindMatchJobs   = "match_jobs"
+	KindRematchUser = "rematch_user"
+
+	// QueueLLM runs AI calls with their own small worker pool (LLM_WORKERS).
+	QueueLLM = "llm"
+)
+
+// AnalyzeJobArgs reads one job description (LLM or keyword analyzer).
+type AnalyzeJobArgs struct {
+	JobId string `json:"jobId"`
+}
+
+func (AnalyzeJobArgs) Kind() string { return KindAnalyzeJob }
+
+// MatchJobsArgs runs filters and scoring for a batch of jobs, for every user or only UserId.
+type MatchJobsArgs struct {
+	JobIds []string `json:"jobIds"`
+	UserId string   `json:"userId,omitempty"`
+}
+
+func (MatchJobsArgs) Kind() string { return KindMatchJobs }
+
+// RematchUserArgs re-runs one user's matching over open jobs after their settings changed.
+type RematchUserArgs struct {
+	UserId string `json:"userId"`
+}
+
+func (RematchUserArgs) Kind() string { return KindRematchUser }

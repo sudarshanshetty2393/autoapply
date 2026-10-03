@@ -23,6 +23,7 @@ type Settings struct {
 // JobListener hears about new or changed jobs after a crawl (B6 queues JD analysis).
 type JobListener interface {
 	JobsChanged(ctx context.Context, jobIds []string, db *gorm.DB) httperror.AppError
+	JobsClosed(ctx context.Context, jobIds []string, db *gorm.DB) httperror.AppError
 }
 
 type AddCompanyRequest struct {

@@ -67,26 +67,11 @@ func (s *companyService) CrawlCompany(ctx context.Context, id string, finalAttem
 	return nil
 }
 
-func (s *companyService) syncJobs(
-	ctx context.Context, company entity.Company, records []source.JobRecord,
-) (CrawlResult, httperror.AppError) {
-	existing, err := s.jobRepo.GetAllByCompanyId(ctx, company.ID, nil)
-	if err != nil {
-		return CrawlResult{}, err
-	}
-
-	byExternal := map[string]entity.Job{}
-	for _, j := range existing {
-		byExternal[j.ExternalId] = j
-	}
-
-	now := s.now()
-	result := CrawlResult{}
-	seen := map[string]bool{}
-
-	var newJobs []entity.Job
-	var changed []entity.Job
-	var unchangedIds []string
+// classify splits fetched records into new, changed and unchanged jobs.
+func classify(
+	company entity.Company, records []source.JobRecord, byExternal map[string]entity.Job, now time.Time,
+) (newJobs []entity.Job, changed []entity.Job, unchangedIds []string, seen map[string]bool) {
+	seen = map[string]bool{}
 
 	for _, r := range records {
 		if r.ExternalId == "" || seen[r.ExternalId] {
@@ -108,6 +93,26 @@ func (s *companyService) syncJobs(
 			unchangedIds = append(unchangedIds, old.ID)
 		}
 	}
+
+	return newJobs, changed, unchangedIds, seen
+}
+
+func (s *companyService) syncJobs(
+	ctx context.Context, company entity.Company, records []source.JobRecord,
+) (CrawlResult, httperror.AppError) {
+	existing, err := s.jobRepo.GetAllByCompanyId(ctx, company.ID, nil)
+	if err != nil {
+		return CrawlResult{}, err
+	}
+
+	byExternal := map[string]entity.Job{}
+	for _, j := range existing {
+		byExternal[j.ExternalId] = j
+	}
+
+	now := s.now()
+	result := CrawlResult{}
+	newJobs, changed, unchangedIds, seen := classify(company, records, byExternal, now)
 
 	var closeIds []string
 	for _, j := range existing {
@@ -132,6 +137,11 @@ func (s *companyService) syncJobs(
 		}
 		if err := s.jobRepo.CloseByIds(ctx, closeIds, now, tx); err != nil {
 			return err
+		}
+		if s.listener != nil && len(closeIds) > 0 {
+			if err := s.listener.JobsClosed(ctx, closeIds, tx); err != nil {
+				return err
+			}
 		}
 
 		company.CrawlStatus = crawlstatusenum.OK

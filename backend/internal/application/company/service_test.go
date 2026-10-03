@@ -32,10 +32,15 @@ func (f *fakeSource) FetchJobs(context.Context, entity.Company) ([]source.JobRec
 	return f.records, f.err
 }
 
-type recordingListener struct{ ids []string }
+type recordingListener struct{ ids, closed []string }
 
 func (r *recordingListener) JobsChanged(_ context.Context, ids []string, _ *gorm.DB) httperror.AppError {
 	r.ids = append(r.ids, ids...)
+	return nil
+}
+
+func (r *recordingListener) JobsClosed(_ context.Context, ids []string, _ *gorm.DB) httperror.AppError {
+	r.closed = append(r.closed, ids...)
 	return nil
 }
 

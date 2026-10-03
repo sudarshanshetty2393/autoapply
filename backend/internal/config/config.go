@@ -22,6 +22,8 @@ type Config struct {
 	Search                SearchConfig
 	Controls              ControlsConfig
 	Crawl                 CrawlConfig
+	LLM                   LLMConfig
+	Match                 MatchConfig
 }
 
 type DBConfig struct {
@@ -147,6 +149,49 @@ type CrawlConfig struct {
 	DueBatchSize         int     `default:"500"`
 	RespectRobots        bool    `default:"true"`
 	SeedFile             string  `default:"seed/companies.csv"`
+}
+
+// LLMConfig: providers for JD analysis, embeddings and form-label mapping. Without any
+// key the built-in keyword analyzer is used and similarity scoring is skipped.
+type LLMConfig struct {
+	AnalyzeProviders      string  `default:"gemini,groq,claude"` // tried in this order
+	MapFieldProviders     string  `default:"claude,gemini,groq"`
+	RequestTimeoutSeconds int     `default:"60"`
+	MaxJdChars            int     `default:"12000"`
+	MaxRetries            int     `default:"2"`
+	Workers               int     `default:"2"` // parallel analysis jobs (River "llm" queue)
+	AnalyzeMaxAttempts    int     `default:"5"`
+	RateLimitSnoozeSec    int     `default:"60"`
+	Temperature           float64 `default:"0"`
+
+	GeminiAPIKey         string `default:""`
+	GeminiBaseURL        string `default:"https://generativelanguage.googleapis.com/v1beta"`
+	GeminiModel          string `default:"gemini-2.5-flash"`
+	GeminiEmbeddingModel string `default:"gemini-embedding-001"`
+	GeminiRPM            int    `default:"10"`
+	EmbeddingDimensions  int    `default:"768"`
+
+	GroqAPIKey  string `default:""`
+	GroqBaseURL string `default:"https://api.groq.com/openai/v1"`
+	GroqModel   string `default:"llama-3.3-70b-versatile"`
+	GroqRPM     int    `default:"30"`
+
+	AnthropicAPIKey string `default:""`
+	AnthropicModel  string `default:"claude-haiku-4-5"`
+	AnthropicRPM    int    `default:"50"`
+}
+
+// MatchConfig tunes filtering and resume scoring.
+type MatchConfig struct {
+	TieMarginPoints     float64 `default:"5"`
+	SimilarityFloor     float64 `default:"0.4"`
+	CompanyCooldownDays int     `default:"30"`
+	MaxAttempts         int     `default:"3"`
+	JobsPerBatch        int     `default:"50"`
+	RematchLookbackDays int     `default:"30"`
+	UsdToInr            float64 `default:"85"`
+	MaxSuggestedSkills  int     `default:"25"`
+	SalaryBandsFile     string  `default:"seed/salary_bands.csv"`
 }
 
 type LogConfig struct {

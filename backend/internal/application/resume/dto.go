@@ -1,12 +1,14 @@
 package resume
 
 import (
+	"context"
 	"io"
 	"time"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/extractionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumestateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/versionstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 )
 
 // Settings are the resume rules from config (RESUME_*).
@@ -19,6 +21,17 @@ type Settings struct {
 	MaxSkills          int
 	ExtractMaxAttempts int
 	Location           *time.Location
+}
+
+// Embedder turns resume text into a vector for similarity scoring (optional).
+type Embedder interface {
+	CanEmbed() bool
+	Embed(ctx context.Context, text string) ([]float32, error)
+}
+
+// ChangeListener hears that a user's usable resumes changed, so matching reruns.
+type ChangeListener interface {
+	ResumeChanged(ctx context.Context, userId string) httperror.AppError
 }
 
 // FileUpload is a PDF received by the controller.

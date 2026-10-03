@@ -1,0 +1,45 @@
+package worker
+
+import (
+	"context"
+
+	"github.com/riverqueue/river"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
+)
+
+// AnalyzeJobWorker reads one JD; when every LLM is rate-limited the job waits (snooze) instead of failing.
+type AnalyzeJobWorker struct {
+	river.WorkerDefaults[queue.AnalyzeJobArgs]
+	matchingService matching.MatchingService
+}
+
+func (w *AnalyzeJobWorker) Work(ctx context.Context, job *river.Job[queue.AnalyzeJobArgs]) error {
+	err := w.matchingService.AnalyzeJob(ctx, job.Args.JobId)
+	if wait, limited := matching.IsRateLimited(err); limited {
+		logger.GetLogger().InfoCtx(ctx, "llm busy; analysing job %s again in %s", job.Args.JobId, wait)
+		return river.JobSnooze(wait)
+	}
+
+	return err
+}
+
+type MatchJobsWorker struct {
+	river.WorkerDefaults[queue.MatchJobsArgs]
+	matchingService matching.MatchingService
+}
+
+func (w *MatchJobsWorker) Work(ctx context.Context, job *river.Job[queue.MatchJobsArgs]) error {
+	return asError(w.matchingService.MatchJobs(ctx, job.Args.JobIds, job.Args.UserId))
+}
+
+type RematchUserWorker struct {
+	river.WorkerDefaults[queue.RematchUserArgs]
+	matchingService matching.MatchingService
+}
+
+func (w *RematchUserWorker) Work(ctx context.Context, job *river.Job[queue.RematchUserArgs]) error {
+	return asError(w.matchingService.RematchUser(ctx, job.Args.UserId))
+}

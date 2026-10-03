@@ -47,7 +47,7 @@ func newEnv(t *testing.T) *env {
 	}
 
 	e.svc = NewResumeService(repo.ResumeRepository, repo.ResumeVersionRepository, repo.UserRepository, repo.Transactor,
-		e.store, e.queue, pdftext.Extractor{BinPath: "pdftotext", Timeout: 10 * time.Second},
+		e.store, e.queue, pdftext.Extractor{BinPath: "pdftotext", Timeout: 10 * time.Second}, nil, nil,
 		Settings{
 			MaxResumes: 5, MaxFileSizeBytes: 2 << 20, LockDuration: 24 * time.Hour, MaxNameLength: 60,
 			MaxRoleTags: 10, MaxSkills: 50, ExtractMaxAttempts: 3, Location: time.UTC,

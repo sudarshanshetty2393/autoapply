@@ -1,0 +1,315 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
+)
+
+type MatchFilter struct {
+	UserId          string
+	Statuses        []matchstatusenum.MatchStatus
+	SearchProfileId string
+	MinScore        float64
+	MatchId         string
+	Limit           int
+	Offset          int
+}
+
+// MatchRow is a match joined with its job and company for listing.
+type MatchRow struct {
+	entity.UserJobMatch
+	JobTitle     string
+	CompanyName  string
+	ApplyURL     string
+	JobLocations string
+	JobWorkMode  *string
+	ResumeName   string
+	VersionNo    int
+}
+
+type UserJobMatchRepository interface {
+	Save(ctx context.Context, match entity.UserJobMatch, db *gorm.DB) (entity.UserJobMatch, httperror.AppError)
+	GetById(ctx context.Context, userId string, id string, db *gorm.DB) (*entity.UserJobMatch, httperror.AppError)
+	GetByUserJob(ctx context.Context, userId string, jobId string, db *gorm.DB) (*entity.UserJobMatch, httperror.AppError)
+	GetByUserJobs(ctx context.Context, userId string, jobIds []string, db *gorm.DB) (map[string]entity.UserJobMatch, httperror.AppError)
+	GetDedupHashes(ctx context.Context, userId string, excludeJobIds []string, db *gorm.DB) (map[string]bool, httperror.AppError)
+	CountAppliedByCompany(ctx context.Context, userId string, since time.Time, db *gorm.DB) (map[string]int, httperror.AppError)
+	List(ctx context.Context, filter MatchFilter, db *gorm.DB) ([]MatchRow, int64, httperror.AppError)
+	Delete(ctx context.Context, id string, db *gorm.DB) httperror.AppError
+	CancelQueued(ctx context.Context, userId string, db *gorm.DB) (int64, httperror.AppError)
+	ExpireForJobs(ctx context.Context, jobIds []string, db *gorm.DB) httperror.AppError
+	UpdateStatus(ctx context.Context, id string, from []matchstatusenum.MatchStatus, to matchstatusenum.MatchStatus,
+		reason *string, db *gorm.DB) (bool, httperror.AppError)
+}
+
+type userJobMatchRepository struct {
+	DB *gorm.DB
+}
+
+func NewUserJobMatchRepository(db *gorm.DB) UserJobMatchRepository {
+	return &userJobMatchRepository{
+		DB: db,
+	}
+}
+
+func (u userJobMatchRepository) Save(
+	ctx context.Context, match entity.UserJobMatch, db *gorm.DB,
+) (entity.UserJobMatch, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	if err := tx.WithContext(ctx).Save(&match).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "saving match for job %s failed: %v", match.JobId, err)
+		return entity.UserJobMatch{}, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "saving match failed")
+	}
+
+	return match, nil
+}
+
+func (u userJobMatchRepository) GetById(
+	ctx context.Context, userId string, id string, db *gorm.DB,
+) (*entity.UserJobMatch, httperror.AppError) {
+	return u.getOne(ctx, db, "id = ? AND user_id = ?", id, userId)
+}
+
+func (u userJobMatchRepository) GetByUserJob(
+	ctx context.Context, userId string, jobId string, db *gorm.DB,
+) (*entity.UserJobMatch, httperror.AppError) {
+	return u.getOne(ctx, db, "user_id = ? AND job_id = ?", userId, jobId)
+}
+
+func (u userJobMatchRepository) GetByUserJobs(
+	ctx context.Context, userId string, jobIds []string, db *gorm.DB,
+) (map[string]entity.UserJobMatch, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	result := map[string]entity.UserJobMatch{}
+	if len(jobIds) == 0 {
+		return result, nil
+	}
+
+	var matches []entity.UserJobMatch
+	if err := tx.WithContext(ctx).Where("user_id = ? AND job_id IN ?", userId, jobIds).Find(&matches).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting matches failed: %v", err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting matches failed")
+	}
+
+	for _, m := range matches {
+		result[m.JobId] = m
+	}
+
+	return result, nil
+}
+
+// GetDedupHashes returns the dedup keys of jobs already matched for the user (other than excludeJobIds).
+func (u userJobMatchRepository) GetDedupHashes(
+	ctx context.Context, userId string, excludeJobIds []string, db *gorm.DB,
+) (map[string]bool, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	query := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).Where("user_id = ?", userId)
+	if len(excludeJobIds) > 0 {
+		query = query.Where("job_id NOT IN ?", excludeJobIds)
+	}
+
+	var hashes []string
+	if err := query.Pluck("dedup_hash", &hashes).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting dedup hashes failed: %v", err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting matches failed")
+	}
+
+	result := map[string]bool{}
+	for _, h := range hashes {
+		result[h] = true
+	}
+
+	return result, nil
+}
+
+// CountAppliedByCompany counts applications (and ones in progress) per company since a time.
+func (u userJobMatchRepository) CountAppliedByCompany(
+	ctx context.Context, userId string, since time.Time, db *gorm.DB,
+) (map[string]int, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var rows []struct {
+		CompanyId string
+		Count     int
+	}
+
+	err := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).Select("company_id, count(*) AS count").
+		Where("user_id = ? AND status IN ? AND updated_at >= ?", userId,
+			[]matchstatusenum.MatchStatus{matchstatusenum.APPLYING, matchstatusenum.APPLIED}, since).
+		Group("company_id").Scan(&rows).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "counting applications per company failed: %v", err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "counting applications failed")
+	}
+
+	result := map[string]int{}
+	for _, r := range rows {
+		result[r.CompanyId] = r.Count
+	}
+
+	return result, nil
+}
+
+// List returns matches best-first: tier, then score, then freshest posting.
+func (u userJobMatchRepository) List(ctx context.Context, filter MatchFilter, db *gorm.DB) ([]MatchRow, int64, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	query := tx.WithContext(ctx).Table("user_job_matches m").
+		Joins("JOIN jobs j ON j.id = m.job_id").
+		Joins("JOIN companies c ON c.id = m.company_id").
+		Joins("JOIN resumes r ON r.id = m.resume_id").
+		Joins("JOIN resume_versions v ON v.id = m.resume_version_id").
+		Where("m.user_id = ? AND m.deleted_at IS NULL", filter.UserId)
+
+	if len(filter.Statuses) > 0 {
+		query = query.Where("m.status IN ?", filter.Statuses)
+	}
+	if filter.SearchProfileId != "" {
+		query = query.Where("m.search_profile_id = ?", filter.SearchProfileId)
+	}
+	if filter.MinScore > 0 {
+		query = query.Where("m.score >= ?", filter.MinScore)
+	}
+	if filter.MatchId != "" {
+		query = query.Where("m.id = ?", filter.MatchId)
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "counting matches failed: %v", err)
+		return nil, 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "listing matches failed")
+	}
+
+	var rows []MatchRow
+	err := query.Select(`m.*, j.title AS job_title, c.name AS company_name, j.apply_url AS apply_url,
+			array_to_string(j.locations, ' | ') AS job_locations, j.work_mode AS job_work_mode,
+			r.name AS resume_name, v.version_no AS version_no`).
+		Order("m.tier asc, m.score desc, m.job_posted_at desc nulls last").
+		Limit(filter.Limit).Offset(filter.Offset).Scan(&rows).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "listing matches failed: %v", err)
+		return nil, 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "listing matches failed")
+	}
+
+	return rows, total, nil
+}
+
+func (u userJobMatchRepository) Delete(ctx context.Context, id string, db *gorm.DB) httperror.AppError {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	if err := tx.WithContext(ctx).Unscoped().Where("id = ?", id).Delete(&entity.UserJobMatch{}).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "deleting match %s failed: %v", id, err)
+		return httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "deleting match failed")
+	}
+
+	return nil
+}
+
+// CancelQueued cancels a user's queued applications (Stop).
+func (u userJobMatchRepository) CancelQueued(ctx context.Context, userId string, db *gorm.DB) (int64, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	result := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).
+		Where("user_id = ? AND status = ?", userId, matchstatusenum.QUEUED).
+		Update("status", matchstatusenum.CANCELLED)
+	if result.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "cancelling queue for user %s failed: %v", userId, result.Error)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "cancelling queue failed")
+	}
+
+	return result.RowsAffected, nil
+}
+
+// ExpireForJobs marks not-yet-applied matches of closed jobs EXPIRED.
+func (u userJobMatchRepository) ExpireForJobs(ctx context.Context, jobIds []string, db *gorm.DB) httperror.AppError {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	if len(jobIds) == 0 {
+		return nil
+	}
+
+	err := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).
+		Where("job_id IN ? AND status IN ?", jobIds, []matchstatusenum.MatchStatus{matchstatusenum.REVIEW, matchstatusenum.QUEUED}).
+		Update("status", matchstatusenum.EXPIRED).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "expiring matches failed: %v", err)
+		return httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "expiring matches failed")
+	}
+
+	return nil
+}
+
+// UpdateStatus moves a match to a new status only from one of the given statuses (race-safe).
+func (u userJobMatchRepository) UpdateStatus(
+	ctx context.Context, id string, from []matchstatusenum.MatchStatus, to matchstatusenum.MatchStatus, reason *string, db *gorm.DB,
+) (bool, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	result := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).Where("id = ? AND status IN ?", id, from).
+		Updates(map[string]interface{}{"status": to, "status_reason": reason})
+	if result.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "updating match %s failed: %v", id, result.Error)
+		return false, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "updating match failed")
+	}
+
+	return result.RowsAffected == 1, nil
+}
+
+func (u userJobMatchRepository) getOne(
+	ctx context.Context, db *gorm.DB, query string, args ...interface{},
+) (*entity.UserJobMatch, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var match entity.UserJobMatch
+
+	if err := tx.WithContext(ctx).Where(query, args...).First(&match).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		logger.GetLogger().ErrorCtx(ctx, "getting match failed: %v", err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting match failed")
+	}
+
+	return &match, nil
+}

@@ -449,6 +449,16 @@ definitions:
     - OK
     - FAILED
     - UNSUPPORTED
+  ctcsourceenum.CtcSource:
+    enum:
+    - LISTED
+    - BAND
+    - UNKNOWN
+    type: string
+    x-enum-varnames:
+    - LISTED
+    - BAND
+    - UNKNOWN
   extractionstatusenum.ExtractionStatus:
     enum:
     - NOT_STARTED
@@ -529,6 +539,237 @@ definitions:
     x-enum-varnames:
     - OPEN
     - CLOSED
+  matching.AnalysisResponse:
+    properties:
+      domain:
+        type: string
+      experienceMaxYears:
+        type: integer
+      experienceMinYears:
+        type: integer
+      mustHaveSkills:
+        items:
+          type: string
+        type: array
+      niceToHaveSkills:
+        items:
+          type: string
+        type: array
+      provider:
+        type: string
+      roleCategory:
+        type: string
+      seniority:
+        type: string
+    type: object
+  matching.ApproveRequest:
+    properties:
+      resumeId:
+        maxLength: 32
+        type: string
+    type: object
+  matching.MatchDetailResponse:
+    properties:
+      analysis:
+        $ref: '#/definitions/matching.AnalysisResponse'
+      createdAt:
+        type: string
+      ctcEstimateLpa:
+        type: number
+      ctcSource:
+        $ref: '#/definitions/ctcsourceenum.CtcSource'
+      id:
+        type: string
+      job:
+        $ref: '#/definitions/matching.MatchJob'
+      missingSkills:
+        items:
+          type: string
+        type: array
+      postedAt:
+        type: string
+      reason:
+        type: string
+      resume:
+        $ref: '#/definitions/matching.MatchResume'
+      score:
+        type: number
+      scoreBreakdown:
+        additionalProperties:
+          type: string
+        type: object
+      searchProfileId:
+        type: string
+      status:
+        $ref: '#/definitions/matchstatusenum.MatchStatus'
+      statusReason:
+        type: string
+      tier:
+        type: integer
+    type: object
+  matching.MatchJob:
+    properties:
+      applyUrl:
+        type: string
+      company:
+        type: string
+      id:
+        type: string
+      locations:
+        type: string
+      title:
+        type: string
+      workMode:
+        type: string
+    type: object
+  matching.MatchListResponse:
+    properties:
+      matches:
+        items:
+          $ref: '#/definitions/matching.MatchResponse'
+        type: array
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      total:
+        type: integer
+    type: object
+  matching.MatchResponse:
+    properties:
+      createdAt:
+        type: string
+      ctcEstimateLpa:
+        type: number
+      ctcSource:
+        $ref: '#/definitions/ctcsourceenum.CtcSource'
+      id:
+        type: string
+      job:
+        $ref: '#/definitions/matching.MatchJob'
+      missingSkills:
+        items:
+          type: string
+        type: array
+      postedAt:
+        type: string
+      reason:
+        type: string
+      resume:
+        $ref: '#/definitions/matching.MatchResume'
+      score:
+        type: number
+      searchProfileId:
+        type: string
+      status:
+        $ref: '#/definitions/matchstatusenum.MatchStatus'
+      statusReason:
+        type: string
+      tier:
+        type: integer
+    type: object
+  matching.MatchResume:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+      versionId:
+        type: string
+      versionNo:
+        type: integer
+    type: object
+  matching.SalaryBandResponse:
+    properties:
+      companyId:
+        type: string
+      level:
+        type: string
+      maxLpa:
+        type: number
+      minLpa:
+        type: number
+      source:
+        type: string
+      yours:
+        type: boolean
+    type: object
+  matching.SaveSalaryBandRequest:
+    properties:
+      companyId:
+        maxLength: 32
+        type: string
+      level:
+        enum:
+        - SDE-1
+        - SDE-2
+        - SENIOR
+        - STAFF
+        type: string
+      maxLpa:
+        maximum: 1000
+        type: number
+      minLpa:
+        maximum: 1000
+        type: number
+    required:
+    - companyId
+    - level
+    type: object
+  matching.SkippedListResponse:
+    properties:
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      skipped:
+        items:
+          $ref: '#/definitions/matching.SkippedResponse'
+        type: array
+      total:
+        type: integer
+    type: object
+  matching.SkippedResponse:
+    properties:
+      company:
+        type: string
+      jobId:
+        type: string
+      jobTitle:
+        type: string
+      reason:
+        type: string
+      searchProfileId:
+        type: string
+      stage:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  matchstatusenum.MatchStatus:
+    enum:
+    - REVIEW
+    - QUEUED
+    - APPLYING
+    - APPLIED
+    - NEEDS_INPUT
+    - BLOCKED
+    - FAILED
+    - EXPIRED
+    - REJECTED
+    - CANCELLED
+    type: string
+    x-enum-varnames:
+    - REVIEW
+    - QUEUED
+    - APPLYING
+    - APPLIED
+    - NEEDS_INPUT
+    - BLOCKED
+    - FAILED
+    - EXPIRED
+    - REJECTED
+    - CANCELLED
   profile.CompensationSection:
     properties:
       canJoinImmediately:
@@ -1736,6 +1977,143 @@ paths:
       summary: Get a job
       tags:
       - Jobs
+  /api/v1/jobs/matched:
+    get:
+      description: Your matches, best first (company tier, score, freshness). status
+        takes a comma-separated list (REVIEW,QUEUED,...).
+      parameters:
+      - description: Statuses
+        in: query
+        name: status
+        type: string
+      - description: Search profile id
+        in: query
+        name: profileId
+        type: string
+      - description: Minimum score
+        in: query
+        name: minScore
+        type: number
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      - description: Page size
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Matches
+          schema:
+            $ref: '#/definitions/matching.MatchListResponse'
+      summary: List matched jobs
+      tags:
+      - Matching
+  /api/v1/jobs/matched/{id}:
+    get:
+      description: Score breakdown, missing skills, chosen resume and the JD analysis.
+      parameters:
+      - description: Match id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Match
+          schema:
+            $ref: '#/definitions/matching.MatchDetailResponse'
+      summary: Get a match
+      tags:
+      - Matching
+  /api/v1/jobs/matched/{id}/approve:
+    post:
+      consumes:
+      - application/json
+      description: 'Review-first mode: send the match to the apply queue, optionally
+        with another usable resume.'
+      parameters:
+      - description: Match id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Optional resume
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/matching.ApproveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Queued match
+          schema:
+            $ref: '#/definitions/matching.MatchResponse'
+        "409":
+          description: Not waiting for review
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Approve a match
+      tags:
+      - Matching
+  /api/v1/jobs/matched/{id}/reject:
+    post:
+      description: Never apply to this job.
+      parameters:
+      - description: Match id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Rejected match
+          schema:
+            $ref: '#/definitions/matching.MatchResponse'
+      summary: Reject a match
+      tags:
+      - Matching
+  /api/v1/jobs/skipped:
+    get:
+      description: Jobs your filters rejected, with the stage and reason, to tune
+        your settings.
+      parameters:
+      - description: DEDUP, FRESHNESS, TITLE, LOCATION, EXPERIENCE, COMPANY, CTC,
+          SKILLS, SCORE
+        in: query
+        name: stage
+        type: string
+      - description: Search profile id
+        in: query
+        name: profileId
+        type: string
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      - description: Page size
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Skipped jobs
+          schema:
+            $ref: '#/definitions/matching.SkippedListResponse'
+      summary: List skipped jobs
+      tags:
+      - Matching
   /api/v1/profile:
     get:
       description: Your profile. Before the first save every section is empty, with
@@ -2070,6 +2448,48 @@ paths:
       summary: View a resume
       tags:
       - Resumes
+  /api/v1/salary-bands:
+    get:
+      description: Estimated CTC bands (LPA) per company and level; your own bands
+        are marked yours.
+      parameters:
+      - description: Company id
+        in: query
+        name: companyId
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Bands
+          schema:
+            items:
+              $ref: '#/definitions/matching.SalaryBandResponse'
+            type: array
+      summary: List salary bands
+      tags:
+      - Matching
+    post:
+      consumes:
+      - application/json
+      description: Overrides the shared estimate for you only, then re-runs your matching.
+      parameters:
+      - description: Band
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/matching.SaveSalaryBandRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Saved band
+          schema:
+            $ref: '#/definitions/matching.SalaryBandResponse'
+      summary: Set your own salary band
+      tags:
+      - Matching
   /api/v1/search-profiles:
     get:
       produces:

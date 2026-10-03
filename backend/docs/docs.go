@@ -894,6 +894,209 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/jobs/matched": {
+            "get": {
+                "description": "Your matches, best first (company tier, score, freshness). status takes a comma-separated list (REVIEW,QUEUED,...).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Matching"
+                ],
+                "summary": "List matched jobs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Statuses",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search profile id",
+                        "name": "profileId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "number",
+                        "description": "Minimum score",
+                        "name": "minScore",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Matches",
+                        "schema": {
+                            "$ref": "#/definitions/matching.MatchListResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/jobs/matched/{id}": {
+            "get": {
+                "description": "Score breakdown, missing skills, chosen resume and the JD analysis.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Matching"
+                ],
+                "summary": "Get a match",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Match",
+                        "schema": {
+                            "$ref": "#/definitions/matching.MatchDetailResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/jobs/matched/{id}/approve": {
+            "post": {
+                "description": "Review-first mode: send the match to the apply queue, optionally with another usable resume.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Matching"
+                ],
+                "summary": "Approve a match",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Optional resume",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/matching.ApproveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Queued match",
+                        "schema": {
+                            "$ref": "#/definitions/matching.MatchResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Not waiting for review",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/jobs/matched/{id}/reject": {
+            "post": {
+                "description": "Never apply to this job.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Matching"
+                ],
+                "summary": "Reject a match",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Rejected match",
+                        "schema": {
+                            "$ref": "#/definitions/matching.MatchResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/jobs/skipped": {
+            "get": {
+                "description": "Jobs your filters rejected, with the stage and reason, to tune your settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Matching"
+                ],
+                "summary": "List skipped jobs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "DEDUP, FRESHNESS, TITLE, LOCATION, EXPERIENCE, COMPANY, CTC, SKILLS, SCORE",
+                        "name": "stage",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search profile id",
+                        "name": "profileId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Skipped jobs",
+                        "schema": {
+                            "$ref": "#/definitions/matching.SkippedListResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/jobs/{id}": {
             "get": {
                 "description": "One normalized job posting (shared data), with its full description.",
@@ -1406,6 +1609,69 @@ const docTemplate = `{
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/salary-bands": {
+            "get": {
+                "description": "Estimated CTC bands (LPA) per company and level; your own bands are marked yours.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Matching"
+                ],
+                "summary": "List salary bands",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company id",
+                        "name": "companyId",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Bands",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/matching.SalaryBandResponse"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Overrides the shared estimate for you only, then re-runs your matching.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Matching"
+                ],
+                "summary": "Set your own salary band",
+                "parameters": [
+                    {
+                        "description": "Band",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/matching.SaveSalaryBandRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Saved band",
+                        "schema": {
+                            "$ref": "#/definitions/matching.SalaryBandResponse"
                         }
                     }
                 }
@@ -2383,6 +2649,19 @@ const docTemplate = `{
                 "UNSUPPORTED"
             ]
         },
+        "ctcsourceenum.CtcSource": {
+            "type": "string",
+            "enum": [
+                "LISTED",
+                "BAND",
+                "UNKNOWN"
+            ],
+            "x-enum-varnames": [
+                "LISTED",
+                "BAND",
+                "UNKNOWN"
+            ]
+        },
         "extractionstatusenum.ExtractionStatus": {
             "type": "string",
             "enum": [
@@ -2496,6 +2775,345 @@ const docTemplate = `{
             "x-enum-varnames": [
                 "OPEN",
                 "CLOSED"
+            ]
+        },
+        "matching.AnalysisResponse": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string"
+                },
+                "experienceMaxYears": {
+                    "type": "integer"
+                },
+                "experienceMinYears": {
+                    "type": "integer"
+                },
+                "mustHaveSkills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "niceToHaveSkills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "roleCategory": {
+                    "type": "string"
+                },
+                "seniority": {
+                    "type": "string"
+                }
+            }
+        },
+        "matching.ApproveRequest": {
+            "type": "object",
+            "properties": {
+                "resumeId": {
+                    "type": "string",
+                    "maxLength": 32
+                }
+            }
+        },
+        "matching.MatchDetailResponse": {
+            "type": "object",
+            "properties": {
+                "analysis": {
+                    "$ref": "#/definitions/matching.AnalysisResponse"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "ctcEstimateLpa": {
+                    "type": "number"
+                },
+                "ctcSource": {
+                    "$ref": "#/definitions/ctcsourceenum.CtcSource"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "job": {
+                    "$ref": "#/definitions/matching.MatchJob"
+                },
+                "missingSkills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "postedAt": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "resume": {
+                    "$ref": "#/definitions/matching.MatchResume"
+                },
+                "score": {
+                    "type": "number"
+                },
+                "scoreBreakdown": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "searchProfileId": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/matchstatusenum.MatchStatus"
+                },
+                "statusReason": {
+                    "type": "string"
+                },
+                "tier": {
+                    "type": "integer"
+                }
+            }
+        },
+        "matching.MatchJob": {
+            "type": "object",
+            "properties": {
+                "applyUrl": {
+                    "type": "string"
+                },
+                "company": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "locations": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "workMode": {
+                    "type": "string"
+                }
+            }
+        },
+        "matching.MatchListResponse": {
+            "type": "object",
+            "properties": {
+                "matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/matching.MatchResponse"
+                    }
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "pageSize": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "matching.MatchResponse": {
+            "type": "object",
+            "properties": {
+                "createdAt": {
+                    "type": "string"
+                },
+                "ctcEstimateLpa": {
+                    "type": "number"
+                },
+                "ctcSource": {
+                    "$ref": "#/definitions/ctcsourceenum.CtcSource"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "job": {
+                    "$ref": "#/definitions/matching.MatchJob"
+                },
+                "missingSkills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "postedAt": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "resume": {
+                    "$ref": "#/definitions/matching.MatchResume"
+                },
+                "score": {
+                    "type": "number"
+                },
+                "searchProfileId": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/matchstatusenum.MatchStatus"
+                },
+                "statusReason": {
+                    "type": "string"
+                },
+                "tier": {
+                    "type": "integer"
+                }
+            }
+        },
+        "matching.MatchResume": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "versionId": {
+                    "type": "string"
+                },
+                "versionNo": {
+                    "type": "integer"
+                }
+            }
+        },
+        "matching.SalaryBandResponse": {
+            "type": "object",
+            "properties": {
+                "companyId": {
+                    "type": "string"
+                },
+                "level": {
+                    "type": "string"
+                },
+                "maxLpa": {
+                    "type": "number"
+                },
+                "minLpa": {
+                    "type": "number"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "yours": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "matching.SaveSalaryBandRequest": {
+            "type": "object",
+            "required": [
+                "companyId",
+                "level"
+            ],
+            "properties": {
+                "companyId": {
+                    "type": "string",
+                    "maxLength": 32
+                },
+                "level": {
+                    "type": "string",
+                    "enum": [
+                        "SDE-1",
+                        "SDE-2",
+                        "SENIOR",
+                        "STAFF"
+                    ]
+                },
+                "maxLpa": {
+                    "type": "number",
+                    "maximum": 1000
+                },
+                "minLpa": {
+                    "type": "number",
+                    "maximum": 1000
+                }
+            }
+        },
+        "matching.SkippedListResponse": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                },
+                "pageSize": {
+                    "type": "integer"
+                },
+                "skipped": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/matching.SkippedResponse"
+                    }
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "matching.SkippedResponse": {
+            "type": "object",
+            "properties": {
+                "company": {
+                    "type": "string"
+                },
+                "jobId": {
+                    "type": "string"
+                },
+                "jobTitle": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "searchProfileId": {
+                    "type": "string"
+                },
+                "stage": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "matchstatusenum.MatchStatus": {
+            "type": "string",
+            "enum": [
+                "REVIEW",
+                "QUEUED",
+                "APPLYING",
+                "APPLIED",
+                "NEEDS_INPUT",
+                "BLOCKED",
+                "FAILED",
+                "EXPIRED",
+                "REJECTED",
+                "CANCELLED"
+            ],
+            "x-enum-varnames": [
+                "REVIEW",
+                "QUEUED",
+                "APPLYING",
+                "APPLIED",
+                "NEEDS_INPUT",
+                "BLOCKED",
+                "FAILED",
+                "EXPIRED",
+                "REJECTED",
+                "CANCELLED"
             ]
         },
         "profile.CompensationSection": {

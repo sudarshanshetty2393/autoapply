@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 
+	"github.com/pgvector/pgvector-go"
+
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/extractionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -54,15 +56,36 @@ func (s *resumeService) ExtractText(ctx context.Context, versionId string, final
 	version.ExtractionStatus = extractionstatusenum.DONE
 	version.ExtractionError = nil
 	version.ExtractedAt = &now
+	version.Embedding = s.embed(ctx, version.ID, text)
 
 	if _, err := s.versionRepo.Save(ctx, *version, nil); err != nil {
 		return err
 	}
 
+	s.notifyChanged(ctx, version.UserId)
+
 	log.InfoCtx(ctx, "extracted %d characters and %d suggested skills from resume version %s",
 		len(text), len(version.SuggestedSkills), version.ID)
 
 	return nil
+}
+
+// embed returns the resume text's vector for similarity scoring, or nil when no
+// embedding provider is configured or the call fails (scoring then skips similarity).
+func (s *resumeService) embed(ctx context.Context, versionId string, text string) *pgvector.Vector {
+	if s.embedder == nil || !s.embedder.CanEmbed() {
+		return nil
+	}
+
+	values, err := s.embedder.Embed(ctx, text)
+	if err != nil {
+		logger.GetLogger().WarnCtx(ctx, "embedding resume version %s failed: %v", versionId, err)
+		return nil
+	}
+
+	v := pgvector.NewVector(values)
+
+	return &v
 }
 
 // extractionFailed records the failure when no retry will follow, and returns an

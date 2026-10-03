@@ -189,6 +189,18 @@ func (d *Dictionary) Suggest(text string, limit int) []string {
 	return names
 }
 
+// CategoryOf returns the dictionary category of a skill name or alias ("" if unknown).
+func (d *Dictionary) CategoryOf(skill string) string {
+	name := d.Normalize(skill)
+	for _, s := range d.skills {
+		if s.Name == name {
+			return s.Category
+		}
+	}
+
+	return ""
+}
+
 // Search finds skills whose name or alias contains q (case-insensitive).
 func (d *Dictionary) Search(q string, limit int) []Skill {
 	q = strings.ToLower(strings.TrimSpace(q))

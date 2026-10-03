@@ -1,0 +1,140 @@
+package matching
+
+import (
+	"context"
+	"time"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/ctcsourceenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
+)
+
+// Settings come from MATCH_* and LLM_* env settings.
+type Settings struct {
+	TieMargin          float64
+	SimilarityFloor    float64
+	UsdToInr           float64
+	CompanyCooldown    time.Duration
+	JobsPerBatch       int
+	RematchLookback    time.Duration
+	MatchMaxAttempts   int
+	AnalyzeMaxAttempts int
+	DefaultCompanyCap  int
+}
+
+// Analyzer is the LLM router (or a test double).
+type Analyzer interface {
+	HasLLM() bool
+	CanEmbed() bool
+	AnalyzeJD(ctx context.Context, title string, jd string) (llm.JDAnalysis, error)
+	Embed(ctx context.Context, text string) ([]float32, error)
+}
+
+type ListMatchesRequest struct {
+	Status          string  `form:"status" validate:"omitempty,max=60"`
+	SearchProfileId string  `form:"profileId" validate:"omitempty,max=32"`
+	MinScore        float64 `form:"minScore" validate:"omitempty,gte=0,lte=100"`
+	Page            int     `form:"page" validate:"omitempty,gte=1"`
+	PageSize        int     `form:"pageSize" validate:"omitempty,gte=1,lte=200"`
+}
+
+type ListSkippedRequest struct {
+	Stage           string `form:"stage" validate:"omitempty,oneof=DEDUP FRESHNESS TITLE LOCATION EXPERIENCE COMPANY CTC SKILLS SCORE"`
+	SearchProfileId string `form:"profileId" validate:"omitempty,max=32"`
+	Page            int    `form:"page" validate:"omitempty,gte=1"`
+	PageSize        int    `form:"pageSize" validate:"omitempty,gte=1,lte=200"`
+}
+
+type ApproveRequest struct {
+	ResumeId string `json:"resumeId" validate:"omitempty,max=32"`
+}
+
+type SaveSalaryBandRequest struct {
+	CompanyId string  `json:"companyId" validate:"required,max=32"`
+	Level     string  `json:"level" validate:"required,oneof=SDE-1 SDE-2 SENIOR STAFF"`
+	MinLpa    float64 `json:"minLpa" validate:"gt=0,lte=1000"`
+	MaxLpa    float64 `json:"maxLpa" validate:"gt=0,lte=1000"`
+}
+
+type MatchJob struct {
+	Id        string  `json:"id"`
+	Title     string  `json:"title"`
+	Company   string  `json:"company"`
+	Locations string  `json:"locations"`
+	WorkMode  *string `json:"workMode"`
+	ApplyURL  string  `json:"applyUrl"`
+}
+
+type MatchResume struct {
+	Id        string `json:"id"`
+	Name      string `json:"name"`
+	VersionId string `json:"versionId"`
+	VersionNo int    `json:"versionNo"`
+}
+
+type MatchResponse struct {
+	Id              string                      `json:"id"`
+	Status          matchstatusenum.MatchStatus `json:"status"`
+	Score           float64                     `json:"score"`
+	Tier            int                         `json:"tier"`
+	Reason          string                      `json:"reason"`
+	MissingSkills   []string                    `json:"missingSkills"`
+	CtcEstimateLpa  *float64                    `json:"ctcEstimateLpa"`
+	CtcSource       ctcsourceenum.CtcSource     `json:"ctcSource"`
+	SearchProfileId string                      `json:"searchProfileId"`
+	PostedAt        *time.Time                  `json:"postedAt"`
+	Job             MatchJob                    `json:"job"`
+	Resume          MatchResume                 `json:"resume"`
+	StatusReason    *string                     `json:"statusReason"`
+	CreatedAt       time.Time                   `json:"createdAt"`
+}
+
+type MatchListResponse struct {
+	Matches  []MatchResponse `json:"matches"`
+	Total    int64           `json:"total"`
+	Page     int             `json:"page"`
+	PageSize int             `json:"pageSize"`
+}
+
+type AnalysisResponse struct {
+	RoleCategory       string   `json:"roleCategory"`
+	MustHaveSkills     []string `json:"mustHaveSkills"`
+	NiceToHaveSkills   []string `json:"niceToHaveSkills"`
+	Seniority          string   `json:"seniority"`
+	Domain             string   `json:"domain"`
+	ExperienceMinYears *int     `json:"experienceMinYears"`
+	ExperienceMaxYears *int     `json:"experienceMaxYears"`
+	Provider           string   `json:"provider"`
+}
+
+type MatchDetailResponse struct {
+	MatchResponse
+	ScoreBreakdown map[string]string `json:"scoreBreakdown"`
+	Analysis       *AnalysisResponse `json:"analysis"`
+}
+
+type SkippedResponse struct {
+	JobId           string    `json:"jobId"`
+	JobTitle        string    `json:"jobTitle"`
+	Company         string    `json:"company"`
+	SearchProfileId string    `json:"searchProfileId"`
+	Stage           string    `json:"stage"`
+	Reason          string    `json:"reason"`
+	UpdatedAt       time.Time `json:"updatedAt"`
+}
+
+type SkippedListResponse struct {
+	Skipped  []SkippedResponse `json:"skipped"`
+	Total    int64             `json:"total"`
+	Page     int               `json:"page"`
+	PageSize int               `json:"pageSize"`
+}
+
+type SalaryBandResponse struct {
+	CompanyId string  `json:"companyId"`
+	Level     string  `json:"level"`
+	MinLpa    float64 `json:"minLpa"`
+	MaxLpa    float64 `json:"maxLpa"`
+	Source    string  `json:"source"`
+	Yours     bool    `json:"yours"`
+}

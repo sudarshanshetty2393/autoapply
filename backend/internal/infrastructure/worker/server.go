@@ -14,6 +14,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/storage"
 )
@@ -67,7 +68,10 @@ func StartWorker() {
 	LoadWorkers(workers, services)
 
 	client, err := river.NewClient(riverdatabasesql.NewWithPgxListener(sqlDB, listenerPool), &river.Config{
-		Queues:                      map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: c.Worker.MaxWorkers}},
+		Queues: map[string]river.QueueConfig{
+			river.QueueDefault: {MaxWorkers: c.Worker.MaxWorkers},
+			queue.QueueLLM:     {MaxWorkers: c.LLM.Workers},
+		},
 		Workers:                     workers,
 		PeriodicJobs:                LoadPeriodicJobs(c),
 		FetchPollInterval:           time.Duration(c.Worker.FetchPollSeconds) * time.Second,

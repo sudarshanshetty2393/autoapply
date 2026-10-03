@@ -1,0 +1,187 @@
+package matching
+
+import (
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/skills"
+)
+
+const (
+	neutralScore    = 0.5
+	adjacentRole    = 0.6
+	maxMissingShown = 3
+	percent         = 100
+)
+
+var tagCategories = []struct {
+	category string
+	words    []string
+}{
+	{llm.RoleFullStack, []string{"full stack", "fullstack", "full-stack"}},
+	{llm.RoleBackend, []string{"backend", "back-end", "back end", "server", "api"}},
+	{llm.RoleFrontend, []string{"frontend", "front-end", "front end", "ui", "web"}},
+	{llm.RoleMobile, []string{"mobile", "android", "ios", "flutter", "react native"}},
+	{llm.RoleData, []string{"data"}},
+	{llm.RoleDevOps, []string{"devops", "sre", "platform", "infra", "cloud"}},
+	{llm.RoleML, []string{"ml", "ai", "machine learning"}},
+	{llm.RoleQA, []string{"qa", "test", "sdet", "quality"}},
+}
+
+// Weights are the four score weights (sum 100) from the search profile.
+type Weights struct {
+	Role, MustHave, NiceToHave, Similarity float64
+}
+
+// ScoreResult is one resume's score against one job.
+type ScoreResult struct {
+	Total          float64
+	Role           float64
+	MustHave       float64
+	NiceToHave     float64
+	Similarity     float64
+	SimilarityUsed bool
+	MustMatched    int
+	MustTotal      int
+	Missing        []string
+}
+
+// ScoreResume scores a resume 0-100 (requirements §5). Without both embeddings the
+// similarity weight is shared out over the other three parts.
+func ScoreResume(resumeTags []string, resumeSkills []string, resumeEmbedding []float32,
+	analysis entity.JDAnalysis, jdEmbedding []float32, w Weights, similarityFloor float64,
+) ScoreResult {
+	have := normalizedSet(resumeSkills)
+
+	r := ScoreResult{Role: roleScore(resumeTags, analysis.RoleCategory)}
+	r.MustHave, r.MustMatched, r.MustTotal, r.Missing = coverage(analysis.MustHaveSkills, have)
+	r.NiceToHave, _, _, _ = coverage(analysis.NiceToHaveSkills, have)
+
+	if len(resumeEmbedding) > 0 && len(resumeEmbedding) == len(jdEmbedding) {
+		r.SimilarityUsed = true
+		r.Similarity = scaleSimilarity(cosine(resumeEmbedding, jdEmbedding), similarityFloor)
+	}
+
+	parts := w.Role*r.Role + w.MustHave*r.MustHave + w.NiceToHave*r.NiceToHave
+	total := w.Role + w.MustHave + w.NiceToHave
+
+	if r.SimilarityUsed {
+		parts += w.Similarity * r.Similarity
+		total += w.Similarity
+	}
+
+	if total > 0 {
+		r.Total = math.Round(parts/total*percent*tenths) / tenths
+	}
+
+	return r
+}
+
+// Reason is the one-line explanation saved with a match.
+func (r ScoreResult) Reason(resumeName string) string {
+	switch {
+	case r.MustTotal == 0:
+		return fmt.Sprintf("%s resume: no must-have skills listed in the JD", resumeName)
+	case len(r.Missing) == 0:
+		return fmt.Sprintf("%s resume: all %d must-haves", resumeName, r.MustTotal)
+	default:
+		missing := r.Missing
+		if len(missing) > maxMissingShown {
+			missing = missing[:maxMissingShown]
+		}
+		return fmt.Sprintf("%s resume: %d/%d must-haves; missing %s", resumeName, r.MustMatched, r.MustTotal, strings.Join(missing, ", "))
+	}
+}
+
+// TagCategories maps a resume's role tags (e.g. "Backend", "SDE-1") to role categories.
+func TagCategories(tags []string) map[string]bool {
+	found := map[string]bool{}
+
+	for _, tag := range tags {
+		t := strings.ToLower(tag)
+		for _, tc := range tagCategories {
+			for _, word := range tc.words {
+				if hasWord(t, word) {
+					found[tc.category] = true
+				}
+			}
+		}
+	}
+
+	return found
+}
+
+func roleScore(tags []string, jobRole string) float64 {
+	categories := TagCategories(tags)
+
+	switch {
+	case len(categories) == 0 || jobRole == "" || jobRole == llm.RoleOther:
+		return neutralScore
+	case categories[jobRole]:
+		return 1
+	case jobRole == llm.RoleFullStack && (categories[llm.RoleBackend] || categories[llm.RoleFrontend]):
+		return adjacentRole
+	case (jobRole == llm.RoleBackend || jobRole == llm.RoleFrontend) && categories[llm.RoleFullStack]:
+		return adjacentRole
+	default:
+		return 0
+	}
+}
+
+func coverage(required []string, have map[string]bool) (float64, int, int, []string) {
+	if len(required) == 0 {
+		return neutralScore, 0, 0, []string{}
+	}
+
+	matched := 0
+	missing := []string{}
+
+	for _, s := range required {
+		if have[strings.ToLower(skills.Default().Normalize(s))] {
+			matched++
+		} else {
+			missing = append(missing, s)
+		}
+	}
+
+	return float64(matched) / float64(len(required)), matched, len(required), missing
+}
+
+func normalizedSet(values []string) map[string]bool {
+	dict := skills.Default()
+	set := map[string]bool{}
+
+	for _, v := range values {
+		set[strings.ToLower(dict.Normalize(v))] = true
+	}
+
+	return set
+}
+
+func cosine(a []float32, b []float32) float64 {
+	var dot, na, nb float64
+
+	for i := range a {
+		dot += float64(a[i]) * float64(b[i])
+		na += float64(a[i]) * float64(a[i])
+		nb += float64(b[i]) * float64(b[i])
+	}
+
+	if na == 0 || nb == 0 {
+		return 0
+	}
+
+	return dot / (math.Sqrt(na) * math.Sqrt(nb))
+}
+
+// scaleSimilarity maps cosine [floor, 1] to [0, 1]; embeddings of unrelated texts still score ~0.3-0.5.
+func scaleSimilarity(cos float64, floor float64) float64 {
+	if floor >= 1 {
+		return math.Max(0, cos)
+	}
+
+	return math.Min(1, math.Max(0, (cos-floor)/(1-floor)))
+}

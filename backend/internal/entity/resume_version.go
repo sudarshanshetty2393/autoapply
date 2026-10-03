@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/lib/pq"
+	"github.com/pgvector/pgvector-go"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/extractionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/versionstatusenum"
@@ -27,4 +28,5 @@ type ResumeVersion struct {
 	ExtractionError  *string
 	ExtractedAt      *time.Time
 	ConfirmedAt      *time.Time
+	Embedding        *pgvector.Vector `gorm:"type:vector"`
 }

@@ -27,7 +27,7 @@ func main() {
 		fmt.Println("no .env file loaded, using environment variables: " + err.Error())
 	}
 	if len(args) < 1 {
-		fmt.Println("Please specify a command: appserver | worker | migrate | rollback [id] | seed companies [file] | crypto genkey")
+		fmt.Println("Please specify a command: appserver | worker | migrate | rollback [id] | seed companies|salary-bands [file] | crypto genkey")
 		os.Exit(1)
 	}
 
@@ -48,11 +48,15 @@ func main() {
 		fmt.Println("Removing last migrations...")
 		migrations.Rollback(args[1:])
 	case "seed":
-		if len(args) < 2 || args[1] != "companies" {
-			fmt.Println("usage: seed companies [file.csv]")
+		switch {
+		case len(args) >= 2 && args[1] == "companies":
+			scripts.SeedCompanies(args[2:])
+		case len(args) >= 2 && args[1] == "salary-bands":
+			scripts.SeedSalaryBands(args[2:])
+		default:
+			fmt.Println("usage: seed companies [file.csv] | seed salary-bands [file.csv]")
 			os.Exit(1)
 		}
-		scripts.SeedCompanies(args[2:])
 	case "crypto":
 		runCrypto(args[1:])
 	default:

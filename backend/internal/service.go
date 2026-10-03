@@ -8,6 +8,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/job"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
@@ -27,6 +28,7 @@ type Services struct {
 	ControlService   control.ControlService
 	CompanyService   company.CompanyService
 	JobService       job.JobService
+	MatchingService  matching.MatchingService
 
 	AuthSettings   auth.Settings
 	ResumeSettings resume.Settings
@@ -52,6 +54,9 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		repository.Transactor,
 	)
 
+	// matching listens to crawls, settings and resume changes, so it is built first
+	matchingService := matching.NewMatchingService(repository, infraServices.JobQueue, infraServices.LLMRouter, infraServices.MatchingSettings)
+
 	profileService := profile.NewProfileService(repository.ProfileRepository)
 	answerService := answer.NewAnswerService(repository.AnswerRepository, infraServices.MaxAnswerLength)
 	skillYearService := skillyear.NewSkillYearService(repository.SkillYearRepository, repository.Transactor, infraServices.MaxSkillYears)
@@ -64,10 +69,12 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		infraServices.FileStorage,
 		infraServices.JobQueue,
 		infraServices.PdfExtractor,
+		infraServices.LLMRouter,
+		matchingService,
 		infraServices.ResumeSettings,
 	)
 
-	searchService := searchprofile.NewSearchProfileService(repository.SearchProfileRepository, nil, infraServices.SearchSettings)
+	searchService := searchprofile.NewSearchProfileService(repository.SearchProfileRepository, matchingService, infraServices.SearchSettings)
 
 	controlService := control.NewControlService(
 		repository.UserControlsRepository,
@@ -75,7 +82,7 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		repository.ProfileRepository,
 		repository.Transactor,
 		nil,
-		nil,
+		matchingService,
 		infraServices.ControlSettings,
 	)
 
@@ -85,7 +92,7 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		repository.Transactor,
 		infraServices.JobQueue,
 		infraServices.SourceRegistry,
-		nil,
+		matchingService,
 		infraServices.CompanySettings,
 	)
 
@@ -103,6 +110,7 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		ControlService:   controlService,
 		CompanyService:   companyService,
 		JobService:       jobService,
+		MatchingService:  matchingService,
 		AuthSettings:     infraServices.AuthSettings,
 		ResumeSettings:   infraServices.ResumeSettings,
 	}

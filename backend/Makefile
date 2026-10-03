@@ -67,6 +67,11 @@ db-create:
 seed-companies:
 	go run cmd/main.go seed companies
 
+# Target: seed-salary-bands
+# Description: Loads estimated CTC bands from seed/salary_bands.csv for companies in the directory.
+seed-salary-bands:
+	go run cmd/main.go seed salary-bands
+
 # Target: app-build
 # Description: Builds the Go application into an executable named "autoapply" in bin/.
 app-build:
@@ -99,4 +104,4 @@ tools:
 	go install github.com/swaggo/swag/cmd/swag@latest
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 
-.PHONY: run worker dev migrate rollback generate-migration db-check db-create seed-companies app-build test lint fmt swagger tools
+.PHONY: run worker dev migrate rollback generate-migration db-check db-create seed-companies seed-salary-bands app-build test lint fmt swagger tools

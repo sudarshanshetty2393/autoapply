@@ -69,7 +69,7 @@ Go service following Clean Architecture, laid out like the cognito service.
   admins manage invites and users only, they cannot read other users' data
 - First admin: `AUTH_BOOTSTRAPADMINEMAIL` (applies only when that email has no account yet)
 - `POST /api/v1/auth/dev-login` exists only when `ENV=local` and `AUTH_DEVLOGIN=true`
-- Personal data columns use `crypto.EncryptedString` (AES-256-GCM, versioned keys in `CRYPTO_KEYS`)
+- No data encryption at rest; `CRYPTO_KEYS` only seals the short-lived OAuth state cookie
 - Multi-step writes use `repository.Transactor.WithTransaction`; pass its `tx` to each repository call
 
 ### Configuration
@@ -82,6 +82,15 @@ Go service following Clean Architecture, laid out like the cognito service.
   in `internal/infrastructure/worker/routes.go` (like appserver routes) and call application services.
 - Enqueue with `queue.JobQueue.Enqueue(ctx, args, opts, tx)` inside the same transaction as the data change.
 - Files (resumes, screenshots) go to Cloudflare R2 via `client/storage.FileStorage`; `storagetest.MemoryStorage` in tests.
+
+### Crawling & matching (B5-B6)
+- `infrastructure/source` fetches Greenhouse/Lever/Ashby boards politely (per-host rate limit, robots.txt);
+  `application/company` diffs each crawl into new/changed/unchanged/closed jobs and notifies matching.
+- `application/matching` runs cheap filters first (dedup, freshness, title, location, experience, company, CTC),
+  then LLM analysis (cached per `jd_hash`, `analyze_jd` on the `llm` queue), then skills and score.
+- `client/llm.Router` tries providers in `LLM_ANALYZEPROVIDERS` order and falls back to the keyword analyzer when
+  no key is set; keyword results are re-analyzed once an LLM key exists.
+- Matches in `matchstatusenum.Locked` statuses are never changed by re-matching. Skips are kept in `skipped_jobs`.
 
 ### API Documentation
 - Swagger UI at `/swagger/index.html`; run `make swagger` after changing annotations

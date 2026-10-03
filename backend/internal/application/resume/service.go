@@ -14,6 +14,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumestateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/pdftext"
@@ -40,6 +41,8 @@ type resumeService struct {
 	fileStorage storage.FileStorage
 	jobQueue    queue.JobQueue
 	extractor   pdftext.Extractor
+	embedder    Embedder
+	listener    ChangeListener
 	settings    Settings
 	now         func() time.Time
 }
@@ -52,6 +55,8 @@ func NewResumeService(
 	fileStorage storage.FileStorage,
 	jobQueue queue.JobQueue,
 	extractor pdftext.Extractor,
+	embedder Embedder,
+	listener ChangeListener,
 	settings Settings,
 ) ResumeService {
 	return &resumeService{
@@ -62,6 +67,8 @@ func NewResumeService(
 		fileStorage: fileStorage,
 		jobQueue:    jobQueue,
 		extractor:   extractor,
+		embedder:    embedder,
+		listener:    listener,
 		settings:    settings,
 		now:         time.Now,
 	}
@@ -289,6 +296,17 @@ func cleanFileName(name string) string {
 	}
 
 	return cleaned
+}
+
+// notifyChanged asks matching to rerun; failures are logged, never returned.
+func (s *resumeService) notifyChanged(ctx context.Context, userId string) {
+	if s.listener == nil {
+		return
+	}
+
+	if err := s.listener.ResumeChanged(ctx, userId); err != nil {
+		logger.GetLogger().WarnCtx(ctx, "could not queue rematch for user %s: %s", userId, err.Message)
+	}
 }
 
 func nonNil(values []string) []string {

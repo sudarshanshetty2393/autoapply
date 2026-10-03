@@ -13,6 +13,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/job"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
@@ -49,7 +50,20 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerSearchProfileRoutes(user, s.SearchService)
 	registerControlRoutes(user, s.ControlService)
 	registerCompanyRoutes(user, s.CompanyService)
+	registerMatchingRoutes(user, s.MatchingService)
 	registerJobRoutes(user, s.JobService)
+}
+
+func registerMatchingRoutes(user *gin.RouterGroup, s matching.MatchingService) {
+	ctrl := matching.NewMatchingController(s)
+
+	user.GET("/jobs/matched", wrapHandler(ctrl.ListMatches))
+	user.GET("/jobs/matched/:id", wrapHandler(ctrl.GetMatch))
+	user.POST("/jobs/matched/:id/approve", wrapHandler(ctrl.ApproveMatch))
+	user.POST("/jobs/matched/:id/reject", wrapHandler(ctrl.RejectMatch))
+	user.GET("/jobs/skipped", wrapHandler(ctrl.ListSkipped))
+	user.GET("/salary-bands", wrapHandler(ctrl.ListSalaryBands))
+	user.POST("/salary-bands", wrapHandler(ctrl.SaveSalaryBand))
 }
 
 func registerCompanyRoutes(user *gin.RouterGroup, s company.CompanyService) {

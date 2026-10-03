@@ -135,6 +135,7 @@ func (s *resumeService) ConfirmSkills(
 	}
 
 	logger.GetLogger().InfoCtx(ctx, "user %s confirmed %d skills on resume %s", userId, len(cleaned), resume.ID)
+	s.notifyChanged(ctx, userId)
 
 	return s.reload(ctx, userId, resume.ID)
 }
@@ -207,6 +208,7 @@ func (s *resumeService) DeleteResume(ctx context.Context, userId string, resumeI
 	}
 
 	log.InfoCtx(ctx, "user %s deleted resume %s", userId, resume.ID)
+	s.notifyChanged(ctx, userId)
 
 	return nil
 }
