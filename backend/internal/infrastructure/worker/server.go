@@ -96,6 +96,8 @@ func StartWorker() {
 
 	lg.Infof("worker started: %d workers, polling every %ds", c.Worker.MaxWorkers, c.Worker.FetchPollSeconds)
 
+	go PollTelegram(ctx, infraServices.TelegramClient, services.NotificationService)
+
 	<-ctx.Done()
 
 	lg.Infof("stopping worker, waiting up to %ds for running jobs", c.Worker.ShutdownSeconds)

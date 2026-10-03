@@ -4,7 +4,10 @@ import (
 	"context"
 	"time"
 
+	"gorm.io/gorm"
+
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/questionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queueitemstatusenum"
@@ -37,6 +40,11 @@ type Controls interface {
 	CanRun(ctx context.Context, userId string) (control.CanRunResult, httperror.AppError)
 	CheckSetup(ctx context.Context, userId string) (string, httperror.AppError)
 	GetOrCreate(ctx context.Context, userId string) (entity.UserControls, httperror.AppError)
+}
+
+// Recorder writes the application history record inside the caller's transaction.
+type Recorder interface {
+	Record(ctx context.Context, tx *gorm.DB, in history.RecordInput) (entity.Application, httperror.AppError)
 }
 
 // Notifier tells the user about finished, blocked or failed applications (Telegram, B8).

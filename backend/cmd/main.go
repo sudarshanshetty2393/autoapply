@@ -19,6 +19,10 @@ import (
 // @version 1.0
 // @description Backend API for AutoApply: profile, resumes, search profiles, matched jobs, queue and history.
 // @BasePath /
+// @securityDefinitions.apikey ExtensionToken
+// @in header
+// @name Authorization
+// @description "Bearer <extension token>" from POST /api/v1/extension/tokens
 func main() {
 	flag.Parse()
 

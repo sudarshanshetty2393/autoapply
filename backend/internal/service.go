@@ -9,9 +9,12 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/extension"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/job"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
@@ -20,19 +23,22 @@ import (
 )
 
 type Services struct {
-	HealthService    health.HealthService
-	AuthService      auth.AuthService
-	AdminService     admin.AdminService
-	ProfileService   profile.ProfileService
-	AnswerService    answer.AnswerService
-	SkillYearService skillyear.SkillYearService
-	ResumeService    resume.ResumeService
-	SearchService    searchprofile.SearchProfileService
-	ControlService   control.ControlService
-	CompanyService   company.CompanyService
-	JobService       job.JobService
-	MatchingService  matching.MatchingService
-	ApplyService     apply.ApplyService
+	HealthService       health.HealthService
+	AuthService         auth.AuthService
+	AdminService        admin.AdminService
+	ProfileService      profile.ProfileService
+	AnswerService       answer.AnswerService
+	SkillYearService    skillyear.SkillYearService
+	ResumeService       resume.ResumeService
+	SearchService       searchprofile.SearchProfileService
+	ControlService      control.ControlService
+	CompanyService      company.CompanyService
+	JobService          job.JobService
+	MatchingService     matching.MatchingService
+	ApplyService        apply.ApplyService
+	HistoryService      history.HistoryService
+	NotificationService notification.NotificationService
+	ExtensionService    extension.ExtensionService
 
 	AuthSettings    auth.Settings
 	ResumeSettings  resume.Settings
@@ -86,7 +92,7 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		repository.ResumeRepository,
 		repository.ProfileRepository,
 		repository.Transactor,
-		apply.NewUsageCounter(repository.ApplyAttemptRepository),
+		history.NewUsageCounter(repository.ApplicationRepository),
 		matchingService,
 		infraServices.ControlSettings,
 	)
@@ -103,29 +109,38 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 
 	jobService := job.NewJobService(repository.JobRepository, repository.CompanyRepository)
 
-	applyService := newApplyService(repository, infraServices, controlService)
+	historyService := history.NewHistoryService(repository, controlService, infraServices.FileStorage, infraServices.HistorySettings)
+	notificationService := notification.NewNotificationService(
+		repository, infraServices.JobQueue, infraServices.TelegramClient, infraServices.NotifySettings)
+	applyService := newApplyService(repository, infraServices, controlService, historyService, notificationService)
+	extensionService := extension.NewExtensionService(repository, infraServices.ExtensionSettings)
 
 	return Services{
-		HealthService:    healthService,
-		AuthService:      authService,
-		AdminService:     adminService,
-		ProfileService:   profileService,
-		AnswerService:    answerService,
-		SkillYearService: skillYearService,
-		ResumeService:    resumeService,
-		SearchService:    searchService,
-		ControlService:   controlService,
-		CompanyService:   companyService,
-		JobService:       jobService,
-		MatchingService:  matchingService,
-		ApplyService:     applyService,
-		AuthSettings:     infraServices.AuthSettings,
-		ResumeSettings:   infraServices.ResumeSettings,
-		ApplyJobTimeout:  infraServices.ApplyJobTimeout,
+		HealthService:       healthService,
+		AuthService:         authService,
+		AdminService:        adminService,
+		ProfileService:      profileService,
+		AnswerService:       answerService,
+		SkillYearService:    skillYearService,
+		ResumeService:       resumeService,
+		SearchService:       searchService,
+		ControlService:      controlService,
+		CompanyService:      companyService,
+		JobService:          jobService,
+		MatchingService:     matchingService,
+		ApplyService:        applyService,
+		HistoryService:      historyService,
+		NotificationService: notificationService,
+		ExtensionService:    extensionService,
+		AuthSettings:        infraServices.AuthSettings,
+		ResumeSettings:      infraServices.ResumeSettings,
+		ApplyJobTimeout:     infraServices.ApplyJobTimeout,
 	}
 }
 
-func newApplyService(repository repository.Repository, infraServices InfraServices, controls apply.Controls) apply.ApplyService {
+func newApplyService(
+	repository repository.Repository, infraServices InfraServices, controls apply.Controls, recorder apply.Recorder, notifier apply.Notifier,
+) apply.ApplyService {
 	return apply.NewApplyService(
 		repository,
 		infraServices.JobQueue,
@@ -134,7 +149,8 @@ func newApplyService(repository repository.Repository, infraServices InfraServic
 		infraServices.BrowserPool,
 		infraServices.FileStorage,
 		infraServices.LLMRouter,
-		nil,
+		recorder,
+		notifier,
 		infraServices.ApplySettings,
 		infraServices.MaxAnswerLength,
 	)

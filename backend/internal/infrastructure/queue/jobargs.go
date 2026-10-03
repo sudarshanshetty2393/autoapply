@@ -91,3 +91,20 @@ type ApplyNowArgs struct {
 }
 
 func (ApplyNowArgs) Kind() string { return KindApplyNow }
+
+const (
+	KindNotify       = "notify"
+	KindDailySummary = "daily_summary"
+)
+
+// NotifyArgs sends one stored notification (Telegram).
+type NotifyArgs struct {
+	NotificationId string `json:"notificationId"`
+}
+
+func (NotifyArgs) Kind() string { return KindNotify }
+
+// DailySummaryArgs checks which users are due their daily summary (periodic).
+type DailySummaryArgs struct{}
+
+func (DailySummaryArgs) Kind() string { return KindDailySummary }

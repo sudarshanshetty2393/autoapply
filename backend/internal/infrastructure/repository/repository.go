@@ -31,6 +31,12 @@ type Repository struct {
 	ApplyAttemptRepository       ApplyAttemptRepository
 	ContinueItemRepository       ContinueItemRepository
 	UnansweredQuestionRepository UnansweredQuestionRepository
+
+	ApplicationRepository          ApplicationRepository
+	ApplicationEventRepository     ApplicationEventRepository
+	NotificationSettingsRepository NotificationSettingsRepository
+	NotificationRepository         NotificationRepository
+	ExtensionTokenRepository       ExtensionTokenRepository
 }
 
 func NewRepository(db *gorm.DB) Repository {
@@ -61,5 +67,11 @@ func NewRepository(db *gorm.DB) Repository {
 		ApplyAttemptRepository:       NewApplyAttemptRepository(db),
 		ContinueItemRepository:       NewContinueItemRepository(db),
 		UnansweredQuestionRepository: NewUnansweredQuestionRepository(db),
+
+		ApplicationRepository:          NewApplicationRepository(db),
+		ApplicationEventRepository:     NewApplicationEventRepository(db),
+		NotificationSettingsRepository: NewNotificationSettingsRepository(db),
+		NotificationRepository:         NewNotificationRepository(db),
+		ExtensionTokenRepository:       NewExtensionTokenRepository(db),
 	}
 }

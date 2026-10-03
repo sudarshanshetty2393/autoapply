@@ -46,6 +46,7 @@ type UserJobMatchRepository interface {
 	Delete(ctx context.Context, id string, db *gorm.DB) httperror.AppError
 	CancelQueued(ctx context.Context, userId string, db *gorm.DB) (int64, httperror.AppError)
 	ExpireForJobs(ctx context.Context, jobIds []string, db *gorm.DB) httperror.AppError
+	CountCreatedSince(ctx context.Context, userId string, since time.Time, db *gorm.DB) (int64, httperror.AppError)
 	NextQueued(ctx context.Context, userId string, excludeCompanyIds []string, excludeIds []string, db *gorm.DB) (
 		*entity.UserJobMatch, httperror.AppError)
 	UpdateStatus(ctx context.Context, id string, from []matchstatusenum.MatchStatus, to matchstatusenum.MatchStatus,
@@ -274,6 +275,26 @@ func (u userJobMatchRepository) ExpireForJobs(ctx context.Context, jobIds []stri
 	}
 
 	return nil
+}
+
+// CountCreatedSince counts new matches (for the daily summary).
+func (u userJobMatchRepository) CountCreatedSince(
+	ctx context.Context, userId string, since time.Time, db *gorm.DB,
+) (int64, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var count int64
+
+	err := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).Where("user_id = ? AND created_at >= ?", userId, since).Count(&count).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "counting new matches of user %s failed: %v", userId, err)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "counting matches failed")
+	}
+
+	return count, nil
 }
 
 // NextQueued returns the next match to apply for: company tier, then score, then freshest posting.

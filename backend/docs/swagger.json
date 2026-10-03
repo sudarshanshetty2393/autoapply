@@ -454,6 +454,295 @@
                 }
             }
         },
+        "/api/v1/applications": {
+            "get": {
+                "description": "Applications newest first. Dates are days in your timezone; dryRun=false hides dry runs.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "History"
+                ],
+                "summary": "Application history",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company name contains",
+                        "name": "company",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "APPLIED, VIEWED, ASSESSMENT, INTERVIEW, OFFER, REJECTED or NO_RESPONSE",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "resumeId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "From date (YYYY-MM-DD)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "To date, inclusive (YYYY-MM-DD)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "true or false",
+                        "name": "dryRun",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Applications",
+                        "schema": {
+                            "$ref": "#/definitions/history.ApplicationListResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/applications/export.csv": {
+            "get": {
+                "description": "Same filters as the list; at most HISTORY_MAXEXPORTROWS rows.",
+                "produces": [
+                    "text/csv"
+                ],
+                "tags": [
+                    "History"
+                ],
+                "summary": "Export history as CSV",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company name contains",
+                        "name": "company",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "resumeId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "From date (YYYY-MM-DD)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "To date, inclusive (YYYY-MM-DD)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "true or false",
+                        "name": "dryRun",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "CSV",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/applications/stats": {
+            "get": {
+                "description": "Applications per day, response rate per resume and per company tier.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "History"
+                ],
+                "summary": "History stats",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Days back (default HISTORY_STATSDAYS)",
+                        "name": "days",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "true for dry runs, false (default) for real applications",
+                        "name": "dryRun",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Stats",
+                        "schema": {
+                            "$ref": "#/definitions/history.StatsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/applications/{id}": {
+            "get": {
+                "description": "Full record: JD snapshot, exact resume version, every answer submitted and the status timeline.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "History"
+                ],
+                "summary": "Get an application",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Application id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Application",
+                        "schema": {
+                            "$ref": "#/definitions/history.ApplicationDetailResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/applications/{id}/screenshots/{which}": {
+            "get": {
+                "description": "Streams the \"before\" (filled form) or \"after\" (confirmation) screenshot.",
+                "produces": [
+                    "image/jpeg"
+                ],
+                "tags": [
+                    "History"
+                ],
+                "summary": "Application screenshot",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Application id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "before or after",
+                        "name": "which",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "JPEG",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "404": {
+                        "description": "No screenshot",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/applications/{id}/status": {
+            "post": {
+                "description": "APPLIED → VIEWED → ASSESSMENT → INTERVIEW → OFFER / REJECTED / NO_RESPONSE.\nAn OFFER stops applying when auto-stop on offer is on.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "History"
+                ],
+                "summary": "Change an application's status",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Application id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New status",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/history.ChangeStatusRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Application",
+                        "schema": {
+                            "$ref": "#/definitions/history.ApplicationDetailResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Dry run",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/apply/dry-run/{matchId}": {
             "post": {
                 "description": "The worker fills this form now without submitting (no pacing or limits).\nThe result shows in the match status and the Continue-later queue.",
@@ -943,6 +1232,240 @@
                 }
             }
         },
+        "/api/v1/extension/queue": {
+            "get": {
+                "security": [
+                    {
+                        "ExtensionToken": []
+                    }
+                ],
+                "description": "Continue-later items that are still open. Accepts the session cookie or an extension token.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Extension"
+                ],
+                "summary": "Open queue items (extension)",
+                "responses": {
+                    "200": {
+                        "description": "Items",
+                        "schema": {
+                            "$ref": "#/definitions/apply.QueueListResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/extension/queue/{id}/complete": {
+            "post": {
+                "security": [
+                    {
+                        "ExtensionToken": []
+                    }
+                ],
+                "description": "Moves the item to history (origin EXTENSION); answers typed in the form are saved to the answer bank.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Extension"
+                ],
+                "summary": "Mark a queue item applied (extension)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Queue item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New answers",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/apply.ExtensionCompleteRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Closed item",
+                        "schema": {
+                            "$ref": "#/definitions/apply.QueueItemResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Already closed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/extension/queue/{id}/fill-data": {
+            "get": {
+                "security": [
+                    {
+                        "ExtensionToken": []
+                    }
+                ],
+                "description": "Profile fields, saved answers, the answers already mapped for this form and the resume link.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Extension"
+                ],
+                "summary": "Fill data for a queue item (extension)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Queue item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Fill data",
+                        "schema": {
+                            "$ref": "#/definitions/apply.FillDataResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/extension/queue/{id}/resume": {
+            "get": {
+                "security": [
+                    {
+                        "ExtensionToken": []
+                    }
+                ],
+                "description": "The exact resume version chosen for this application.",
+                "produces": [
+                    "application/pdf"
+                ],
+                "tags": [
+                    "Extension"
+                ],
+                "summary": "Resume for a queue item (extension)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Queue item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PDF",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/extension/tokens": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Extension"
+                ],
+                "summary": "List extension tokens",
+                "responses": {
+                    "200": {
+                        "description": "Tokens",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/extension.TokenResponse"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "The token is shown only in this response; the extension sends it as \"Authorization: Bearer \u003ctoken\u003e\".",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Extension"
+                ],
+                "summary": "Create an extension token",
+                "parameters": [
+                    {
+                        "description": "Name",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/extension.CreateTokenRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Token",
+                        "schema": {
+                            "$ref": "#/definitions/extension.NewTokenResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Too many tokens",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/extension/tokens/{id}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Extension"
+                ],
+                "summary": "Revoke an extension token",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Token id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Revoked",
+                        "schema": {
+                            "$ref": "#/definitions/extension.MessageResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/jobs/matched": {
             "get": {
                 "description": "Your matches, best first (company tier, score, freshness). status takes a comma-separated list (REVIEW,QUEUED,...).",
@@ -1174,6 +1697,128 @@
                     },
                     "404": {
                         "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/notifications/settings": {
+            "get": {
+                "description": "Telegram link state and which alerts you get.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Get alert settings",
+                "responses": {
+                    "200": {
+                        "description": "Settings",
+                        "schema": {
+                            "$ref": "#/definitions/notification.SettingsResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Send only what changes. summaryHour is your local hour (0-23) for the daily summary.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Update alert settings",
+                "parameters": [
+                    {
+                        "description": "Settings",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/notification.UpdateSettingsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Settings",
+                        "schema": {
+                            "$ref": "#/definitions/notification.SettingsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/notifications/telegram/link": {
+            "post": {
+                "description": "Returns a one-time t.me link; open it and press Start in Telegram to connect the chat.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Start linking Telegram",
+                "responses": {
+                    "200": {
+                        "description": "Link",
+                        "schema": {
+                            "$ref": "#/definitions/notification.LinkResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Telegram not set up",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Unlink Telegram",
+                "responses": {
+                    "200": {
+                        "description": "Settings",
+                        "schema": {
+                            "$ref": "#/definitions/notification.SettingsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/notifications/telegram/test": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Send a test alert",
+                "responses": {
+                    "200": {
+                        "description": "Queued",
+                        "schema": {
+                            "$ref": "#/definitions/notification.MessageResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Not linked",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -2519,6 +3164,42 @@
                 "CHOICE"
             ]
         },
+        "applicationoriginenum.ApplicationOrigin": {
+            "type": "string",
+            "enum": [
+                "AUTO",
+                "TEST",
+                "MANUAL",
+                "EXTENSION"
+            ],
+            "x-enum-varnames": [
+                "AUTO",
+                "TEST",
+                "MANUAL",
+                "EXTENSION"
+            ]
+        },
+        "applicationstatusenum.ApplicationStatus": {
+            "type": "string",
+            "enum": [
+                "APPLIED",
+                "VIEWED",
+                "ASSESSMENT",
+                "INTERVIEW",
+                "OFFER",
+                "REJECTED",
+                "NO_RESPONSE"
+            ],
+            "x-enum-varnames": [
+                "APPLIED",
+                "VIEWED",
+                "ASSESSMENT",
+                "INTERVIEW",
+                "OFFER",
+                "REJECTED",
+                "NO_RESPONSE"
+            ]
+        },
         "apply.AnswerQuestionRequest": {
             "type": "object",
             "required": [
@@ -2549,6 +3230,78 @@
                     "type": "string"
                 },
                 "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "apply.ExtensionAnswer": {
+            "type": "object",
+            "required": [
+                "question",
+                "value"
+            ],
+            "properties": {
+                "question": {
+                    "type": "string",
+                    "maxLength": 500
+                },
+                "value": {
+                    "type": "string",
+                    "maxLength": 5000
+                }
+            }
+        },
+        "apply.ExtensionCompleteRequest": {
+            "type": "object",
+            "properties": {
+                "answers": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                        "$ref": "#/definitions/apply.ExtensionAnswer"
+                    }
+                }
+            }
+        },
+        "apply.FillAnswer": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "question": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "apply.FillDataResponse": {
+            "type": "object",
+            "properties": {
+                "answers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apply.FillAnswer"
+                    }
+                },
+                "applyUrl": {
+                    "type": "string"
+                },
+                "item": {
+                    "$ref": "#/definitions/apply.QueueItemResponse"
+                },
+                "profile": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "resumeName": {
+                    "type": "string"
+                },
+                "resumeUrl": {
                     "type": "string"
                 }
             }
@@ -3228,6 +3981,69 @@
                 }
             }
         },
+        "extension.CreateTokenRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "maxLength": 60
+                }
+            }
+        },
+        "extension.MessageResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "extension.NewTokenResponse": {
+            "type": "object",
+            "properties": {
+                "createdAt": {
+                    "type": "string"
+                },
+                "expiresAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "lastUsedAt": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "token": {
+                    "type": "string"
+                }
+            }
+        },
+        "extension.TokenResponse": {
+            "type": "object",
+            "properties": {
+                "createdAt": {
+                    "type": "string"
+                },
+                "expiresAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "lastUsedAt": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "extractionstatusenum.ExtractionStatus": {
             "type": "string",
             "enum": [
@@ -3254,6 +4070,289 @@
                 },
                 "status": {
                     "type": "string"
+                }
+            }
+        },
+        "history.ApplicationDetailResponse": {
+            "type": "object",
+            "properties": {
+                "answers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/entity.FilledAnswer"
+                    }
+                },
+                "appliedAt": {
+                    "type": "string"
+                },
+                "applyUrl": {
+                    "type": "string"
+                },
+                "company": {
+                    "type": "string"
+                },
+                "confirmationText": {
+                    "type": "string"
+                },
+                "ctcEstimateLpa": {
+                    "type": "number"
+                },
+                "ctcListed": {
+                    "type": "string"
+                },
+                "hasScreenshotAfter": {
+                    "type": "boolean"
+                },
+                "hasScreenshotBefore": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "isDryRun": {
+                    "type": "boolean"
+                },
+                "jdSnapshot": {
+                    "type": "string"
+                },
+                "jobId": {
+                    "type": "string"
+                },
+                "jobTitle": {
+                    "type": "string"
+                },
+                "locations": {
+                    "type": "string"
+                },
+                "matchId": {
+                    "type": "string"
+                },
+                "matchReason": {
+                    "type": "string"
+                },
+                "matchScore": {
+                    "type": "number"
+                },
+                "origin": {
+                    "$ref": "#/definitions/applicationoriginenum.ApplicationOrigin"
+                },
+                "resume": {
+                    "$ref": "#/definitions/history.ResumeRef"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/applicationstatusenum.ApplicationStatus"
+                },
+                "statusChangedAt": {
+                    "type": "string"
+                },
+                "tier": {
+                    "type": "integer"
+                },
+                "timeline": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/history.EventResponse"
+                    }
+                }
+            }
+        },
+        "history.ApplicationListResponse": {
+            "type": "object",
+            "properties": {
+                "applications": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/history.ApplicationResponse"
+                    }
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "pageSize": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "history.ApplicationResponse": {
+            "type": "object",
+            "properties": {
+                "appliedAt": {
+                    "type": "string"
+                },
+                "applyUrl": {
+                    "type": "string"
+                },
+                "company": {
+                    "type": "string"
+                },
+                "ctcEstimateLpa": {
+                    "type": "number"
+                },
+                "ctcListed": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "isDryRun": {
+                    "type": "boolean"
+                },
+                "jobTitle": {
+                    "type": "string"
+                },
+                "locations": {
+                    "type": "string"
+                },
+                "matchScore": {
+                    "type": "number"
+                },
+                "origin": {
+                    "$ref": "#/definitions/applicationoriginenum.ApplicationOrigin"
+                },
+                "resume": {
+                    "$ref": "#/definitions/history.ResumeRef"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/applicationstatusenum.ApplicationStatus"
+                },
+                "statusChangedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "history.ChangeStatusRequest": {
+            "type": "object",
+            "required": [
+                "status"
+            ],
+            "properties": {
+                "note": {
+                    "type": "string",
+                    "maxLength": 500
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "APPLIED",
+                        "VIEWED",
+                        "ASSESSMENT",
+                        "INTERVIEW",
+                        "OFFER",
+                        "REJECTED",
+                        "NO_RESPONSE"
+                    ]
+                }
+            }
+        },
+        "history.DayCount": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "date": {
+                    "type": "string"
+                }
+            }
+        },
+        "history.EventResponse": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "fromStatus": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "toStatus": {
+                    "type": "string"
+                }
+            }
+        },
+        "history.RateRow": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "responded": {
+                    "type": "integer"
+                },
+                "responseRate": {
+                    "type": "number"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "history.ResumeRef": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "versionId": {
+                    "type": "string"
+                },
+                "versionNo": {
+                    "type": "integer"
+                }
+            }
+        },
+        "history.StatsResponse": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "integer"
+                },
+                "dryRun": {
+                    "type": "boolean"
+                },
+                "perDay": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/history.DayCount"
+                    }
+                },
+                "perResume": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/history.RateRow"
+                    }
+                },
+                "perTier": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/history.RateRow"
+                    }
+                },
+                "responded": {
+                    "type": "integer"
+                },
+                "responseRate": {
+                    "type": "number"
+                },
+                "total": {
+                    "type": "integer"
                 }
             }
         },
@@ -3683,6 +4782,79 @@
                 "REJECTED",
                 "CANCELLED"
             ]
+        },
+        "notification.LinkResponse": {
+            "type": "object",
+            "properties": {
+                "expiresAt": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "notification.MessageResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "notification.SettingsResponse": {
+            "type": "object",
+            "properties": {
+                "dailySummary": {
+                    "type": "boolean"
+                },
+                "linkedAt": {
+                    "type": "string"
+                },
+                "onApplied": {
+                    "type": "boolean"
+                },
+                "onFailure": {
+                    "type": "boolean"
+                },
+                "onQueue": {
+                    "type": "boolean"
+                },
+                "summaryHour": {
+                    "type": "integer"
+                },
+                "telegramAvailable": {
+                    "type": "boolean"
+                },
+                "telegramLinked": {
+                    "type": "boolean"
+                },
+                "telegramUsername": {
+                    "type": "string"
+                }
+            }
+        },
+        "notification.UpdateSettingsRequest": {
+            "type": "object",
+            "properties": {
+                "dailySummary": {
+                    "type": "boolean"
+                },
+                "onApplied": {
+                    "type": "boolean"
+                },
+                "onFailure": {
+                    "type": "boolean"
+                },
+                "onQueue": {
+                    "type": "boolean"
+                },
+                "summaryHour": {
+                    "type": "integer",
+                    "maximum": 23,
+                    "minimum": 0
+                }
+            }
         },
         "profile.CompensationSection": {
             "type": "object",
@@ -4580,6 +5752,14 @@
                 "CONFIRMED",
                 "SUPERSEDED"
             ]
+        }
+    },
+    "securityDefinitions": {
+        "ExtensionToken": {
+            "description": "\"Bearer \u003cextension token\u003e\" from POST /api/v1/extension/tokens",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
         }
     }
 }

@@ -11,7 +11,10 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/extension"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
@@ -21,6 +24,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/google"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/telegram"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/source"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/crypto"
@@ -29,26 +33,30 @@ import (
 
 // InfraServices holds outside clients and config values that services need.
 type InfraServices struct {
-	ServiceName      string
-	GoogleClient     google.GoogleClient
-	Cipher           *crypto.Cipher
-	AuthSettings     auth.Settings
-	FileStorage      storage.FileStorage
-	JobQueue         queue.JobQueue
-	PdfExtractor     pdftext.Extractor
-	ResumeSettings   resume.Settings
-	MaxAnswerLength  int
-	MaxSkillYears    int
-	SearchSettings   searchprofile.Settings
-	ControlSettings  control.Settings
-	SourceRegistry   *source.Registry
-	CompanySettings  company.Settings
-	LLMRouter        *llm.Router
-	MatchingSettings matching.Settings
-	ApplierRegistry  *applier.Registry
-	BrowserPool      browser.Pool
-	ApplySettings    apply.Settings
-	ApplyJobTimeout  time.Duration
+	ServiceName       string
+	GoogleClient      google.GoogleClient
+	Cipher            *crypto.Cipher
+	AuthSettings      auth.Settings
+	FileStorage       storage.FileStorage
+	JobQueue          queue.JobQueue
+	PdfExtractor      pdftext.Extractor
+	ResumeSettings    resume.Settings
+	MaxAnswerLength   int
+	MaxSkillYears     int
+	SearchSettings    searchprofile.Settings
+	ControlSettings   control.Settings
+	SourceRegistry    *source.Registry
+	CompanySettings   company.Settings
+	LLMRouter         *llm.Router
+	MatchingSettings  matching.Settings
+	ApplierRegistry   *applier.Registry
+	BrowserPool       browser.Pool
+	ApplySettings     apply.Settings
+	ApplyJobTimeout   time.Duration
+	TelegramClient    telegram.TelegramClient
+	NotifySettings    notification.Settings
+	HistorySettings   history.Settings
+	ExtensionSettings extension.Settings
 }
 
 func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
@@ -112,22 +120,17 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			DueBatchSize:      c.Crawl.DueBatchSize,
 			DetectTimeout:     time.Duration(c.Crawl.DetectTimeoutSeconds) * time.Second,
 		},
-		LLMRouter: newLLMRouter(c),
-		MatchingSettings: matching.Settings{
-			TieMargin:          c.Match.TieMarginPoints,
-			SimilarityFloor:    c.Match.SimilarityFloor,
-			UsdToInr:           c.Match.UsdToInr,
-			CompanyCooldown:    time.Duration(c.Match.CompanyCooldownDays) * 24 * time.Hour,
-			JobsPerBatch:       c.Match.JobsPerBatch,
-			RematchLookback:    time.Duration(c.Match.RematchLookbackDays) * 24 * time.Hour,
-			MatchMaxAttempts:   c.Match.MaxAttempts,
-			AnalyzeMaxAttempts: c.LLM.AnalyzeMaxAttempts,
-			DefaultCompanyCap:  c.Controls.DefaultPerCompanyMonthlyLimit,
-		},
-		ApplierRegistry: newApplierRegistry(c),
-		BrowserPool:     browser.NewPool(c.Browser),
-		ApplySettings:   newApplySettings(c),
-		ApplyJobTimeout: time.Duration(c.Apply.JobTimeoutSeconds) * time.Second,
+		LLMRouter:        newLLMRouter(c),
+		MatchingSettings: newMatchingSettings(c),
+
+		ApplierRegistry:   newApplierRegistry(c),
+		BrowserPool:       browser.NewPool(c.Browser),
+		ApplySettings:     newApplySettings(c),
+		ApplyJobTimeout:   time.Duration(c.Apply.JobTimeoutSeconds) * time.Second,
+		TelegramClient:    telegram.NewTelegramClient(c.Telegram),
+		NotifySettings:    newNotifySettings(c),
+		HistorySettings:   newHistorySettings(c),
+		ExtensionSettings: newExtensionSettings(c),
 		ControlSettings: control.Settings{
 			DefaultDryRun:                 c.Controls.DefaultDryRun,
 			DefaultDailyLimit:             c.Controls.DefaultDailyLimit,
@@ -226,5 +229,49 @@ func newApplySettings(c *config.Config) apply.Settings {
 		MaxQuestionLength:    c.Apply.MaxQuestionLength,
 		MaxListItems:         c.Apply.MaxListItems,
 		UnsupportedPerTick:   c.Apply.UnsupportedPerTick,
+	}
+}
+
+func newNotifySettings(c *config.Config) notification.Settings {
+	return notification.Settings{
+		LinkCodeTTL:         time.Duration(c.Telegram.LinkCodeTTLMinutes) * time.Minute,
+		SendMaxAttempts:     c.Telegram.SendMaxAttempts,
+		DefaultDailySummary: c.Notify.DefaultDailySummary,
+		DefaultSummaryHour:  c.Notify.DefaultSummaryHour,
+		DefaultOnApplied:    c.Notify.DefaultOnApplied,
+		DefaultOnQueue:      c.Notify.DefaultOnQueue,
+		DefaultOnFailure:    c.Notify.DefaultOnFailure,
+		DefaultTimezone:     c.Timezone,
+	}
+}
+
+func newExtensionSettings(c *config.Config) extension.Settings {
+	return extension.Settings{
+		TokenTTL:      time.Duration(c.Extension.TokenTTLDays) * 24 * time.Hour,
+		MaxTokens:     c.Extension.MaxTokens,
+		MaxNameLength: c.Extension.MaxNameLength,
+	}
+}
+
+func newHistorySettings(c *config.Config) history.Settings {
+	return history.Settings{
+		MaxExportRows:   c.History.MaxExportRows,
+		StatsDays:       c.History.StatsDays,
+		MaxNoteLength:   c.History.MaxNoteLength,
+		DefaultTimezone: c.Timezone,
+	}
+}
+
+func newMatchingSettings(c *config.Config) matching.Settings {
+	return matching.Settings{
+		TieMargin:          c.Match.TieMarginPoints,
+		SimilarityFloor:    c.Match.SimilarityFloor,
+		UsdToInr:           c.Match.UsdToInr,
+		CompanyCooldown:    time.Duration(c.Match.CompanyCooldownDays) * 24 * time.Hour,
+		JobsPerBatch:       c.Match.JobsPerBatch,
+		RematchLookback:    time.Duration(c.Match.RematchLookbackDays) * 24 * time.Hour,
+		MatchMaxAttempts:   c.Match.MaxAttempts,
+		AnalyzeMaxAttempts: c.LLM.AnalyzeMaxAttempts,
+		DefaultCompanyCap:  c.Controls.DefaultPerCompanyMonthlyLimit,
 	}
 }

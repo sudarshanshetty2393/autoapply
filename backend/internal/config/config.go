@@ -26,6 +26,10 @@ type Config struct {
 	Match                 MatchConfig
 	Browser               BrowserConfig
 	Apply                 ApplyConfig
+	Telegram              TelegramConfig
+	Notify                NotifyConfig
+	History               HistoryConfig
+	Extension             ExtensionConfig
 }
 
 type DBConfig struct {
@@ -226,6 +230,40 @@ type ApplyConfig struct {
 	MaxQuestionLength    int     `default:"500"`
 	MaxListItems         int     `default:"100"`
 	UnsupportedPerTick   int     `default:"20"` // matches on unsupported ATS parked per scheduling pass
+}
+
+// TelegramConfig is the bot that sends alerts. Empty BotToken turns Telegram off.
+type TelegramConfig struct {
+	BotToken           string `default:""`
+	BotUsername        string `default:""` // without @, used for the t.me link
+	APIBaseURL         string `default:"https://api.telegram.org"`
+	PollTimeoutSeconds int    `default:"30"` // long poll; the HTTP timeout is this plus HTTPTimeoutSeconds
+	HTTPTimeoutSeconds int    `default:"15"`
+	LinkCodeTTLMinutes int    `default:"10"`
+	SendMaxAttempts    int    `default:"5"`
+}
+
+// NotifyConfig holds defaults for new users' alert settings and the daily summary check.
+type NotifyConfig struct {
+	DefaultDailySummary bool `default:"true"`
+	DefaultSummaryHour  int  `default:"21"` // user's local time
+	DefaultOnApplied    bool `default:"false"`
+	DefaultOnQueue      bool `default:"true"`
+	DefaultOnFailure    bool `default:"true"`
+	SummaryCheckMinutes int  `default:"15"`
+}
+
+type HistoryConfig struct {
+	MaxExportRows int `default:"5000"`
+	StatsDays     int `default:"30"`
+	MaxNoteLength int `default:"500"`
+}
+
+type ExtensionConfig struct {
+	TokenTTLDays  int `default:"180"`
+	MaxTokens     int `default:"5"`
+	MaxNameLength int `default:"60"`
+	MaxNewAnswers int `default:"50"`
 }
 
 type LogConfig struct {

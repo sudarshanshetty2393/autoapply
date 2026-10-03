@@ -31,6 +31,9 @@ type ApplyService interface {
 	GetQueueItem(ctx context.Context, userId string, id string) (QueueItemResponse, httperror.AppError)
 	GetScreenshot(ctx context.Context, userId string, id string) (storage.FileObject, httperror.AppError)
 	CompleteQueueItem(ctx context.Context, userId string, id string) (QueueItemResponse, httperror.AppError)
+	CompleteFromExtension(ctx context.Context, userId string, id string, req ExtensionCompleteRequest) (QueueItemResponse, httperror.AppError)
+	FillData(ctx context.Context, userId string, id string) (FillDataResponse, httperror.AppError)
+	ResumeFile(ctx context.Context, userId string, id string) (ResumeDownload, httperror.AppError)
 	DismissQueueItem(ctx context.Context, userId string, id string) (QueueItemResponse, httperror.AppError)
 
 	ListQuestions(ctx context.Context, userId string, req ListQuestionsRequest) ([]QuestionResponse, httperror.AppError)
@@ -53,6 +56,7 @@ type applyService struct {
 	pool            browser.Pool
 	files           storage.FileStorage
 	fieldAI         FieldAI
+	recorder        Recorder
 	notifier        Notifier
 	settings        Settings
 	maxAnswerLength int
@@ -68,6 +72,7 @@ func NewApplyService(
 	pool browser.Pool,
 	files storage.FileStorage,
 	fieldAI FieldAI,
+	recorder Recorder,
 	notifier Notifier,
 	settings Settings,
 	maxAnswerLength int,
@@ -80,6 +85,7 @@ func NewApplyService(
 		pool:            pool,
 		files:           files,
 		fieldAI:         fieldAI,
+		recorder:        recorder,
 		notifier:        notifier,
 		settings:        settings,
 		maxAnswerLength: maxAnswerLength,

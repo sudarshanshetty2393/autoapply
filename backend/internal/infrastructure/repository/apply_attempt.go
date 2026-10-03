@@ -20,6 +20,8 @@ type ApplyAttemptRepository interface {
 	HasRunningOrSubmitted(ctx context.Context, userId string, jobId string, db *gorm.DB) (bool, httperror.AppError)
 	GetStale(ctx context.Context, startedBefore time.Time, db *gorm.DB) ([]entity.ApplyAttempt, httperror.AppError)
 	CountDoneSince(ctx context.Context, userId string, since *time.Time, db *gorm.DB) (int64, httperror.AppError)
+	CountByStatusSince(ctx context.Context, userId string, status attemptstatusenum.AttemptStatus, since time.Time, db *gorm.DB) (
+		int64, httperror.AppError)
 	CountDoneByCompanySince(ctx context.Context, userId string, since time.Time, db *gorm.DB) (map[string]int, httperror.AppError)
 }
 
@@ -152,6 +154,27 @@ func (u applyAttemptRepository) CountDoneSince(
 	if err := query.Count(&count).Error; err != nil {
 		logger.GetLogger().ErrorCtx(ctx, "counting applications of user %s failed: %v", userId, err)
 		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "counting applications failed")
+	}
+
+	return count, nil
+}
+
+// CountByStatusSince counts the bot's (not manual) attempts that ended in a status since a time.
+func (u applyAttemptRepository) CountByStatusSince(
+	ctx context.Context, userId string, status attemptstatusenum.AttemptStatus, since time.Time, db *gorm.DB,
+) (int64, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var count int64
+
+	err := tx.WithContext(ctx).Model(&entity.ApplyAttempt{}).
+		Where("user_id = ? AND status = ? AND NOT manual AND finished_at >= ?", userId, status, since).Count(&count).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "counting %s attempts of user %s failed: %v", status, userId, err)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "counting apply attempts failed")
 	}
 
 	return count, nil

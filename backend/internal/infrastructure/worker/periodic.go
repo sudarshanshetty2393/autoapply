@@ -26,5 +26,12 @@ func LoadPeriodicJobs(c *config.Config) []*river.PeriodicJob {
 			},
 			&river.PeriodicJobOpts{ID: queue.KindApplyNext, RunOnStart: true},
 		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(time.Duration(c.Notify.SummaryCheckMinutes)*time.Minute),
+			func() (river.JobArgs, *river.InsertOpts) {
+				return queue.DailySummaryArgs{}, &river.InsertOpts{MaxAttempts: 1}
+			},
+			&river.PeriodicJobOpts{ID: queue.KindDailySummary, RunOnStart: true},
+		),
 	}
 }

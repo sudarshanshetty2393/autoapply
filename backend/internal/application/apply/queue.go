@@ -7,7 +7,9 @@ import (
 	"github.com/riverqueue/river"
 	"gorm.io/gorm"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applicationoriginenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queueitemstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queuereasonenum"
@@ -221,16 +223,25 @@ func (s *applyService) GetScreenshot(ctx context.Context, userId string, id stri
 
 // CompleteQueueItem: the user applied by hand, so the match counts as applied.
 func (s *applyService) CompleteQueueItem(ctx context.Context, userId string, id string) (QueueItemResponse, httperror.AppError) {
-	return s.closeItem(ctx, userId, id, queueitemstatusenum.DONE, matchstatusenum.APPLIED, reasonManualApplied)
+	return s.closeItem(ctx, userId, id, queueitemstatusenum.DONE, matchstatusenum.APPLIED, reasonManualApplied, applicationoriginenum.MANUAL)
 }
 
 // DismissQueueItem drops the application; the match is rejected so re-matching leaves it alone.
 func (s *applyService) DismissQueueItem(ctx context.Context, userId string, id string) (QueueItemResponse, httperror.AppError) {
-	return s.closeItem(ctx, userId, id, queueitemstatusenum.DISMISSED, matchstatusenum.REJECTED, reasonDismissed)
+	return s.closeItem(ctx, userId, id, queueitemstatusenum.DISMISSED, matchstatusenum.REJECTED, reasonDismissed, "")
 }
 
+// closeItem closes an open item; with an origin it also records the application in history.
 func (s *applyService) closeItem(
-	ctx context.Context, userId string, id string, to queueitemstatusenum.QueueItemStatus, matchTo matchstatusenum.MatchStatus, reason string,
+	ctx context.Context, userId string, id string, to queueitemstatusenum.QueueItemStatus, matchTo matchstatusenum.MatchStatus,
+	reason string, origin applicationoriginenum.ApplicationOrigin,
+) (QueueItemResponse, httperror.AppError) {
+	return s.closeItemWith(ctx, userId, id, to, matchTo, reason, origin, nil)
+}
+
+func (s *applyService) closeItemWith(
+	ctx context.Context, userId string, id string, to queueitemstatusenum.QueueItemStatus, matchTo matchstatusenum.MatchStatus,
+	reason string, origin applicationoriginenum.ApplicationOrigin, before func(tx *gorm.DB, item entity.ContinueItem) httperror.AppError,
 ) (QueueItemResponse, httperror.AppError) {
 	err := s.repo.Transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
 		item, err := s.repo.ContinueItemRepository.GetById(ctx, userId, id, tx)
@@ -244,14 +255,27 @@ func (s *applyService) closeItem(
 			return httperror.NewHTTPError(httperror.CONFLICT, MsgItemNotOpen)
 		}
 
+		if before != nil {
+			if err := before(tx, *item); err != nil {
+				return err
+			}
+		}
+
 		now := s.now()
 		item.Status, item.ResolvedAt = to, &now
 		if _, err := s.repo.ContinueItemRepository.Save(ctx, *item, tx); err != nil {
 			return err
 		}
 
-		_, err = s.repo.UserJobMatchRepository.UpdateStatus(ctx, item.MatchId, closableFrom, matchTo, &reason, tx)
-		return err
+		if _, err := s.repo.UserJobMatchRepository.UpdateStatus(ctx, item.MatchId, closableFrom, matchTo, &reason, tx); err != nil {
+			return err
+		}
+
+		if origin == "" {
+			return nil
+		}
+
+		return s.recordManual(ctx, tx, *item, origin)
 	})
 	if err != nil {
 		return QueueItemResponse{}, err
@@ -260,6 +284,32 @@ func (s *applyService) closeItem(
 	logger.GetLogger().InfoCtx(ctx, "user %s closed queue item %s as %s", userId, id, to)
 
 	return s.GetQueueItem(ctx, userId, id)
+}
+
+// recordManual writes the history entry for an application the user finished outside the bot.
+func (s *applyService) recordManual(
+	ctx context.Context, tx *gorm.DB, item entity.ContinueItem, origin applicationoriginenum.ApplicationOrigin,
+) httperror.AppError {
+	if s.recorder == nil {
+		return nil
+	}
+
+	match, err := s.repo.UserJobMatchRepository.GetById(ctx, item.UserId, item.MatchId, tx)
+	if err != nil || match == nil {
+		return err
+	}
+
+	job, company, err := s.jobAndCompany(ctx, item.JobId, item.CompanyId)
+	if err != nil || job == nil || company == nil {
+		return err
+	}
+
+	_, err = s.recorder.Record(ctx, tx, history.RecordInput{
+		Match: *match, Job: *job, Company: *company, AttemptId: nil, Answers: item.Answers, ScreenshotKey: item.ScreenshotKey,
+		IsDryRun: false, Origin: origin,
+	})
+
+	return err
 }
 
 func toItemResponse(r repository.ContinueItemRow) QueueItemResponse {

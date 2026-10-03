@@ -103,6 +103,14 @@ Go service following Clean Architecture, laid out like the cognito service.
   `apply_attempts` has partial unique indexes so a job is never filled twice at once or submitted twice.
 - `TEST_BROWSER=1 go test ./internal/application/apply -run TestLiveDryRun -v` fills real forms without submitting.
 
+### History, alerts and the extension (B8)
+- `application/history` writes an `applications` row (JD snapshot, exact resume version, answers, screenshot,
+  `is_dry_run`, `origin` AUTO/TEST/MANUAL/EXTENSION) inside the apply transaction; `application_events` is the status
+  timeline. An OFFER stops applying when `autoStopOnOffer` is on. `history.UsageCounter` (origin AUTO) feeds the limits.
+- `application/notification` stores each alert in `notifications` and sends it from a `notify` job; the worker polls
+  Telegram (`PollTelegram`) for `/start <code>` and `/stop`. Empty `TELEGRAM_BOTTOKEN` turns Telegram off.
+- Extension tokens (`aaext_...`, SHA-256 hash stored) work only on `/api/v1/extension/*` via `ExtensionAuthMiddleware`.
+
 ### API Documentation
 - Swagger UI at `/swagger/index.html`; run `make swagger` after changing annotations
 - API endpoints follow RESTful patterns under `/api/v1/`; health is at `/health`

@@ -12,9 +12,12 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/extension"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/job"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
@@ -54,6 +57,52 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerMatchingRoutes(user, s.MatchingService)
 	registerJobRoutes(user, s.JobService)
 	registerApplyRoutes(user, s.ApplyService)
+	registerHistoryRoutes(user, s.HistoryService)
+	registerNotificationRoutes(user, s.NotificationService)
+	registerExtensionTokenRoutes(user, s.ExtensionService, s.ApplyService)
+
+	// the browser extension: an extension token or the session cookie
+	ext := v1.Group("/extension", ExtensionAuthMiddleware(s.AuthService, s.ExtensionService))
+	registerExtensionRoutes(ext, s.ExtensionService, s.ApplyService)
+}
+
+func registerHistoryRoutes(user *gin.RouterGroup, s history.HistoryService) {
+	ctrl := history.NewHistoryController(s)
+
+	user.GET("/applications", wrapHandler(ctrl.ListApplications))
+	user.GET("/applications/export.csv", wrapHandler(ctrl.ExportCSV))
+	user.GET("/applications/stats", wrapHandler(ctrl.GetStats))
+	user.GET("/applications/:id", wrapHandler(ctrl.GetApplication))
+	user.GET("/applications/:id/screenshots/:which", wrapHandler(ctrl.GetScreenshot))
+	user.POST("/applications/:id/status", wrapHandler(ctrl.ChangeStatus))
+}
+
+func registerNotificationRoutes(user *gin.RouterGroup, s notification.NotificationService) {
+	ctrl := notification.NewNotificationController(s)
+
+	user.GET("/notifications/settings", wrapHandler(ctrl.GetSettings))
+	user.POST("/notifications/settings", wrapHandler(ctrl.UpdateSettings))
+	user.POST("/notifications/telegram/link", wrapHandler(ctrl.StartTelegramLink))
+	user.DELETE("/notifications/telegram/link", wrapHandler(ctrl.UnlinkTelegram))
+	user.POST("/notifications/telegram/test", wrapHandler(ctrl.SendTest))
+}
+
+// registerExtensionTokenRoutes: managing tokens needs a real login session.
+func registerExtensionTokenRoutes(user *gin.RouterGroup, s extension.ExtensionService, a apply.ApplyService) {
+	ctrl := extension.NewExtensionController(s, a)
+
+	user.POST("/extension/tokens", wrapHandler(ctrl.CreateToken))
+	user.GET("/extension/tokens", wrapHandler(ctrl.ListTokens))
+	user.DELETE("/extension/tokens/:id", wrapHandler(ctrl.RevokeToken))
+}
+
+func registerExtensionRoutes(ext *gin.RouterGroup, s extension.ExtensionService, a apply.ApplyService) {
+	ctrl := extension.NewExtensionController(s, a)
+
+	ext.GET("/queue", wrapHandler(ctrl.ListQueue))
+	ext.GET("/queue/:id/fill-data", wrapHandler(ctrl.FillData))
+	ext.GET("/queue/:id/resume", wrapHandler(ctrl.Resume))
+	ext.POST("/queue/:id/complete", wrapHandler(ctrl.Complete))
 }
 
 func registerApplyRoutes(user *gin.RouterGroup, s apply.ApplyService) {

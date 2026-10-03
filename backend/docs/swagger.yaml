@@ -141,6 +141,36 @@ definitions:
     - TEXT
     - YES_NO
     - CHOICE
+  applicationoriginenum.ApplicationOrigin:
+    enum:
+    - AUTO
+    - TEST
+    - MANUAL
+    - EXTENSION
+    type: string
+    x-enum-varnames:
+    - AUTO
+    - TEST
+    - MANUAL
+    - EXTENSION
+  applicationstatusenum.ApplicationStatus:
+    enum:
+    - APPLIED
+    - VIEWED
+    - ASSESSMENT
+    - INTERVIEW
+    - OFFER
+    - REJECTED
+    - NO_RESPONSE
+    type: string
+    x-enum-varnames:
+    - APPLIED
+    - VIEWED
+    - ASSESSMENT
+    - INTERVIEW
+    - OFFER
+    - REJECTED
+    - NO_RESPONSE
   apply.AnswerQuestionRequest:
     properties:
       value:
@@ -161,6 +191,54 @@ definitions:
       matchId:
         type: string
       message:
+        type: string
+    type: object
+  apply.ExtensionAnswer:
+    properties:
+      question:
+        maxLength: 500
+        type: string
+      value:
+        maxLength: 5000
+        type: string
+    required:
+    - question
+    - value
+    type: object
+  apply.ExtensionCompleteRequest:
+    properties:
+      answers:
+        items:
+          $ref: '#/definitions/apply.ExtensionAnswer'
+        maxItems: 50
+        type: array
+    type: object
+  apply.FillAnswer:
+    properties:
+      key:
+        type: string
+      question:
+        type: string
+      value:
+        type: string
+    type: object
+  apply.FillDataResponse:
+    properties:
+      answers:
+        items:
+          $ref: '#/definitions/apply.FillAnswer'
+        type: array
+      applyUrl:
+        type: string
+      item:
+        $ref: '#/definitions/apply.QueueItemResponse'
+      profile:
+        additionalProperties:
+          type: string
+        type: object
+      resumeName:
+        type: string
+      resumeUrl:
         type: string
     type: object
   apply.QuestionResponse:
@@ -621,6 +699,47 @@ definitions:
       value:
         type: string
     type: object
+  extension.CreateTokenRequest:
+    properties:
+      name:
+        maxLength: 60
+        type: string
+    required:
+    - name
+    type: object
+  extension.MessageResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  extension.NewTokenResponse:
+    properties:
+      createdAt:
+        type: string
+      expiresAt:
+        type: string
+      id:
+        type: string
+      lastUsedAt:
+        type: string
+      name:
+        type: string
+      token:
+        type: string
+    type: object
+  extension.TokenResponse:
+    properties:
+      createdAt:
+        type: string
+      expiresAt:
+        type: string
+      id:
+        type: string
+      lastUsedAt:
+        type: string
+      name:
+        type: string
+    type: object
   extractionstatusenum.ExtractionStatus:
     enum:
     - NOT_STARTED
@@ -641,6 +760,194 @@ definitions:
         type: string
       status:
         type: string
+    type: object
+  history.ApplicationDetailResponse:
+    properties:
+      answers:
+        items:
+          $ref: '#/definitions/entity.FilledAnswer'
+        type: array
+      appliedAt:
+        type: string
+      applyUrl:
+        type: string
+      company:
+        type: string
+      confirmationText:
+        type: string
+      ctcEstimateLpa:
+        type: number
+      ctcListed:
+        type: string
+      hasScreenshotAfter:
+        type: boolean
+      hasScreenshotBefore:
+        type: boolean
+      id:
+        type: string
+      isDryRun:
+        type: boolean
+      jdSnapshot:
+        type: string
+      jobId:
+        type: string
+      jobTitle:
+        type: string
+      locations:
+        type: string
+      matchId:
+        type: string
+      matchReason:
+        type: string
+      matchScore:
+        type: number
+      origin:
+        $ref: '#/definitions/applicationoriginenum.ApplicationOrigin'
+      resume:
+        $ref: '#/definitions/history.ResumeRef'
+      source:
+        type: string
+      status:
+        $ref: '#/definitions/applicationstatusenum.ApplicationStatus'
+      statusChangedAt:
+        type: string
+      tier:
+        type: integer
+      timeline:
+        items:
+          $ref: '#/definitions/history.EventResponse'
+        type: array
+    type: object
+  history.ApplicationListResponse:
+    properties:
+      applications:
+        items:
+          $ref: '#/definitions/history.ApplicationResponse'
+        type: array
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      total:
+        type: integer
+    type: object
+  history.ApplicationResponse:
+    properties:
+      appliedAt:
+        type: string
+      applyUrl:
+        type: string
+      company:
+        type: string
+      ctcEstimateLpa:
+        type: number
+      ctcListed:
+        type: string
+      id:
+        type: string
+      isDryRun:
+        type: boolean
+      jobTitle:
+        type: string
+      locations:
+        type: string
+      matchScore:
+        type: number
+      origin:
+        $ref: '#/definitions/applicationoriginenum.ApplicationOrigin'
+      resume:
+        $ref: '#/definitions/history.ResumeRef'
+      source:
+        type: string
+      status:
+        $ref: '#/definitions/applicationstatusenum.ApplicationStatus'
+      statusChangedAt:
+        type: string
+    type: object
+  history.ChangeStatusRequest:
+    properties:
+      note:
+        maxLength: 500
+        type: string
+      status:
+        enum:
+        - APPLIED
+        - VIEWED
+        - ASSESSMENT
+        - INTERVIEW
+        - OFFER
+        - REJECTED
+        - NO_RESPONSE
+        type: string
+    required:
+    - status
+    type: object
+  history.DayCount:
+    properties:
+      count:
+        type: integer
+      date:
+        type: string
+    type: object
+  history.EventResponse:
+    properties:
+      at:
+        type: string
+      fromStatus:
+        type: string
+      note:
+        type: string
+      toStatus:
+        type: string
+    type: object
+  history.RateRow:
+    properties:
+      key:
+        type: string
+      name:
+        type: string
+      responded:
+        type: integer
+      responseRate:
+        type: number
+      total:
+        type: integer
+    type: object
+  history.ResumeRef:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+      versionId:
+        type: string
+      versionNo:
+        type: integer
+    type: object
+  history.StatsResponse:
+    properties:
+      days:
+        type: integer
+      dryRun:
+        type: boolean
+      perDay:
+        items:
+          $ref: '#/definitions/history.DayCount'
+        type: array
+      perResume:
+        items:
+          $ref: '#/definitions/history.RateRow'
+        type: array
+      perTier:
+        items:
+          $ref: '#/definitions/history.RateRow'
+        type: array
+      responded:
+        type: integer
+      responseRate:
+        type: number
+      total:
+        type: integer
     type: object
   invitestatusenum.InviteStatus:
     enum:
@@ -934,6 +1241,54 @@ definitions:
     - EXPIRED
     - REJECTED
     - CANCELLED
+  notification.LinkResponse:
+    properties:
+      expiresAt:
+        type: string
+      url:
+        type: string
+    type: object
+  notification.MessageResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  notification.SettingsResponse:
+    properties:
+      dailySummary:
+        type: boolean
+      linkedAt:
+        type: string
+      onApplied:
+        type: boolean
+      onFailure:
+        type: boolean
+      onQueue:
+        type: boolean
+      summaryHour:
+        type: integer
+      telegramAvailable:
+        type: boolean
+      telegramLinked:
+        type: boolean
+      telegramUsername:
+        type: string
+    type: object
+  notification.UpdateSettingsRequest:
+    properties:
+      dailySummary:
+        type: boolean
+      onApplied:
+        type: boolean
+      onFailure:
+        type: boolean
+      onQueue:
+        type: boolean
+      summaryHour:
+        maximum: 23
+        minimum: 0
+        type: integer
+    type: object
   profile.CompensationSection:
     properties:
       canJoinImmediately:
@@ -1858,6 +2213,202 @@ paths:
       summary: Delete an answer
       tags:
       - Answers
+  /api/v1/applications:
+    get:
+      description: Applications newest first. Dates are days in your timezone; dryRun=false
+        hides dry runs.
+      parameters:
+      - description: Company name contains
+        in: query
+        name: company
+        type: string
+      - description: APPLIED, VIEWED, ASSESSMENT, INTERVIEW, OFFER, REJECTED or NO_RESPONSE
+        in: query
+        name: status
+        type: string
+      - description: Resume id
+        in: query
+        name: resumeId
+        type: string
+      - description: From date (YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: To date, inclusive (YYYY-MM-DD)
+        in: query
+        name: to
+        type: string
+      - description: true or false
+        in: query
+        name: dryRun
+        type: string
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      - description: Page size
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Applications
+          schema:
+            $ref: '#/definitions/history.ApplicationListResponse'
+      summary: Application history
+      tags:
+      - History
+  /api/v1/applications/{id}:
+    get:
+      description: 'Full record: JD snapshot, exact resume version, every answer submitted
+        and the status timeline.'
+      parameters:
+      - description: Application id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Application
+          schema:
+            $ref: '#/definitions/history.ApplicationDetailResponse'
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get an application
+      tags:
+      - History
+  /api/v1/applications/{id}/screenshots/{which}:
+    get:
+      description: Streams the "before" (filled form) or "after" (confirmation) screenshot.
+      parameters:
+      - description: Application id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: before or after
+        in: path
+        name: which
+        required: true
+        type: string
+      produces:
+      - image/jpeg
+      responses:
+        "200":
+          description: JPEG
+          schema:
+            type: file
+        "404":
+          description: No screenshot
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Application screenshot
+      tags:
+      - History
+  /api/v1/applications/{id}/status:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        APPLIED → VIEWED → ASSESSMENT → INTERVIEW → OFFER / REJECTED / NO_RESPONSE.
+        An OFFER stops applying when auto-stop on offer is on.
+      parameters:
+      - description: Application id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: New status
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/history.ChangeStatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Application
+          schema:
+            $ref: '#/definitions/history.ApplicationDetailResponse'
+        "409":
+          description: Dry run
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Change an application's status
+      tags:
+      - History
+  /api/v1/applications/export.csv:
+    get:
+      description: Same filters as the list; at most HISTORY_MAXEXPORTROWS rows.
+      parameters:
+      - description: Company name contains
+        in: query
+        name: company
+        type: string
+      - description: Status
+        in: query
+        name: status
+        type: string
+      - description: Resume id
+        in: query
+        name: resumeId
+        type: string
+      - description: From date (YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: To date, inclusive (YYYY-MM-DD)
+        in: query
+        name: to
+        type: string
+      - description: true or false
+        in: query
+        name: dryRun
+        type: string
+      produces:
+      - text/csv
+      responses:
+        "200":
+          description: CSV
+          schema:
+            type: file
+      summary: Export history as CSV
+      tags:
+      - History
+  /api/v1/applications/stats:
+    get:
+      description: Applications per day, response rate per resume and per company
+        tier.
+      parameters:
+      - description: Days back (default HISTORY_STATSDAYS)
+        in: query
+        name: days
+        type: integer
+      - description: true for dry runs, false (default) for real applications
+        in: query
+        name: dryRun
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Stats
+          schema:
+            $ref: '#/definitions/history.StatsResponse'
+      summary: History stats
+      tags:
+      - History
   /api/v1/apply/dry-run/{matchId}:
     post:
       description: |-
@@ -2193,6 +2744,158 @@ paths:
       summary: Stop applying
       tags:
       - Controls
+  /api/v1/extension/queue:
+    get:
+      description: Continue-later items that are still open. Accepts the session cookie
+        or an extension token.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Items
+          schema:
+            $ref: '#/definitions/apply.QueueListResponse'
+      security:
+      - ExtensionToken: []
+      summary: Open queue items (extension)
+      tags:
+      - Extension
+  /api/v1/extension/queue/{id}/complete:
+    post:
+      consumes:
+      - application/json
+      description: Moves the item to history (origin EXTENSION); answers typed in
+        the form are saved to the answer bank.
+      parameters:
+      - description: Queue item id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: New answers
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/apply.ExtensionCompleteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Closed item
+          schema:
+            $ref: '#/definitions/apply.QueueItemResponse'
+        "409":
+          description: Already closed
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ExtensionToken: []
+      summary: Mark a queue item applied (extension)
+      tags:
+      - Extension
+  /api/v1/extension/queue/{id}/fill-data:
+    get:
+      description: Profile fields, saved answers, the answers already mapped for this
+        form and the resume link.
+      parameters:
+      - description: Queue item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Fill data
+          schema:
+            $ref: '#/definitions/apply.FillDataResponse'
+      security:
+      - ExtensionToken: []
+      summary: Fill data for a queue item (extension)
+      tags:
+      - Extension
+  /api/v1/extension/queue/{id}/resume:
+    get:
+      description: The exact resume version chosen for this application.
+      parameters:
+      - description: Queue item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/pdf
+      responses:
+        "200":
+          description: PDF
+          schema:
+            type: file
+      security:
+      - ExtensionToken: []
+      summary: Resume for a queue item (extension)
+      tags:
+      - Extension
+  /api/v1/extension/tokens:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Tokens
+          schema:
+            items:
+              $ref: '#/definitions/extension.TokenResponse'
+            type: array
+      summary: List extension tokens
+      tags:
+      - Extension
+    post:
+      consumes:
+      - application/json
+      description: 'The token is shown only in this response; the extension sends
+        it as "Authorization: Bearer <token>".'
+      parameters:
+      - description: Name
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/extension.CreateTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Token
+          schema:
+            $ref: '#/definitions/extension.NewTokenResponse'
+        "409":
+          description: Too many tokens
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Create an extension token
+      tags:
+      - Extension
+  /api/v1/extension/tokens/{id}:
+    delete:
+      parameters:
+      - description: Token id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Revoked
+          schema:
+            $ref: '#/definitions/extension.MessageResponse'
+      summary: Revoke an extension token
+      tags:
+      - Extension
   /api/v1/jobs/{id}:
     get:
       description: One normalized job posting (shared data), with its full description.
@@ -2354,6 +3057,88 @@ paths:
       summary: List skipped jobs
       tags:
       - Matching
+  /api/v1/notifications/settings:
+    get:
+      description: Telegram link state and which alerts you get.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Settings
+          schema:
+            $ref: '#/definitions/notification.SettingsResponse'
+      summary: Get alert settings
+      tags:
+      - Notifications
+    post:
+      consumes:
+      - application/json
+      description: Send only what changes. summaryHour is your local hour (0-23) for
+        the daily summary.
+      parameters:
+      - description: Settings
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/notification.UpdateSettingsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Settings
+          schema:
+            $ref: '#/definitions/notification.SettingsResponse'
+      summary: Update alert settings
+      tags:
+      - Notifications
+  /api/v1/notifications/telegram/link:
+    delete:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Settings
+          schema:
+            $ref: '#/definitions/notification.SettingsResponse'
+      summary: Unlink Telegram
+      tags:
+      - Notifications
+    post:
+      description: Returns a one-time t.me link; open it and press Start in Telegram
+        to connect the chat.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Link
+          schema:
+            $ref: '#/definitions/notification.LinkResponse'
+        "503":
+          description: Telegram not set up
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Start linking Telegram
+      tags:
+      - Notifications
+  /api/v1/notifications/telegram/test:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Queued
+          schema:
+            $ref: '#/definitions/notification.MessageResponse'
+        "409":
+          description: Not linked
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Send a test alert
+      tags:
+      - Notifications
   /api/v1/profile:
     get:
       description: Your profile. Before the first save every section is empty, with
@@ -3117,4 +3902,10 @@ paths:
       summary: Health check
       tags:
       - Health
+securityDefinitions:
+  ExtensionToken:
+    description: '"Bearer <extension token>" from POST /api/v1/extension/tokens'
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

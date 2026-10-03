@@ -1,10 +1,13 @@
 package appserver
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/admin"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/extension"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/roleenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -23,6 +26,33 @@ func AuthMiddleware(authService auth.AuthService) gin.HandlerFunc {
 		}
 
 		ctx := common.SetAuthInCtx(c.Request.Context(), authUser.UserId, authUser.Role, authUser.SessionId)
+		c.Request = c.Request.WithContext(ctx)
+
+		c.Next()
+	}
+}
+
+const bearerPrefix = "Bearer "
+
+// ExtensionAuthMiddleware accepts an extension token ("Authorization: Bearer aaext_...") or,
+// without one, the normal session cookie. Tokens work only on the /extension routes.
+func ExtensionAuthMiddleware(authService auth.AuthService, extensionService extension.ExtensionService) gin.HandlerFunc {
+	sessionAuth := AuthMiddleware(authService)
+
+	return func(c *gin.Context) {
+		header := c.GetHeader("Authorization")
+		if !strings.HasPrefix(header, bearerPrefix) {
+			sessionAuth(c)
+			return
+		}
+
+		caller, err := extensionService.Authenticate(c.Request.Context(), strings.TrimSpace(strings.TrimPrefix(header, bearerPrefix)))
+		if err != nil {
+			abortWithError(c, err)
+			return
+		}
+
+		ctx := common.SetAuthInCtx(c.Request.Context(), caller.UserId, caller.Role, "ext:"+caller.TokenId)
 		c.Request = c.Request.WithContext(ctx)
 
 		c.Next()

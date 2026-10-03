@@ -68,5 +68,6 @@ func getMigrations() []*gormigrate.Migration {
 		Migration20261006100001_create_companies_jobs(),
 		Migration20261007100001_create_matching(),
 		Migration20261008100001_create_applying(),
+		Migration20261009100001_create_history(),
 	}
 }

@@ -11,7 +11,9 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applicationoriginenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
@@ -352,6 +354,10 @@ func (s *applyService) finish(ctx context.Context, run *attemptRun, result appli
 			return err
 		}
 
+		if attempt.Status == attemptstatusenum.DONE {
+			return s.record(ctx, tx, run, attempt)
+		}
+
 		if park == nil {
 			return nil
 		}
@@ -371,6 +377,25 @@ func (s *applyService) finish(ctx context.Context, run *attemptRun, result appli
 	s.notify(ctx, attempt, item)
 
 	return nil
+}
+
+// record writes the history entry for a finished attempt.
+func (s *applyService) record(ctx context.Context, tx *gorm.DB, run *attemptRun, attempt entity.ApplyAttempt) httperror.AppError {
+	if s.recorder == nil {
+		return nil
+	}
+
+	origin := applicationoriginenum.AUTO
+	if run.req.Manual {
+		origin = applicationoriginenum.TEST
+	}
+
+	_, err := s.recorder.Record(ctx, tx, history.RecordInput{
+		Match: run.match, Job: run.job, Company: run.company, AttemptId: &attempt.ID, Answers: attempt.Answers,
+		ScreenshotKey: attempt.ScreenshotKey, IsDryRun: attempt.IsDryRun, Origin: origin,
+	})
+
+	return err
 }
 
 // fail records a page error. Before the last try the match goes back to the queue and River

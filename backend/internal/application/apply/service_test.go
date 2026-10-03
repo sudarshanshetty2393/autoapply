@@ -12,7 +12,9 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applicationoriginenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/controlstateenum"
@@ -126,7 +128,11 @@ func setup(t *testing.T) *fixture {
 	}
 	f.controls = &fakeControls{repo: repo.UserControlsRepository, allowed: true}
 
-	f.svc = NewApplyService(repo, f.q, f.controls, applier.NewRegistryWith(f.form), fakePool{}, f.files, nil, nil, Settings{
+	recorder := history.NewHistoryService(repo, nil, f.files, history.Settings{
+		MaxExportRows: 100, StatsDays: 30, MaxNoteLength: 500,
+		DefaultTimezone: "Asia/Kolkata",
+	})
+	f.svc = NewApplyService(repo, f.q, f.controls, applier.NewRegistryWith(f.form), fakePool{}, f.files, nil, recorder, nil, Settings{
 		MinGap: time.Minute, MaxGap: 3 * time.Minute, MaxAttempts: 3, StaleAfter: 20 * time.Minute, CompanyLimitWindow: 30 * 24 * time.Hour,
 		AnswerMatchThreshold: 0.75, MaxQuestionLength: 500, MaxListItems: 100, UnsupportedPerTick: 5,
 	}, 5000).(*applyService)
@@ -252,8 +258,15 @@ func TestDryRunFillsAndNeverSubmits(t *testing.T) {
 		t.Fatalf("notes should explain the submit lock: %v", a.Notes)
 	}
 
-	// counts toward the daily limit
-	n, err := NewUsageCounter(f.repo.ApplyAttemptRepository).CountApplicationsTotal(context.Background(), f.user.ID)
+	// recorded in history as a dry run, and counted toward the daily limit
+	apps, total, err := f.repo.ApplicationRepository.List(context.Background(), repository.ApplicationFilter{UserId: f.user.ID, Limit: 5}, nil)
+	must(t, err)
+	if total != 1 || !apps[0].IsDryRun || apps[0].Origin != applicationoriginenum.AUTO || apps[0].JdSnapshot != "Go" ||
+		apps[0].ScreenshotBeforeKey == nil || apps[0].ResumeName != "Backend" {
+		t.Fatalf("history = %+v", apps)
+	}
+
+	n, err := history.NewUsageCounter(f.repo.ApplicationRepository).CountApplicationsTotal(context.Background(), f.user.ID)
 	must(t, err)
 	if n != 1 {
 		t.Fatalf("usage = %d", n)
@@ -350,6 +363,12 @@ func TestCaptchaGoesToQueueAndCanBeCompleted(t *testing.T) {
 	must(t, err)
 	if done.Status != queueitemstatusenum.DONE || f.matchStatus(t) != matchstatusenum.APPLIED {
 		t.Fatalf("complete = %+v, match %s", done, f.matchStatus(t))
+	}
+
+	apps, _, err := f.repo.ApplicationRepository.List(context.Background(), repository.ApplicationFilter{UserId: f.user.ID, Limit: 5}, nil)
+	must(t, err)
+	if len(apps) != 1 || apps[0].IsDryRun || apps[0].Origin != applicationoriginenum.MANUAL || len(apps[0].Answers) != 1 {
+		t.Fatalf("manual application = %+v", apps)
 	}
 
 	if _, err := f.svc.DismissQueueItem(context.Background(), f.user.ID, item.Id); err == nil || err.Code != httperror.CONFLICT {
@@ -469,5 +488,51 @@ func TestScheduleNextPacesAndParksUnsupported(t *testing.T) {
 	must(t, f.svc.ScheduleNext(context.Background(), f.user.ID))
 	if len(f.q.Jobs) != 1 {
 		t.Fatalf("scheduled while not allowed: %v", f.q.Kinds())
+	}
+}
+
+func TestExtensionCompleteSavesAnswers(t *testing.T) {
+	f := setup(t)
+	f.form.result = applier.ApplyResult{Outcome: applier.OutcomeNeedsInput, Missing: []applier.Field{
+		{Ref: "b", Label: "Why ApplyCo?", Kind: applier.KindTextarea, Required: true},
+	}}
+	must(t, f.run(t, false))
+
+	list, err := f.svc.ListQueue(context.Background(), f.user.ID, ListQueueRequest{Status: "OPEN"})
+	must(t, err)
+	id := list.Items[0].Id
+
+	fill, err := f.svc.FillData(context.Background(), f.user.ID, id)
+	must(t, err)
+	if fill.Profile["full_name"] != "Asha Rao" || fill.Profile["first_name"] != "Asha" || fill.ResumeName != "Asha Rao.pdf" ||
+		fill.ResumeURL != "/api/v1/extension/queue/"+id+"/resume" {
+		t.Fatalf("fill data = %+v", fill)
+	}
+
+	resume, err := f.svc.ResumeFile(context.Background(), f.user.ID, id)
+	must(t, err)
+	_ = resume.Body.Close()
+
+	_, err = f.svc.CompleteFromExtension(context.Background(), f.user.ID, id, ExtensionCompleteRequest{
+		Answers: []ExtensionAnswer{{Question: "Why ApplyCo?", Value: "Great payments team"}},
+	})
+	must(t, err)
+
+	answers, err := f.repo.AnswerRepository.GetAllByUserId(context.Background(), f.user.ID, nil)
+	must(t, err)
+	if len(answers) != 1 || answers[0].Question != "Why this company?" || answers[0].Value != "Great payments team" {
+		t.Fatalf("answer bank = %+v", answers)
+	}
+
+	questions, err := f.svc.ListQuestions(context.Background(), f.user.ID, ListQuestionsRequest{Status: "OPEN"})
+	must(t, err)
+	if len(questions) != 0 {
+		t.Fatalf("the question should be answered now: %+v", questions)
+	}
+
+	apps, _, err := f.repo.ApplicationRepository.List(context.Background(), repository.ApplicationFilter{UserId: f.user.ID, Limit: 5}, nil)
+	must(t, err)
+	if len(apps) != 1 || apps[0].Origin != applicationoriginenum.EXTENSION {
+		t.Fatalf("history = %+v", apps)
 	}
 }
