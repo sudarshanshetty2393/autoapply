@@ -1,0 +1,280 @@
+import { useQuery } from '@tanstack/react-query'
+import { Check, ExternalLink, FlaskConical, X } from 'lucide-react'
+import { useState } from 'react'
+
+import { errorMessage } from '@/api/client'
+import { resumesQuery } from '@/features/resumes/queries'
+import { cn } from '@/lib/cn'
+import { formatLpa, formatWhen } from '@/lib/format'
+import { Button } from '@/ui/button'
+import { Dialog, SheetContent } from '@/ui/dialog'
+import { ErrorState } from '@/ui/empty-state'
+import { Pill } from '@/ui/pill'
+import { ScoreRing } from '@/ui/score-ring'
+import { Select } from '@/ui/select'
+import { Skeleton } from '@/ui/skeleton'
+import { toast } from '@/ui/toaster'
+
+import { jobQuery, type MatchDetail, matchQuery, useApprove, useDryRunNow, useReject } from './queries'
+import { CTC_SOURCE, STATUS_LABEL } from './status'
+
+const PARTS = [
+  { key: 'role', label: 'Role fit', hint: 'Your resume tags against the role' },
+  { key: 'mustHave', label: 'Must-have skills', hint: 'Share of required skills you have' },
+  { key: 'niceToHave', label: 'Nice-to-have skills', hint: 'Share of bonus skills you have' },
+  { key: 'similarity', label: 'Overall similarity', hint: 'How close your resume reads to the description' },
+] as const
+
+export function MatchDrawer({ id, onClose }: { id: string | undefined; onClose: () => void }) {
+  return (
+    <Dialog open={!!id} onOpenChange={(o) => !o && onClose()}>
+      {id ? <DrawerBody id={id} onClose={onClose} /> : null}
+    </Dialog>
+  )
+}
+
+function DrawerBody({ id, onClose }: { id: string; onClose: () => void }) {
+  const match = useQuery(matchQuery(id))
+  const m = match.data
+
+  return (
+    <SheetContent
+      title={m ? m.job.title : 'Match'}
+      description={m ? `${m.job.company}${m.job.locations ? ` · ${m.job.locations}` : ''}` : undefined}
+    >
+      {match.isPending ? (
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      ) : match.isError ? (
+        <ErrorState message={errorMessage(match.error)} onRetry={() => void match.refetch()} />
+      ) : (
+        <Detail m={match.data} onClose={onClose} />
+      )}
+    </SheetContent>
+  )
+}
+
+function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
+  const job = useQuery(jobQuery(m.job.id))
+  const status = STATUS_LABEL[m.status]
+  const must = m.analysis?.mustHaveSkills ?? []
+  const missing = new Set(m.missingSkills.map((s) => s.toLowerCase()))
+  const [showAll, setShowAll] = useState(false)
+
+  return (
+    <div className="flex flex-col gap-7 pb-28">
+      {/* score */}
+      <section className="flex items-center gap-5">
+        <ScoreRing score={m.score} size={76} />
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
+            <Pill tone={status.tone}>{status.label}</Pill>
+            <Pill>Tier {m.tier}</Pill>
+            {m.postedAt ? <Pill>Posted {formatWhen(m.postedAt).toLowerCase()}</Pill> : null}
+          </div>
+          <p className="text-sm text-muted">{m.reason}</p>
+          {m.statusReason ? <p className="text-[13px] text-faint">{m.statusReason}</p> : null}
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h3 className="text-sm font-semibold">How the score was made</h3>
+        {PARTS.map((p) => {
+          const v = Number(m.scoreBreakdown[p.key] ?? 0)
+          return (
+            <div key={p.key} className="grid grid-cols-[150px_minmax(0,1fr)_44px] items-center gap-3 text-[13px]">
+              <span className="text-muted" title={p.hint}>
+                {p.label}
+              </span>
+              <span className="h-1.5 overflow-hidden rounded-full bg-raised">
+                <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(v * 100)}%` }} />
+              </span>
+              <span className="text-right font-mono tabular-nums">{Math.round(v * 100)}%</span>
+            </div>
+          )
+        })}
+      </section>
+
+      {must.length ? (
+        <section className="flex flex-col gap-2.5">
+          <h3 className="text-sm font-semibold">Must-have skills</h3>
+          <div className="flex flex-wrap gap-1.5">
+            {must.map((s) => {
+              const hit = !missing.has(s.toLowerCase())
+              return (
+                <span
+                  key={s}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[12.5px]',
+                    hit ? 'border-good/35 bg-good-soft text-good' : 'border-bad/35 bg-bad-soft text-bad',
+                  )}
+                >
+                  {hit ? <Check className="size-3" aria-hidden /> : <X className="size-3" aria-hidden />}
+                  {s}
+                  <span className="sr-only">{hit ? '(on your resume)' : '(missing)'}</span>
+                </span>
+              )
+            })}
+          </div>
+          {m.analysis?.niceToHaveSkills.length ? (
+            <p className="text-[13px] text-muted">Nice to have: {m.analysis.niceToHaveSkills.join(', ')}</p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section className="grid grid-cols-2 gap-3">
+        <Fact label="Salary" value={formatLpa(m.ctcEstimateLpa)} hint={CTC_SOURCE[m.ctcSource] ?? ''} />
+        <Fact label="Resume" value={m.resume.name} hint={`Version ${m.resume.versionNo}`} />
+        {m.analysis ? (
+          <>
+            <Fact
+              label="Role"
+              value={m.analysis.roleCategory.toLowerCase().replace('_', ' ')}
+              hint={m.analysis.seniority.toLowerCase()}
+            />
+            <Fact
+              label="Experience asked"
+              value={
+                m.analysis.experienceMinYears != null
+                  ? `${m.analysis.experienceMinYears}${m.analysis.experienceMaxYears != null ? `–${m.analysis.experienceMaxYears}` : '+'} years`
+                  : 'Not stated'
+              }
+              hint={m.analysis.domain || undefined}
+            />
+          </>
+        ) : null}
+      </section>
+
+      <section className="flex flex-col gap-2.5">
+        <h3 className="text-sm font-semibold">Job description</h3>
+        {job.isPending ? (
+          <Skeleton className="h-40 w-full" />
+        ) : job.data ? (
+          <>
+            <div
+              className={cn(
+                'relative text-[13.5px] leading-relaxed whitespace-pre-line text-muted',
+                !showAll && 'max-h-72 overflow-hidden',
+              )}
+            >
+              {job.data.jdText}
+              {!showAll ? (
+                <span
+                  aria-hidden
+                  className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-overlay to-transparent"
+                />
+              ) : null}
+            </div>
+            <Button variant="link" className="self-start" onClick={() => setShowAll((v) => !v)}>
+              {showAll ? 'Show less' : 'Show the full description'}
+            </Button>
+          </>
+        ) : (
+          <p className="text-sm text-muted">The description couldn't be loaded.</p>
+        )}
+      </section>
+
+      <Actions m={m} onClose={onClose} />
+    </div>
+  )
+}
+
+function Fact({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="flex flex-col gap-0.5 rounded-xl border border-line bg-surface px-3.5 py-3">
+      <span className="text-[11.5px] tracking-wide text-faint uppercase">{label}</span>
+      <span className="truncate text-sm font-medium capitalize">{value}</span>
+      {hint ? <span className="truncate text-xs text-muted">{hint}</span> : null}
+    </div>
+  )
+}
+
+function Actions({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
+  const approve = useApprove()
+  const reject = useReject()
+  const dryRun = useDryRunNow()
+  const resumes = useQuery({ ...resumesQuery, enabled: m.status === 'REVIEW' })
+  const usable = (resumes.data?.resumes ?? []).filter((r) => r.state === 'CONFIRMED' && r.isActive && r.skills.length)
+  const [resumeId, setResumeId] = useState(m.resume.id)
+  const reviewing = m.status === 'REVIEW'
+  const canDryRun = !['APPLYING', 'APPLIED'].includes(m.status)
+
+  return (
+    <div className="fixed inset-x-0 bottom-0 flex flex-col gap-3 border-t border-line bg-overlay/95 px-6 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] backdrop-blur-xl sm:left-auto sm:w-full sm:max-w-[640px]">
+      {reviewing && usable.length > 1 ? (
+        <div className="flex items-center gap-3 text-[13px]">
+          <span className="shrink-0 text-muted">Apply with</span>
+          <Select
+            value={resumeId}
+            onChange={setResumeId}
+            options={usable.map((r) => ({ value: r.id, label: r.name }))}
+            className="h-9"
+          />
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="ghost" size="sm">
+          <a href={m.job.applyUrl} target="_blank" rel="noreferrer">
+            Posting <ExternalLink />
+          </a>
+        </Button>
+        {canDryRun ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            loading={dryRun.isPending}
+            onClick={() =>
+              dryRun.mutate(m.id, {
+                onSuccess: (r) => toast.success('Dry run queued', { description: r.message }),
+                onError: (err) => toast.error(errorMessage(err)),
+              })
+            }
+          >
+            <FlaskConical /> Dry run now
+          </Button>
+        ) : null}
+        <span className="flex-1" />
+        {reviewing ? (
+          <>
+            <Button
+              variant="secondary"
+              loading={reject.isPending}
+              onClick={() =>
+                reject.mutate(m.id, {
+                  onSuccess: () => {
+                    toast.success('Rejected')
+                    onClose()
+                  },
+                  onError: (err) => toast.error(errorMessage(err)),
+                })
+              }
+            >
+              <X /> Reject
+            </Button>
+            <Button
+              variant="primary"
+              loading={approve.isPending}
+              onClick={() =>
+                approve.mutate(
+                  { id: m.id, resumeId: resumeId !== m.resume.id ? resumeId : undefined },
+                  {
+                    onSuccess: () => {
+                      toast.success('Approved and queued')
+                      onClose()
+                    },
+                    onError: (err) => toast.error(errorMessage(err)),
+                  },
+                )
+              }
+            >
+              <Check /> Approve and queue
+            </Button>
+          </>
+        ) : null}
+      </div>
+    </div>
+  )
+}

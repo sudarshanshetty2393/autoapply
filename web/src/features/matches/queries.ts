@@ -61,3 +61,16 @@ export function useDryRunNow() {
     onSettled: refresh,
   })
 }
+
+export const jobQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['jobs', id],
+    queryFn: () => unwrap(api.GET('/api/v1/jobs/{id}', { params: { path: { id } } })),
+    staleTime: 5 * 60_000,
+  })
+
+export const skippedQuery = (p: { stage?: string; page?: number; pageSize?: number }) =>
+  queryOptions({
+    queryKey: ['matches', 'skipped', p],
+    queryFn: () => unwrap(api.GET('/api/v1/jobs/skipped', { params: { query: p } })),
+  })
