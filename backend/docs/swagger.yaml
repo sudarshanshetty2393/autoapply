@@ -508,6 +508,16 @@ definitions:
     - ZOHO_RECRUIT
     - FRESHTEAM
     - UNKNOWN
+  auth.ConfigResponse:
+    properties:
+      devLogin:
+        type: boolean
+      googleEnabled:
+        type: boolean
+    required:
+    - devLogin
+    - googleEnabled
+    type: object
   auth.DevLoginRequest:
     properties:
       email:
@@ -3187,7 +3197,7 @@ paths:
         type: string
       responses:
         "302":
-          description: Logged in, redirect to the post-login URL
+          description: Redirect to the web app (the requested page, or /login?error=<reason>)
         "400":
           description: Invalid or expired login state
           schema:
@@ -3204,6 +3214,19 @@ paths:
             additionalProperties: true
             type: object
       summary: Google login callback
+      tags:
+      - Auth
+  /api/v1/auth/config:
+    get:
+      description: Which sign-in methods this server offers (Google, local dev login).
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Options
+          schema:
+            $ref: '#/definitions/auth.ConfigResponse'
+      summary: Sign-in options
       tags:
       - Auth
   /api/v1/auth/dev-login:
@@ -3236,7 +3259,13 @@ paths:
       - Auth
   /api/v1/auth/login:
     get:
-      description: Redirects to Google's sign-in page. Open it in a browser.
+      description: Redirects to Google's sign-in page. Open it in a browser. next
+        is the app page to return to.
+      parameters:
+      - description: Path in the web app to open after login
+        in: query
+        name: next
+        type: string
       responses:
         "302":
           description: Redirect to Google

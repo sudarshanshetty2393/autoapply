@@ -186,6 +186,7 @@ func registerAuthRoutes(v1 *gin.RouterGroup, s auth.AuthService, settings auth.S
 	authGroup := v1.Group("/auth")
 
 	authGroup.GET("/login", wrapHandler(ctrl.Login))
+	authGroup.GET("/config", wrapHandler(ctrl.Config))
 	authGroup.GET("/callback", wrapHandler(ctrl.Callback))
 	authGroup.POST("/logout", authMiddleware, wrapHandler(ctrl.Logout))
 	authGroup.GET("/me", authMiddleware, wrapHandler(ctrl.GetMe))

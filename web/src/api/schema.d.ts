@@ -1029,7 +1029,7 @@ export interface paths {
       }
       requestBody?: never
       responses: {
-        /** @description Logged in, redirect to the post-login URL */
+        /** @description Redirect to the web app (the requested page, or /login?error=<reason>) */
         302: {
           headers: {
             [name: string]: unknown
@@ -1067,6 +1067,45 @@ export interface paths {
             '*/*': {
               [key: string]: unknown
             }
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/config': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Sign-in options
+     * @description Which sign-in methods this server offers (Google, local dev login).
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Options */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['auth.ConfigResponse']
           }
         }
       }
@@ -1143,11 +1182,14 @@ export interface paths {
     }
     /**
      * Start Google login
-     * @description Redirects to Google's sign-in page. Open it in a browser.
+     * @description Redirects to Google's sign-in page. Open it in a browser. next is the app page to return to.
      */
     get: {
       parameters: {
-        query?: never
+        query?: {
+          /** @description Path in the web app to open after login */
+          next?: string
+        }
         header?: never
         path?: never
         cookie?: never
@@ -4006,6 +4048,10 @@ export interface components {
       | 'ZOHO_RECRUIT'
       | 'FRESHTEAM'
       | 'UNKNOWN'
+    'auth.ConfigResponse': {
+      devLogin: boolean
+      googleEnabled: boolean
+    }
     'auth.DevLoginRequest': {
       email: string
     }

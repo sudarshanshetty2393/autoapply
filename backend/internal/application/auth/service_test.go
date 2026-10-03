@@ -93,7 +93,7 @@ func (e *testEnv) googleLogin(t *testing.T, user google.GoogleUser) (LoginResult
 
 	e.google.user = user
 
-	start, err := e.svc.StartLogin(context.Background())
+	start, err := e.svc.StartLogin(context.Background(), "")
 	if err != nil {
 		t.Fatalf("StartLogin: %+v", err)
 	}
@@ -206,7 +206,7 @@ func TestBootstrapDoesNotApplyToExistingUser(t *testing.T) {
 
 func TestCompleteLoginRejections(t *testing.T) {
 	env := newTestEnv(t, Settings{})
-	start, _ := env.svc.StartLogin(context.Background())
+	start, _ := env.svc.StartLogin(context.Background(), "")
 	redirect, _ := url.Parse(start.RedirectURL)
 	state := redirect.Query().Get("state")
 
@@ -250,7 +250,7 @@ func TestLoginAccessRules(t *testing.T) {
 	t.Run("google not configured", func(t *testing.T) {
 		env := newTestEnv(t, Settings{})
 		env.google.configured = false
-		_, err := env.svc.StartLogin(context.Background())
+		_, err := env.svc.StartLogin(context.Background(), "")
 		wantCode(t, err, httperror.SERVICE_UNAVAILABLE, "google login is not configured")
 	})
 
@@ -382,7 +382,7 @@ func TestDevLoginDisabled(t *testing.T) {
 func TestOAuthCookieIsEncrypted(t *testing.T) {
 	env := newTestEnv(t, Settings{})
 
-	start, err := env.svc.StartLogin(context.Background())
+	start, err := env.svc.StartLogin(context.Background(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,5 +395,21 @@ func TestOAuthCookieIsEncrypted(t *testing.T) {
 	plain, decErr := env.svc.cipher.Decrypt(start.OAuthCookie)
 	if decErr != nil || json.Unmarshal(plain, &st) != nil || st.Verifier == "" {
 		t.Fatalf("cookie does not decrypt to oauth state: %v", decErr)
+	}
+}
+
+func TestSafeNext(t *testing.T) {
+	cases := map[string]string{
+		"/matches?tab=review": "/matches?tab=review",
+		"":                    "/",
+		"https://evil.test":   "/",
+		"//evil.test":         "/",
+		"/\\evil":             "/",
+		"matches":             "/",
+	}
+	for in, want := range cases {
+		if got := safeNext(in); got != want {
+			t.Errorf("safeNext(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

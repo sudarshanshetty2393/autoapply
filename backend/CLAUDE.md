@@ -69,6 +69,8 @@ Go service following Clean Architecture, laid out like the cognito service.
   admins manage invites and users only, they cannot read other users' data
 - First admin: `AUTH_BOOTSTRAPADMINEMAIL` (applies only when that email has no account yet)
 - `POST /api/v1/auth/dev-login` exists only when `ENV=local` and `AUTH_DEVLOGIN=true`
+- Google login ends in the web app: success redirects to `AUTH_WEBBASEURL` + the `next` path given to
+  `/auth/login?next=`, a refused login to `/login?error=<reason>` (not_invited, disabled, cancelled, expired…)
 - No data encryption at rest; `CRYPTO_KEYS` only seals the short-lived OAuth state cookie
 - Multi-step writes use `repository.Transactor.WithTransaction`; pass its `tx` to each repository call
 

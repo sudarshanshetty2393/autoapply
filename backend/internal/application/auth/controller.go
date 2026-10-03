@@ -2,6 +2,8 @@ package auth
 
 import (
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -23,15 +25,16 @@ func NewAuthController(authService AuthService, settings Settings) *AuthControll
 }
 
 // @Summary Start Google login
-// @Description Redirects to Google's sign-in page. Open it in a browser.
+// @Description Redirects to Google's sign-in page. Open it in a browser. next is the app page to return to.
 // @Tags Auth
+// @Param next query string false "Path in the web app to open after login"
 // @Success 302 "Redirect to Google"
 // @Failure 503 {object} map[string]interface{} "Google login is not configured"
 // @Router /api/v1/auth/login [get]
 func (ac *AuthController) Login(c *gin.Context) httperror.AppError {
 	ctx := c.Request.Context()
 
-	resp, err := ac.authService.StartLogin(ctx)
+	resp, err := ac.authService.StartLogin(ctx, c.Query("next"))
 	if err != nil {
 		return err
 	}
@@ -47,7 +50,7 @@ func (ac *AuthController) Login(c *gin.Context) httperror.AppError {
 // @Tags Auth
 // @Param state query string true "OAuth state"
 // @Param code query string true "One-time authorization code"
-// @Success 302 "Logged in, redirect to the post-login URL"
+// @Success 302 "Redirect to the web app (the requested page, or /login?error=<reason>)"
 // @Failure 400 {object} map[string]interface{} "Invalid or expired login state"
 // @Failure 401 {object} map[string]interface{} "Google login failed"
 // @Failure 403 {object} map[string]interface{} "Email is not invited or account is disabled"
@@ -66,13 +69,39 @@ func (ac *AuthController) Callback(c *gin.Context) httperror.AppError {
 		Client:      clientInfo(c),
 	})
 	if err != nil {
-		return err
+		// the browser is on the API's page here: send it back to the app's login page with a reason
+		reason, ok := loginErrorReasons[err.Message]
+		if !ok {
+			reason = "failed"
+		}
+		c.Redirect(http.StatusFound, ac.webURL("/login?error="+url.QueryEscape(reason)))
+
+		return nil
 	}
 
 	ac.setSessionCookie(c, resp)
-	c.Redirect(http.StatusFound, ac.settings.PostLoginRedirectURL)
+	c.Redirect(http.StatusFound, ac.webURL(resp.Next))
 
 	return nil
+}
+
+// @Summary Sign-in options
+// @Description Which sign-in methods this server offers (Google, local dev login).
+// @Tags Auth
+// @Produce json
+// @Success 200 {object} ConfigResponse "Options"
+// @Router /api/v1/auth/config [get]
+func (ac *AuthController) Config(c *gin.Context) httperror.AppError {
+	c.JSON(http.StatusOK, ac.authService.Config())
+	return nil
+}
+
+func (ac *AuthController) webURL(path string) string {
+	if path == "" {
+		path = "/"
+	}
+
+	return strings.TrimRight(ac.settings.WebBaseURL, "/") + path
 }
 
 // @Summary Local-only test login

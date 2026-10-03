@@ -27,7 +27,8 @@ import (
 )
 
 type AuthService interface {
-	StartLogin(ctx context.Context) (StartLoginResult, httperror.AppError)
+	StartLogin(ctx context.Context, next string) (StartLoginResult, httperror.AppError)
+	Config() ConfigResponse
 	CompleteLogin(ctx context.Context, req CallbackRequest) (LoginResult, httperror.AppError)
 	DevLogin(ctx context.Context, req DevLoginRequest, client ClientInfo) (LoginResult, httperror.AppError)
 	Authenticate(ctx context.Context, sessionToken string) (AuthUser, httperror.AppError)
@@ -69,7 +70,7 @@ func NewAuthService(
 
 // StartLogin creates state, nonce and a PKCE verifier, seals them into the
 // aa_oauth cookie value and returns Google's consent URL.
-func (s *authService) StartLogin(ctx context.Context) (StartLoginResult, httperror.AppError) {
+func (s *authService) StartLogin(ctx context.Context, next string) (StartLoginResult, httperror.AppError) {
 	log := logger.GetLogger()
 
 	if !s.googleClient.IsConfigured() {
@@ -81,6 +82,7 @@ func (s *authService) StartLogin(ctx context.Context) (StartLoginResult, httperr
 		Nonce:    rand.Text(),
 		Verifier: oauth2.GenerateVerifier(),
 		IssuedAt: s.now().Unix(),
+		Next:     safeNext(next),
 	}
 
 	payload, err := json.Marshal(st)
@@ -109,9 +111,9 @@ func (s *authService) CompleteLogin(ctx context.Context, req CallbackRequest) (L
 	if req.Error != "" {
 		log.InfoCtx(ctx, "google returned login error %q", req.Error)
 		if req.Error == googleAccessDenied {
-			return LoginResult{}, httperror.NewHTTPError(httperror.BAD_REQUEST, "google login was cancelled")
+			return LoginResult{}, httperror.NewHTTPError(httperror.BAD_REQUEST, MsgLoginCancelled)
 		}
-		return LoginResult{}, httperror.NewHTTPError(httperror.BAD_REQUEST, "google login failed")
+		return LoginResult{}, httperror.NewHTTPError(httperror.BAD_REQUEST, MsgLoginFailed)
 	}
 
 	st, err := s.readOAuthState(req.OAuthCookie)
@@ -121,7 +123,7 @@ func (s *authService) CompleteLogin(ctx context.Context, req CallbackRequest) (L
 
 	if req.State == "" || subtle.ConstantTimeCompare([]byte(st.State), []byte(req.State)) != 1 || req.Code == "" {
 		log.WarnCtx(ctx, "oauth callback state mismatch or missing code")
-		return LoginResult{}, httperror.NewHTTPError(httperror.BAD_REQUEST, "invalid login state")
+		return LoginResult{}, httperror.NewHTTPError(httperror.BAD_REQUEST, MsgInvalidState)
 	}
 
 	googleUser, err := s.googleClient.ExchangeAndVerify(ctx, req.Code, st.Verifier, st.Nonce)
@@ -130,10 +132,27 @@ func (s *authService) CompleteLogin(ctx context.Context, req CallbackRequest) (L
 	}
 
 	if !googleUser.EmailVerified {
-		return LoginResult{}, httperror.NewHTTPError(httperror.FORBIDDEN, "google email is not verified")
+		return LoginResult{}, httperror.NewHTTPError(httperror.FORBIDDEN, MsgEmailUnverified)
 	}
 
-	return s.login(ctx, googleUser.Email, &googleUser, req.Client)
+	result, err := s.login(ctx, googleUser.Email, &googleUser, req.Client)
+	result.Next = st.Next
+
+	return result, err
+}
+
+// Config tells the login page which sign-in options this server offers.
+func (s *authService) Config() ConfigResponse {
+	return ConfigResponse{GoogleEnabled: s.googleClient.IsConfigured(), DevLogin: s.settings.DevLoginEnabled}
+}
+
+// safeNext keeps only a path inside the web app ("/matches?tab=review"), never another site.
+func safeNext(next string) string {
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.ContainsAny(next, "\\\r\n") || len(next) > maxNextLength {
+		return "/"
+	}
+
+	return next
 }
 
 // DevLogin skips Google but keeps every access rule. Only routed on local with AUTH_DEVLOGIN=true.
@@ -276,7 +295,7 @@ func (s *authService) findUser(
 	}
 
 	if user != nil && googleUser != nil && user.GoogleSub != nil && *user.GoogleSub != googleUser.Sub {
-		return nil, httperror.NewHTTPError(httperror.FORBIDDEN, "this email is linked to a different google account")
+		return nil, httperror.NewHTTPError(httperror.FORBIDDEN, MsgOtherGoogleAccount)
 	}
 
 	return user, nil
@@ -294,10 +313,10 @@ func (s *authService) checkAccess(
 
 	switch {
 	case invite != nil && invite.Status == invitestatusenum.REVOKED:
-		return entity.Invite{}, httperror.NewHTTPError(httperror.FORBIDDEN, "email is not invited")
+		return entity.Invite{}, httperror.NewHTTPError(httperror.FORBIDDEN, MsgNotInvited)
 	case invite != nil:
 		if user != nil && user.Status == userstatusenum.DISABLED && invite.Status == invitestatusenum.ACCEPTED {
-			return entity.Invite{}, httperror.NewHTTPError(httperror.FORBIDDEN, "account is disabled")
+			return entity.Invite{}, httperror.NewHTTPError(httperror.FORBIDDEN, MsgAccountDisabled)
 		}
 		return *invite, nil
 	case user == nil && s.isBootstrapAdmin(email):
@@ -308,7 +327,7 @@ func (s *authService) checkAccess(
 			Status: invitestatusenum.PENDING,
 		}, tx)
 	default:
-		return entity.Invite{}, httperror.NewHTTPError(httperror.FORBIDDEN, "email is not invited")
+		return entity.Invite{}, httperror.NewHTTPError(httperror.FORBIDDEN, MsgNotInvited)
 	}
 }
 
@@ -362,7 +381,7 @@ func (s *authService) isBootstrapAdmin(email string) bool {
 }
 
 func (s *authService) readOAuthState(cookie string) (oauthState, httperror.AppError) {
-	expired := httperror.NewHTTPError(httperror.BAD_REQUEST, "login session expired, please start again")
+	expired := httperror.NewHTTPError(httperror.BAD_REQUEST, MsgLoginExpired)
 
 	if cookie == "" {
 		return oauthState{}, expired

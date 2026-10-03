@@ -49,11 +49,11 @@ func newTestRouter(t *testing.T, devLogin bool) *gin.Engine {
 		GoogleClient: stubGoogle{},
 		Cipher:       cipher,
 		AuthSettings: auth.Settings{
-			SessionTTL:           30 * 24 * time.Hour,
-			CookieSecure:         true,
-			PostLoginRedirectURL: "/api/v1/auth/me",
-			BootstrapAdminEmail:  "owner@gmail.com",
-			DevLoginEnabled:      devLogin,
+			SessionTTL:          30 * 24 * time.Hour,
+			CookieSecure:        true,
+			WebBaseURL:          "http://localhost:5173",
+			BootstrapAdminEmail: "owner@gmail.com",
+			DevLoginEnabled:     devLogin,
 		},
 	}
 
@@ -247,8 +247,16 @@ func TestLoginRedirectsToGoogle(t *testing.T) {
 		t.Errorf("oauth cookie = %+v", oauthCookie)
 	}
 
-	w, body := do(t, r, call{method: http.MethodGet, path: "/api/v1/auth/callback?state=x&code=y"})
-	expect(t, w, body, http.StatusBadRequest, "login session expired, please start again")
+	// a failed callback sends the browser back to the app's login page with a reason
+	w, _ = do(t, r, call{method: http.MethodGet, path: "/api/v1/auth/callback?state=x&code=y"})
+	if w.Code != http.StatusFound || w.Header().Get("Location") != "http://localhost:5173/login?error=expired" {
+		t.Fatalf("callback = %d %q", w.Code, w.Header().Get("Location"))
+	}
+
+	w, _ = do(t, r, call{method: http.MethodGet, path: "/api/v1/auth/callback?error=access_denied"})
+	if w.Header().Get("Location") != "http://localhost:5173/login?error=cancelled" {
+		t.Fatalf("cancelled login redirects to %q", w.Header().Get("Location"))
+	}
 }
 
 func TestDevLoginRouteAbsentWhenDisabled(t *testing.T) {

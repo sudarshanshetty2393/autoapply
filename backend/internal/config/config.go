@@ -56,11 +56,11 @@ type GoogleConfig struct {
 }
 
 type AuthConfig struct {
-	SessionTTLHours      int    `default:"720"`
-	CookieSecure         bool   `default:"true"`
-	PostLoginRedirectURL string `default:"/api/v1/auth/me"`
-	BootstrapAdminEmail  string `default:""`
-	DevLogin             bool   `default:"false"`
+	SessionTTLHours     int    `default:"720"`
+	CookieSecure        bool   `default:"true"`
+	WebBaseURL          string `default:"http://localhost:5173"` // the web app; logins end here
+	BootstrapAdminEmail string `default:""`
+	DevLogin            bool   `default:"false"`
 }
 
 // CryptoConfig holds AES-256 keys as "version:base64key" pairs, comma separated,

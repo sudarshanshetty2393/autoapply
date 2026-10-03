@@ -831,7 +831,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "302": {
-                        "description": "Logged in, redirect to the post-login URL"
+                        "description": "Redirect to the web app (the requested page, or /login?error=\u003creason\u003e)"
                     },
                     "400": {
                         "description": "Invalid or expired login state",
@@ -852,6 +852,26 @@ const docTemplate = `{
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/config": {
+            "get": {
+                "description": "Which sign-in methods this server offers (Google, local dev login).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Sign-in options",
+                "responses": {
+                    "200": {
+                        "description": "Options",
+                        "schema": {
+                            "$ref": "#/definitions/auth.ConfigResponse"
                         }
                     }
                 }
@@ -900,11 +920,19 @@ const docTemplate = `{
         },
         "/api/v1/auth/login": {
             "get": {
-                "description": "Redirects to Google's sign-in page. Open it in a browser.",
+                "description": "Redirects to Google's sign-in page. Open it in a browser. next is the app page to return to.",
                 "tags": [
                     "Auth"
                 ],
                 "summary": "Start Google login",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Path in the web app to open after login",
+                        "name": "next",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "302": {
                         "description": "Redirect to Google"
@@ -3665,6 +3693,21 @@ const docTemplate = `{
                 "FRESHTEAM",
                 "UNKNOWN"
             ]
+        },
+        "auth.ConfigResponse": {
+            "type": "object",
+            "required": [
+                "devLogin",
+                "googleEnabled"
+            ],
+            "properties": {
+                "devLogin": {
+                    "type": "boolean"
+                },
+                "googleEnabled": {
+                    "type": "boolean"
+                }
+            }
         },
         "auth.DevLoginRequest": {
             "type": "object",
