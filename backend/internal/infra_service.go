@@ -144,7 +144,6 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			DefaultMaxPerHour:             c.Controls.DefaultMaxPerHour,
 			DefaultActiveHoursStart:       c.Controls.DefaultActiveHoursStart,
 			DefaultActiveHoursEnd:         c.Controls.DefaultActiveHoursEnd,
-			DefaultRunEveryHours:          c.Controls.DefaultRunEveryHours,
 			DefaultTimezone:               c.Timezone,
 			MaxDailyLimit:                 c.Controls.MaxDailyLimit,
 			MaxPerHourLimit:               c.Controls.MaxPerHourLimit,

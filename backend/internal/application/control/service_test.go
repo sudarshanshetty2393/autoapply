@@ -58,7 +58,7 @@ func newEnv(t *testing.T) *env {
 	e.svc = NewControlService(repo.UserControlsRepository, repo.ResumeRepository, repo.ProfileRepository, repo.Transactor,
 		e.usage, e.canceller, Settings{
 			DefaultDryRun: true, DefaultDailyLimit: 20, DefaultPerCompanyMonthlyLimit: 5, DefaultMaxPerHour: 6,
-			DefaultActiveHoursStart: "09:00", DefaultActiveHoursEnd: "21:00", DefaultRunEveryHours: 6,
+			DefaultActiveHoursStart: "09:00", DefaultActiveHoursEnd: "21:00",
 			DefaultTimezone: "Asia/Kolkata", MaxDailyLimit: 50, MaxPerHourLimit: 15, MaxPerCompanyMonthlyLimit: 20,
 		}).(*controlService)
 

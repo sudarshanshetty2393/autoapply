@@ -95,7 +95,7 @@ func (c *fakeControls) GetOrCreate(ctx context.Context, userId string) (entity.U
 
 	return c.repo.Save(ctx, entity.UserControls{
 		UserId: userId, State: controlstateenum.RUNNING, DryRun: true, DailyLimit: 20, PerCompanyMonthlyLimit: 2, MaxPerHour: 5,
-		ActiveHoursStart: "00:00", ActiveHoursEnd: "23:59", Timezone: "Asia/Kolkata", RunEveryHours: 6,
+		ActiveHoursStart: "00:00", ActiveHoursEnd: "23:59", Timezone: "Asia/Kolkata",
 	}, nil)
 }
 

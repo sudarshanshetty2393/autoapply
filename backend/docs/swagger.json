@@ -3848,9 +3848,6 @@
                 "perCompanyMonthlyLimit": {
                     "type": "integer"
                 },
-                "runEveryHours": {
-                    "type": "integer"
-                },
                 "state": {
                     "$ref": "#/definitions/controlstateenum.ControlState"
                 },
@@ -3898,9 +3895,6 @@
                     "type": "integer"
                 },
                 "perCompanyMonthlyLimit": {
-                    "type": "integer"
-                },
-                "runEveryHours": {
                     "type": "integer"
                 },
                 "timezone": {

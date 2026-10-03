@@ -215,7 +215,6 @@ func (s *controlService) GetOrCreate(ctx context.Context, userId string) (entity
 		ActiveHoursStart:       d.DefaultActiveHoursStart,
 		ActiveHoursEnd:         d.DefaultActiveHoursEnd,
 		Timezone:               d.DefaultTimezone,
-		RunEveryHours:          d.DefaultRunEveryHours,
 	}, nil)
 }
 
@@ -233,7 +232,6 @@ func (s *controlService) apply(c *entity.UserControls, req UpdateControlsRequest
 		{"dailyLimit", req.DailyLimit, &c.DailyLimit, s.settings.MaxDailyLimit},
 		{"perCompanyMonthlyLimit", req.PerCompanyMonthlyLimit, &c.PerCompanyMonthlyLimit, s.settings.MaxPerCompanyMonthlyLimit},
 		{"maxPerHour", req.MaxPerHour, &c.MaxPerHour, s.settings.MaxPerHourLimit},
-		{"runEveryHours", req.RunEveryHours, &c.RunEveryHours, maxRunEveryHours},
 	}
 
 	for _, l := range limits {
@@ -346,7 +344,6 @@ func (s *controlService) toResponse(ctx context.Context, c entity.UserControls) 
 		ActiveHoursStart:       c.ActiveHoursStart,
 		ActiveHoursEnd:         c.ActiveHoursEnd,
 		Timezone:               c.Timezone,
-		RunEveryHours:          c.RunEveryHours,
 		AutoStopAfterTotal:     c.AutoStopAfterTotal,
 		AutoStopOnOffer:        c.AutoStopOnOffer,
 		Usage:                  usage,

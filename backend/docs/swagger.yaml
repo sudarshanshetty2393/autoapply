@@ -607,8 +607,6 @@ definitions:
         type: string
       perCompanyMonthlyLimit:
         type: integer
-      runEveryHours:
-        type: integer
       state:
         $ref: '#/definitions/controlstateenum.ControlState'
       stateReason:
@@ -640,8 +638,6 @@ definitions:
       maxPerHour:
         type: integer
       perCompanyMonthlyLimit:
-        type: integer
-      runEveryHours:
         type: integer
       timezone:
         type: string

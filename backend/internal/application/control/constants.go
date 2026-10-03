@@ -3,7 +3,6 @@ package control
 const (
 	hourMinuteLayout = "15:04"
 	dateLayout       = "2006-01-02"
-	maxRunEveryHours = 168
 	minutesPerHour   = 60
 
 	ReasonStopped        = "stopped"

@@ -162,25 +162,39 @@ func TestLinkAlertsAndSummary(t *testing.T) {
 	// daily summary goes once, after the summary hour
 	_, err = repo.UserControlsRepository.Save(ctx, entity.UserControls{
 		UserId: user.ID, State: controlstateenum.PAUSED, Timezone: "Asia/Kolkata",
-		ActiveHoursStart: "09:00", ActiveHoursEnd: "21:00", DailyLimit: 1, PerCompanyMonthlyLimit: 1, MaxPerHour: 1, RunEveryHours: 1,
+		ActiveHoursStart: "09:00", ActiveHoursEnd: "21:00", DailyLimit: 1, PerCompanyMonthlyLimit: 1, MaxPerHour: 1,
 	}, nil)
 	must(t, err)
 
 	ist, _ := time.LoadLocation("Asia/Kolkata")
+	// other linked users in the shared test database get their own summaries; count only ours
+	summaries := func() []string {
+		var ids []string
+		for _, j := range q.Jobs {
+			n, err := repo.NotificationRepository.GetById(ctx, j.(queue.NotifyArgs).NotificationId, nil)
+			must(t, err)
+			if n.UserId == user.ID && n.Kind == "SUMMARY" {
+				ids = append(ids, n.ID)
+			}
+		}
+		return ids
+	}
+
 	svc.now = func() time.Time { return time.Date(2026, 10, 3, 20, 0, 0, 0, ist) }
 	must(t, svc.SendDailySummaries(ctx))
-	if len(q.Jobs) != 2 {
+	if len(summaries()) != 0 {
 		t.Fatal("no summary before 21:00")
 	}
 
 	svc.now = func() time.Time { return time.Date(2026, 10, 3, 21, 5, 0, 0, ist) }
 	must(t, svc.SendDailySummaries(ctx))
 	must(t, svc.SendDailySummaries(ctx))
-	if len(q.Jobs) != 3 {
-		t.Fatalf("one summary a day, queued %v", q.Kinds())
+	ours := summaries()
+	if len(ours) != 1 {
+		t.Fatalf("one summary a day, got %d", len(ours))
 	}
 
-	summary, err := repo.NotificationRepository.GetById(ctx, q.Jobs[2].(queue.NotifyArgs).NotificationId, nil)
+	summary, err := repo.NotificationRepository.GetById(ctx, ours[0], nil)
 	must(t, err)
 	if !strings.Contains(summary.Text, "1 open questions") || !strings.Contains(summary.Text, "Applying is paused") {
 		t.Fatalf("summary = %q", summary.Text)

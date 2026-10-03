@@ -3855,9 +3855,6 @@ const docTemplate = `{
                 "perCompanyMonthlyLimit": {
                     "type": "integer"
                 },
-                "runEveryHours": {
-                    "type": "integer"
-                },
                 "state": {
                     "$ref": "#/definitions/controlstateenum.ControlState"
                 },
@@ -3905,9 +3902,6 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "perCompanyMonthlyLimit": {
-                    "type": "integer"
-                },
-                "runEveryHours": {
                     "type": "integer"
                 },
                 "timezone": {

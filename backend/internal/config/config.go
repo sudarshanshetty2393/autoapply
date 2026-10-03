@@ -137,7 +137,6 @@ type ControlsConfig struct {
 	DefaultMaxPerHour             int    `default:"6"`
 	DefaultActiveHoursStart       string `default:"09:00"`
 	DefaultActiveHoursEnd         string `default:"21:00"`
-	DefaultRunEveryHours          int    `default:"6"`
 	MaxDailyLimit                 int    `default:"50"`
 	MaxPerHourLimit               int    `default:"15"`
 	MaxPerCompanyMonthlyLimit     int    `default:"20"`

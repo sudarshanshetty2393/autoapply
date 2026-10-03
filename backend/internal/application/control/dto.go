@@ -18,7 +18,6 @@ type Settings struct {
 	DefaultMaxPerHour             int
 	DefaultActiveHoursStart       string
 	DefaultActiveHoursEnd         string
-	DefaultRunEveryHours          int
 	DefaultTimezone               string
 	MaxDailyLimit                 int
 	MaxPerHourLimit               int
@@ -58,7 +57,6 @@ type ControlsResponse struct {
 	ActiveHoursStart       string                        `json:"activeHoursStart"`
 	ActiveHoursEnd         string                        `json:"activeHoursEnd"`
 	Timezone               string                        `json:"timezone"`
-	RunEveryHours          int                           `json:"runEveryHours"`
 	AutoStopAfterTotal     *int                          `json:"autoStopAfterTotal"`
 	AutoStopOnOffer        bool                          `json:"autoStopOnOffer"`
 	Usage                  UsageResponse                 `json:"usage"`
@@ -74,7 +72,6 @@ type UpdateControlsRequest struct {
 	ActiveHoursStart       *string `json:"activeHoursStart"`
 	ActiveHoursEnd         *string `json:"activeHoursEnd"`
 	Timezone               *string `json:"timezone"`
-	RunEveryHours          *int    `json:"runEveryHours"`
 	AutoStopAfterTotal     *int    `json:"autoStopAfterTotal"`
 	AutoStopOnOffer        *bool   `json:"autoStopOnOffer"`
 }

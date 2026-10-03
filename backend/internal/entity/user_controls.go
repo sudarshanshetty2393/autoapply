@@ -20,7 +20,6 @@ type UserControls struct {
 	ActiveHoursStart       string
 	ActiveHoursEnd         string
 	Timezone               string
-	RunEveryHours          int
 	AutoStopAfterTotal     *int
 	AutoStopOnOffer        bool
 	LastRunStartedAt       *time.Time
