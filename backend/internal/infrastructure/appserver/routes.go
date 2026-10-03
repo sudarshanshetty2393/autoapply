@@ -14,6 +14,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/dashboard"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/extension"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
@@ -62,6 +63,7 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerJobRoutes(user, s.JobService)
 	registerApplyRoutes(user, s.ApplyService)
 	registerHistoryRoutes(user, s.HistoryService)
+	user.GET("/dashboard", wrapHandler(dashboard.NewDashboardController(s.DashboardService).Get))
 	user.GET("/onboarding", wrapHandler(onboarding.NewOnboardingController(s.OnboardingService).GetStatus))
 	registerNotificationRoutes(user, s.NotificationService)
 	registerExtensionTokenRoutes(user, s.ExtensionService, s.ApplyService)

@@ -919,6 +919,151 @@ definitions:
     - LISTED
     - BAND
     - UNKNOWN
+  dashboard.DashboardResponse:
+    properties:
+      controls:
+        $ref: '#/definitions/control.ControlsResponse'
+      days:
+        items:
+          $ref: '#/definitions/dashboard.Day'
+        type: array
+      nextApplyAt:
+        type: string
+        x-nullable: true
+      queue:
+        items:
+          $ref: '#/definitions/dashboard.QueueEntry'
+        type: array
+      recent:
+        items:
+          $ref: '#/definitions/dashboard.RecentApplication'
+        type: array
+      review:
+        items:
+          $ref: '#/definitions/dashboard.ReviewMatch'
+        type: array
+      today:
+        $ref: '#/definitions/dashboard.Today'
+      waiting:
+        $ref: '#/definitions/dashboard.Waiting'
+    required:
+    - controls
+    - days
+    - nextApplyAt
+    - queue
+    - recent
+    - review
+    - today
+    - waiting
+    type: object
+  dashboard.Day:
+    properties:
+      applied:
+        type: integer
+      date:
+        type: string
+      dryRuns:
+        type: integer
+    required:
+    - applied
+    - date
+    - dryRuns
+    type: object
+  dashboard.QueueEntry:
+    properties:
+      at:
+        type: string
+      company:
+        type: string
+      id:
+        type: string
+      reason:
+        $ref: '#/definitions/queuereasonenum.QueueReason'
+      title:
+        type: string
+    required:
+    - at
+    - company
+    - id
+    - reason
+    - title
+    type: object
+  dashboard.RecentApplication:
+    properties:
+      appliedAt:
+        type: string
+      company:
+        type: string
+      id:
+        type: string
+      isDryRun:
+        type: boolean
+      origin:
+        $ref: '#/definitions/applicationoriginenum.ApplicationOrigin'
+      status:
+        $ref: '#/definitions/applicationstatusenum.ApplicationStatus'
+      title:
+        type: string
+    required:
+    - appliedAt
+    - company
+    - id
+    - isDryRun
+    - origin
+    - status
+    - title
+    type: object
+  dashboard.ReviewMatch:
+    properties:
+      company:
+        type: string
+      id:
+        type: string
+      reason:
+        type: string
+      score:
+        type: number
+      title:
+        type: string
+    required:
+    - company
+    - id
+    - reason
+    - score
+    - title
+    type: object
+  dashboard.Today:
+    properties:
+      applied:
+        type: integer
+      dryRuns:
+        type: integer
+      failed:
+        type: integer
+      matched:
+        type: integer
+    required:
+    - applied
+    - dryRuns
+    - failed
+    - matched
+    type: object
+  dashboard.Waiting:
+    properties:
+      questions:
+        type: integer
+      queue:
+        type: integer
+      queued:
+        type: integer
+      review:
+        type: integer
+    required:
+    - questions
+    - queue
+    - queued
+    - review
+    type: object
   entity.FilledAnswer:
     properties:
       label:
@@ -3513,6 +3658,20 @@ paths:
       summary: Stop applying
       tags:
       - Controls
+  /api/v1/dashboard:
+    get:
+      description: Master switch, today's numbers, what's waiting for you, applications
+        per day and recent activity.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Dashboard
+          schema:
+            $ref: '#/definitions/dashboard.DashboardResponse'
+      summary: Dashboard
+      tags:
+      - Dashboard
   /api/v1/extension/queue:
     get:
       description: Continue-later items that are still open. Accepts the session cookie

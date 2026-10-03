@@ -9,6 +9,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/dashboard"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/extension"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
@@ -44,6 +45,7 @@ type Services struct {
 	ExtensionService    extension.ExtensionService
 	MaintenanceService  maintenance.MaintenanceService
 	OnboardingService   onboarding.OnboardingService
+	DashboardService    dashboard.DashboardService
 
 	AuthSettings    auth.Settings
 	ResumeSettings  resume.Settings
@@ -135,6 +137,7 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 	}
 	addApplyServices(&services, repository, infraServices, controlService)
 	addSupportServices(&services, repository, infraServices)
+	services.DashboardService = dashboard.NewDashboardService(repository, controlService, infraServices.DashboardSettings)
 
 	return services
 }

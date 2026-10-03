@@ -17,6 +17,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/roleenum"
@@ -60,6 +61,9 @@ func TxDB(t *testing.T) *gorm.DB {
 	if dbErr != nil {
 		t.Fatalf("connecting to test database: %v", dbErr)
 	}
+
+	// one transaction is one connection: lookups that normally run side by side must take turns
+	common.RunSequentially.Store(true)
 
 	tx := db.Begin()
 	if tx.Error != nil {

@@ -11,6 +11,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/dashboard"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/extension"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/maintenance"
@@ -60,6 +61,7 @@ type InfraServices struct {
 	ExtensionSettings extension.Settings
 	RateLimit         config.RateLimitConfig
 	CleanupSettings   maintenance.Settings
+	DashboardSettings dashboard.Settings
 }
 
 func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
@@ -136,6 +138,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 		ExtensionSettings: newExtensionSettings(c),
 		RateLimit:         c.RateLimit,
 		CleanupSettings:   newCleanupSettings(c),
+		DashboardSettings: dashboard.Settings{ChartDays: c.Dashboard.ChartDays, ListItems: c.Dashboard.ListItems, DefaultTimezone: c.Timezone},
 
 		ControlSettings: control.Settings{
 			DefaultDryRun:                 c.Controls.DefaultDryRun,

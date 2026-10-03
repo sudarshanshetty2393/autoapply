@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/controlstateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -123,22 +124,24 @@ func (s *controlService) usageFor(ctx context.Context, c entity.UserControls) (U
 	local := now.In(location(c))
 	midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, local.Location())
 
-	today, err := s.usage.CountApplicationsSince(ctx, c.UserId, midnight)
-	if err != nil {
-		return UsageResponse{}, err
-	}
+	var (
+		u UsageResponse
+		p common.Parallel
+	)
+	p.Go(func() (err httperror.AppError) {
+		u.AppliedToday, err = s.usage.CountApplicationsSince(ctx, c.UserId, midnight)
+		return err
+	})
+	p.Go(func() (err httperror.AppError) {
+		u.AppliedThisHour, err = s.usage.CountApplicationsSince(ctx, c.UserId, now.Add(-time.Hour))
+		return err
+	})
+	p.Go(func() (err httperror.AppError) {
+		u.AppliedTotal, err = s.usage.CountApplicationsTotal(ctx, c.UserId)
+		return err
+	})
 
-	hour, err := s.usage.CountApplicationsSince(ctx, c.UserId, now.Add(-time.Hour))
-	if err != nil {
-		return UsageResponse{}, err
-	}
-
-	total, err := s.usage.CountApplicationsTotal(ctx, c.UserId)
-	if err != nil {
-		return UsageResponse{}, err
-	}
-
-	return UsageResponse{AppliedToday: today, AppliedThisHour: hour, AppliedTotal: total}, nil
+	return u, p.Wait()
 }
 
 // inActiveHours supports windows that cross midnight (e.g. 22:00–02:00).

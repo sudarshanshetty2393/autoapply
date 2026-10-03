@@ -1460,6 +1460,27 @@
                 }
             }
         },
+        "/api/v1/dashboard": {
+            "get": {
+                "description": "Master switch, today's numbers, what's waiting for you, applications per day and recent activity.",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Dashboard",
+                "responses": {
+                    "200": {
+                        "description": "Dashboard",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/dashboard.DashboardResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/extension/queue": {
             "get": {
                 "security": [
@@ -4734,6 +4755,212 @@
                     "BAND",
                     "UNKNOWN"
                 ]
+            },
+            "dashboard.DashboardResponse": {
+                "type": "object",
+                "required": [
+                    "controls",
+                    "days",
+                    "nextApplyAt",
+                    "queue",
+                    "recent",
+                    "review",
+                    "today",
+                    "waiting"
+                ],
+                "properties": {
+                    "controls": {
+                        "$ref": "#/components/schemas/control.ControlsResponse"
+                    },
+                    "days": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/dashboard.Day"
+                        }
+                    },
+                    "nextApplyAt": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "queue": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/dashboard.QueueEntry"
+                        }
+                    },
+                    "recent": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/dashboard.RecentApplication"
+                        }
+                    },
+                    "review": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/dashboard.ReviewMatch"
+                        }
+                    },
+                    "today": {
+                        "$ref": "#/components/schemas/dashboard.Today"
+                    },
+                    "waiting": {
+                        "$ref": "#/components/schemas/dashboard.Waiting"
+                    }
+                }
+            },
+            "dashboard.Day": {
+                "type": "object",
+                "required": [
+                    "applied",
+                    "date",
+                    "dryRuns"
+                ],
+                "properties": {
+                    "applied": {
+                        "type": "integer"
+                    },
+                    "date": {
+                        "type": "string"
+                    },
+                    "dryRuns": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "dashboard.QueueEntry": {
+                "type": "object",
+                "required": [
+                    "at",
+                    "company",
+                    "id",
+                    "reason",
+                    "title"
+                ],
+                "properties": {
+                    "at": {
+                        "type": "string"
+                    },
+                    "company": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "$ref": "#/components/schemas/queuereasonenum.QueueReason"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                }
+            },
+            "dashboard.RecentApplication": {
+                "type": "object",
+                "required": [
+                    "appliedAt",
+                    "company",
+                    "id",
+                    "isDryRun",
+                    "origin",
+                    "status",
+                    "title"
+                ],
+                "properties": {
+                    "appliedAt": {
+                        "type": "string"
+                    },
+                    "company": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "isDryRun": {
+                        "type": "boolean"
+                    },
+                    "origin": {
+                        "$ref": "#/components/schemas/applicationoriginenum.ApplicationOrigin"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/applicationstatusenum.ApplicationStatus"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                }
+            },
+            "dashboard.ReviewMatch": {
+                "type": "object",
+                "required": [
+                    "company",
+                    "id",
+                    "reason",
+                    "score",
+                    "title"
+                ],
+                "properties": {
+                    "company": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "score": {
+                        "type": "number"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                }
+            },
+            "dashboard.Today": {
+                "type": "object",
+                "required": [
+                    "applied",
+                    "dryRuns",
+                    "failed",
+                    "matched"
+                ],
+                "properties": {
+                    "applied": {
+                        "type": "integer"
+                    },
+                    "dryRuns": {
+                        "type": "integer"
+                    },
+                    "failed": {
+                        "type": "integer"
+                    },
+                    "matched": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "dashboard.Waiting": {
+                "type": "object",
+                "required": [
+                    "questions",
+                    "queue",
+                    "queued",
+                    "review"
+                ],
+                "properties": {
+                    "questions": {
+                        "type": "integer"
+                    },
+                    "queue": {
+                        "type": "integer"
+                    },
+                    "queued": {
+                        "type": "integer"
+                    },
+                    "review": {
+                        "type": "integer"
+                    }
+                }
             },
             "entity.FilledAnswer": {
                 "type": "object",

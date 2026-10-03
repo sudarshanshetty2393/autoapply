@@ -4,6 +4,7 @@ package onboarding
 import (
 	"context"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 )
@@ -31,31 +32,34 @@ func NewOnboardingService(repo repository.Repository) OnboardingService {
 }
 
 func (s *onboardingService) GetStatus(ctx context.Context, userId string) (StatusResponse, httperror.AppError) {
-	var resp StatusResponse
+	var (
+		resp StatusResponse
+		p    common.Parallel
+	)
 
-	profile, err := s.repo.ProfileRepository.GetByUserId(ctx, userId, nil)
-	if err != nil {
-		return resp, err
+	p.Go(func() httperror.AppError {
+		profile, err := s.repo.ProfileRepository.GetByUserId(ctx, userId, nil)
+		resp.Profile = profile != nil && filled(profile.FullName) && filled(profile.ContactEmail) && filled(profile.PhoneNumber)
+		return err
+	})
+	p.Go(func() httperror.AppError {
+		resumes, err := s.repo.ResumeRepository.GetUsableByUserId(ctx, userId, nil)
+		resp.Resume = len(resumes) > 0
+		return err
+	})
+	p.Go(func() httperror.AppError {
+		searchProfiles, err := s.repo.SearchProfileRepository.GetAllByUserId(ctx, userId, nil)
+		resp.SearchProfile = len(searchProfiles) > 0
+		return err
+	})
+	p.Go(func() httperror.AppError {
+		alerts, err := s.repo.NotificationSettingsRepository.GetByUserId(ctx, userId, nil)
+		resp.Telegram = alerts != nil && alerts.TelegramChatId != nil
+		return err
+	})
+	if err := p.Wait(); err != nil {
+		return StatusResponse{}, err
 	}
-	resp.Profile = profile != nil && filled(profile.FullName) && filled(profile.ContactEmail) && filled(profile.PhoneNumber)
-
-	resumes, err := s.repo.ResumeRepository.GetUsableByUserId(ctx, userId, nil)
-	if err != nil {
-		return resp, err
-	}
-	resp.Resume = len(resumes) > 0
-
-	searchProfiles, err := s.repo.SearchProfileRepository.GetAllByUserId(ctx, userId, nil)
-	if err != nil {
-		return resp, err
-	}
-	resp.SearchProfile = len(searchProfiles) > 0
-
-	alerts, err := s.repo.NotificationSettingsRepository.GetByUserId(ctx, userId, nil)
-	if err != nil {
-		return resp, err
-	}
-	resp.Telegram = alerts != nil && alerts.TelegramChatId != nil
 
 	resp.Complete = resp.Profile && resp.Resume && resp.SearchProfile
 

@@ -33,6 +33,7 @@ type Config struct {
 	RateLimit             RateLimitConfig
 	Sentry                SentryConfig
 	Cleanup               CleanupConfig
+	Dashboard             DashboardConfig
 }
 
 type DBConfig struct {
@@ -293,6 +294,11 @@ type CleanupConfig struct {
 	SessionKeepDays      int `default:"7"` // expired or revoked sessions are deleted after this
 	NotificationKeepDays int `default:"90"`
 	TokenKeepDays        int `default:"30"` // expired or revoked extension tokens
+}
+
+type DashboardConfig struct {
+	ChartDays int `default:"14"` // days in the applications chart
+	ListItems int `default:"5"`  // items in each dashboard list
 }
 
 type LogConfig struct {

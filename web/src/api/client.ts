@@ -39,7 +39,11 @@ export async function unwrap<T>(call: Promise<Result<T>>): Promise<T> {
   const { data, error, response } = result
   if (response.ok) return data as T
 
-  const body = (error ?? {}) as { message?: string; errorCode?: string }
+  const body = (typeof error === 'object' && error ? error : {}) as { message?: string; errorCode?: string }
+  if (!body.message && response.status >= 502 && response.status <= 504) {
+    // a proxy answered because the API didn't
+    throw new ApiError(response.status, "The server isn't answering right now. Try again in a moment.", 'UNAVAILABLE')
+  }
   throw new ApiError(
     response.status,
     body.message || response.statusText || 'Request failed',

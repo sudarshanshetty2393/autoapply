@@ -1677,6 +1677,45 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/dashboard': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Dashboard
+     * @description Master switch, today's numbers, what's waiting for you, applications per day and recent activity.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Dashboard */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['dashboard.DashboardResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/extension/queue': {
     parameters: {
       query?: never
@@ -4221,6 +4260,56 @@ export interface components {
     'crawlstatusenum.CrawlStatus': 'NEVER' | 'OK' | 'FAILED' | 'UNSUPPORTED'
     /** @enum {string} */
     'ctcsourceenum.CtcSource': 'LISTED' | 'BAND' | 'UNKNOWN'
+    'dashboard.DashboardResponse': {
+      controls: components['schemas']['control.ControlsResponse']
+      days: components['schemas']['dashboard.Day'][]
+      nextApplyAt: string | null
+      queue: components['schemas']['dashboard.QueueEntry'][]
+      recent: components['schemas']['dashboard.RecentApplication'][]
+      review: components['schemas']['dashboard.ReviewMatch'][]
+      today: components['schemas']['dashboard.Today']
+      waiting: components['schemas']['dashboard.Waiting']
+    }
+    'dashboard.Day': {
+      applied: number
+      date: string
+      dryRuns: number
+    }
+    'dashboard.QueueEntry': {
+      at: string
+      company: string
+      id: string
+      reason: components['schemas']['queuereasonenum.QueueReason']
+      title: string
+    }
+    'dashboard.RecentApplication': {
+      appliedAt: string
+      company: string
+      id: string
+      isDryRun: boolean
+      origin: components['schemas']['applicationoriginenum.ApplicationOrigin']
+      status: components['schemas']['applicationstatusenum.ApplicationStatus']
+      title: string
+    }
+    'dashboard.ReviewMatch': {
+      company: string
+      id: string
+      reason: string
+      score: number
+      title: string
+    }
+    'dashboard.Today': {
+      applied: number
+      dryRuns: number
+      failed: number
+      matched: number
+    }
+    'dashboard.Waiting': {
+      questions: number
+      queue: number
+      queued: number
+      review: number
+    }
     'entity.FilledAnswer': {
       label: string
       required: boolean
