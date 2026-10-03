@@ -13,6 +13,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/extension"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/maintenance"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
@@ -57,6 +58,8 @@ type InfraServices struct {
 	NotifySettings    notification.Settings
 	HistorySettings   history.Settings
 	ExtensionSettings extension.Settings
+	RateLimit         config.RateLimitConfig
+	CleanupSettings   maintenance.Settings
 }
 
 func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
@@ -131,6 +134,9 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 		NotifySettings:    newNotifySettings(c),
 		HistorySettings:   newHistorySettings(c),
 		ExtensionSettings: newExtensionSettings(c),
+		RateLimit:         c.RateLimit,
+		CleanupSettings:   newCleanupSettings(c),
+
 		ControlSettings: control.Settings{
 			DefaultDryRun:                 c.Controls.DefaultDryRun,
 			DefaultDailyLimit:             c.Controls.DefaultDailyLimit,
@@ -273,5 +279,13 @@ func newMatchingSettings(c *config.Config) matching.Settings {
 		MatchMaxAttempts:   c.Match.MaxAttempts,
 		AnalyzeMaxAttempts: c.LLM.AnalyzeMaxAttempts,
 		DefaultCompanyCap:  c.Controls.DefaultPerCompanyMonthlyLimit,
+	}
+}
+
+func newCleanupSettings(c *config.Config) maintenance.Settings {
+	return maintenance.Settings{
+		SessionKeep:      time.Duration(c.Cleanup.SessionKeepDays) * 24 * time.Hour,
+		NotificationKeep: time.Duration(c.Cleanup.NotificationKeepDays) * 24 * time.Hour,
+		TokenKeep:        time.Duration(c.Cleanup.TokenKeepDays) * 24 * time.Hour,
 	}
 }

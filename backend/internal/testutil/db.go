@@ -3,6 +3,7 @@
 // Each test gets its own transaction, rolled back when the test ends, so tests
 // never leave rows behind and can run against a shared test database. Enabled
 // with TEST_INTEGRATION=1 (DB_* settings come from the environment or backend/.env).
+// With TEST_DB=container a throwaway Postgres is started with testcontainers-go instead.
 package testutil
 
 import (
@@ -40,6 +41,12 @@ func TxDB(t *testing.T) *gorm.DB {
 
 	dbOnce.Do(func() {
 		loadEnv()
+
+		if useContainer() {
+			if dbErr = startContainer(); dbErr != nil {
+				return
+			}
+		}
 
 		cfg, err := config.LoadConfig(&config.Config{})
 		if err != nil {

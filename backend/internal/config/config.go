@@ -30,6 +30,9 @@ type Config struct {
 	Notify                NotifyConfig
 	History               HistoryConfig
 	Extension             ExtensionConfig
+	RateLimit             RateLimitConfig
+	Sentry                SentryConfig
+	Cleanup               CleanupConfig
 }
 
 type DBConfig struct {
@@ -264,6 +267,31 @@ type ExtensionConfig struct {
 	MaxTokens     int `default:"5"`
 	MaxNameLength int `default:"60"`
 	MaxNewAnswers int `default:"50"`
+}
+
+// RateLimitConfig limits requests per client IP (all routes) and per logged-in user.
+type RateLimitConfig struct {
+	Enabled          bool `default:"true"`
+	PerIPPerMinute   int  `default:"300"`
+	PerUserPerMinute int  `default:"600"`
+	Burst            int  `default:"60"`
+	IdleMinutes      int  `default:"10"` // forget a client after this long without requests
+}
+
+// SentryConfig reports errors and panics to Sentry. Empty DSN turns it off.
+type SentryConfig struct {
+	DSN              string  `default:""`
+	Environment      string  `default:""` // empty: ENV
+	TracesSampleRate float64 `default:"0"`
+	FlushSeconds     int     `default:"2"`
+}
+
+// CleanupConfig drives the daily cleanup job.
+type CleanupConfig struct {
+	IntervalHours        int `default:"24"`
+	SessionKeepDays      int `default:"7"` // expired or revoked sessions are deleted after this
+	NotificationKeepDays int `default:"90"`
+	TokenKeepDays        int `default:"30"` // expired or revoked extension tokens
 }
 
 type LogConfig struct {

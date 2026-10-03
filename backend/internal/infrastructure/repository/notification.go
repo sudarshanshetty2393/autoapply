@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -17,6 +18,7 @@ type NotificationSettingsRepository interface {
 	GetByLinkCodeHash(ctx context.Context, codeHash string, db *gorm.DB) (*entity.NotificationSettings, httperror.AppError)
 	GetByChatId(ctx context.Context, chatId int64, db *gorm.DB) (*entity.NotificationSettings, httperror.AppError)
 	GetAllWithDailySummary(ctx context.Context, db *gorm.DB) ([]entity.NotificationSettings, httperror.AppError)
+	ClearExpiredLinkCodes(ctx context.Context, now time.Time, db *gorm.DB) (int64, httperror.AppError)
 }
 
 type notificationSettingsRepository struct {
@@ -110,6 +112,7 @@ func (u notificationSettingsRepository) getOne(
 type NotificationRepository interface {
 	Save(ctx context.Context, notification entity.Notification, db *gorm.DB) (entity.Notification, httperror.AppError)
 	GetById(ctx context.Context, id string, db *gorm.DB) (*entity.Notification, httperror.AppError)
+	DeleteCreatedBefore(ctx context.Context, before time.Time, db *gorm.DB) (int64, httperror.AppError)
 }
 
 type notificationRepository struct {
@@ -155,4 +158,35 @@ func (u notificationRepository) GetById(ctx context.Context, id string, db *gorm
 	}
 
 	return &notification, nil
+}
+
+func (u notificationRepository) DeleteCreatedBefore(ctx context.Context, before time.Time, db *gorm.DB) (int64, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	result := tx.WithContext(ctx).Unscoped().Where("created_at < ?", before).Delete(&entity.Notification{})
+	if result.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "deleting old notifications failed: %v", result.Error)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "deleting old notifications failed")
+	}
+
+	return result.RowsAffected, nil
+}
+
+func (u notificationSettingsRepository) ClearExpiredLinkCodes(ctx context.Context, now time.Time, db *gorm.DB) (int64, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	result := tx.WithContext(ctx).Model(&entity.NotificationSettings{}).Where("link_code_expires_at < ?", now).
+		Updates(map[string]interface{}{"link_code_hash": nil, "link_code_expires_at": nil})
+	if result.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "clearing expired link codes failed: %v", result.Error)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "clearing link codes failed")
+	}
+
+	return result.RowsAffected, nil
 }

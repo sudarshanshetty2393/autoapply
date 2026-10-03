@@ -11,11 +11,13 @@ import (
 	"syscall"
 	"time"
 
+	sentrygin "github.com/getsentry/sentry-go/gin"
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/errorreport"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/storage"
@@ -35,18 +37,23 @@ func StartServer() {
 	// Initiate logger
 	logger.InitLogger()
 
+	flushErrors := errorreport.Init(c, "appserver")
+	defer flushErrors()
+
 	if !c.IsLocal() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
 	r := gin.Default()
+	r.Use(RequestIdMiddleware(), sentrygin.New(sentrygin.Options{Repanic: true}), RateLimitByIP(c.RateLimit))
 	validatorEngine := customvalidator.NewCustomValidator()
 	binding.Validator = validatorEngine
 
 	// No reverse proxy yet: use the TCP peer address as the client IP.
 	// When Caddy is added (Phase 4), trust its address here.
 	if err := r.SetTrustedProxies(nil); err != nil {
-		log.Fatalf("failed to set trusted proxies: %v", err)
+		logger.GetLogger().Errorf("failed to set trusted proxies: %v", err)
+		return
 	}
 
 	// Connect to the database using the configuration

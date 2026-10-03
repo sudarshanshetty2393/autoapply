@@ -111,6 +111,16 @@ Go service following Clean Architecture, laid out like the cognito service.
   Telegram (`PollTelegram`) for `/start <code>` and `/stop`. Empty `TELEGRAM_BOTTOKEN` turns Telegram off.
 - Extension tokens (`aaext_...`, SHA-256 hash stored) work only on `/api/v1/extension/*` via `ExtensionAuthMiddleware`.
 
+### Hardening (B9)
+- Every request gets an `X-Request-ID` (kept from the caller when safe) that appears in all `*Ctx` log lines.
+- `RateLimitByIP` (all routes except /health) and `RateLimitByUser` (logged-in routes) answer 429 with Retry-After.
+- `errorreport` sends 5xx responses, panics and a River job's final failure to Sentry when `SENTRY_DSN` is set.
+- The `cleanup` periodic job (`application/maintenance`) deletes ended sessions, old alert logs and ended tokens.
+- `TEST_INTEGRATION=1 TEST_DB=container go test ./...` runs the database tests on a throwaway Postgres
+  (testcontainers-go, needs Docker) instead of the database in `.env`.
+- `docker build -t autoapply .` at the repo root builds one image with Chromium and poppler;
+  run it with `appserver` or `worker` as the command and the settings as environment variables.
+
 ### API Documentation
 - Swagger UI at `/swagger/index.html`; run `make swagger` after changing annotations
 - API endpoints follow RESTful patterns under `/api/v1/`; health is at `/health`

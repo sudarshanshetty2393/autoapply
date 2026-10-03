@@ -37,9 +37,30 @@ Swagger UI: http://localhost:8080/swagger/index.html
 | Command | What it does |
 |---|---|
 | `appserver` | Runs migrations, then the HTTP API |
+| `worker` | Background jobs: resume text, crawling, matching, applying (dry run), alerts, cleanup |
 | `migrate` | Applies pending gormigrate migrations |
 | `rollback [id]` | Rolls back the last migration, or back to migration `id` |
+| `seed companies\|salary-bands [file]` | Loads the company directory or salary bands from `seed/` |
 | `crypto genkey` | Prints a new AES-256 key for `CRYPTO_KEYS` |
+
+## Tests
+
+```sh
+make test                                     # unit tests
+TEST_INTEGRATION=1 go test ./...              # + database tests on the DB in .env (each test rolls back)
+TEST_INTEGRATION=1 TEST_DB=container go test ./...   # same, on a throwaway Postgres (needs Docker)
+TEST_BROWSER=1 go test ./internal/application/apply -run TestLiveDryRun -v   # fill real forms, never submit
+```
+
+## Docker (for deploying)
+
+```sh
+docker build -t autoapply .                        # from the repo root
+docker run --env-file backend/.env -p 8080:8080 autoapply appserver
+docker run --env-file backend/.env autoapply worker
+```
+
+The image has Chromium (form filling) and poppler (`pdftotext`); set `ENV=prod` and the real settings.
 
 ## Adding a table
 

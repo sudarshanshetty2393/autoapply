@@ -1,6 +1,8 @@
 package appserver
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
@@ -24,6 +26,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skill"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skillyear"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/roleenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/errorreport"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 )
 
@@ -45,7 +48,7 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerAdminCompanyRoutes(adminGroup, s.CompanyService)
 
 	// everything below needs a logged-in user
-	user := v1.Group("", authMiddleware)
+	user := v1.Group("", authMiddleware, RateLimitByUser(s.RateLimit))
 	registerProfileRoutes(user, s.ProfileService)
 	registerAnswerRoutes(user, s.AnswerService)
 	registerSkillYearRoutes(user, s.SkillYearService)
@@ -62,7 +65,7 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerExtensionTokenRoutes(user, s.ExtensionService, s.ApplyService)
 
 	// the browser extension: an extension token or the session cookie
-	ext := v1.Group("/extension", ExtensionAuthMiddleware(s.AuthService, s.ExtensionService))
+	ext := v1.Group("/extension", ExtensionAuthMiddleware(s.AuthService, s.ExtensionService), RateLimitByUser(s.RateLimit))
 	registerExtensionRoutes(ext, s.ExtensionService, s.ApplyService)
 }
 
@@ -258,5 +261,9 @@ func wrapHandler(f func(c *gin.Context) httperror.AppError) gin.HandlerFunc {
 }
 
 func abortWithError(c *gin.Context, err httperror.AppError) {
+	if err.Code >= http.StatusInternalServerError {
+		errorreport.CaptureMessage(c.Request.Context(), err.Message, map[string]string{"route": c.FullPath(), "method": c.Request.Method})
+	}
+
 	c.AbortWithStatusJSON(err.Code, gin.H{"code": err.Code, "message": err.Message, "errorCode": httperror.GetErrorCode(err.Code)})
 }

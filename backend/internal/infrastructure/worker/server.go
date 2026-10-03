@@ -13,6 +13,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/errorreport"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
@@ -30,6 +31,9 @@ func StartWorker() {
 	// Initiate logger
 	logger.InitLogger()
 	lg := logger.GetLogger()
+
+	flushErrors := errorreport.Init(c, "worker")
+	defer flushErrors()
 
 	// Connect to the database using the configuration
 	db := storage.ConnectPostgresDB(c.DB)
@@ -80,6 +84,7 @@ func StartWorker() {
 		JobTimeout:                  time.Duration(c.Worker.JobTimeoutSeconds) * time.Second,
 		CompletedJobRetentionPeriod: time.Duration(c.Worker.CompletedJobsKeepHr) * time.Hour,
 		Logger:                      logger.GetSlog(),
+		ErrorHandler:                errorHandler{},
 	})
 	if err != nil {
 		lg.Errorf("failed to create job worker: %v", err)

@@ -1,0 +1,10 @@
+.git
+.github
+**/.env
+**/.env.*
+!backend/.env.example
+backend/bin
+backend/tmp
+docs
+**/*_test.go
+**/testdata

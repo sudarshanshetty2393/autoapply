@@ -24,6 +24,7 @@ func LoadWorkers(workers *river.Workers, s internal.Services) {
 	river.AddWorker(workers, &ApplyNowWorker{applyService: s.ApplyService, timeout: s.ApplyJobTimeout})
 	river.AddWorker(workers, &NotifyWorker{notificationService: s.NotificationService})
 	river.AddWorker(workers, &DailySummaryWorker{notificationService: s.NotificationService})
+	river.AddWorker(workers, &CleanupWorker{maintenanceService: s.MaintenanceService})
 }
 
 // ExtractResumeTextWorker reads text out of a confirmed resume version.

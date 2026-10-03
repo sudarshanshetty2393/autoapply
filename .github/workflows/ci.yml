@@ -72,3 +72,23 @@ jobs:
         env:
           TEST_INTEGRATION: "1"
         run: go test -race -count=1 ./...
+
+      # the same database tests on a throwaway Postgres started by testcontainers-go
+      - name: Test (testcontainers)
+        env:
+          TEST_INTEGRATION: "1"
+          TEST_DB: container
+        run: go test -count=1 ./internal/application/...
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t autoapply:ci .
+
+      - name: Image runs and has its tools
+        run: |
+          docker run --rm --entrypoint sh autoapply:ci -c \
+            "chromium --version && pdftotext -v 2>&1 | head -1 && /app/autoapply crypto genkey >/dev/null && echo ok"

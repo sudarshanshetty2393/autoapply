@@ -18,6 +18,7 @@ type SessionRepository interface {
 	UpdateLastSeen(ctx context.Context, id string, now time.Time, db *gorm.DB) httperror.AppError
 	Revoke(ctx context.Context, id string, now time.Time, db *gorm.DB) httperror.AppError
 	RevokeAllByUserId(ctx context.Context, userId string, now time.Time, db *gorm.DB) httperror.AppError
+	DeleteEndedBefore(ctx context.Context, before time.Time, db *gorm.DB) (int64, httperror.AppError)
 }
 
 type sessionRepository struct {
@@ -102,4 +103,20 @@ func (u sessionRepository) update(
 	}
 
 	return nil
+}
+
+// DeleteEndedBefore removes sessions that expired or were revoked before the given time.
+func (u sessionRepository) DeleteEndedBefore(ctx context.Context, before time.Time, db *gorm.DB) (int64, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	result := tx.WithContext(ctx).Unscoped().Where("expires_at < ? OR revoked_at < ?", before, before).Delete(&entity.Session{})
+	if result.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "deleting old sessions failed: %v", result.Error)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "deleting old sessions failed")
+	}
+
+	return result.RowsAffected, nil
 }

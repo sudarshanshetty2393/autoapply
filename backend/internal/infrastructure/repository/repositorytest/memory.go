@@ -233,6 +233,21 @@ func (r *SessionRepository) RevokeAllByUserId(_ context.Context, userId string, 
 	return nil
 }
 
+func (r *SessionRepository) DeleteEndedBefore(_ context.Context, before time.Time, _ *gorm.DB) (int64, httperror.AppError) {
+	r.s.mu.Lock()
+	defer r.s.mu.Unlock()
+
+	var deleted int64
+	for id, session := range r.s.Sessions {
+		if session.ExpiresAt.Before(before) || (session.RevokedAt != nil && session.RevokedAt.Before(before)) {
+			delete(r.s.Sessions, id)
+			deleted++
+		}
+	}
+
+	return deleted, nil
+}
+
 func (r *SessionRepository) update(match func(*entity.Session) bool, apply func(*entity.Session)) {
 	r.s.mu.Lock()
 	defer r.s.mu.Unlock()

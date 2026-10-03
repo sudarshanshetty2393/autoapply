@@ -4,6 +4,7 @@ import (
 	"log"
 
 	"github.com/go-gormigrate/gormigrate/v2"
+	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
@@ -19,13 +20,16 @@ func Migrate() {
 
 	db := storage.ConnectPostgresDB(c.DB)
 
-	m := gormigrate.New(db, gormigrate.DefaultOptions, getMigrations())
-
-	if err := m.Migrate(); err != nil {
+	if err := Run(db); err != nil {
 		log.Fatalf("Could not migrate: %v", err)
 	}
 
 	logger.GetLogger().Infof("Migration did run successfully")
+}
+
+// Run applies every pending migration on db (also used by tests on a fresh database).
+func Run(db *gorm.DB) error {
+	return gormigrate.New(db, gormigrate.DefaultOptions, getMigrations()).Migrate()
 }
 
 func Rollback(args []string) {

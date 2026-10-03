@@ -108,3 +108,10 @@ func (NotifyArgs) Kind() string { return KindNotify }
 type DailySummaryArgs struct{}
 
 func (DailySummaryArgs) Kind() string { return KindDailySummary }
+
+const KindCleanup = "cleanup"
+
+// CleanupArgs runs the daily cleanup (periodic).
+type CleanupArgs struct{}
+
+func (CleanupArgs) Kind() string { return KindCleanup }

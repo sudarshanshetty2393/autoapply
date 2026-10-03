@@ -13,12 +13,14 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/job"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/maintenance"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skillyear"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 )
 
@@ -39,10 +41,12 @@ type Services struct {
 	HistoryService      history.HistoryService
 	NotificationService notification.NotificationService
 	ExtensionService    extension.ExtensionService
+	MaintenanceService  maintenance.MaintenanceService
 
 	AuthSettings    auth.Settings
 	ResumeSettings  resume.Settings
 	ApplyJobTimeout time.Duration
+	RateLimit       config.RateLimitConfig
 }
 
 func NewServices(repository repository.Repository, infraServices InfraServices) Services {
@@ -113,7 +117,6 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 	notificationService := notification.NewNotificationService(
 		repository, infraServices.JobQueue, infraServices.TelegramClient, infraServices.NotifySettings)
 	applyService := newApplyService(repository, infraServices, controlService, historyService, notificationService)
-	extensionService := extension.NewExtensionService(repository, infraServices.ExtensionSettings)
 
 	return Services{
 		HealthService:       healthService,
@@ -131,10 +134,12 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		ApplyService:        applyService,
 		HistoryService:      historyService,
 		NotificationService: notificationService,
-		ExtensionService:    extensionService,
+		ExtensionService:    extension.NewExtensionService(repository, infraServices.ExtensionSettings),
+		MaintenanceService:  maintenance.NewMaintenanceService(repository, infraServices.CleanupSettings),
 		AuthSettings:        infraServices.AuthSettings,
 		ResumeSettings:      infraServices.ResumeSettings,
 		ApplyJobTimeout:     infraServices.ApplyJobTimeout,
+		RateLimit:           infraServices.RateLimit,
 	}
 }
 

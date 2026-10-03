@@ -19,6 +19,7 @@ type ExtensionTokenRepository interface {
 	CountActive(ctx context.Context, userId string, now time.Time, db *gorm.DB) (int64, httperror.AppError)
 	Delete(ctx context.Context, userId string, id string, db *gorm.DB) (bool, httperror.AppError)
 	Touch(ctx context.Context, id string, now time.Time, db *gorm.DB) httperror.AppError
+	PurgeEndedBefore(ctx context.Context, before time.Time, db *gorm.DB) (int64, httperror.AppError)
 }
 
 type extensionTokenRepository struct {
@@ -131,4 +132,20 @@ func (u extensionTokenRepository) Touch(ctx context.Context, id string, now time
 	}
 
 	return nil
+}
+
+// PurgeEndedBefore permanently removes tokens that expired or were revoked before the given time.
+func (u extensionTokenRepository) PurgeEndedBefore(ctx context.Context, before time.Time, db *gorm.DB) (int64, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	result := tx.WithContext(ctx).Unscoped().Where("expires_at < ? OR deleted_at < ?", before, before).Delete(&entity.ExtensionToken{})
+	if result.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "purging old extension tokens failed: %v", result.Error)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "purging extension tokens failed")
+	}
+
+	return result.RowsAffected, nil
 }
