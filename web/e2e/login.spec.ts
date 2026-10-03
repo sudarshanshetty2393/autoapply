@@ -6,6 +6,9 @@ test('the login page explains a refused sign-in', async ({ page }) => {
   await page.goto('/login?error=not_invited')
   await expect(page.getByRole('heading', { name: 'Your job search, running while you sleep.' })).toBeVisible()
   await expect(page.getByRole('alert')).toContainText("isn't invited yet")
+  // the Google button is there only when the server has Google sign-in set up (not in CI)
+  const config = await (await page.request.get('/api/v1/auth/config')).json()
+  if (!config.googleEnabled) return
   await expect(page.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute(
     'href',
     /\/api\/v1\/auth\/login\?next=/,
