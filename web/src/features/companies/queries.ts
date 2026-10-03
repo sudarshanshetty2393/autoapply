@@ -84,3 +84,10 @@ export const ATS_LABEL: Record<string, string> = {
   FRESHTEAM: 'Freshteam',
   UNKNOWN: 'Unknown',
 }
+
+export const CRAWL: Record<Company['crawlStatus'], { label: string; tone: 'neutral' | 'good' | 'bad' | 'amber' }> = {
+  NEVER: { label: 'Not checked yet', tone: 'neutral' },
+  OK: { label: 'Checked', tone: 'good' },
+  FAILED: { label: 'Check failed', tone: 'bad' },
+  UNSUPPORTED: { label: 'Job board not supported', tone: 'amber' },
+}
