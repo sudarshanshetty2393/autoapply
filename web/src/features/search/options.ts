@@ -31,6 +31,13 @@ export const FRESHNESS = [
   { value: '7', label: 'Last week' },
   { value: '14', label: 'Last 2 weeks' },
   { value: '30', label: 'Last month' },
+  { value: '60', label: 'Last 2 months' },
+  { value: '90', label: 'Last 3 months' },
+]
+export const SOURCES = [
+  { value: 'GREENHOUSE', label: 'Greenhouse' },
+  { value: 'LEVER', label: 'Lever' },
+  { value: 'ASHBY', label: 'Ashby' },
 ]
 export const UNKNOWN_SALARY = [
   { value: 'REVIEW', label: 'Ask me', hint: 'Send these to review' },

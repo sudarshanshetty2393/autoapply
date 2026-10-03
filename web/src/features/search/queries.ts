@@ -35,3 +35,11 @@ export function useUpdateSearchProfile() {
     onSuccess: invalidate,
   })
 }
+
+export function useDeleteSearchProfile() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: (id: string) => unwrap(api.DELETE('/api/v1/search-profiles/{id}', { params: { path: { id } } })),
+    onSuccess: invalidate,
+  })
+}
