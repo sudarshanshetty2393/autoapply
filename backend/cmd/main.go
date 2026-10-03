@@ -10,6 +10,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/docs"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/appserver"
 	"github.com/sudarshanshetty2393/autoapply/backend/migrations"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/crypto"
 )
 
 // @title AutoApply API
@@ -24,7 +25,7 @@ func main() {
 		fmt.Println("no .env file loaded, using environment variables: " + err.Error())
 	}
 	if len(args) < 1 {
-		fmt.Println("Please specify a command: appserver | migrate | rollback [version]")
+		fmt.Println("Please specify a command: appserver | migrate | rollback [id] | crypto genkey")
 		os.Exit(1)
 	}
 
@@ -41,8 +42,26 @@ func main() {
 	case "rollback":
 		fmt.Println("Removing last migrations...")
 		migrations.Rollback(args[1:])
+	case "crypto":
+		runCrypto(args[1:])
 	default:
 		fmt.Printf("Unknown command: %s\n", args[0])
 		os.Exit(1)
 	}
+}
+
+// runCrypto handles "crypto genkey": prints a new AES-256 key for CRYPTO_KEYS.
+func runCrypto(args []string) {
+	if len(args) < 1 || args[0] != "genkey" {
+		fmt.Println("usage: crypto genkey")
+		os.Exit(1)
+	}
+
+	key, err := crypto.GenerateKey()
+	if err != nil {
+		fmt.Println("generating key failed: " + err.Error())
+		os.Exit(1)
+	}
+
+	fmt.Println(key)
 }

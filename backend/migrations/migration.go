@@ -56,5 +56,8 @@ func Rollback(args []string) {
 func getMigrations() []*gormigrate.Migration {
 	return []*gormigrate.Migration{
 		Migration20261002000001_init(),
+		Migration20261003100001_create_users(),
+		Migration20261003100002_create_invites(),
+		Migration20261003100003_create_sessions(),
 	}
 }

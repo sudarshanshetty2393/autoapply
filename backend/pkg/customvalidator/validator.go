@@ -122,8 +122,10 @@ func getLabelName(fe validator.FieldError, obj interface{}) string {
 			if label := field.Tag.Get("label"); label != "" {
 				return label
 			}
-			if jsonTag := field.Tag.Get("json"); jsonTag != "" {
-				return strings.Split(jsonTag, ",")[0]
+			for _, tagName := range []string{"json", "form", "uri"} {
+				if tag := strings.Split(field.Tag.Get(tagName), ",")[0]; tag != "" && tag != "-" {
+					return tag
+				}
 			}
 			return field.Name
 		}

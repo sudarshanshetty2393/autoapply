@@ -50,3 +50,17 @@ func TestValidateStructValidAndNonStruct(t *testing.T) {
 		t.Errorf("nil pointer should be skipped: %v", err)
 	}
 }
+
+type queryRequest struct {
+	Status string `form:"status" validate:"omitempty,oneof=PENDING ACCEPTED"`
+}
+
+func TestQueryParamLabel(t *testing.T) {
+	cv := NewCustomValidator()
+	req := queryRequest{Status: "MAYBE"}
+
+	err := cv.ValidateStruct(&req)
+	if got := ConvertValidationErrorsGeneric(err, &req); got != "status must be one of the allowed values" {
+		t.Errorf("message = %q", got)
+	}
+}

@@ -29,7 +29,7 @@ linters:
           severity: warning
           disabled: false
           arguments:
-            - ["ID", "UUID"]
+            - ["ID", "UUID", "IP"]
     govet:
       enable:
         - nilness
@@ -53,6 +53,7 @@ linters:
       - path: _test\.go
         linters:
           - funlen
+          - gosec
       # migration functions are named after their timestamped IDs, like cognito
       - path: migrations/
         linters:

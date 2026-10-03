@@ -35,9 +35,11 @@ func StartServer() {
 	// Initiate logger
 	logger.InitLogger()
 
-	// Connect to the database using the configuration
-	db := storage.ConnectPostgresDB(c.DB)
-	defer storage.CloseDB()
+	// Clients, encryption keys and auth settings; fails fast on bad config
+	infraServices, err := internal.NewInfraServices(c)
+	if err != nil {
+		log.Fatalf("failed to set up infra services: %v", err)
+	}
 
 	if !c.IsLocal() {
 		gin.SetMode(gin.ReleaseMode)
@@ -47,10 +49,23 @@ func StartServer() {
 	validatorEngine := customvalidator.NewCustomValidator()
 	binding.Validator = validatorEngine
 
+	// No reverse proxy yet: use the TCP peer address as the client IP.
+	// When Caddy is added (Phase 4), trust its address here.
+	if err := r.SetTrustedProxies(nil); err != nil {
+		log.Fatalf("failed to set trusted proxies: %v", err)
+	}
+
+	// Connect to the database using the configuration
+	db := storage.ConnectPostgresDB(c.DB)
+	defer storage.CloseDB()
+
 	repository := repository.NewRepository(db)
-	infraServices := internal.NewInfraServices(c)
 	services := internal.NewServices(repository, infraServices)
 	LoadRoutes(r, services)
+
+	if infraServices.AuthSettings.DevLoginEnabled {
+		logger.GetLogger().Warnf("dev login is enabled (ENV=local, AUTH_DEVLOGIN=true): POST /api/v1/auth/dev-login")
+	}
 
 	serverAddress := fmt.Sprintf("%s:%s", c.ServerAddress, c.ServerPort)
 	srv := &http.Server{

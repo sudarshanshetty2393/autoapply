@@ -1,5 +1,108 @@
 basePath: /
 definitions:
+  admin.CreateInviteRequest:
+    properties:
+      email:
+        type: string
+      role:
+        allOf:
+        - $ref: '#/definitions/roleenum.Role'
+        enum:
+        - ADMIN
+        - USER
+    required:
+    - email
+    - role
+    type: object
+  admin.InviteResponse:
+    properties:
+      acceptedAt:
+        type: string
+      createdAt:
+        type: string
+      email:
+        type: string
+      id:
+        type: string
+      invitedBy:
+        type: string
+      revokedAt:
+        type: string
+      revokedBy:
+        type: string
+      role:
+        $ref: '#/definitions/roleenum.Role'
+      status:
+        $ref: '#/definitions/invitestatusenum.InviteStatus'
+    type: object
+  admin.UpdateUserRoleRequest:
+    properties:
+      role:
+        allOf:
+        - $ref: '#/definitions/roleenum.Role'
+        enum:
+        - ADMIN
+        - USER
+    required:
+    - role
+    type: object
+  admin.UpdateUserStatusRequest:
+    properties:
+      status:
+        allOf:
+        - $ref: '#/definitions/userstatusenum.UserStatus'
+        enum:
+        - ACTIVE
+        - DISABLED
+    required:
+    - status
+    type: object
+  admin.UserResponse:
+    properties:
+      createdAt:
+        type: string
+      email:
+        type: string
+      id:
+        type: string
+      lastLoginAt:
+        type: string
+      name:
+        type: string
+      role:
+        $ref: '#/definitions/roleenum.Role'
+      status:
+        $ref: '#/definitions/userstatusenum.UserStatus'
+    type: object
+  auth.DevLoginRequest:
+    properties:
+      email:
+        type: string
+    required:
+    - email
+    type: object
+  auth.MessageResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  auth.UserResponse:
+    properties:
+      avatarUrl:
+        type: string
+      email:
+        type: string
+      id:
+        type: string
+      lastLoginAt:
+        type: string
+      name:
+        type: string
+      role:
+        $ref: '#/definitions/roleenum.Role'
+      status:
+        $ref: '#/definitions/userstatusenum.UserStatus'
+    type: object
   health.HealthResponse:
     properties:
       database:
@@ -9,6 +112,32 @@ definitions:
       status:
         type: string
     type: object
+  invitestatusenum.InviteStatus:
+    enum:
+    - PENDING
+    - ACCEPTED
+    - REVOKED
+    type: string
+    x-enum-varnames:
+    - PENDING
+    - ACCEPTED
+    - REVOKED
+  roleenum.Role:
+    enum:
+    - ADMIN
+    - USER
+    type: string
+    x-enum-varnames:
+    - ADMIN
+    - USER
+  userstatusenum.UserStatus:
+    enum:
+    - ACTIVE
+    - DISABLED
+    type: string
+    x-enum-varnames:
+    - ACTIVE
+    - DISABLED
 info:
   contact: {}
   description: 'Backend API for AutoApply: profile, resumes, search profiles, matched
@@ -16,6 +145,315 @@ info:
   title: AutoApply API
   version: "1.0"
 paths:
+  /api/v1/admin/invites:
+    get:
+      description: Lists invites, newest first, optionally filtered by status. Admin
+        only.
+      parameters:
+      - description: PENDING, ACCEPTED or REVOKED
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Invites
+          schema:
+            items:
+              $ref: '#/definitions/admin.InviteResponse'
+            type: array
+        "403":
+          description: Admin access required
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List invites
+      tags:
+      - Admin
+    post:
+      consumes:
+      - application/json
+      description: Creates a PENDING invite, or re-activates a revoked one. Admin
+        only.
+      parameters:
+      - description: Email and role
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/admin.CreateInviteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Invite created
+          schema:
+            $ref: '#/definitions/admin.InviteResponse'
+        "400":
+          description: Invalid email or role
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Admin access required
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Email is already invited
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Invite a user
+      tags:
+      - Admin
+  /api/v1/admin/invites/{id}:
+    delete:
+      description: Revokes the invite; an existing account is disabled and logged
+        out everywhere. Data is kept. Admin only.
+      parameters:
+      - description: Invite id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Invite revoked
+          schema:
+            $ref: '#/definitions/admin.InviteResponse'
+        "403":
+          description: Admin access required
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Invite not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Own invite or last admin
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Revoke an invite
+      tags:
+      - Admin
+  /api/v1/admin/users:
+    get:
+      description: Lists all users with role, status and last login. Admin only.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Users
+          schema:
+            items:
+              $ref: '#/definitions/admin.UserResponse'
+            type: array
+        "403":
+          description: Admin access required
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List users
+      tags:
+      - Admin
+  /api/v1/admin/users/{id}/role:
+    patch:
+      consumes:
+      - application/json
+      description: Promotes or demotes a user. The last active admin cannot be demoted.
+        Admin only.
+      parameters:
+      - description: User id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: New role
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/admin.UpdateUserRoleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Updated user
+          schema:
+            $ref: '#/definitions/admin.UserResponse'
+        "404":
+          description: User not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Last admin
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Change a user's role
+      tags:
+      - Admin
+  /api/v1/admin/users/{id}/status:
+    patch:
+      consumes:
+      - application/json
+      description: DISABLED logs the user out everywhere; ACTIVE restores access.
+        Admin only.
+      parameters:
+      - description: User id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: New status
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/admin.UpdateUserStatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Updated user
+          schema:
+            $ref: '#/definitions/admin.UserResponse'
+        "404":
+          description: User not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Own account or last admin
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Disable or re-enable a user
+      tags:
+      - Admin
+  /api/v1/auth/callback:
+    get:
+      description: Google redirects here after sign-in. Sets the aa_session cookie
+        and redirects.
+      parameters:
+      - description: OAuth state
+        in: query
+        name: state
+        required: true
+        type: string
+      - description: One-time authorization code
+        in: query
+        name: code
+        required: true
+        type: string
+      responses:
+        "302":
+          description: Logged in, redirect to the post-login URL
+        "400":
+          description: Invalid or expired login state
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Google login failed
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Email is not invited or account is disabled
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Google login callback
+      tags:
+      - Auth
+  /api/v1/auth/dev-login:
+    post:
+      consumes:
+      - application/json
+      description: Logs in an invited email without Google. Only exists when ENV=local
+        and AUTH_DEVLOGIN=true.
+      parameters:
+      - description: Email to log in as
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/auth.DevLoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Logged in; aa_session cookie set
+          schema:
+            $ref: '#/definitions/auth.UserResponse'
+        "403":
+          description: Email is not invited or account is disabled
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Local-only test login
+      tags:
+      - Auth
+  /api/v1/auth/login:
+    get:
+      description: Redirects to Google's sign-in page. Open it in a browser.
+      responses:
+        "302":
+          description: Redirect to Google
+        "503":
+          description: Google login is not configured
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Start Google login
+      tags:
+      - Auth
+  /api/v1/auth/logout:
+    post:
+      description: Revokes the current session and clears the cookie. Other devices
+        stay logged in.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Logged out
+          schema:
+            $ref: '#/definitions/auth.MessageResponse'
+        "401":
+          description: Login required
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Log out
+      tags:
+      - Auth
+  /api/v1/auth/me:
+    get:
+      description: Returns the logged-in user, including role.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Logged-in user
+          schema:
+            $ref: '#/definitions/auth.UserResponse'
+        "401":
+          description: Login required
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Current user
+      tags:
+      - Auth
   /health:
     get:
       description: Reports whether the API is up and the database is reachable.

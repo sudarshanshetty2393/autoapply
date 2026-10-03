@@ -1,6 +1,9 @@
 package common
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 func ExtractStringValueOrDefault[T any](ptr *T) string {
 	if ptr == nil {
@@ -20,4 +23,9 @@ func OptionalValueOrDefault[T any](ptr *T, val T) T {
 
 func ValueToPtr[T any](val T) *T {
 	return &val
+}
+
+// NormalizeEmail lower-cases and trims an email so comparisons are consistent.
+func NormalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
 }

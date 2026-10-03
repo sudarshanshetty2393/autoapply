@@ -12,6 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `make lint` - Run golangci-lint for static code analysis
 - `make fmt` - Format code (gofumpt + goimports)
 - `make swagger` - Generate swagger documentation from code annotations
+- `go run cmd/main.go crypto genkey` - Print a new AES-256 key for `CRYPTO_KEYS`
 
 ### Database Management
 - `make migrate` - Run database migrations (`go run cmd/main.go migrate`)
@@ -55,6 +56,19 @@ Go service following Clean Architecture, laid out like the cognito service.
 - Migrations define their own snapshot structs (not entities) and use `tx.AutoMigrate` / `tx.Exec`
 - External clients are abstracted behind interfaces
 - Dry-run is the default for applying; never submit a real application unless dry-run is explicitly off
+
+### Auth & Access (B2)
+- Google sign-in (OAuth code flow + PKCE + nonce, `internal/infrastructure/client/google`); invite-only access
+- Session cookie `aa_session` holds a random token; the `sessions` table stores only its SHA-256 hash
+- `AuthMiddleware` (appserver/auth_middleware.go) puts `userId`, `role`, `sessionId` in the context;
+  services read them with `common.ExtractUserIdFromCtx(ctx)` and never trust a user id from the client
+- Every table with user data has `user_id`, and every repository query for it filters by `user_id`
+- Roles: `ADMIN` / `USER` (`roleenum`). Admin routes live under `/api/v1/admin` behind `RequireRole(ADMIN)`;
+  admins manage invites and users only, they cannot read other users' data
+- First admin: `AUTH_BOOTSTRAPADMINEMAIL` (applies only when that email has no account yet)
+- `POST /api/v1/auth/dev-login` exists only when `ENV=local` and `AUTH_DEVLOGIN=true`
+- Personal data columns use `crypto.EncryptedString` (AES-256-GCM, versioned keys in `CRYPTO_KEYS`)
+- Multi-step writes use `repository.Transactor.WithTransaction`; pass its `tx` to each repository call
 
 ### API Documentation
 - Swagger UI at `/swagger/index.html`; run `make swagger` after changing annotations
