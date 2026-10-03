@@ -12,6 +12,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/worker"
 	"github.com/sudarshanshetty2393/autoapply/backend/migrations"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/crypto"
+	"github.com/sudarshanshetty2393/autoapply/backend/scripts"
 )
 
 // @title AutoApply API
@@ -26,7 +27,7 @@ func main() {
 		fmt.Println("no .env file loaded, using environment variables: " + err.Error())
 	}
 	if len(args) < 1 {
-		fmt.Println("Please specify a command: appserver | worker | migrate | rollback [id] | crypto genkey")
+		fmt.Println("Please specify a command: appserver | worker | migrate | rollback [id] | seed companies [file] | crypto genkey")
 		os.Exit(1)
 	}
 
@@ -46,6 +47,12 @@ func main() {
 	case "rollback":
 		fmt.Println("Removing last migrations...")
 		migrations.Rollback(args[1:])
+	case "seed":
+		if len(args) < 2 || args[1] != "companies" {
+			fmt.Println("usage: seed companies [file.csv]")
+			os.Exit(1)
+		}
+		scripts.SeedCompanies(args[2:])
 	case "crypto":
 		runCrypto(args[1:])
 	default:

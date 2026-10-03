@@ -1,0 +1,83 @@
+package job
+
+import (
+	"context"
+	"time"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
+)
+
+const MsgJobNotFound = "job not found"
+
+type JobResponse struct {
+	Id             string                  `json:"id"`
+	CompanyId      string                  `json:"companyId"`
+	CompanyName    string                  `json:"companyName"`
+	Title          string                  `json:"title"`
+	Department     *string                 `json:"department"`
+	Locations      []string                `json:"locations"`
+	WorkMode       *string                 `json:"workMode"`
+	ExperienceText *string                 `json:"experienceText"`
+	SalaryMin      *float64                `json:"salaryMin"`
+	SalaryMax      *float64                `json:"salaryMax"`
+	SalaryCurrency *string                 `json:"salaryCurrency"`
+	PostedAt       *time.Time              `json:"postedAt"`
+	ApplyURL       string                  `json:"applyUrl"`
+	ATS            atsenum.ATS             `json:"ats"`
+	Status         jobstatusenum.JobStatus `json:"status"`
+	JdText         string                  `json:"jdText"`
+	FirstSeenAt    time.Time               `json:"firstSeenAt"`
+	ClosedAt       *time.Time              `json:"closedAt"`
+}
+
+type JobService interface {
+	GetJob(ctx context.Context, id string) (JobResponse, httperror.AppError)
+}
+
+type jobService struct {
+	jobRepo     repository.JobRepository
+	companyRepo repository.CompanyRepository
+}
+
+func NewJobService(jobRepo repository.JobRepository, companyRepo repository.CompanyRepository) JobService {
+	return &jobService{
+		jobRepo:     jobRepo,
+		companyRepo: companyRepo,
+	}
+}
+
+func (s *jobService) GetJob(ctx context.Context, id string) (JobResponse, httperror.AppError) {
+	job, err := s.jobRepo.GetById(ctx, id, nil)
+	if err != nil {
+		return JobResponse{}, err
+	}
+
+	if job == nil {
+		return JobResponse{}, httperror.NewHTTPError(httperror.NOT_FOUND, MsgJobNotFound)
+	}
+
+	company, err := s.companyRepo.GetById(ctx, job.CompanyId, nil)
+	if err != nil {
+		return JobResponse{}, err
+	}
+
+	name := ""
+	if company != nil {
+		name = company.Name
+	}
+
+	locations := []string(job.Locations)
+	if locations == nil {
+		locations = []string{}
+	}
+
+	return JobResponse{
+		Id: job.ID, CompanyId: job.CompanyId, CompanyName: name, Title: job.Title, Department: job.Department,
+		Locations: locations, WorkMode: job.WorkMode, ExperienceText: job.ExperienceText, SalaryMin: job.SalaryMin,
+		SalaryMax: job.SalaryMax, SalaryCurrency: job.SalaryCurrency, PostedAt: job.PostedAt, ApplyURL: job.ApplyURL,
+		ATS: job.ATS, Status: job.Status, JdText: job.JdText, FirstSeenAt: job.FirstSeenAt, ClosedAt: job.ClosedAt,
+	}, nil
+}

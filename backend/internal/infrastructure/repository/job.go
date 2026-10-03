@@ -1,0 +1,214 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
+)
+
+const jobInsertBatch = 200
+
+type JobRepository interface {
+	Save(ctx context.Context, job entity.Job, db *gorm.DB) (entity.Job, httperror.AppError)
+	CreateMany(ctx context.Context, jobs []entity.Job, db *gorm.DB) httperror.AppError
+	GetById(ctx context.Context, id string, db *gorm.DB) (*entity.Job, httperror.AppError)
+	GetByIds(ctx context.Context, ids []string, db *gorm.DB) ([]entity.Job, httperror.AppError)
+	GetAllByCompanyId(ctx context.Context, companyId string, db *gorm.DB) ([]entity.Job, httperror.AppError)
+	GetOpenByCompanyId(ctx context.Context, companyId string, limit int, db *gorm.DB) ([]entity.Job, httperror.AppError)
+	GetOpenIds(ctx context.Context, postedAfter time.Time, db *gorm.DB) ([]string, httperror.AppError)
+	TouchSeen(ctx context.Context, ids []string, now time.Time, db *gorm.DB) httperror.AppError
+	CloseByIds(ctx context.Context, ids []string, now time.Time, db *gorm.DB) httperror.AppError
+	CountOpenByCompanyId(ctx context.Context, companyId string, db *gorm.DB) (int64, httperror.AppError)
+}
+
+type jobRepository struct {
+	DB *gorm.DB
+}
+
+func NewJobRepository(db *gorm.DB) JobRepository {
+	return &jobRepository{
+		DB: db,
+	}
+}
+
+func (u jobRepository) Save(ctx context.Context, job entity.Job, db *gorm.DB) (entity.Job, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	if err := tx.WithContext(ctx).Save(&job).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "saving job %s failed: %v", job.ExternalId, err)
+		return entity.Job{}, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "saving job failed")
+	}
+
+	return job, nil
+}
+
+// CreateMany inserts new jobs in batches (a first crawl can bring hundreds).
+func (u jobRepository) CreateMany(ctx context.Context, jobs []entity.Job, db *gorm.DB) httperror.AppError {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	if len(jobs) == 0 {
+		return nil
+	}
+
+	if err := tx.WithContext(ctx).CreateInBatches(&jobs, jobInsertBatch).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "inserting %d jobs failed: %v", len(jobs), err)
+		return httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "saving jobs failed")
+	}
+
+	return nil
+}
+
+func (u jobRepository) GetById(ctx context.Context, id string, db *gorm.DB) (*entity.Job, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var job entity.Job
+
+	if err := tx.WithContext(ctx).Where("id = ?", id).First(&job).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		logger.GetLogger().ErrorCtx(ctx, "getting job %s failed: %v", id, err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting job failed")
+	}
+
+	return &job, nil
+}
+
+func (u jobRepository) GetByIds(ctx context.Context, ids []string, db *gorm.DB) ([]entity.Job, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var jobs []entity.Job
+	if len(ids) == 0 {
+		return jobs, nil
+	}
+
+	if err := tx.WithContext(ctx).Where("id IN ?", ids).Find(&jobs).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting jobs failed: %v", err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting jobs failed")
+	}
+
+	return jobs, nil
+}
+
+// GetAllByCompanyId returns every job of a company without JD text (for crawl diffing).
+func (u jobRepository) GetAllByCompanyId(ctx context.Context, companyId string, db *gorm.DB) ([]entity.Job, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var jobs []entity.Job
+
+	err := tx.WithContext(ctx).Select("id", "external_id", "jd_hash", "status", "title", "first_seen_at").
+		Where("company_id = ?", companyId).Find(&jobs).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting jobs of company %s failed: %v", companyId, err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting jobs failed")
+	}
+
+	return jobs, nil
+}
+
+func (u jobRepository) GetOpenByCompanyId(
+	ctx context.Context, companyId string, limit int, db *gorm.DB,
+) ([]entity.Job, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var jobs []entity.Job
+
+	err := tx.WithContext(ctx).Omit("jd_text").Where("company_id = ? AND status = ?", companyId, jobstatusenum.OPEN).
+		Order("posted_at desc nulls last").Limit(limit).Find(&jobs).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting open jobs of company %s failed: %v", companyId, err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting jobs failed")
+	}
+
+	return jobs, nil
+}
+
+// GetOpenIds lists open jobs posted after the given time (for re-matching a user).
+func (u jobRepository) GetOpenIds(ctx context.Context, postedAfter time.Time, db *gorm.DB) ([]string, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var ids []string
+
+	err := tx.WithContext(ctx).Model(&entity.Job{}).
+		Where("status = ? AND (posted_at IS NULL OR posted_at >= ?)", jobstatusenum.OPEN, postedAfter).
+		Pluck("id", &ids).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting open job ids failed: %v", err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting jobs failed")
+	}
+
+	return ids, nil
+}
+
+func (u jobRepository) TouchSeen(ctx context.Context, ids []string, now time.Time, db *gorm.DB) httperror.AppError {
+	return u.updateIds(ctx, db, ids, map[string]interface{}{"last_seen_at": now}, "marking jobs seen")
+}
+
+func (u jobRepository) CloseByIds(ctx context.Context, ids []string, now time.Time, db *gorm.DB) httperror.AppError {
+	return u.updateIds(ctx, db, ids, map[string]interface{}{"status": jobstatusenum.CLOSED, "closed_at": now}, "closing jobs")
+}
+
+func (u jobRepository) CountOpenByCompanyId(ctx context.Context, companyId string, db *gorm.DB) (int64, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var count int64
+
+	err := tx.WithContext(ctx).Model(&entity.Job{}).Where("company_id = ? AND status = ?", companyId, jobstatusenum.OPEN).Count(&count).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "counting open jobs failed: %v", err)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "counting jobs failed")
+	}
+
+	return count, nil
+}
+
+func (u jobRepository) updateIds(
+	ctx context.Context, db *gorm.DB, ids []string, values map[string]interface{}, action string,
+) httperror.AppError {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	if len(ids) == 0 {
+		return nil
+	}
+
+	if err := tx.WithContext(ctx).Model(&entity.Job{}).Where("id IN ?", ids).Updates(values).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "%s failed: %v", action, err)
+		return httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, action+" failed")
+	}
+
+	return nil
+}

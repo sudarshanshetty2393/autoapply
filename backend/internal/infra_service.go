@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
@@ -15,6 +16,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/google"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/source"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/crypto"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/pdftext"
 )
@@ -33,6 +35,8 @@ type InfraServices struct {
 	MaxSkillYears   int
 	SearchSettings  searchprofile.Settings
 	ControlSettings control.Settings
+	SourceRegistry  *source.Registry
+	CompanySettings company.Settings
 }
 
 func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
@@ -81,6 +85,21 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 		MaxAnswerLength: c.Resume.MaxAnswerLength,
 		MaxSkillYears:   c.Resume.MaxSkillYears,
 		SearchSettings:  newSearchSettings(c.Search),
+		SourceRegistry: source.NewRegistry(source.NewFetcher(source.FetcherConfig{
+			UserAgent:         c.Crawl.UserAgent,
+			Timeout:           time.Duration(c.Crawl.HTTPTimeoutSeconds) * time.Second,
+			HostRatePerSecond: c.Crawl.HostRatePerSecond,
+			HostBurst:         c.Crawl.HostBurst,
+			MaxBodyBytes:      int64(c.Crawl.MaxBodyMB) * resume.BytesPerMB,
+			RespectRobots:     c.Crawl.RespectRobots,
+		})),
+		CompanySettings: company.Settings{
+			Interval:          time.Duration(c.Crawl.IntervalHours) * time.Hour,
+			MaxJobsPerCompany: c.Crawl.MaxJobsPerCompany,
+			MaxAttempts:       c.Crawl.MaxAttempts,
+			DueBatchSize:      c.Crawl.DueBatchSize,
+			DetectTimeout:     time.Duration(c.Crawl.DetectTimeoutSeconds) * time.Second,
+		},
 		ControlSettings: control.Settings{
 			DefaultDryRun:                 c.Controls.DefaultDryRun,
 			DefaultDailyLimit:             c.Controls.DefaultDailyLimit,

@@ -8,6 +8,74 @@
     },
     "basePath": "/",
     "paths": {
+        "/api/v1/admin/companies/{id}": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Update a company (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Changes",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/company.UpdateCompanyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Company",
+                        "schema": {
+                            "$ref": "#/definitions/company.CompanyResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/companies/{id}/crawl": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Crawl a company now (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Queued",
+                        "schema": {
+                            "$ref": "#/definitions/company.MessageResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/admin/invites": {
             "get": {
                 "description": "Lists invites, newest first, optionally filtered by status. Admin only.",
@@ -553,6 +621,133 @@
                 }
             }
         },
+        "/api/v1/companies": {
+            "get": {
+                "description": "The shared company directory, searchable by name, ATS and type.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Companies"
+                ],
+                "summary": "List companies",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Name contains",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "GREENHOUSE, LEVER, ASHBY, ...",
+                        "name": "ats",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "PRODUCT, STARTUP, MNC, SERVICE",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (from 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (max 200)",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Companies",
+                        "schema": {
+                            "$ref": "#/definitions/company.CompanyListResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Detects the ATS from the URL or the page, adds the company to the shared directory and queues a crawl.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Companies"
+                ],
+                "summary": "Add a company by careers URL",
+                "parameters": [
+                    {
+                        "description": "Careers URL",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/company.AddCompanyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Added (or already listed)",
+                        "schema": {
+                            "$ref": "#/definitions/company.AddCompanyResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid or unreachable URL",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/companies/{id}": {
+            "get": {
+                "description": "Company with its open jobs.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Companies"
+                ],
+                "summary": "Get a company",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Company",
+                        "schema": {
+                            "$ref": "#/definitions/company.CompanyDetailResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/controls": {
             "get": {
                 "description": "Switch state, dry run, limits, active hours, today's usage and whether applying can run now (with the reason).",
@@ -687,6 +882,42 @@
                         "description": "Controls",
                         "schema": {
                             "$ref": "#/definitions/control.ControlsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/jobs/{id}": {
+            "get": {
+                "description": "One normalized job posting (shared data), with its full description.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Jobs"
+                ],
+                "summary": "Get a job",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Job",
+                        "schema": {
+                            "$ref": "#/definitions/job.JobResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
                         }
                     }
                 }
@@ -1697,6 +1928,37 @@
                 "CHOICE"
             ]
         },
+        "atsenum.ATS": {
+            "type": "string",
+            "enum": [
+                "GREENHOUSE",
+                "LEVER",
+                "ASHBY",
+                "WORKDAY",
+                "SMARTRECRUITERS",
+                "WORKABLE",
+                "RECRUITEE",
+                "DARWINBOX",
+                "KEKA",
+                "ZOHO_RECRUIT",
+                "FRESHTEAM",
+                "UNKNOWN"
+            ],
+            "x-enum-varnames": [
+                "GREENHOUSE",
+                "LEVER",
+                "ASHBY",
+                "WORKDAY",
+                "SMARTRECRUITERS",
+                "WORKABLE",
+                "RECRUITEE",
+                "DARWINBOX",
+                "KEKA",
+                "ZOHO_RECRUIT",
+                "FRESHTEAM",
+                "UNKNOWN"
+            ]
+        },
         "auth.DevLoginRequest": {
             "type": "object",
             "required": [
@@ -1739,6 +2001,232 @@
                 },
                 "status": {
                     "$ref": "#/definitions/userstatusenum.UserStatus"
+                }
+            }
+        },
+        "company.AddCompanyRequest": {
+            "type": "object",
+            "required": [
+                "careersUrl"
+            ],
+            "properties": {
+                "careersUrl": {
+                    "type": "string",
+                    "maxLength": 500
+                },
+                "companyType": {
+                    "type": "string",
+                    "enum": [
+                        "PRODUCT",
+                        "STARTUP",
+                        "MNC",
+                        "SERVICE"
+                    ]
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 100
+                }
+            }
+        },
+        "company.AddCompanyResponse": {
+            "type": "object",
+            "properties": {
+                "company": {
+                    "$ref": "#/definitions/company.CompanyResponse"
+                },
+                "crawlQueued": {
+                    "type": "boolean"
+                },
+                "created": {
+                    "type": "boolean"
+                },
+                "detectedFrom": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "company.CompanyDetailResponse": {
+            "type": "object",
+            "properties": {
+                "ats": {
+                    "$ref": "#/definitions/atsenum.ATS"
+                },
+                "boardToken": {
+                    "type": "string"
+                },
+                "careersUrl": {
+                    "type": "string"
+                },
+                "companyType": {
+                    "type": "string"
+                },
+                "crawlStatus": {
+                    "$ref": "#/definitions/crawlstatusenum.CrawlStatus"
+                },
+                "crawlable": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "isActive": {
+                    "type": "boolean"
+                },
+                "jobs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/company.JobSummary"
+                    }
+                },
+                "lastCheckedAt": {
+                    "type": "string"
+                },
+                "lastError": {
+                    "type": "string"
+                },
+                "lastSuccessAt": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "openJobs": {
+                    "type": "integer"
+                },
+                "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "company.CompanyListResponse": {
+            "type": "object",
+            "properties": {
+                "companies": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/company.CompanyResponse"
+                    }
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "pageSize": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "company.CompanyResponse": {
+            "type": "object",
+            "properties": {
+                "ats": {
+                    "$ref": "#/definitions/atsenum.ATS"
+                },
+                "boardToken": {
+                    "type": "string"
+                },
+                "careersUrl": {
+                    "type": "string"
+                },
+                "companyType": {
+                    "type": "string"
+                },
+                "crawlStatus": {
+                    "$ref": "#/definitions/crawlstatusenum.CrawlStatus"
+                },
+                "crawlable": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "isActive": {
+                    "type": "boolean"
+                },
+                "lastCheckedAt": {
+                    "type": "string"
+                },
+                "lastError": {
+                    "type": "string"
+                },
+                "lastSuccessAt": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "openJobs": {
+                    "type": "integer"
+                },
+                "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "company.JobSummary": {
+            "type": "object",
+            "properties": {
+                "applyUrl": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "locations": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "postedAt": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "workMode": {
+                    "type": "string"
+                }
+            }
+        },
+        "company.MessageResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "company.UpdateCompanyRequest": {
+            "type": "object",
+            "properties": {
+                "boardToken": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "minLength": 1
+                },
+                "companyType": {
+                    "type": "string",
+                    "enum": [
+                        "PRODUCT",
+                        "STARTUP",
+                        "MNC",
+                        "SERVICE"
+                    ]
+                },
+                "isActive": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
                 }
             }
         },
@@ -1873,6 +2361,21 @@
                 "STOPPED"
             ]
         },
+        "crawlstatusenum.CrawlStatus": {
+            "type": "string",
+            "enum": [
+                "NEVER",
+                "OK",
+                "FAILED",
+                "UNSUPPORTED"
+            ],
+            "x-enum-varnames": [
+                "NEVER",
+                "OK",
+                "FAILED",
+                "UNSUPPORTED"
+            ]
+        },
         "extractionstatusenum.ExtractionStatus": {
             "type": "string",
             "enum": [
@@ -1913,6 +2416,79 @@
                 "PENDING",
                 "ACCEPTED",
                 "REVOKED"
+            ]
+        },
+        "job.JobResponse": {
+            "type": "object",
+            "properties": {
+                "applyUrl": {
+                    "type": "string"
+                },
+                "ats": {
+                    "$ref": "#/definitions/atsenum.ATS"
+                },
+                "closedAt": {
+                    "type": "string"
+                },
+                "companyId": {
+                    "type": "string"
+                },
+                "companyName": {
+                    "type": "string"
+                },
+                "department": {
+                    "type": "string"
+                },
+                "experienceText": {
+                    "type": "string"
+                },
+                "firstSeenAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "jdText": {
+                    "type": "string"
+                },
+                "locations": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "postedAt": {
+                    "type": "string"
+                },
+                "salaryCurrency": {
+                    "type": "string"
+                },
+                "salaryMax": {
+                    "type": "number"
+                },
+                "salaryMin": {
+                    "type": "number"
+                },
+                "status": {
+                    "$ref": "#/definitions/jobstatusenum.JobStatus"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "workMode": {
+                    "type": "string"
+                }
+            }
+        },
+        "jobstatusenum.JobStatus": {
+            "type": "string",
+            "enum": [
+                "OPEN",
+                "CLOSED"
+            ],
+            "x-enum-varnames": [
+                "OPEN",
+                "CLOSED"
             ]
         },
         "profile.CompensationSection": {

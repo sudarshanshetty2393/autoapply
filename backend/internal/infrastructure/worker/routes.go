@@ -14,6 +14,8 @@ import (
 // LoadWorkers registers one River worker per job kind, like appserver.LoadRoutes does for HTTP.
 func LoadWorkers(workers *river.Workers, s internal.Services) {
 	river.AddWorker(workers, &ExtractResumeTextWorker{resumeService: s.ResumeService})
+	river.AddWorker(workers, &CrawlDueCompaniesWorker{companyService: s.CompanyService})
+	river.AddWorker(workers, &CrawlCompanyWorker{companyService: s.CompanyService})
 }
 
 // ExtractResumeTextWorker reads text out of a confirmed resume version.

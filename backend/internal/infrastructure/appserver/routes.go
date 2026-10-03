@@ -9,8 +9,10 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/admin"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/answer"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/job"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
@@ -35,6 +37,7 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 
 	adminGroup := v1.Group("/admin", authMiddleware, RequireRole(roleenum.ADMIN))
 	registerAdminRoutes(adminGroup, s.AdminService)
+	registerAdminCompanyRoutes(adminGroup, s.CompanyService)
 
 	// everything below needs a logged-in user
 	user := v1.Group("", authMiddleware)
@@ -45,6 +48,29 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerResumeRoutes(user, s.ResumeService, s.ResumeSettings)
 	registerSearchProfileRoutes(user, s.SearchService)
 	registerControlRoutes(user, s.ControlService)
+	registerCompanyRoutes(user, s.CompanyService)
+	registerJobRoutes(user, s.JobService)
+}
+
+func registerCompanyRoutes(user *gin.RouterGroup, s company.CompanyService) {
+	ctrl := company.NewCompanyController(s)
+
+	user.GET("/companies", wrapHandler(ctrl.ListCompanies))
+	user.POST("/companies", wrapHandler(ctrl.AddCompany))
+	user.GET("/companies/:id", wrapHandler(ctrl.GetCompany))
+}
+
+func registerAdminCompanyRoutes(adminGroup *gin.RouterGroup, s company.CompanyService) {
+	ctrl := company.NewCompanyController(s)
+
+	adminGroup.POST("/companies/:id", wrapHandler(ctrl.UpdateCompany))
+	adminGroup.POST("/companies/:id/crawl", wrapHandler(ctrl.CrawlNow))
+}
+
+func registerJobRoutes(user *gin.RouterGroup, s job.JobService) {
+	ctrl := job.NewJobController(s)
+
+	user.GET("/jobs/:id", wrapHandler(ctrl.GetJob))
 }
 
 func registerSearchProfileRoutes(user *gin.RouterGroup, s searchprofile.SearchProfileService) {

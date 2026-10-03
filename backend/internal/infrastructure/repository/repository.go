@@ -19,6 +19,9 @@ type Repository struct {
 
 	SearchProfileRepository SearchProfileRepository
 	UserControlsRepository  UserControlsRepository
+
+	CompanyRepository CompanyRepository
+	JobRepository     JobRepository
 }
 
 func NewRepository(db *gorm.DB) Repository {
@@ -37,5 +40,8 @@ func NewRepository(db *gorm.DB) Repository {
 
 		SearchProfileRepository: NewSearchProfileRepository(db),
 		UserControlsRepository:  NewUserControlsRepository(db),
+
+		CompanyRepository: NewCompanyRepository(db),
+		JobRepository:     NewJobRepository(db),
 	}
 }

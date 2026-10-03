@@ -1,0 +1,212 @@
+package source
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"sync"
+	"time"
+
+	"github.com/temoto/robotstxt"
+	"golang.org/x/time/rate"
+)
+
+var (
+	ErrRobotsDisallowed = errors.New("blocked by robots.txt")
+	ErrNotFound         = errors.New("board not found")
+)
+
+const (
+	robotsCacheTTL = 12 * time.Hour
+	maxRobotsBytes = 512 << 10
+)
+
+type FetcherConfig struct {
+	UserAgent         string
+	Timeout           time.Duration
+	HostRatePerSecond float64
+	HostBurst         int
+	MaxBodyBytes      int64
+	RespectRobots     bool
+}
+
+// Fetcher makes polite HTTP requests: one rate limiter per host (slowed further by
+// a robots.txt Crawl-delay), robots.txt rules, a timeout and a body size cap.
+type Fetcher struct {
+	client *http.Client
+	cfg    FetcherConfig
+
+	mu       sync.Mutex
+	limiters map[string]*rate.Limiter
+	robots   map[string]robotsEntry
+}
+
+type robotsEntry struct {
+	group     *robotstxt.Group
+	fetchedAt time.Time
+}
+
+func NewFetcher(cfg FetcherConfig) *Fetcher {
+	return &Fetcher{
+		client:   &http.Client{Timeout: cfg.Timeout},
+		cfg:      cfg,
+		limiters: map[string]*rate.Limiter{},
+		robots:   map[string]robotsEntry{},
+	}
+}
+
+// GetJSON fetches rawURL and decodes the JSON body into out.
+func (f *Fetcher) GetJSON(ctx context.Context, rawURL string, out any) error {
+	body, _, err := f.get(ctx, rawURL, "application/json")
+	if err != nil {
+		return err
+	}
+
+	if err := json.Unmarshal(body, out); err != nil {
+		return fmt.Errorf("decoding %s: %w", rawURL, err)
+	}
+
+	return nil
+}
+
+// GetPage fetches an HTML page and returns its body and the final URL after redirects.
+func (f *Fetcher) GetPage(ctx context.Context, rawURL string) ([]byte, string, error) {
+	return f.get(ctx, rawURL, "text/html")
+}
+
+func (f *Fetcher) get(ctx context.Context, rawURL string, accept string) ([]byte, string, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" {
+		return nil, "", fmt.Errorf("invalid url %q", rawURL)
+	}
+
+	if f.cfg.RespectRobots {
+		allowed, err := f.allowedByRobots(ctx, u)
+		if err != nil {
+			return nil, "", err
+		}
+		if !allowed {
+			return nil, "", fmt.Errorf("%w: %s", ErrRobotsDisallowed, rawURL)
+		}
+	}
+
+	if err := f.limiter(u.Host).Wait(ctx); err != nil {
+		return nil, "", err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, http.NoBody)
+	if err != nil {
+		return nil, "", err
+	}
+	req.Header.Set("User-Agent", f.cfg.UserAgent)
+	req.Header.Set("Accept", accept)
+
+	resp, err := f.client.Do(req)
+	if err != nil {
+		return nil, "", fmt.Errorf("fetching %s: %w", rawURL, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, "", fmt.Errorf("%w: %s", ErrNotFound, rawURL)
+	}
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, "", fmt.Errorf("fetching %s: status %d", rawURL, resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, f.cfg.MaxBodyBytes+1))
+	if err != nil {
+		return nil, "", fmt.Errorf("reading %s: %w", rawURL, err)
+	}
+
+	if int64(len(body)) > f.cfg.MaxBodyBytes {
+		return nil, "", fmt.Errorf("response from %s is larger than %d bytes", rawURL, f.cfg.MaxBodyBytes)
+	}
+
+	return body, resp.Request.URL.String(), nil
+}
+
+func (f *Fetcher) limiter(host string) *rate.Limiter {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	l, ok := f.limiters[host]
+	if !ok {
+		l = rate.NewLimiter(rate.Limit(f.cfg.HostRatePerSecond), f.cfg.HostBurst)
+		f.limiters[host] = l
+	}
+
+	return l
+}
+
+// allowedByRobots checks (and caches) the host's robots.txt for our user agent.
+func (f *Fetcher) allowedByRobots(ctx context.Context, u *url.URL) (bool, error) {
+	f.mu.Lock()
+	entry, ok := f.robots[u.Host]
+	f.mu.Unlock()
+
+	if !ok || time.Since(entry.fetchedAt) > robotsCacheTTL {
+		group, err := f.fetchRobots(ctx, u)
+		if err != nil {
+			return false, err
+		}
+
+		entry = robotsEntry{group: group, fetchedAt: time.Now()}
+
+		f.mu.Lock()
+		f.robots[u.Host] = entry
+		f.mu.Unlock()
+
+		if group != nil && group.CrawlDelay > 0 {
+			f.slowDown(u.Host, group.CrawlDelay)
+		}
+	}
+
+	if entry.group == nil {
+		return true, nil
+	}
+
+	return entry.group.Test(u.EscapedPath()), nil
+}
+
+func (f *Fetcher) fetchRobots(ctx context.Context, u *url.URL) (*robotstxt.Group, error) {
+	robotsURL := u.Scheme + "://" + u.Host + "/robots.txt"
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, robotsURL, http.NoBody)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", f.cfg.UserAgent)
+
+	resp, err := f.client.Do(req)
+	if err != nil {
+		// robots.txt unreachable: treat like Google does for network errors, try again later
+		return nil, fmt.Errorf("fetching %s: %w", robotsURL, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxRobotsBytes))
+
+	data, err := robotstxt.FromStatusAndBytes(resp.StatusCode, body)
+	if err != nil {
+		return nil, nil //nolint:nilerr // unexpected status: no rules
+	}
+
+	return data.FindGroup(f.cfg.UserAgent), nil
+}
+
+// slowDown lowers the host's rate to honour a Crawl-delay.
+func (f *Fetcher) slowDown(host string, delay time.Duration) {
+	limiter := f.limiter(host)
+	maxRate := rate.Every(delay)
+
+	if limiter.Limit() > maxRate {
+		limiter.SetLimit(maxRate)
+		limiter.SetBurst(1)
+	}
+}

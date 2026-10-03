@@ -21,6 +21,7 @@ type Config struct {
 	Worker                WorkerConfig
 	Search                SearchConfig
 	Controls              ControlsConfig
+	Crawl                 CrawlConfig
 }
 
 type DBConfig struct {
@@ -129,6 +130,23 @@ type ControlsConfig struct {
 	MaxDailyLimit                 int    `default:"50"`
 	MaxPerHourLimit               int    `default:"15"`
 	MaxPerCompanyMonthlyLimit     int    `default:"20"`
+}
+
+// CrawlConfig controls fetching company job boards (shared by all users).
+type CrawlConfig struct {
+	IntervalHours        int     `default:"6"`
+	SchedulerMinutes     int     `default:"60"`
+	HTTPTimeoutSeconds   int     `default:"20"`
+	DetectTimeoutSeconds int     `default:"10"`
+	UserAgent            string  `default:"AutoApplyBot/1.0 (+job search assistant; respects robots.txt)"`
+	HostRatePerSecond    float64 `default:"1"`
+	HostBurst            int     `default:"2"`
+	MaxBodyMB            int     `default:"20"`
+	MaxJobsPerCompany    int     `default:"3000"`
+	MaxAttempts          int     `default:"3"`
+	DueBatchSize         int     `default:"500"`
+	RespectRobots        bool    `default:"true"`
+	SeedFile             string  `default:"seed/companies.csv"`
 }
 
 type LogConfig struct {

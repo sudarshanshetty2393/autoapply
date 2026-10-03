@@ -141,6 +141,34 @@ definitions:
     - TEXT
     - YES_NO
     - CHOICE
+  atsenum.ATS:
+    enum:
+    - GREENHOUSE
+    - LEVER
+    - ASHBY
+    - WORKDAY
+    - SMARTRECRUITERS
+    - WORKABLE
+    - RECRUITEE
+    - DARWINBOX
+    - KEKA
+    - ZOHO_RECRUIT
+    - FRESHTEAM
+    - UNKNOWN
+    type: string
+    x-enum-varnames:
+    - GREENHOUSE
+    - LEVER
+    - ASHBY
+    - WORKDAY
+    - SMARTRECRUITERS
+    - WORKABLE
+    - RECRUITEE
+    - DARWINBOX
+    - KEKA
+    - ZOHO_RECRUIT
+    - FRESHTEAM
+    - UNKNOWN
   auth.DevLoginRequest:
     properties:
       email:
@@ -169,6 +197,158 @@ definitions:
         $ref: '#/definitions/roleenum.Role'
       status:
         $ref: '#/definitions/userstatusenum.UserStatus'
+    type: object
+  company.AddCompanyRequest:
+    properties:
+      careersUrl:
+        maxLength: 500
+        type: string
+      companyType:
+        enum:
+        - PRODUCT
+        - STARTUP
+        - MNC
+        - SERVICE
+        type: string
+      name:
+        maxLength: 100
+        type: string
+    required:
+    - careersUrl
+    type: object
+  company.AddCompanyResponse:
+    properties:
+      company:
+        $ref: '#/definitions/company.CompanyResponse'
+      crawlQueued:
+        type: boolean
+      created:
+        type: boolean
+      detectedFrom:
+        type: string
+      message:
+        type: string
+    type: object
+  company.CompanyDetailResponse:
+    properties:
+      ats:
+        $ref: '#/definitions/atsenum.ATS'
+      boardToken:
+        type: string
+      careersUrl:
+        type: string
+      companyType:
+        type: string
+      crawlStatus:
+        $ref: '#/definitions/crawlstatusenum.CrawlStatus'
+      crawlable:
+        type: boolean
+      id:
+        type: string
+      isActive:
+        type: boolean
+      jobs:
+        items:
+          $ref: '#/definitions/company.JobSummary'
+        type: array
+      lastCheckedAt:
+        type: string
+      lastError:
+        type: string
+      lastSuccessAt:
+        type: string
+      name:
+        type: string
+      openJobs:
+        type: integer
+      slug:
+        type: string
+    type: object
+  company.CompanyListResponse:
+    properties:
+      companies:
+        items:
+          $ref: '#/definitions/company.CompanyResponse'
+        type: array
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      total:
+        type: integer
+    type: object
+  company.CompanyResponse:
+    properties:
+      ats:
+        $ref: '#/definitions/atsenum.ATS'
+      boardToken:
+        type: string
+      careersUrl:
+        type: string
+      companyType:
+        type: string
+      crawlStatus:
+        $ref: '#/definitions/crawlstatusenum.CrawlStatus'
+      crawlable:
+        type: boolean
+      id:
+        type: string
+      isActive:
+        type: boolean
+      lastCheckedAt:
+        type: string
+      lastError:
+        type: string
+      lastSuccessAt:
+        type: string
+      name:
+        type: string
+      openJobs:
+        type: integer
+      slug:
+        type: string
+    type: object
+  company.JobSummary:
+    properties:
+      applyUrl:
+        type: string
+      id:
+        type: string
+      locations:
+        items:
+          type: string
+        type: array
+      postedAt:
+        type: string
+      title:
+        type: string
+      workMode:
+        type: string
+    type: object
+  company.MessageResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  company.UpdateCompanyRequest:
+    properties:
+      boardToken:
+        maxLength: 120
+        minLength: 1
+        type: string
+      companyType:
+        enum:
+        - PRODUCT
+        - STARTUP
+        - MNC
+        - SERVICE
+        type: string
+      isActive:
+        type: boolean
+      name:
+        maxLength: 100
+        minLength: 1
+        type: string
     type: object
   control.CanRunResult:
     properties:
@@ -257,6 +437,18 @@ definitions:
     - RUNNING
     - PAUSED
     - STOPPED
+  crawlstatusenum.CrawlStatus:
+    enum:
+    - NEVER
+    - OK
+    - FAILED
+    - UNSUPPORTED
+    type: string
+    x-enum-varnames:
+    - NEVER
+    - OK
+    - FAILED
+    - UNSUPPORTED
   extractionstatusenum.ExtractionStatus:
     enum:
     - NOT_STARTED
@@ -288,6 +480,55 @@ definitions:
     - PENDING
     - ACCEPTED
     - REVOKED
+  job.JobResponse:
+    properties:
+      applyUrl:
+        type: string
+      ats:
+        $ref: '#/definitions/atsenum.ATS'
+      closedAt:
+        type: string
+      companyId:
+        type: string
+      companyName:
+        type: string
+      department:
+        type: string
+      experienceText:
+        type: string
+      firstSeenAt:
+        type: string
+      id:
+        type: string
+      jdText:
+        type: string
+      locations:
+        items:
+          type: string
+        type: array
+      postedAt:
+        type: string
+      salaryCurrency:
+        type: string
+      salaryMax:
+        type: number
+      salaryMin:
+        type: number
+      status:
+        $ref: '#/definitions/jobstatusenum.JobStatus'
+      title:
+        type: string
+      workMode:
+        type: string
+    type: object
+  jobstatusenum.JobStatus:
+    enum:
+    - OPEN
+    - CLOSED
+    type: string
+    x-enum-varnames:
+    - OPEN
+    - CLOSED
   profile.CompensationSection:
     properties:
       canJoinImmediately:
@@ -872,6 +1113,50 @@ info:
   title: AutoApply API
   version: "1.0"
 paths:
+  /api/v1/admin/companies/{id}:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Company id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Changes
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/company.UpdateCompanyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Company
+          schema:
+            $ref: '#/definitions/company.CompanyResponse'
+      summary: Update a company (admin)
+      tags:
+      - Admin
+  /api/v1/admin/companies/{id}/crawl:
+    post:
+      parameters:
+      - description: Company id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Queued
+          schema:
+            $ref: '#/definitions/company.MessageResponse'
+      summary: Crawl a company now (admin)
+      tags:
+      - Admin
   /api/v1/admin/invites:
     get:
       description: Lists invites, newest first, optionally filtered by status. Admin
@@ -1247,6 +1532,91 @@ paths:
       summary: Current user
       tags:
       - Auth
+  /api/v1/companies:
+    get:
+      description: The shared company directory, searchable by name, ATS and type.
+      parameters:
+      - description: Name contains
+        in: query
+        name: q
+        type: string
+      - description: GREENHOUSE, LEVER, ASHBY, ...
+        in: query
+        name: ats
+        type: string
+      - description: PRODUCT, STARTUP, MNC, SERVICE
+        in: query
+        name: type
+        type: string
+      - description: Page (from 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (max 200)
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Companies
+          schema:
+            $ref: '#/definitions/company.CompanyListResponse'
+      summary: List companies
+      tags:
+      - Companies
+    post:
+      consumes:
+      - application/json
+      description: Detects the ATS from the URL or the page, adds the company to the
+        shared directory and queues a crawl.
+      parameters:
+      - description: Careers URL
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/company.AddCompanyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Added (or already listed)
+          schema:
+            $ref: '#/definitions/company.AddCompanyResponse'
+        "400":
+          description: Invalid or unreachable URL
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Add a company by careers URL
+      tags:
+      - Companies
+  /api/v1/companies/{id}:
+    get:
+      description: Company with its open jobs.
+      parameters:
+      - description: Company id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Company
+          schema:
+            $ref: '#/definitions/company.CompanyDetailResponse'
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get a company
+      tags:
+      - Companies
   /api/v1/controls:
     get:
       description: Switch state, dry run, limits, active hours, today's usage and
@@ -1342,6 +1712,30 @@ paths:
       summary: Stop applying
       tags:
       - Controls
+  /api/v1/jobs/{id}:
+    get:
+      description: One normalized job posting (shared data), with its full description.
+      parameters:
+      - description: Job id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Job
+          schema:
+            $ref: '#/definitions/job.JobResponse'
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get a job
+      tags:
+      - Jobs
   /api/v1/profile:
     get:
       description: Your profile. Before the first save every section is empty, with

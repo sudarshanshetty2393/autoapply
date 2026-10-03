@@ -1,0 +1,228 @@
+package source
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
+)
+
+func testFetcher() *Fetcher {
+	return NewFetcher(FetcherConfig{
+		UserAgent: "test", Timeout: 5 * time.Second, HostRatePerSecond: 100, HostBurst: 10, MaxBodyBytes: 5 << 20,
+	})
+}
+
+// fixtureServer serves a captured API response for any path.
+func fixtureServer(t *testing.T, file string) *httptest.Server {
+	t.Helper()
+
+	data, err := os.ReadFile("testdata/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(data)
+	}))
+	t.Cleanup(srv.Close)
+
+	return srv
+}
+
+func company(token string) entity.Company {
+	return entity.Company{Name: "Test", BoardToken: &token}
+}
+
+func checkRecords(t *testing.T, records []JobRecord, want int) {
+	t.Helper()
+
+	if len(records) != want {
+		t.Fatalf("records = %d, want %d", len(records), want)
+	}
+
+	for _, r := range records {
+		if r.ExternalId == "" || r.Title == "" || r.ApplyURL == "" || len(r.Locations) == 0 || r.PostedAt == nil {
+			t.Errorf("incomplete record: %+v", r)
+		}
+		if len(r.JdText) < 200 || strings.Contains(r.JdText, "<p>") || strings.Contains(r.JdText, "&lt;") {
+			t.Errorf("job %s: JD text not clean (%d chars): %.120q", r.ExternalId, len(r.JdText), r.JdText)
+		}
+	}
+}
+
+func TestGreenhouseFixture(t *testing.T) {
+	g := NewGreenhouse(testFetcher())
+	g.baseURL = fixtureServer(t, "greenhouse_jobs.json").URL
+
+	records, err := g.FetchJobs(context.Background(), company("razorpay"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	checkRecords(t, records, 3)
+}
+
+func TestLeverFixture(t *testing.T) {
+	l := NewLever(testFetcher())
+	l.baseURL = fixtureServer(t, "lever_postings.json").URL
+
+	records, err := l.FetchJobs(context.Background(), company("meesho"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	checkRecords(t, records, 3)
+
+	for _, r := range records {
+		if r.WorkMode == "" {
+			t.Errorf("lever workplaceType should give a work mode: %+v", r.Title)
+		}
+	}
+}
+
+func TestAshbyFixture(t *testing.T) {
+	a := NewAshby(testFetcher())
+	a.baseURL = fixtureServer(t, "ashby_jobs.json").URL
+
+	records, err := a.FetchJobs(context.Background(), company("supabase"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	checkRecords(t, records, 3)
+}
+
+func TestMissingBoardIsNotFound(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+
+	g := NewGreenhouse(testFetcher())
+	g.baseURL = srv.URL
+
+	if _, err := g.FetchJobs(context.Background(), company("gone")); err == nil || !strings.Contains(err.Error(), "board not found") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestDetectURL(t *testing.T) {
+	r := NewRegistry(testFetcher())
+
+	cases := map[string]struct {
+		ats   atsenum.ATS
+		token string
+	}{
+		"https://boards.greenhouse.io/stripe":                                      {atsenum.GREENHOUSE, "stripe"},
+		"https://job-boards.greenhouse.io/razorpaysoftwareprivatelimited/jobs/123": {atsenum.GREENHOUSE, "razorpaysoftwareprivatelimited"},
+		"https://boards.greenhouse.io/embed/job_board?for=gitlab":                  {atsenum.GREENHOUSE, "gitlab"},
+		"https://jobs.lever.co/meesho":                                             {atsenum.LEVER, "meesho"},
+		"https://jobs.lever.co/cred/abc-123/apply":                                 {atsenum.LEVER, "cred"},
+		"https://jobs.ashbyhq.com/supabase":                                        {atsenum.ASHBY, "supabase"},
+		"https://acme.wd5.myworkdayjobs.com/en-US/careers":                         {atsenum.WORKDAY, ""},
+		"https://acme.darwinbox.in/ms/candidate/careers":                           {atsenum.DARWINBOX, ""},
+	}
+
+	for u, want := range cases {
+		got, ok := r.DetectURL(u)
+		if !ok || got.ATS != want.ats || got.BoardToken != want.token {
+			t.Errorf("DetectURL(%s) = %+v %v, want %+v", u, got, ok, want)
+		}
+	}
+
+	if _, ok := r.DetectURL("https://example.com/careers"); ok {
+		t.Error("unknown site should not be detected from the URL")
+	}
+}
+
+func TestDetectFromPage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/careers":
+			_, _ = w.Write([]byte(`<html><body><h1>Join us</h1>
+				<div id="grnhse_app"></div>
+				<script src="https://boards.greenhouse.io/embed/job_board/js?for=acmeinc"></script></body></html>`))
+		case "/jobs":
+			_, _ = w.Write([]byte(`<html><a href="https://jobs.lever.co/acme">Open roles</a></html>`))
+		default:
+			_, _ = w.Write([]byte(`<html><p>No jobs here</p></html>`))
+		}
+	}))
+	defer srv.Close()
+
+	r := NewRegistry(testFetcher())
+
+	d, err := r.Detect(context.Background(), srv.URL+"/careers")
+	if err != nil || d.ATS != atsenum.GREENHOUSE || d.BoardToken != "acmeinc" {
+		t.Errorf("embed detection = %+v %v", d, err)
+	}
+
+	d, _ = r.Detect(context.Background(), srv.URL+"/jobs")
+	if d.ATS != atsenum.LEVER || d.BoardToken != "acme" {
+		t.Errorf("link detection = %+v", d)
+	}
+
+	d, _ = r.Detect(context.Background(), srv.URL+"/about")
+	if d.ATS != atsenum.UNKNOWN {
+		t.Errorf("plain page = %+v", d)
+	}
+}
+
+func TestRobotsAndCrawlDelay(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			_, _ = w.Write([]byte("User-agent: *\nDisallow: /private\nCrawl-delay: 2\n"))
+			return
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+
+	f := NewFetcher(FetcherConfig{
+		UserAgent: "test", Timeout: 5 * time.Second, HostRatePerSecond: 100, HostBurst: 10,
+		MaxBodyBytes: 1 << 20, RespectRobots: true,
+	})
+
+	var out map[string]any
+	if err := f.GetJSON(context.Background(), srv.URL+"/private/x", &out); err == nil || !strings.Contains(err.Error(), "robots") {
+		t.Errorf("disallowed path err = %v", err)
+	}
+
+	if err := f.GetJSON(context.Background(), srv.URL+"/public", &out); err != nil {
+		t.Errorf("allowed path err = %v", err)
+	}
+
+	host := strings.TrimPrefix(srv.URL, "http://")
+	if got := f.limiter(host).Limit(); float64(got) > 0.5 {
+		t.Errorf("crawl-delay 2s should cap the rate at 0.5/s, got %v", got)
+	}
+}
+
+func TestTextHelpers(t *testing.T) {
+	jd := HTMLToText("&lt;p&gt;We need&amp;nbsp;Go.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;3-5 years of backend experience&lt;/li&gt;&lt;/ul&gt;")
+	if !strings.Contains(jd, "We need Go.") || !strings.Contains(jd, "• 3-5 years") {
+		t.Errorf("HTMLToText = %q", jd)
+	}
+
+	if got := findExperience(jd); got != "3-5 years" {
+		t.Errorf("findExperience = %q", got)
+	}
+
+	if got := findExperience("Minimum experience: 2+ years in Java"); got != "2+ years" {
+		t.Errorf("findExperience(min) = %q", got)
+	}
+
+	if DedupKey("C1", "Software Engineer ", []string{"Bengaluru"}) != DedupKey("C1", "software  engineer", []string{"bengaluru"}) {
+		t.Error("dedup key must ignore case and spacing")
+	}
+
+	if guessWorkMode("", "Remote - India") != "REMOTE" || guessWorkMode("", "Bengaluru (Hybrid)") != "HYBRID" || guessWorkMode("onsite") != "ONSITE" {
+		t.Error("guessWorkMode")
+	}
+}

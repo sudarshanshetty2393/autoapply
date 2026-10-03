@@ -62,6 +62,11 @@ db-create:
 	@$(PG_ENV) psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$(DB_DBNAME)'" | grep -q 1 \
 		|| $(PG_ENV) createdb $(DB_DBNAME)
 
+# Target: seed-companies
+# Description: Loads the company directory from seed/companies.csv (safe to run again).
+seed-companies:
+	go run cmd/main.go seed companies
+
 # Target: app-build
 # Description: Builds the Go application into an executable named "autoapply" in bin/.
 app-build:
@@ -94,4 +99,4 @@ tools:
 	go install github.com/swaggo/swag/cmd/swag@latest
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 
-.PHONY: run worker dev migrate rollback generate-migration db-check db-create app-build test lint fmt swagger tools
+.PHONY: run worker dev migrate rollback generate-migration db-check db-create seed-companies app-build test lint fmt swagger tools

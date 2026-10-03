@@ -12,3 +12,20 @@ type ExtractResumeTextArgs struct {
 }
 
 func (ExtractResumeTextArgs) Kind() string { return KindExtractResumeText }
+
+const (
+	KindCrawlDueCompanies = "crawl_due_companies"
+	KindCrawlCompany      = "crawl_company"
+)
+
+// CrawlDueCompaniesArgs queues a crawl for every company not checked recently (periodic).
+type CrawlDueCompaniesArgs struct{}
+
+func (CrawlDueCompaniesArgs) Kind() string { return KindCrawlDueCompanies }
+
+// CrawlCompanyArgs fetches one company's job board.
+type CrawlCompanyArgs struct {
+	CompanyId string `json:"companyId"`
+}
+
+func (CrawlCompanyArgs) Kind() string { return KindCrawlCompany }
