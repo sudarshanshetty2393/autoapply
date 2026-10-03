@@ -35,12 +35,6 @@ func StartServer() {
 	// Initiate logger
 	logger.InitLogger()
 
-	// Clients, encryption keys and auth settings; fails fast on bad config
-	infraServices, err := internal.NewInfraServices(c)
-	if err != nil {
-		log.Fatalf("failed to set up infra services: %v", err)
-	}
-
 	if !c.IsLocal() {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -58,6 +52,13 @@ func StartServer() {
 	// Connect to the database using the configuration
 	db := storage.ConnectPostgresDB(c.DB)
 	defer storage.CloseDB()
+
+	// Clients, keys, queue and settings; fails fast on bad config
+	infraServices, err := internal.NewInfraServices(c, db)
+	if err != nil {
+		logger.GetLogger().Errorf("failed to set up infra services: %v", err)
+		return
+	}
 
 	repository := repository.NewRepository(db)
 	services := internal.NewServices(repository, infraServices)

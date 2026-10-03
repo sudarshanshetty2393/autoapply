@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/roleenum"
@@ -20,6 +21,7 @@ type UserRepository interface {
 	GetByGoogleSub(ctx context.Context, googleSub string, db *gorm.DB) (*entity.User, httperror.AppError)
 	GetAll(ctx context.Context, db *gorm.DB) ([]entity.User, httperror.AppError)
 	CountActiveAdmins(ctx context.Context, db *gorm.DB) (int64, httperror.AppError)
+	LockById(ctx context.Context, id string, db *gorm.DB) httperror.AppError
 }
 
 type userRepository struct {
@@ -95,6 +97,24 @@ func (u userRepository) CountActiveAdmins(ctx context.Context, db *gorm.DB) (int
 	}
 
 	return count, nil
+}
+
+// LockById takes a row lock on the user (SELECT ... FOR UPDATE) until the transaction
+// ends, so per-user limits like "max 5 resumes" can't be raced by parallel requests.
+func (u userRepository) LockById(ctx context.Context, id string, db *gorm.DB) httperror.AppError {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var user entity.User
+
+	if err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).First(&user).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "locking user %s failed: %v", id, err)
+		return httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "locking user failed")
+	}
+
+	return nil
 }
 
 // getOne returns nil, nil when no row matches.

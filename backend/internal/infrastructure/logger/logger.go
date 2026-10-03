@@ -1,6 +1,7 @@
 package logger
 
 import (
+	"log/slog"
 	"sync"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
@@ -36,4 +37,9 @@ func GetLogger() *loggerlib.SlogLogger {
 	}
 
 	return logger
+}
+
+// GetSlog returns the underlying *slog.Logger for libraries that take one (River).
+func GetSlog() *slog.Logger {
+	return GetLogger().Slog()
 }

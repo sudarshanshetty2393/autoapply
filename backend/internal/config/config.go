@@ -10,11 +10,15 @@ type Config struct {
 	ServerAddress         string      `default:"localhost"`
 	ServerPort            string      `default:"8080"`
 	ServerShutdownTimeout int         `default:"15"`
+	Timezone              string      `default:"Asia/Kolkata"`
 	DB                    DBConfig
 	Log                   LogConfig
 	Google                GoogleConfig
 	Auth                  AuthConfig
 	Crypto                CryptoConfig
+	Storage               StorageConfig
+	Resume                ResumeConfig
+	Worker                WorkerConfig
 }
 
 type DBConfig struct {
@@ -27,6 +31,8 @@ type DBConfig struct {
 	DBMaxOpenConns  int    `default:"10"`
 	DBMaxIdleConns  int    `default:"5"`
 	DBMaxConnMinute int    `default:"60"`
+	DBLogLevel      string `default:"warn"` // silent | error | warn | info (info logs every SQL query)
+	DBSlowQueryMs   int    `default:"500"`
 }
 
 type GoogleConfig struct {
@@ -48,6 +54,40 @@ type AuthConfig struct {
 type CryptoConfig struct {
 	Keys             string `default:""`
 	ActiveKeyVersion int    `default:"1"`
+}
+
+// StorageConfig is Cloudflare R2 (S3-compatible). Uploads return 503 until it is filled in.
+type StorageConfig struct {
+	R2AccountId       string `default:""`
+	R2AccessKeyId     string `default:""`
+	R2SecretAccessKey string `default:""`
+	R2Bucket          string `default:"autoapply"`
+	R2Endpoint        string `default:""` // optional override; default https://<account>.r2.cloudflarestorage.com
+	TimeoutSeconds    int    `default:"30"`
+}
+
+type ResumeConfig struct {
+	MaxResumes            int    `default:"5"`
+	MaxFileSizeMB         int    `default:"2"`
+	LockHours             int    `default:"24"`
+	MaxNameLength         int    `default:"60"`
+	MaxRoleTags           int    `default:"10"`
+	MaxSkills             int    `default:"50"`
+	MaxSkillYears         int    `default:"100"`
+	MaxAnswerLength       int    `default:"5000"`
+	ExtractTimeoutSeconds int    `default:"30"`
+	ExtractMaxAttempts    int    `default:"3"`
+	PdftotextPath         string `default:"pdftotext"`
+}
+
+// WorkerConfig tunes the River job worker (the "worker" command).
+type WorkerConfig struct {
+	MaxWorkers          int `default:"10"`
+	FetchPollSeconds    int `default:"5"`
+	ShutdownSeconds     int `default:"30"`
+	JobTimeoutSeconds   int `default:"300"`
+	CompletedJobsKeepHr int `default:"72"`
+	PgxMaxConns         int `default:"5"`
 }
 
 type LogConfig struct {

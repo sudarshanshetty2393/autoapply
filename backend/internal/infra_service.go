@@ -4,28 +4,47 @@ import (
 	"fmt"
 	"time"
 
+	"gorm.io/gorm"
+
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/google"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/crypto"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/pdftext"
 )
 
 // InfraServices holds outside clients and config values that services need.
 type InfraServices struct {
-	ServiceName  string
-	GoogleClient google.GoogleClient
-	Cipher       *crypto.Cipher
-	AuthSettings auth.Settings
+	ServiceName     string
+	GoogleClient    google.GoogleClient
+	Cipher          *crypto.Cipher
+	AuthSettings    auth.Settings
+	FileStorage     storage.FileStorage
+	JobQueue        queue.JobQueue
+	PdfExtractor    pdftext.Extractor
+	ResumeSettings  resume.Settings
+	MaxAnswerLength int
+	MaxSkillYears   int
 }
 
-func NewInfraServices(c *config.Config) (InfraServices, error) {
+func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 	cipher, err := crypto.NewCipher(c.Crypto.Keys, c.Crypto.ActiveKeyVersion)
 	if err != nil {
 		return InfraServices{}, fmt.Errorf("%w (set CRYPTO_KEYS; generate a key with: go run cmd/main.go crypto genkey)", err)
 	}
 
-	// EncryptedString columns use this cipher
-	crypto.SetDefaultCipher(cipher)
+	location, err := time.LoadLocation(c.Timezone)
+	if err != nil {
+		return InfraServices{}, fmt.Errorf("invalid TIMEZONE %q: %w", c.Timezone, err)
+	}
+
+	jobQueue, err := queue.NewJobQueue(db)
+	if err != nil {
+		return InfraServices{}, fmt.Errorf("creating job queue: %w", err)
+	}
 
 	return InfraServices{
 		ServiceName:  c.ServiceName,
@@ -38,5 +57,23 @@ func NewInfraServices(c *config.Config) (InfraServices, error) {
 			BootstrapAdminEmail:  c.Auth.BootstrapAdminEmail,
 			DevLoginEnabled:      c.IsDevLoginEnabled(),
 		},
+		FileStorage: storage.NewR2Storage(c.Storage),
+		JobQueue:    jobQueue,
+		PdfExtractor: pdftext.Extractor{
+			BinPath: c.Resume.PdftotextPath,
+			Timeout: time.Duration(c.Resume.ExtractTimeoutSeconds) * time.Second,
+		},
+		ResumeSettings: resume.Settings{
+			MaxResumes:         c.Resume.MaxResumes,
+			MaxFileSizeBytes:   int64(c.Resume.MaxFileSizeMB) * resume.BytesPerMB,
+			LockDuration:       time.Duration(c.Resume.LockHours) * time.Hour,
+			MaxNameLength:      c.Resume.MaxNameLength,
+			MaxRoleTags:        c.Resume.MaxRoleTags,
+			MaxSkills:          c.Resume.MaxSkills,
+			ExtractMaxAttempts: c.Resume.ExtractMaxAttempts,
+			Location:           location,
+		},
+		MaxAnswerLength: c.Resume.MaxAnswerLength,
+		MaxSkillYears:   c.Resume.MaxSkillYears,
 	}, nil
 }

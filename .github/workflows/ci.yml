@@ -17,7 +17,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: autoapply
           POSTGRES_PASSWORD: autoapply
@@ -50,9 +50,6 @@ jobs:
           version: v2.14
           working-directory: backend
 
-      - name: Test
-        run: go test -race -count=1 ./...
-
       - name: Check swagger docs are current
         run: |
           go install github.com/swaggo/swag/cmd/swag@v1.16.4
@@ -67,3 +64,11 @@ jobs:
           ./bin/autoapply migrate
           ./bin/autoapply rollback
           ./bin/autoapply migrate
+
+      - name: Install pdftotext
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      - name: Test (unit + database)
+        env:
+          TEST_INTEGRATION: "1"
+        run: go test -race -count=1 ./...

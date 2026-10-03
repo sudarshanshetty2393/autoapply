@@ -74,6 +74,73 @@ definitions:
       status:
         $ref: '#/definitions/userstatusenum.UserStatus'
     type: object
+  answer.AnswerResponse:
+    properties:
+      key:
+        type: string
+      options:
+        items:
+          type: string
+        type: array
+      question:
+        type: string
+      type:
+        $ref: '#/definitions/answertypeenum.AnswerType'
+      updatedAt:
+        type: string
+      value:
+        type: string
+      variants:
+        additionalProperties:
+          type: string
+        type: object
+    type: object
+  answer.MessageResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  answer.SaveAnswerRequest:
+    properties:
+      key:
+        maxLength: 50
+        minLength: 2
+        type: string
+      options:
+        items:
+          type: string
+        type: array
+      question:
+        maxLength: 500
+        type: string
+      type:
+        allOf:
+        - $ref: '#/definitions/answertypeenum.AnswerType'
+        enum:
+        - TEXT
+        - YES_NO
+        - CHOICE
+      value:
+        type: string
+      variants:
+        additionalProperties:
+          type: string
+        type: object
+    required:
+    - key
+    - question
+    - type
+    type: object
+  answertypeenum.AnswerType:
+    enum:
+    - TEXT
+    - YES_NO
+    - CHOICE
+    type: string
+    x-enum-varnames:
+    - TEXT
+    - YES_NO
+    - CHOICE
   auth.DevLoginRequest:
     properties:
       email:
@@ -103,6 +170,18 @@ definitions:
       status:
         $ref: '#/definitions/userstatusenum.UserStatus'
     type: object
+  extractionstatusenum.ExtractionStatus:
+    enum:
+    - NOT_STARTED
+    - PENDING
+    - DONE
+    - FAILED
+    type: string
+    x-enum-varnames:
+    - NOT_STARTED
+    - PENDING
+    - DONE
+    - FAILED
   health.HealthResponse:
     properties:
       database:
@@ -122,6 +201,358 @@ definitions:
     - PENDING
     - ACCEPTED
     - REVOKED
+  profile.CompensationSection:
+    properties:
+      canJoinImmediately:
+        type: boolean
+      currentCtcLpa:
+        maximum: 1000
+        minimum: 0
+        type: number
+      expectedCtcLpa:
+        maximum: 1000
+        minimum: 0
+        type: number
+      lastWorkingDay:
+        type: string
+      noticePeriodDays:
+        maximum: 365
+        minimum: 0
+        type: integer
+    type: object
+  profile.DiversitySection:
+    properties:
+      disabilityStatus:
+        maxLength: 40
+        type: string
+      ethnicity:
+        maxLength: 40
+        type: string
+      veteranStatus:
+        maxLength: 40
+        type: string
+    type: object
+  profile.EducationSection:
+    properties:
+      branch:
+        maxLength: 80
+        type: string
+      cgpa:
+        maxLength: 16
+        type: string
+      college:
+        maxLength: 150
+        type: string
+      degree:
+        maxLength: 80
+        type: string
+      graduationYear:
+        maximum: 2100
+        minimum: 1970
+        type: integer
+      tenthScore:
+        maxLength: 16
+        type: string
+      twelfthScore:
+        maxLength: 16
+        type: string
+    type: object
+  profile.EmploymentSection:
+    properties:
+      currentCompany:
+        maxLength: 100
+        type: string
+      currentTitle:
+        maxLength: 100
+        type: string
+      relevantExperience:
+        $ref: '#/definitions/profile.Experience'
+      totalExperience:
+        $ref: '#/definitions/profile.Experience'
+    type: object
+  profile.Experience:
+    properties:
+      months:
+        maximum: 11
+        minimum: 0
+        type: integer
+      years:
+        maximum: 60
+        minimum: 0
+        type: integer
+    type: object
+  profile.LinksSection:
+    properties:
+      github:
+        type: string
+      leetcode:
+        type: string
+      linkedin:
+        type: string
+      otherProfiles:
+        items:
+          type: string
+        maxItems: 10
+        type: array
+      portfolio:
+        type: string
+    type: object
+  profile.LocationSection:
+    properties:
+      address:
+        maxLength: 300
+        type: string
+      currentCity:
+        maxLength: 80
+        type: string
+      preferredCities:
+        items:
+          type: string
+        maxItems: 20
+        type: array
+      willingToRelocate:
+        type: boolean
+    type: object
+  profile.PersonalSection:
+    properties:
+      dateOfBirth:
+        type: string
+      email:
+        type: string
+      fullName:
+        maxLength: 120
+        type: string
+      gender:
+        enum:
+        - MALE
+        - FEMALE
+        - NON_BINARY
+        - OTHER
+        - PREFER_NOT_TO_SAY
+        type: string
+      phone:
+        $ref: '#/definitions/profile.Phone'
+    type: object
+  profile.Phone:
+    properties:
+      countryCode:
+        maxLength: 5
+        type: string
+      number:
+        maxLength: 15
+        minLength: 6
+        type: string
+    required:
+    - countryCode
+    - number
+    type: object
+  profile.ProfileRequest:
+    properties:
+      compensation:
+        $ref: '#/definitions/profile.CompensationSection'
+      diversity:
+        $ref: '#/definitions/profile.DiversitySection'
+      education:
+        $ref: '#/definitions/profile.EducationSection'
+      employment:
+        $ref: '#/definitions/profile.EmploymentSection'
+      links:
+        $ref: '#/definitions/profile.LinksSection'
+      location:
+        $ref: '#/definitions/profile.LocationSection'
+      personal:
+        $ref: '#/definitions/profile.PersonalSection'
+      workAuthorization:
+        $ref: '#/definitions/profile.WorkAuthorizationSection'
+    type: object
+  profile.ProfileResponse:
+    properties:
+      compensation:
+        $ref: '#/definitions/profile.CompensationSection'
+      diversity:
+        $ref: '#/definitions/profile.DiversitySection'
+      education:
+        $ref: '#/definitions/profile.EducationSection'
+      employment:
+        $ref: '#/definitions/profile.EmploymentSection'
+      links:
+        $ref: '#/definitions/profile.LinksSection'
+      location:
+        $ref: '#/definitions/profile.LocationSection'
+      personal:
+        $ref: '#/definitions/profile.PersonalSection'
+      updatedAt:
+        type: string
+      workAuthorization:
+        $ref: '#/definitions/profile.WorkAuthorizationSection'
+    type: object
+  profile.WorkAuthorizationSection:
+    properties:
+      citizenship:
+        maxLength: 60
+        type: string
+      needsSponsorship:
+        type: boolean
+      workPermitStatus:
+        maxLength: 60
+        type: string
+    type: object
+  resume.ConfirmSkillsRequest:
+    properties:
+      skills:
+        items:
+          type: string
+        minItems: 1
+        type: array
+    required:
+    - skills
+    type: object
+  resume.MessageResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  resume.ResumeDetailResponse:
+    properties:
+      confirmedAt:
+        type: string
+      createdAt:
+        type: string
+      currentVersion:
+        $ref: '#/definitions/resume.VersionResponse'
+      draftVersion:
+        $ref: '#/definitions/resume.VersionResponse'
+      id:
+        type: string
+      isActive:
+        type: boolean
+      isDefault:
+        type: boolean
+      lockState:
+        type: string
+      lockedUntil:
+        type: string
+      name:
+        type: string
+      roleTags:
+        items:
+          type: string
+        type: array
+      skills:
+        items:
+          type: string
+        type: array
+      skillsConfirmedAt:
+        type: string
+      state:
+        $ref: '#/definitions/resumestateenum.ResumeState'
+      versions:
+        items:
+          $ref: '#/definitions/resume.VersionResponse'
+        type: array
+      viewUrl:
+        type: string
+    type: object
+  resume.ResumeListResponse:
+    properties:
+      limit:
+        type: integer
+      resumes:
+        items:
+          $ref: '#/definitions/resume.ResumeResponse'
+        type: array
+      used:
+        type: integer
+    type: object
+  resume.ResumeResponse:
+    properties:
+      confirmedAt:
+        type: string
+      createdAt:
+        type: string
+      currentVersion:
+        $ref: '#/definitions/resume.VersionResponse'
+      draftVersion:
+        $ref: '#/definitions/resume.VersionResponse'
+      id:
+        type: string
+      isActive:
+        type: boolean
+      isDefault:
+        type: boolean
+      lockState:
+        type: string
+      lockedUntil:
+        type: string
+      name:
+        type: string
+      roleTags:
+        items:
+          type: string
+        type: array
+      skills:
+        items:
+          type: string
+        type: array
+      skillsConfirmedAt:
+        type: string
+      state:
+        $ref: '#/definitions/resumestateenum.ResumeState'
+      viewUrl:
+        type: string
+    type: object
+  resume.UpdateResumeRequest:
+    properties:
+      isActive:
+        type: boolean
+      isDefault:
+        type: boolean
+      name:
+        type: string
+      roleTags:
+        items:
+          type: string
+        type: array
+    type: object
+  resume.VersionResponse:
+    properties:
+      confirmedAt:
+        type: string
+      createdAt:
+        type: string
+      extractedAt:
+        type: string
+      extractionError:
+        type: string
+      extractionStatus:
+        $ref: '#/definitions/extractionstatusenum.ExtractionStatus'
+      fileName:
+        type: string
+      id:
+        type: string
+      sha256:
+        type: string
+      sizeBytes:
+        type: integer
+      status:
+        $ref: '#/definitions/versionstatusenum.VersionStatus'
+      suggestedSkills:
+        items:
+          type: string
+        type: array
+      versionNo:
+        type: integer
+      viewUrl:
+        type: string
+    type: object
+  resumestateenum.ResumeState:
+    enum:
+    - DRAFT
+    - CONFIRMED
+    type: string
+    x-enum-varnames:
+    - DRAFT
+    - CONFIRMED
   roleenum.Role:
     enum:
     - ADMIN
@@ -130,6 +561,33 @@ definitions:
     x-enum-varnames:
     - ADMIN
     - USER
+  skill.SkillResponse:
+    properties:
+      category:
+        type: string
+      name:
+        type: string
+    type: object
+  skillyear.SaveSkillYearsRequest:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/skillyear.SkillYearItem'
+        type: array
+    type: object
+  skillyear.SkillYearItem:
+    properties:
+      skill:
+        maxLength: 40
+        minLength: 1
+        type: string
+      years:
+        maximum: 40
+        minimum: 0
+        type: number
+    required:
+    - skill
+    type: object
   userstatusenum.UserStatus:
     enum:
     - ACTIVE
@@ -138,6 +596,16 @@ definitions:
     x-enum-varnames:
     - ACTIVE
     - DISABLED
+  versionstatusenum.VersionStatus:
+    enum:
+    - DRAFT
+    - CONFIRMED
+    - SUPERSEDED
+    type: string
+    x-enum-varnames:
+    - DRAFT
+    - CONFIRMED
+    - SUPERSEDED
 info:
   contact: {}
   description: 'Backend API for AutoApply: profile, resumes, search profiles, matched
@@ -264,7 +732,7 @@ paths:
       tags:
       - Admin
   /api/v1/admin/users/{id}/role:
-    patch:
+    post:
       consumes:
       - application/json
       description: Promotes or demotes a user. The last active admin cannot be demoted.
@@ -302,7 +770,7 @@ paths:
       tags:
       - Admin
   /api/v1/admin/users/{id}/status:
-    patch:
+    post:
       consumes:
       - application/json
       description: DISABLED logs the user out everywhere; ACTIVE restores access.
@@ -339,6 +807,72 @@ paths:
       summary: Disable or re-enable a user
       tags:
       - Admin
+  /api/v1/answers:
+    get:
+      description: Your answer bank. The first call creates 8 default questions with
+        empty values.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Answers
+          schema:
+            items:
+              $ref: '#/definitions/answer.AnswerResponse'
+            type: array
+      summary: List answers
+      tags:
+      - Answers
+    post:
+      consumes:
+      - application/json
+      description: Creates or updates the answer with this key. Variants hold a different
+        text per role tag.
+      parameters:
+      - description: Answer
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/answer.SaveAnswerRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Saved answer
+          schema:
+            $ref: '#/definitions/answer.AnswerResponse'
+        "400":
+          description: Invalid answer
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Save an answer
+      tags:
+      - Answers
+  /api/v1/answers/{key}:
+    delete:
+      parameters:
+      - description: Answer key
+        in: path
+        name: key
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Deleted
+          schema:
+            $ref: '#/definitions/answer.MessageResponse'
+        "404":
+          description: Answer not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Delete an answer
+      tags:
+      - Answers
   /api/v1/auth/callback:
     get:
       description: Google redirects here after sign-in. Sets the aa_session cookie
@@ -454,6 +988,408 @@ paths:
       summary: Current user
       tags:
       - Auth
+  /api/v1/profile:
+    get:
+      description: Your profile. Before the first save every section is empty, with
+        EEO fields set to PREFER_NOT_TO_SAY.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Profile
+          schema:
+            $ref: '#/definitions/profile.ProfileResponse'
+        "401":
+          description: Login required
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get profile
+      tags:
+      - Profile
+    post:
+      consumes:
+      - application/json
+      description: Saves the sections you send; sections left out stay as they were.
+        Inside a sent section every field is replaced.
+      parameters:
+      - description: Profile sections
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/profile.ProfileRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Saved profile
+          schema:
+            $ref: '#/definitions/profile.ProfileResponse'
+        "400":
+          description: Invalid fields
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Save profile
+      tags:
+      - Profile
+  /api/v1/resumes:
+    get:
+      description: Your resumes (drafts included) with lock state and versions in
+        use, plus slots used.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Resumes
+          schema:
+            $ref: '#/definitions/resume.ResumeListResponse'
+      summary: List resumes
+      tags:
+      - Resumes
+    post:
+      consumes:
+      - multipart/form-data
+      description: Upload a PDF (max RESUME_MAXFILESIZEMB) into a free slot. It starts
+        as a DRAFT; nothing is extracted until confirm.
+      parameters:
+      - description: PDF file
+        in: formData
+        name: file
+        required: true
+        type: file
+      - description: Resume name
+        in: formData
+        name: name
+        required: true
+        type: string
+      - description: Comma-separated role tags
+        in: formData
+        name: roleTags
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Draft resume
+          schema:
+            $ref: '#/definitions/resume.ResumeResponse'
+        "409":
+          description: All slots used
+          schema:
+            additionalProperties: true
+            type: object
+        "413":
+          description: File too large
+          schema:
+            additionalProperties: true
+            type: object
+        "415":
+          description: Not a PDF
+          schema:
+            additionalProperties: true
+            type: object
+        "503":
+          description: File storage is not configured
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Upload a resume
+      tags:
+      - Resumes
+  /api/v1/resumes/{id}:
+    delete:
+      description: Drafts are removed with their files. Confirmed resumes are soft-deleted
+        after the lock; files stay for history.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Deleted
+          schema:
+            $ref: '#/definitions/resume.MessageResponse'
+        "409":
+          description: Locked
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Delete a resume
+      tags:
+      - Resumes
+    get:
+      description: One resume with every version, extraction status and suggested
+        skills.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Resume
+          schema:
+            $ref: '#/definitions/resume.ResumeDetailResponse'
+        "404":
+          description: Resume not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get a resume
+      tags:
+      - Resumes
+    post:
+      consumes:
+      - application/json
+      description: Rename, role tags (not while locked), active on/off and make default
+        (confirmed resumes only). Send only what changes.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Changes
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/resume.UpdateResumeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Updated resume
+          schema:
+            $ref: '#/definitions/resume.ResumeResponse'
+        "409":
+          description: Locked, not confirmed, or default rule
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Update resume details
+      tags:
+      - Resumes
+  /api/v1/resumes/{id}/confirm:
+    post:
+      description: The draft becomes the version in use, text extraction starts, and
+        the resume locks for RESUME_LOCKHOURS (24 by default).
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Confirmed resume
+          schema:
+            $ref: '#/definitions/resume.ResumeResponse'
+        "409":
+          description: Nothing to confirm
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Confirm a resume
+      tags:
+      - Resumes
+  /api/v1/resumes/{id}/file:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Replaces the draft, or after the lock starts a new draft. The confirmed
+        version stays in use until you confirm again.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: PDF file
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Resume with new draft
+          schema:
+            $ref: '#/definitions/resume.ResumeResponse'
+        "409":
+          description: Locked or identical file
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Replace the file
+      tags:
+      - Resumes
+  /api/v1/resumes/{id}/skills:
+    post:
+      consumes:
+      - application/json
+      description: Saves the skills you accept for this resume (normalized with the
+        dictionary). Only these are used for matching.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Skills
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/resume.ConfirmSkillsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Resume
+          schema:
+            $ref: '#/definitions/resume.ResumeResponse'
+      summary: Confirm skill tags
+      tags:
+      - Resumes
+  /api/v1/resumes/{id}/versions/{versionId}/view:
+    get:
+      description: Streams that exact version's PDF inline.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Version id
+        in: path
+        name: versionId
+        required: true
+        type: string
+      produces:
+      - application/pdf
+      responses:
+        "200":
+          description: PDF
+          schema:
+            type: file
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: View one version
+      tags:
+      - Resumes
+  /api/v1/resumes/{id}/view:
+    get:
+      description: Streams the PDF inline so the browser shows it. version=draft shows
+        the draft.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: draft
+        in: query
+        name: version
+        type: string
+      produces:
+      - application/pdf
+      responses:
+        "200":
+          description: PDF
+          schema:
+            type: file
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: View a resume
+      tags:
+      - Resumes
+  /api/v1/skill-years:
+    get:
+      description: Years of experience per skill, most first.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Skill years
+          schema:
+            items:
+              $ref: '#/definitions/skillyear.SkillYearItem'
+            type: array
+      summary: List skill years
+      tags:
+      - Skill years
+    post:
+      consumes:
+      - application/json
+      description: Replaces the whole list in one call. Skill names are normalized
+        with the skills dictionary.
+      parameters:
+      - description: Full list
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/skillyear.SaveSkillYearsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Saved list
+          schema:
+            items:
+              $ref: '#/definitions/skillyear.SkillYearItem'
+            type: array
+        "400":
+          description: Invalid list
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Replace skill years
+      tags:
+      - Skill years
+  /api/v1/skills:
+    get:
+      description: Case-insensitive search by name or alias, for autocomplete.
+      parameters:
+      - description: Search text
+        in: query
+        name: q
+        type: string
+      - description: Max results (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Skills
+          schema:
+            items:
+              $ref: '#/definitions/skill.SkillResponse'
+            type: array
+      summary: Search the skills dictionary
+      tags:
+      - Skills
   /health:
     get:
       description: Reports whether the API is up and the database is reachable.

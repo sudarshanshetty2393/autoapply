@@ -121,6 +121,11 @@ func (l *SlogLogger) With(args ...interface{}) Logger {
 	return &SlogLogger{logger: l.logger.With(args...)}
 }
 
+// Slog exposes the underlying logger for libraries that accept a *slog.Logger.
+func (l *SlogLogger) Slog() *slog.Logger {
+	return l.logger
+}
+
 func (l *SlogLogger) Sync() error {
 	return nil
 }

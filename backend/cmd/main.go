@@ -9,6 +9,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/docs"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/appserver"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/worker"
 	"github.com/sudarshanshetty2393/autoapply/backend/migrations"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/crypto"
 )
@@ -25,7 +26,7 @@ func main() {
 		fmt.Println("no .env file loaded, using environment variables: " + err.Error())
 	}
 	if len(args) < 1 {
-		fmt.Println("Please specify a command: appserver | migrate | rollback [id] | crypto genkey")
+		fmt.Println("Please specify a command: appserver | worker | migrate | rollback [id] | crypto genkey")
 		os.Exit(1)
 	}
 
@@ -36,6 +37,9 @@ func main() {
 		fmt.Println("Starting appserver...")
 		docs.SwaggerInfo.Host = os.Getenv("SWAGGER_HOST")
 		appserver.StartServer()
+	case "worker":
+		fmt.Println("Starting worker...")
+		worker.StartWorker()
 	case "migrate":
 		fmt.Println("Running migrations...")
 		migrations.Migrate()

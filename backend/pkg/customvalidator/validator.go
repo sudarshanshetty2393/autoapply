@@ -10,19 +10,22 @@ import (
 )
 
 var FieldFriendlyMap = map[string]string{
-	"gte":      "must be greater than or equal to %s",
-	"gt":       "must be greater than %s",
-	"lte":      "must be less than or equal to %s",
-	"lt":       "must be less than %s",
-	"required": "is required",
-	"notblank": "must not be blank",
-	"oneof":    "must be one of the allowed values",
-	"email":    "must be a valid email",
-	"url":      "must be a valid URL",
-	"min":      "must be at least %s",
-	"max":      "must be at most %s",
-	"len":      "must have length %s",
-	"alphanum": "must contain only alphanumeric characters",
+	"gte":        "must be greater than or equal to %s",
+	"gt":         "must be greater than %s",
+	"lte":        "must be less than or equal to %s",
+	"lt":         "must be less than %s",
+	"required":   "is required",
+	"notblank":   "must not be blank",
+	"oneof":      "must be one of the allowed values",
+	"email":      "must be a valid email",
+	"url":        "must be a valid URL",
+	"min":        "must be at least %s",
+	"max":        "must be at most %s",
+	"len":        "must have length %s",
+	"alphanum":   "must contain only alphanumeric characters",
+	"numeric":    "must contain only digits",
+	"startswith": "must start with %s",
+	"datetime":   "must be a date in the format YYYY-MM-DD",
 	// Add more validator tags as needed
 }
 

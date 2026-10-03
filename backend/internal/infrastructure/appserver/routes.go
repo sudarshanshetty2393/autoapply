@@ -7,8 +7,13 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/admin"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/answer"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skill"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skillyear"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/roleenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 )
@@ -28,6 +33,14 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 
 	adminGroup := v1.Group("/admin", authMiddleware, RequireRole(roleenum.ADMIN))
 	registerAdminRoutes(adminGroup, s.AdminService)
+
+	// everything below needs a logged-in user
+	user := v1.Group("", authMiddleware)
+	registerProfileRoutes(user, s.ProfileService)
+	registerAnswerRoutes(user, s.AnswerService)
+	registerSkillYearRoutes(user, s.SkillYearService)
+	registerSkillRoutes(user)
+	registerResumeRoutes(user, s.ResumeService, s.ResumeSettings)
 }
 
 func registerHealthCheckRoutes(r *gin.Engine, s health.HealthService) {
@@ -58,8 +71,51 @@ func registerAdminRoutes(adminGroup *gin.RouterGroup, s admin.AdminService) {
 	adminGroup.GET("/invites", wrapHandler(ctrl.ListInvites))
 	adminGroup.DELETE("/invites/:id", wrapHandler(ctrl.RevokeInvite))
 	adminGroup.GET("/users", wrapHandler(ctrl.ListUsers))
-	adminGroup.PATCH("/users/:id/role", wrapHandler(ctrl.UpdateUserRole))
-	adminGroup.PATCH("/users/:id/status", wrapHandler(ctrl.UpdateUserStatus))
+	adminGroup.POST("/users/:id/role", wrapHandler(ctrl.UpdateUserRole))
+	adminGroup.POST("/users/:id/status", wrapHandler(ctrl.UpdateUserStatus))
+}
+
+func registerProfileRoutes(user *gin.RouterGroup, s profile.ProfileService) {
+	ctrl := profile.NewProfileController(s)
+
+	user.GET("/profile", wrapHandler(ctrl.GetProfile))
+	user.POST("/profile", wrapHandler(ctrl.SaveProfile))
+}
+
+func registerAnswerRoutes(user *gin.RouterGroup, s answer.AnswerService) {
+	ctrl := answer.NewAnswerController(s)
+
+	user.GET("/answers", wrapHandler(ctrl.ListAnswers))
+	user.POST("/answers", wrapHandler(ctrl.SaveAnswer))
+	user.DELETE("/answers/:key", wrapHandler(ctrl.DeleteAnswer))
+}
+
+func registerSkillYearRoutes(user *gin.RouterGroup, s skillyear.SkillYearService) {
+	ctrl := skillyear.NewSkillYearController(s)
+
+	user.GET("/skill-years", wrapHandler(ctrl.ListSkillYears))
+	user.POST("/skill-years", wrapHandler(ctrl.SaveSkillYears))
+}
+
+func registerSkillRoutes(user *gin.RouterGroup) {
+	ctrl := skill.NewSkillController()
+
+	user.GET("/skills", wrapHandler(ctrl.SearchSkills))
+}
+
+func registerResumeRoutes(user *gin.RouterGroup, s resume.ResumeService, settings resume.Settings) {
+	ctrl := resume.NewResumeController(s, settings.MaxFileSizeBytes)
+
+	user.GET("/resumes", wrapHandler(ctrl.ListResumes))
+	user.POST("/resumes", wrapHandler(ctrl.UploadResume))
+	user.GET("/resumes/:id", wrapHandler(ctrl.GetResume))
+	user.POST("/resumes/:id", wrapHandler(ctrl.UpdateResume))
+	user.DELETE("/resumes/:id", wrapHandler(ctrl.DeleteResume))
+	user.POST("/resumes/:id/file", wrapHandler(ctrl.ReplaceFile))
+	user.POST("/resumes/:id/confirm", wrapHandler(ctrl.ConfirmResume))
+	user.POST("/resumes/:id/skills", wrapHandler(ctrl.ConfirmSkills))
+	user.GET("/resumes/:id/view", wrapHandler(ctrl.ViewResume))
+	user.GET("/resumes/:id/versions/:versionId/view", wrapHandler(ctrl.ViewVersion))
 }
 
 func wrapHandler(f func(c *gin.Context) httperror.AppError) gin.HandlerFunc {

@@ -134,7 +134,7 @@ func (ac *AdminController) ListUsers(c *gin.Context) httperror.AppError {
 // @Success 200 {object} UserResponse "Updated user"
 // @Failure 404 {object} map[string]interface{} "User not found"
 // @Failure 409 {object} map[string]interface{} "Last admin"
-// @Router /api/v1/admin/users/{id}/role [patch]
+// @Router /api/v1/admin/users/{id}/role [post]
 func (ac *AdminController) UpdateUserRole(c *gin.Context) httperror.AppError {
 	ctx := c.Request.Context()
 
@@ -167,7 +167,7 @@ func (ac *AdminController) UpdateUserRole(c *gin.Context) httperror.AppError {
 // @Success 200 {object} UserResponse "Updated user"
 // @Failure 404 {object} map[string]interface{} "User not found"
 // @Failure 409 {object} map[string]interface{} "Own account or last admin"
-// @Router /api/v1/admin/users/{id}/status [patch]
+// @Router /api/v1/admin/users/{id}/status [post]
 func (ac *AdminController) UpdateUserStatus(c *gin.Context) httperror.AppError {
 	ctx := c.Request.Context()
 

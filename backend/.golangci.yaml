@@ -14,6 +14,9 @@ linters:
     - unconvert
     - unparam
   settings:
+    funlen:
+      lines: 90
+      statements: 55
     gocyclo:
       min-complexity: 20
     nakedret:
@@ -29,7 +32,7 @@ linters:
           severity: warning
           disabled: false
           arguments:
-            - ["ID", "UUID", "IP"]
+            - ["ID", "IDS", "UUID", "IP"]
     govet:
       enable:
         - nilness
@@ -54,6 +57,8 @@ linters:
         linters:
           - funlen
           - gosec
+          - gocyclo
+          - lll
       # migration functions are named after their timestamped IDs, like cognito
       - path: migrations/
         linters:

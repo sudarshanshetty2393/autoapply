@@ -187,7 +187,7 @@ const docTemplate = `{
             }
         },
         "/api/v1/admin/users/{id}/role": {
-            "patch": {
+            "post": {
                 "description": "Promotes or demotes a user. The last active admin cannot be demoted. Admin only.",
                 "consumes": [
                     "application/json"
@@ -242,7 +242,7 @@ const docTemplate = `{
             }
         },
         "/api/v1/admin/users/{id}/status": {
-            "patch": {
+            "post": {
                 "description": "DISABLED logs the user out everywhere; ACTIVE restores access. Admin only.",
                 "consumes": [
                     "application/json"
@@ -288,6 +288,103 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Own account or last admin",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/answers": {
+            "get": {
+                "description": "Your answer bank. The first call creates 8 default questions with empty values.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Answers"
+                ],
+                "summary": "List answers",
+                "responses": {
+                    "200": {
+                        "description": "Answers",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/answer.AnswerResponse"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Creates or updates the answer with this key. Variants hold a different text per role tag.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Answers"
+                ],
+                "summary": "Save an answer",
+                "parameters": [
+                    {
+                        "description": "Answer",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/answer.SaveAnswerRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Saved answer",
+                        "schema": {
+                            "$ref": "#/definitions/answer.AnswerResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid answer",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/answers/{key}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Answers"
+                ],
+                "summary": "Delete an answer",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Answer key",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Deleted",
+                        "schema": {
+                            "$ref": "#/definitions/answer.MessageResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Answer not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -463,6 +560,589 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/profile": {
+            "get": {
+                "description": "Your profile. Before the first save every section is empty, with EEO fields set to PREFER_NOT_TO_SAY.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Profile"
+                ],
+                "summary": "Get profile",
+                "responses": {
+                    "200": {
+                        "description": "Profile",
+                        "schema": {
+                            "$ref": "#/definitions/profile.ProfileResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Login required",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Saves the sections you send; sections left out stay as they were. Inside a sent section every field is replaced.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Profile"
+                ],
+                "summary": "Save profile",
+                "parameters": [
+                    {
+                        "description": "Profile sections",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/profile.ProfileRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Saved profile",
+                        "schema": {
+                            "$ref": "#/definitions/profile.ProfileResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid fields",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/resumes": {
+            "get": {
+                "description": "Your resumes (drafts included) with lock state and versions in use, plus slots used.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resumes"
+                ],
+                "summary": "List resumes",
+                "responses": {
+                    "200": {
+                        "description": "Resumes",
+                        "schema": {
+                            "$ref": "#/definitions/resume.ResumeListResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Upload a PDF (max RESUME_MAXFILESIZEMB) into a free slot. It starts as a DRAFT; nothing is extracted until confirm.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resumes"
+                ],
+                "summary": "Upload a resume",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "PDF file",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Resume name",
+                        "name": "name",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Comma-separated role tags",
+                        "name": "roleTags",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Draft resume",
+                        "schema": {
+                            "$ref": "#/definitions/resume.ResumeResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "All slots used",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "413": {
+                        "description": "File too large",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "415": {
+                        "description": "Not a PDF",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "503": {
+                        "description": "File storage is not configured",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/resumes/{id}": {
+            "get": {
+                "description": "One resume with every version, extraction status and suggested skills.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resumes"
+                ],
+                "summary": "Get a resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Resume",
+                        "schema": {
+                            "$ref": "#/definitions/resume.ResumeDetailResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Resume not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Rename, role tags (not while locked), active on/off and make default (confirmed resumes only). Send only what changes.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resumes"
+                ],
+                "summary": "Update resume details",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Changes",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/resume.UpdateResumeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Updated resume",
+                        "schema": {
+                            "$ref": "#/definitions/resume.ResumeResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Locked, not confirmed, or default rule",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Drafts are removed with their files. Confirmed resumes are soft-deleted after the lock; files stay for history.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resumes"
+                ],
+                "summary": "Delete a resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Deleted",
+                        "schema": {
+                            "$ref": "#/definitions/resume.MessageResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Locked",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/resumes/{id}/confirm": {
+            "post": {
+                "description": "The draft becomes the version in use, text extraction starts, and the resume locks for RESUME_LOCKHOURS (24 by default).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resumes"
+                ],
+                "summary": "Confirm a resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Confirmed resume",
+                        "schema": {
+                            "$ref": "#/definitions/resume.ResumeResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Nothing to confirm",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/resumes/{id}/file": {
+            "post": {
+                "description": "Replaces the draft, or after the lock starts a new draft. The confirmed version stays in use until you confirm again.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resumes"
+                ],
+                "summary": "Replace the file",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "PDF file",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Resume with new draft",
+                        "schema": {
+                            "$ref": "#/definitions/resume.ResumeResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Locked or identical file",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/resumes/{id}/skills": {
+            "post": {
+                "description": "Saves the skills you accept for this resume (normalized with the dictionary). Only these are used for matching.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resumes"
+                ],
+                "summary": "Confirm skill tags",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Skills",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/resume.ConfirmSkillsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Resume",
+                        "schema": {
+                            "$ref": "#/definitions/resume.ResumeResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/resumes/{id}/versions/{versionId}/view": {
+            "get": {
+                "description": "Streams that exact version's PDF inline.",
+                "produces": [
+                    "application/pdf"
+                ],
+                "tags": [
+                    "Resumes"
+                ],
+                "summary": "View one version",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Version id",
+                        "name": "versionId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PDF",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/resumes/{id}/view": {
+            "get": {
+                "description": "Streams the PDF inline so the browser shows it. version=draft shows the draft.",
+                "produces": [
+                    "application/pdf"
+                ],
+                "tags": [
+                    "Resumes"
+                ],
+                "summary": "View a resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "draft",
+                        "name": "version",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PDF",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/skill-years": {
+            "get": {
+                "description": "Years of experience per skill, most first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Skill years"
+                ],
+                "summary": "List skill years",
+                "responses": {
+                    "200": {
+                        "description": "Skill years",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/skillyear.SkillYearItem"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Replaces the whole list in one call. Skill names are normalized with the skills dictionary.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Skill years"
+                ],
+                "summary": "Replace skill years",
+                "parameters": [
+                    {
+                        "description": "Full list",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/skillyear.SaveSkillYearsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Saved list",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/skillyear.SkillYearItem"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/skills": {
+            "get": {
+                "description": "Case-insensitive search by name or alias, for autocomplete.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Skills"
+                ],
+                "summary": "Search the skills dictionary",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search text",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Max results (default 20, max 100)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Skills",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/skill.SkillResponse"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/health": {
             "get": {
                 "description": "Reports whether the API is up and the database is reachable.",
@@ -611,6 +1291,105 @@ const docTemplate = `{
                 }
             }
         },
+        "answer.AnswerResponse": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "question": {
+                    "type": "string"
+                },
+                "type": {
+                    "$ref": "#/definitions/answertypeenum.AnswerType"
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                },
+                "variants": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "answer.MessageResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "answer.SaveAnswerRequest": {
+            "type": "object",
+            "required": [
+                "key",
+                "question",
+                "type"
+            ],
+            "properties": {
+                "key": {
+                    "type": "string",
+                    "maxLength": 50,
+                    "minLength": 2
+                },
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "question": {
+                    "type": "string",
+                    "maxLength": 500
+                },
+                "type": {
+                    "enum": [
+                        "TEXT",
+                        "YES_NO",
+                        "CHOICE"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/answertypeenum.AnswerType"
+                        }
+                    ]
+                },
+                "value": {
+                    "type": "string"
+                },
+                "variants": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "answertypeenum.AnswerType": {
+            "type": "string",
+            "enum": [
+                "TEXT",
+                "YES_NO",
+                "CHOICE"
+            ],
+            "x-enum-varnames": [
+                "TEXT",
+                "YES_NO",
+                "CHOICE"
+            ]
+        },
         "auth.DevLoginRequest": {
             "type": "object",
             "required": [
@@ -656,6 +1435,21 @@ const docTemplate = `{
                 }
             }
         },
+        "extractionstatusenum.ExtractionStatus": {
+            "type": "string",
+            "enum": [
+                "NOT_STARTED",
+                "PENDING",
+                "DONE",
+                "FAILED"
+            ],
+            "x-enum-varnames": [
+                "NOT_STARTED",
+                "PENDING",
+                "DONE",
+                "FAILED"
+            ]
+        },
         "health.HealthResponse": {
             "type": "object",
             "properties": {
@@ -683,6 +1477,523 @@ const docTemplate = `{
                 "REVOKED"
             ]
         },
+        "profile.CompensationSection": {
+            "type": "object",
+            "properties": {
+                "canJoinImmediately": {
+                    "type": "boolean"
+                },
+                "currentCtcLpa": {
+                    "type": "number",
+                    "maximum": 1000,
+                    "minimum": 0
+                },
+                "expectedCtcLpa": {
+                    "type": "number",
+                    "maximum": 1000,
+                    "minimum": 0
+                },
+                "lastWorkingDay": {
+                    "type": "string"
+                },
+                "noticePeriodDays": {
+                    "type": "integer",
+                    "maximum": 365,
+                    "minimum": 0
+                }
+            }
+        },
+        "profile.DiversitySection": {
+            "type": "object",
+            "properties": {
+                "disabilityStatus": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "ethnicity": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "veteranStatus": {
+                    "type": "string",
+                    "maxLength": 40
+                }
+            }
+        },
+        "profile.EducationSection": {
+            "type": "object",
+            "properties": {
+                "branch": {
+                    "type": "string",
+                    "maxLength": 80
+                },
+                "cgpa": {
+                    "type": "string",
+                    "maxLength": 16
+                },
+                "college": {
+                    "type": "string",
+                    "maxLength": 150
+                },
+                "degree": {
+                    "type": "string",
+                    "maxLength": 80
+                },
+                "graduationYear": {
+                    "type": "integer",
+                    "maximum": 2100,
+                    "minimum": 1970
+                },
+                "tenthScore": {
+                    "type": "string",
+                    "maxLength": 16
+                },
+                "twelfthScore": {
+                    "type": "string",
+                    "maxLength": 16
+                }
+            }
+        },
+        "profile.EmploymentSection": {
+            "type": "object",
+            "properties": {
+                "currentCompany": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "currentTitle": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "relevantExperience": {
+                    "$ref": "#/definitions/profile.Experience"
+                },
+                "totalExperience": {
+                    "$ref": "#/definitions/profile.Experience"
+                }
+            }
+        },
+        "profile.Experience": {
+            "type": "object",
+            "properties": {
+                "months": {
+                    "type": "integer",
+                    "maximum": 11,
+                    "minimum": 0
+                },
+                "years": {
+                    "type": "integer",
+                    "maximum": 60,
+                    "minimum": 0
+                }
+            }
+        },
+        "profile.LinksSection": {
+            "type": "object",
+            "properties": {
+                "github": {
+                    "type": "string"
+                },
+                "leetcode": {
+                    "type": "string"
+                },
+                "linkedin": {
+                    "type": "string"
+                },
+                "otherProfiles": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "portfolio": {
+                    "type": "string"
+                }
+            }
+        },
+        "profile.LocationSection": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string",
+                    "maxLength": 300
+                },
+                "currentCity": {
+                    "type": "string",
+                    "maxLength": 80
+                },
+                "preferredCities": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "willingToRelocate": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "profile.PersonalSection": {
+            "type": "object",
+            "properties": {
+                "dateOfBirth": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "fullName": {
+                    "type": "string",
+                    "maxLength": 120
+                },
+                "gender": {
+                    "type": "string",
+                    "enum": [
+                        "MALE",
+                        "FEMALE",
+                        "NON_BINARY",
+                        "OTHER",
+                        "PREFER_NOT_TO_SAY"
+                    ]
+                },
+                "phone": {
+                    "$ref": "#/definitions/profile.Phone"
+                }
+            }
+        },
+        "profile.Phone": {
+            "type": "object",
+            "required": [
+                "countryCode",
+                "number"
+            ],
+            "properties": {
+                "countryCode": {
+                    "type": "string",
+                    "maxLength": 5
+                },
+                "number": {
+                    "type": "string",
+                    "maxLength": 15,
+                    "minLength": 6
+                }
+            }
+        },
+        "profile.ProfileRequest": {
+            "type": "object",
+            "properties": {
+                "compensation": {
+                    "$ref": "#/definitions/profile.CompensationSection"
+                },
+                "diversity": {
+                    "$ref": "#/definitions/profile.DiversitySection"
+                },
+                "education": {
+                    "$ref": "#/definitions/profile.EducationSection"
+                },
+                "employment": {
+                    "$ref": "#/definitions/profile.EmploymentSection"
+                },
+                "links": {
+                    "$ref": "#/definitions/profile.LinksSection"
+                },
+                "location": {
+                    "$ref": "#/definitions/profile.LocationSection"
+                },
+                "personal": {
+                    "$ref": "#/definitions/profile.PersonalSection"
+                },
+                "workAuthorization": {
+                    "$ref": "#/definitions/profile.WorkAuthorizationSection"
+                }
+            }
+        },
+        "profile.ProfileResponse": {
+            "type": "object",
+            "properties": {
+                "compensation": {
+                    "$ref": "#/definitions/profile.CompensationSection"
+                },
+                "diversity": {
+                    "$ref": "#/definitions/profile.DiversitySection"
+                },
+                "education": {
+                    "$ref": "#/definitions/profile.EducationSection"
+                },
+                "employment": {
+                    "$ref": "#/definitions/profile.EmploymentSection"
+                },
+                "links": {
+                    "$ref": "#/definitions/profile.LinksSection"
+                },
+                "location": {
+                    "$ref": "#/definitions/profile.LocationSection"
+                },
+                "personal": {
+                    "$ref": "#/definitions/profile.PersonalSection"
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "workAuthorization": {
+                    "$ref": "#/definitions/profile.WorkAuthorizationSection"
+                }
+            }
+        },
+        "profile.WorkAuthorizationSection": {
+            "type": "object",
+            "properties": {
+                "citizenship": {
+                    "type": "string",
+                    "maxLength": 60
+                },
+                "needsSponsorship": {
+                    "type": "boolean"
+                },
+                "workPermitStatus": {
+                    "type": "string",
+                    "maxLength": 60
+                }
+            }
+        },
+        "resume.ConfirmSkillsRequest": {
+            "type": "object",
+            "required": [
+                "skills"
+            ],
+            "properties": {
+                "skills": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "resume.MessageResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "resume.ResumeDetailResponse": {
+            "type": "object",
+            "properties": {
+                "confirmedAt": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "currentVersion": {
+                    "$ref": "#/definitions/resume.VersionResponse"
+                },
+                "draftVersion": {
+                    "$ref": "#/definitions/resume.VersionResponse"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "isActive": {
+                    "type": "boolean"
+                },
+                "isDefault": {
+                    "type": "boolean"
+                },
+                "lockState": {
+                    "type": "string"
+                },
+                "lockedUntil": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "roleTags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "skills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "skillsConfirmedAt": {
+                    "type": "string"
+                },
+                "state": {
+                    "$ref": "#/definitions/resumestateenum.ResumeState"
+                },
+                "versions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resume.VersionResponse"
+                    }
+                },
+                "viewUrl": {
+                    "type": "string"
+                }
+            }
+        },
+        "resume.ResumeListResponse": {
+            "type": "object",
+            "properties": {
+                "limit": {
+                    "type": "integer"
+                },
+                "resumes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resume.ResumeResponse"
+                    }
+                },
+                "used": {
+                    "type": "integer"
+                }
+            }
+        },
+        "resume.ResumeResponse": {
+            "type": "object",
+            "properties": {
+                "confirmedAt": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "currentVersion": {
+                    "$ref": "#/definitions/resume.VersionResponse"
+                },
+                "draftVersion": {
+                    "$ref": "#/definitions/resume.VersionResponse"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "isActive": {
+                    "type": "boolean"
+                },
+                "isDefault": {
+                    "type": "boolean"
+                },
+                "lockState": {
+                    "type": "string"
+                },
+                "lockedUntil": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "roleTags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "skills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "skillsConfirmedAt": {
+                    "type": "string"
+                },
+                "state": {
+                    "$ref": "#/definitions/resumestateenum.ResumeState"
+                },
+                "viewUrl": {
+                    "type": "string"
+                }
+            }
+        },
+        "resume.UpdateResumeRequest": {
+            "type": "object",
+            "properties": {
+                "isActive": {
+                    "type": "boolean"
+                },
+                "isDefault": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "roleTags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "resume.VersionResponse": {
+            "type": "object",
+            "properties": {
+                "confirmedAt": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "extractedAt": {
+                    "type": "string"
+                },
+                "extractionError": {
+                    "type": "string"
+                },
+                "extractionStatus": {
+                    "$ref": "#/definitions/extractionstatusenum.ExtractionStatus"
+                },
+                "fileName": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "sizeBytes": {
+                    "type": "integer"
+                },
+                "status": {
+                    "$ref": "#/definitions/versionstatusenum.VersionStatus"
+                },
+                "suggestedSkills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "versionNo": {
+                    "type": "integer"
+                },
+                "viewUrl": {
+                    "type": "string"
+                }
+            }
+        },
+        "resumestateenum.ResumeState": {
+            "type": "string",
+            "enum": [
+                "DRAFT",
+                "CONFIRMED"
+            ],
+            "x-enum-varnames": [
+                "DRAFT",
+                "CONFIRMED"
+            ]
+        },
         "roleenum.Role": {
             "type": "string",
             "enum": [
@@ -694,6 +2005,46 @@ const docTemplate = `{
                 "USER"
             ]
         },
+        "skill.SkillResponse": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "skillyear.SaveSkillYearsRequest": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/skillyear.SkillYearItem"
+                    }
+                }
+            }
+        },
+        "skillyear.SkillYearItem": {
+            "type": "object",
+            "required": [
+                "skill"
+            ],
+            "properties": {
+                "skill": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "minLength": 1
+                },
+                "years": {
+                    "type": "number",
+                    "maximum": 40,
+                    "minimum": 0
+                }
+            }
+        },
         "userstatusenum.UserStatus": {
             "type": "string",
             "enum": [
@@ -703,6 +2054,19 @@ const docTemplate = `{
             "x-enum-varnames": [
                 "ACTIVE",
                 "DISABLED"
+            ]
+        },
+        "versionstatusenum.VersionStatus": {
+            "type": "string",
+            "enum": [
+                "DRAFT",
+                "CONFIRMED",
+                "SUPERSEDED"
+            ],
+            "x-enum-varnames": [
+                "DRAFT",
+                "CONFIRMED",
+                "SUPERSEDED"
             ]
         }
     }

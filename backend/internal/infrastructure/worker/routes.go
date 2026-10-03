@@ -1,0 +1,37 @@
+package worker
+
+import (
+	"context"
+
+	"github.com/riverqueue/river"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
+)
+
+// LoadWorkers registers one River worker per job kind, like appserver.LoadRoutes does for HTTP.
+func LoadWorkers(workers *river.Workers, s internal.Services) {
+	river.AddWorker(workers, &ExtractResumeTextWorker{resumeService: s.ResumeService})
+}
+
+// ExtractResumeTextWorker reads text out of a confirmed resume version.
+type ExtractResumeTextWorker struct {
+	river.WorkerDefaults[queue.ExtractResumeTextArgs]
+	resumeService resume.ResumeService
+}
+
+func (w *ExtractResumeTextWorker) Work(ctx context.Context, job *river.Job[queue.ExtractResumeTextArgs]) error {
+	final := job.Attempt >= job.MaxAttempts
+	return asError(w.resumeService.ExtractText(ctx, job.Args.VersionId, final))
+}
+
+// asError turns an AppError into a plain error for River (nil stays nil).
+func asError(err httperror.AppError) error {
+	if err == nil {
+		return nil
+	}
+
+	return (*httperror.HTTPError)(err)
+}

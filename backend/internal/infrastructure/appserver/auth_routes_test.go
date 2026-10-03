@@ -214,7 +214,7 @@ func TestAuthAndAdminFlowOverHTTP(t *testing.T) {
 		adminId, _ = users[1]["id"].(string)
 	}
 	rolePath := "/api/v1/admin/users/" + adminId + "/role"
-	w, body = do(t, r, call{method: http.MethodPatch, path: rolePath, cookie: admin, body: `{"role":"USER"}`})
+	w, body = do(t, r, call{method: http.MethodPost, path: rolePath, cookie: admin, body: `{"role":"USER"}`})
 	expect(t, w, body, http.StatusConflict, "cannot remove the last admin")
 
 	// 8. logout clears the cookie and ends the session

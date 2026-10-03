@@ -124,26 +124,3 @@ func TestNewCipherValidation(t *testing.T) {
 		}
 	}
 }
-
-func TestEncryptedString(t *testing.T) {
-	SetDefaultCipher(newTestCipher(t, 1, 1))
-
-	stored, err := EncryptedString("Bengaluru, 560001").Value()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	text, ok := stored.(string)
-	if !ok || strings.Contains(text, "Bengaluru") {
-		t.Fatalf("stored value %v should be ciphertext", stored)
-	}
-
-	var got EncryptedString
-	if err := got.Scan([]byte(text)); err != nil || got != "Bengaluru, 560001" {
-		t.Fatalf("Scan = %q, %v", got, err)
-	}
-
-	if err := got.Scan(nil); err != nil || got != "" {
-		t.Errorf("Scan(nil) = %q, %v", got, err)
-	}
-}

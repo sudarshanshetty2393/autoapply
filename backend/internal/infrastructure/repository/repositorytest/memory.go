@@ -112,6 +112,10 @@ func (r *UserRepository) CountActiveAdmins(_ context.Context, _ *gorm.DB) (int64
 	return count, nil
 }
 
+func (r *UserRepository) LockById(_ context.Context, _ string, _ *gorm.DB) httperror.AppError {
+	return nil
+}
+
 func (r *UserRepository) find(match func(entity.User) bool) *entity.User {
 	r.s.mu.Lock()
 	defer r.s.mu.Unlock()

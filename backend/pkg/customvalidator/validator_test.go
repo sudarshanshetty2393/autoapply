@@ -64,3 +64,20 @@ func TestQueryParamLabel(t *testing.T) {
 		t.Errorf("message = %q", got)
 	}
 }
+
+type formatRequest struct {
+	Code string `json:"countryCode" validate:"startswith=+"`
+	Num  string `json:"number" validate:"numeric"`
+	Date string `json:"dateOfBirth" validate:"datetime=2006-01-02"`
+}
+
+func TestFormatMessages(t *testing.T) {
+	req := formatRequest{Code: "91", Num: "12ab", Date: "14/05/1999"}
+
+	err := NewCustomValidator().ValidateStruct(&req)
+	want := "countryCode must start with +, number must contain only digits, dateOfBirth must be a date in the format YYYY-MM-DD"
+
+	if got := ConvertValidationErrorsGeneric(err, &req); got != want {
+		t.Errorf("got %q", got)
+	}
+}

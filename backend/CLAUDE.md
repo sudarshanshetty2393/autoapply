@@ -6,9 +6,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Application Commands
 - `make run` - Run migrations, then start the API server (`go run cmd/main.go appserver`)
+- `make worker` - Start the background job worker (River): resume extraction, crawling, matching, applying
 - `make dev` - Create the database if missing, then run the appserver with hot reload (Air)
 - `make app-build` - Build the application into `bin/autoapply`
 - `make test` - Run all unit tests with the race detector
+- `TEST_INTEGRATION=1 make test` - Also run database tests (each test in a rolled-back transaction on the DB from `.env`)
 - `make lint` - Run golangci-lint for static code analysis
 - `make fmt` - Format code (gofumpt + goimports)
 - `make swagger` - Generate swagger documentation from code annotations
@@ -69,6 +71,17 @@ Go service following Clean Architecture, laid out like the cognito service.
 - `POST /api/v1/auth/dev-login` exists only when `ENV=local` and `AUTH_DEVLOGIN=true`
 - Personal data columns use `crypto.EncryptedString` (AES-256-GCM, versioned keys in `CRYPTO_KEYS`)
 - Multi-step writes use `repository.Transactor.WithTransaction`; pass its `tx` to each repository call
+
+### Configuration
+- Every limit, threshold, interval and default lives in `internal/config/config.go` with a `default:` tag and is
+  overridable from env (`RESUME_LOCKHOURS`, `WORKER_FETCHPOLLSECONDS`, ...). `TestEnvExampleMatchesConfig` fails
+  if a setting is missing from `.env.example`, so add new settings there in the same change.
+
+### Background jobs (B3+)
+- River job queue in Postgres. Job args live in `internal/infrastructure/queue/jobargs.go`; workers are registered
+  in `internal/infrastructure/worker/routes.go` (like appserver routes) and call application services.
+- Enqueue with `queue.JobQueue.Enqueue(ctx, args, opts, tx)` inside the same transaction as the data change.
+- Files (resumes, screenshots) go to Cloudflare R2 via `client/storage.FileStorage`; `storagetest.MemoryStorage` in tests.
 
 ### API Documentation
 - Swagger UI at `/swagger/index.html`; run `make swagger` after changing annotations

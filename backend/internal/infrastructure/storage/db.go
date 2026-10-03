@@ -1,12 +1,14 @@
 package storage
 
 import (
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	gormlogger "gorm.io/gorm/logger"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 )
@@ -23,7 +25,7 @@ func ConnectPostgresDB(dbCfg config.DBConfig) *gorm.DB {
 	var err error
 
 	once.Do(func() {
-		db, err = gorm.Open(postgres.Open(BuildDSN(dbCfg)), &gorm.Config{})
+		db, err = gorm.Open(postgres.Open(BuildDSN(dbCfg)), &gorm.Config{Logger: newGormLogger(dbCfg)})
 		if err != nil {
 			panic(err)
 		}
@@ -85,4 +87,25 @@ func CloseDB() {
 	if sqlDB, err := db.DB(); err == nil {
 		_ = sqlDB.Close()
 	}
+}
+
+// newGormLogger logs slow queries and real errors through slog; "record not found"
+// is a normal answer for us and is never logged.
+func newGormLogger(dbCfg config.DBConfig) gormlogger.Interface {
+	level := map[string]gormlogger.LogLevel{
+		"silent": gormlogger.Silent,
+		"error":  gormlogger.Error,
+		"warn":   gormlogger.Warn,
+		"info":   gormlogger.Info,
+	}[strings.ToLower(dbCfg.DBLogLevel)]
+	if level == 0 {
+		level = gormlogger.Warn
+	}
+
+	return gormlogger.NewSlogLogger(slog.Default(), gormlogger.Config{
+		SlowThreshold:             time.Duration(dbCfg.DBSlowQueryMs) * time.Millisecond,
+		LogLevel:                  level,
+		IgnoreRecordNotFoundError: true,
+		ParameterizedQueries:      true,
+	})
 }

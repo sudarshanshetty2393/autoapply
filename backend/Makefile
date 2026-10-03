@@ -20,6 +20,11 @@ PG_ENV := PGHOST=$(DB_DBHOST) PGPORT=$(DB_DBPORT) PGSSLMODE=$(DB_DBSSLMODE) PGCO
 run:
 	go run cmd/main.go appserver
 
+# Target: worker
+# Description: Runs the background job worker (resume text extraction, crawling, matching, applying).
+worker:
+	go run cmd/main.go worker
+
 # Target: dev
 # Description: Creates the database if needed, then runs the appserver with hot reload (Air).
 dev: db-create
@@ -89,4 +94,4 @@ tools:
 	go install github.com/swaggo/swag/cmd/swag@latest
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 
-.PHONY: run dev migrate rollback generate-migration db-check db-create app-build test lint fmt swagger tools
+.PHONY: run worker dev migrate rollback generate-migration db-check db-create app-build test lint fmt swagger tools
