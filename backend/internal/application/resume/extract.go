@@ -15,7 +15,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/skills"
 )
 
-// ExtractText runs in the worker: R2 → pdftotext → text + suggested skills.
+// ExtractText runs in the worker: storage → pdftotext → text + suggested skills.
 // An error asks River to retry; on the final attempt the version is marked FAILED.
 // A PDF without text is marked FAILED at once, since retrying cannot help.
 func (s *resumeService) ExtractText(ctx context.Context, versionId string, finalAttempt bool) httperror.AppError {

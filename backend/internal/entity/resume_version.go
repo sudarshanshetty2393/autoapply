@@ -10,7 +10,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/versionstatusenum"
 )
 
-// ResumeVersion is one uploaded file. StorageKey is where the PDF lives in R2.
+// ResumeVersion is one uploaded file. StorageKey is where the PDF lives in object storage.
 type ResumeVersion struct {
 	BaseModel
 	ResumeId         string

@@ -70,14 +70,14 @@ type CryptoConfig struct {
 	ActiveKeyVersion int    `default:"1"`
 }
 
-// StorageConfig is Cloudflare R2 (S3-compatible). Uploads return 503 until it is filled in.
+// StorageConfig is S3-compatible object storage (Backblaze B2). Uploads return 503 until it is filled in.
 type StorageConfig struct {
-	R2AccountId       string `default:""`
-	R2AccessKeyId     string `default:""`
-	R2SecretAccessKey string `default:""`
-	R2Bucket          string `default:"autoapply"`
-	R2Endpoint        string `default:""` // optional override; default https://<account>.r2.cloudflarestorage.com
-	TimeoutSeconds    int    `default:"30"`
+	Endpoint        string `default:""` // e.g. https://s3.us-west-004.backblazeb2.com
+	Region          string `default:""` // empty: read from a B2 endpoint (us-west-004), else us-east-1
+	AccessKeyId     string `default:""` // B2 keyID
+	SecretAccessKey string `default:""` // B2 applicationKey
+	Bucket          string `default:"autoapply"`
+	TimeoutSeconds  int    `default:"30"`
 }
 
 type ResumeConfig struct {
@@ -175,14 +175,14 @@ type LLMConfig struct {
 
 	GeminiAPIKey         string `default:""`
 	GeminiBaseURL        string `default:"https://generativelanguage.googleapis.com/v1beta"`
-	GeminiModel          string `default:"gemini-2.5-flash"`
+	GeminiModel          string `default:"gemini-3.8-flash"`
 	GeminiEmbeddingModel string `default:"gemini-embedding-001"`
 	GeminiRPM            int    `default:"10"`
 	EmbeddingDimensions  int    `default:"768"`
 
 	GroqAPIKey  string `default:""`
 	GroqBaseURL string `default:"https://api.groq.com/openai/v1"`
-	GroqModel   string `default:"llama-3.3-70b-versatile"`
+	GroqModel   string `default:"openai/gpt-oss-120b"`
 	GroqRPM     int    `default:"30"`
 
 	AnthropicAPIKey string `default:""`

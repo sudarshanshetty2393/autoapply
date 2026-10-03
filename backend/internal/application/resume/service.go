@@ -261,7 +261,7 @@ func viewURL(resumeId string) string {
 	return fmt.Sprintf("/api/v1/resumes/%s/view", resumeId)
 }
 
-// StorageKey is where a version's PDF lives in R2; built from ids, never from the file name.
+// StorageKey is where a version's PDF lives in object storage; built from ids, never from the file name.
 func StorageKey(userId string, resumeId string, versionNo int, versionId string) string {
 	return fmt.Sprintf("resumes/%s/%s/v%d_%s.pdf", userId, resumeId, versionNo, versionId)
 }

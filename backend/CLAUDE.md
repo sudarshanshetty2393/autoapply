@@ -81,7 +81,7 @@ Go service following Clean Architecture, laid out like the cognito service.
 - River job queue in Postgres. Job args live in `internal/infrastructure/queue/jobargs.go`; workers are registered
   in `internal/infrastructure/worker/routes.go` (like appserver routes) and call application services.
 - Enqueue with `queue.JobQueue.Enqueue(ctx, args, opts, tx)` inside the same transaction as the data change.
-- Files (resumes, screenshots) go to Cloudflare R2 via `client/storage.FileStorage`; `storagetest.MemoryStorage` in tests.
+- Files (resumes, screenshots) go to Backblaze B2 (S3 API) via `client/storage.FileStorage`; `storagetest.MemoryStorage` in tests.
 
 ### Crawling & matching (B5-B6)
 - `infrastructure/source` fetches Greenhouse/Lever/Ashby boards politely (per-host rate limit, robots.txt);

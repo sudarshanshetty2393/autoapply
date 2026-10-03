@@ -89,7 +89,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			BootstrapAdminEmail:  c.Auth.BootstrapAdminEmail,
 			DevLoginEnabled:      c.IsDevLoginEnabled(),
 		},
-		FileStorage: storage.NewR2Storage(c.Storage),
+		FileStorage: storage.NewS3Storage(c.Storage),
 		JobQueue:    jobQueue,
 		PdfExtractor: pdftext.Extractor{
 			BinPath: c.Resume.PdftotextPath,

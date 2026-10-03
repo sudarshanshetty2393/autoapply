@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
+	"regexp"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -25,7 +25,7 @@ type FileObject struct {
 	ContentType string
 }
 
-// FileStorage stores files by key. The R2 implementation is used in the app;
+// FileStorage stores files by key. The S3 implementation (Backblaze B2) is used in the app;
 // storagetest.MemoryStorage is used in tests.
 type FileStorage interface {
 	IsConfigured() bool
@@ -34,43 +34,54 @@ type FileStorage interface {
 	Delete(ctx context.Context, key string) httperror.AppError
 }
 
-type r2Storage struct {
+type s3Storage struct {
 	client  *s3.Client
 	bucket  string
 	timeout time.Duration
 	ready   bool
 }
 
-// NewR2Storage builds a Cloudflare R2 client (S3 API). Missing credentials give a
-// storage that reports IsConfigured() == false and refuses every call with 503.
-func NewR2Storage(cfg config.StorageConfig) FileStorage {
-	ready := cfg.R2AccountId != "" && cfg.R2AccessKeyId != "" && cfg.R2SecretAccessKey != "" && cfg.R2Bucket != ""
+const defaultRegion = "us-east-1"
 
-	endpoint := cfg.R2Endpoint
-	if endpoint == "" {
-		endpoint = fmt.Sprintf("https://%s.r2.cloudflarestorage.com", cfg.R2AccountId)
+// b2Region reads the region from a Backblaze endpoint (https://s3.<region>.backblazeb2.com).
+var b2Region = regexp.MustCompile(`^https?://s3\.([a-z0-9-]+)\.backblazeb2\.com`)
+
+// NewS3Storage builds a client for S3-compatible storage (Backblaze B2). Missing settings give a
+// storage that reports IsConfigured() == false and refuses every call with 503.
+func NewS3Storage(cfg config.StorageConfig) FileStorage {
+	ready := cfg.Endpoint != "" && cfg.AccessKeyId != "" && cfg.SecretAccessKey != "" && cfg.Bucket != ""
+
+	region := cfg.Region
+	if region == "" {
+		region = defaultRegion
+		if m := b2Region.FindStringSubmatch(cfg.Endpoint); m != nil {
+			region = m[1]
+		}
 	}
 
 	client := s3.New(s3.Options{
-		Region:       "auto",
-		BaseEndpoint: aws.String(endpoint),
-		Credentials:  credentials.NewStaticCredentialsProvider(cfg.R2AccessKeyId, cfg.R2SecretAccessKey, ""),
+		Region:       region,
+		BaseEndpoint: aws.String(cfg.Endpoint),
+		Credentials:  credentials.NewStaticCredentialsProvider(cfg.AccessKeyId, cfg.SecretAccessKey, ""),
 		UsePathStyle: true,
+		// send checksums only when the API requires them; not every S3-compatible store accepts the new headers
+		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
+		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
 	})
 
-	return &r2Storage{
+	return &s3Storage{
 		client:  client,
-		bucket:  cfg.R2Bucket,
+		bucket:  cfg.Bucket,
 		timeout: time.Duration(cfg.TimeoutSeconds) * time.Second,
 		ready:   ready,
 	}
 }
 
-func (r *r2Storage) IsConfigured() bool {
+func (r *s3Storage) IsConfigured() bool {
 	return r.ready
 }
 
-func (r *r2Storage) Put(ctx context.Context, key string, contentType string, data []byte) httperror.AppError {
+func (r *s3Storage) Put(ctx context.Context, key string, contentType string, data []byte) httperror.AppError {
 	if !r.ready {
 		return notConfigured()
 	}
@@ -93,7 +104,7 @@ func (r *r2Storage) Put(ctx context.Context, key string, contentType string, dat
 	return nil
 }
 
-func (r *r2Storage) Get(ctx context.Context, key string) (FileObject, httperror.AppError) {
+func (r *s3Storage) Get(ctx context.Context, key string) (FileObject, httperror.AppError) {
 	if !r.ready {
 		return FileObject{}, notConfigured()
 	}
@@ -120,7 +131,7 @@ func (r *r2Storage) Get(ctx context.Context, key string) (FileObject, httperror.
 	}, nil
 }
 
-func (r *r2Storage) Delete(ctx context.Context, key string) httperror.AppError {
+func (r *s3Storage) Delete(ctx context.Context, key string) httperror.AppError {
 	if !r.ready {
 		return notConfigured()
 	}
