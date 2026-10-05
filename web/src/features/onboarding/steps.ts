@@ -14,7 +14,7 @@ export const STEPS: StepInfo[] = [
   { key: 'resume', title: 'Your resume', summary: 'Upload a PDF and confirm the skills it shows.' },
   { key: 'search', title: 'What to look for', summary: 'Roles, places and salary you want.' },
   { key: 'alerts', title: 'Alerts', summary: 'Hear about anything that needs you.', optional: true },
-  { key: 'ready', title: 'Ready', summary: 'Start applying, in dry run.' },
+  { key: 'ready', title: 'Ready', summary: 'Check everything, then head to the dashboard.' },
 ]
 
 type Status = Schemas['onboarding.StatusResponse']

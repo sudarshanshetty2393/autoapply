@@ -101,8 +101,20 @@ func TestDefaultsAndStartNeedsSetup(t *testing.T) {
 
 	e.completeSetup(t)
 
+	// 23:30 IST is outside the default 09:00–21:00: refused until the hours change
+	day := e.svc.now
+	e.svc.now = func() time.Time { return time.Date(2026, 10, 5, 18, 0, 0, 0, time.UTC) }
+	_, err = e.svc.Start(ctx, e.user.ID)
+	if err == nil || err.Code != httperror.CONFLICT || !strings.Contains(err.Message, "it's 23:30, outside your active hours 09:00–21:00") {
+		t.Fatalf("start outside hours = %+v", err)
+	}
+	if got, _ := e.svc.GetControls(ctx, e.user.ID); got.InActiveHours || got.State != controlstateenum.STOPPED {
+		t.Errorf("outside hours: inActiveHours=%t state=%s", got.InActiveHours, got.State)
+	}
+	e.svc.now = day
+
 	started, err := e.svc.Start(ctx, e.user.ID)
-	if err != nil || started.State != controlstateenum.RUNNING || !started.CanRun.Allowed {
+	if err != nil || started.State != controlstateenum.RUNNING || !started.CanRun.Allowed || !started.InActiveHours {
 		t.Fatalf("start = %+v %+v", started, err)
 	}
 }

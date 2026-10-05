@@ -19,4 +19,5 @@ const (
 	MsgPauseInPast       = "until must be in the future"
 	MsgPauseFormat       = "until must be a date (YYYY-MM-DD) or a time (RFC 3339)"
 	MsgCannotStartPrefix = "cannot start: "
+	MsgStartOutsideHours = "it's %s, outside your active hours %s–%s (%s). Change them in Settings to start now"
 )

@@ -1,5 +1,6 @@
 import { addDays, addHours, format, setHours, startOfDay } from 'date-fns'
-import { ChevronDown, Pause, Play, Square } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
+import { ChevronDown, Clock, Pause, Play, Square } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
@@ -19,6 +20,7 @@ import { Pill } from '@/ui/pill'
 import { toast } from '@/ui/toaster'
 
 import { type Controls, usePause, useStop } from './queries'
+import { startBlocked } from './start-gate'
 import { useMasterSwitch } from './use-master-switch'
 
 export function StateBadge({ controls }: { controls: Pick<Controls, 'state' | 'pauseUntil'> }) {
@@ -44,6 +46,8 @@ export function DryRunBadge({ dryRun }: { dryRun: boolean }) {
 /** The compact switch in the top bar: state, dry run, and a menu of actions. */
 export function TopBarSwitch({ controls }: { controls: Controls }) {
   const sw = useMasterSwitch()
+  const navigate = useNavigate()
+  const blocked = startBlocked(controls)
 
   return (
     <>
@@ -67,7 +71,11 @@ export function TopBarSwitch({ controls }: { controls: Controls }) {
             <span className="block first-letter:uppercase">{controls.canRun.reason}</span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {controls.state !== 'RUNNING' ? (
+          {controls.state !== 'RUNNING' && blocked ? (
+            <DropdownMenuItem onSelect={() => void navigate({ to: '/settings' })}>
+              <Clock /> Change active hours to start
+            </DropdownMenuItem>
+          ) : controls.state !== 'RUNNING' ? (
             <DropdownMenuItem onSelect={sw.start}>
               <Play /> Start applying
             </DropdownMenuItem>

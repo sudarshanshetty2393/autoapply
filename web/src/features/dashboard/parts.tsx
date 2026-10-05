@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format, parseISO } from 'date-fns'
-import { ArrowRight, Check, Inbox, MessageCircleQuestion, Pause, Play, Radar, Square, X } from 'lucide-react'
+import { ArrowRight, Check, Clock, Inbox, MessageCircleQuestion, Pause, Play, Radar, Square, X } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import { api, errorMessage, unwrap } from '@/api/client'
 import { DryRunBadge } from '@/features/controls/master-switch'
+import { startBlocked } from '@/features/controls/start-gate'
 import { useMasterSwitch } from '@/features/controls/use-master-switch'
 import { cn } from '@/lib/cn'
 import { formatWhen } from '@/lib/format'
@@ -118,6 +119,7 @@ const STATE_TITLE = { RUNNING: 'Running', PAUSED: 'Paused', STOPPED: 'Stopped' }
 export function SwitchPanel({ data }: { data: Dashboard }) {
   const c = data.controls
   const sw = useMasterSwitch()
+  const blocked = startBlocked(c)
   const now = useNow(1000)
   const next = data.nextApplyAt ? parseISO(data.nextApplyAt).getTime() : null
 
@@ -126,7 +128,8 @@ export function SwitchPanel({ data }: { data: Dashboard }) {
       ? next && next > now
         ? `Next application ${countdown(next, now)}`
         : 'Looking for the next application'
-      : sentence(c.canRun.reason)
+      : // "stopped: stopped by you" reads twice under the big "Stopped"
+        sentence(c.canRun.reason.replace(/^stopped: /, ''))
 
   return (
     <Panel className="relative overflow-hidden">
@@ -162,9 +165,27 @@ export function SwitchPanel({ data }: { data: Dashboard }) {
               {line}
             </p>
           </div>
+          {c.state !== 'RUNNING' && blocked ? (
+            <div
+              id="start-blocked"
+              className="flex flex-wrap items-center gap-3 rounded-xl border border-amber/30 bg-amber-soft/50 px-4 py-3 text-[13.5px]"
+            >
+              <Clock className="size-4 shrink-0 text-amber" aria-hidden />
+              <p className="min-w-0 flex-1">{blocked}</p>
+              <Button asChild size="sm" variant="secondary">
+                <Link to="/settings">Change active hours</Link>
+              </Button>
+            </div>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             {c.state !== 'RUNNING' ? (
-              <Button variant="primary" onClick={sw.start} loading={sw.starting}>
+              <Button
+                variant="primary"
+                onClick={sw.start}
+                loading={sw.starting}
+                disabled={!!blocked}
+                aria-describedby={blocked ? 'start-blocked' : undefined}
+              >
                 <Play /> Start
               </Button>
             ) : null}

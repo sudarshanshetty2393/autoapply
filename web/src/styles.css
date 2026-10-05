@@ -89,6 +89,59 @@
   --animate-sheet-in: sheet-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-sheet-out: sheet-out 180ms ease-in;
   --animate-pulse-dot: pulse-dot 2s ease-out infinite;
+  --animate-drift-a: drift-a 26s ease-in-out infinite;
+  --animate-drift-b: drift-b 32s ease-in-out infinite;
+  --animate-drift-c: drift-c 38s ease-in-out infinite;
+  --animate-sweep: sweep 6s ease-in-out infinite;
+  --animate-grid-pan: grid-pan 40s linear infinite;
+}
+
+/* login: slow glows drifting behind the sign-in side */
+@keyframes drift-a {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(18%, 12%) scale(1.15);
+  }
+}
+@keyframes drift-b {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1.1);
+  }
+  50% {
+    transform: translate(-14%, -16%) scale(0.95);
+  }
+}
+@keyframes drift-c {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(0.9);
+  }
+  50% {
+    transform: translate(10%, -10%) scale(1.1);
+  }
+}
+/* a band of light passing across text */
+@keyframes sweep {
+  0%,
+  15% {
+    background-position: 120% 0;
+  }
+  65%,
+  100% {
+    background-position: -20% 0;
+  }
+}
+@keyframes grid-pan {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 -288px;
+  }
 }
 
 @keyframes shimmer {

@@ -4133,6 +4133,7 @@ const docTemplate = `{
                 "canRun",
                 "dailyLimit",
                 "dryRun",
+                "inActiveHours",
                 "maxPerHour",
                 "pauseUntil",
                 "perCompanyMonthlyLimit",
@@ -4162,6 +4163,10 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "dryRun": {
+                    "type": "boolean"
+                },
+                "inActiveHours": {
+                    "description": "Start is refused outside them",
                     "type": "boolean"
                 },
                 "maxPerHour": {

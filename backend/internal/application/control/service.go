@@ -106,6 +106,13 @@ func (s *controlService) Start(ctx context.Context, userId string) (ControlsResp
 		return ControlsResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgCannotStartPrefix+reason)
 	}
 
+	// starting is only allowed inside the active hours; outside them the user changes the hours first
+	if now := s.now(); !inActiveHours(controls, now) {
+		msg := fmt.Sprintf(MsgStartOutsideHours, now.In(location(controls)).Format(hourMinuteLayout),
+			controls.ActiveHoursStart, controls.ActiveHoursEnd, controls.Timezone)
+		return ControlsResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgCannotStartPrefix+msg)
+	}
+
 	controls.State = controlstateenum.RUNNING
 	controls.PauseUntil = nil
 	controls.StateReason = nil
@@ -346,6 +353,7 @@ func (s *controlService) toResponse(ctx context.Context, c entity.UserControls) 
 		Timezone:               c.Timezone,
 		AutoStopAfterTotal:     c.AutoStopAfterTotal,
 		AutoStopOnOffer:        c.AutoStopOnOffer,
+		InActiveHours:          inActiveHours(c, s.now()),
 		Usage:                  usage,
 		CanRun:                 canRun,
 	}, nil

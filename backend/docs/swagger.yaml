@@ -806,6 +806,9 @@ definitions:
         type: integer
       dryRun:
         type: boolean
+      inActiveHours:
+        description: Start is refused outside them
+        type: boolean
       maxPerHour:
         type: integer
       pauseUntil:
@@ -830,6 +833,7 @@ definitions:
     - canRun
     - dailyLimit
     - dryRun
+    - inActiveHours
     - maxPerHour
     - pauseUntil
     - perCompanyMonthlyLimit

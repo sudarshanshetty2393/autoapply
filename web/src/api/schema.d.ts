@@ -4227,6 +4227,8 @@ export interface components {
       canRun: components['schemas']['control.CanRunResult']
       dailyLimit: number
       dryRun: boolean
+      /** @description Start is refused outside them */
+      inActiveHours: boolean
       maxPerHour: number
       pauseUntil: string | null
       perCompanyMonthlyLimit: number

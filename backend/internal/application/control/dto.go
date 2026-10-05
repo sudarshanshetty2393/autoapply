@@ -59,6 +59,7 @@ type ControlsResponse struct {
 	Timezone               string                        `json:"timezone"`
 	AutoStopAfterTotal     *int                          `json:"autoStopAfterTotal" extensions:"x-nullable"`
 	AutoStopOnOffer        bool                          `json:"autoStopOnOffer"`
+	InActiveHours          bool                          `json:"inActiveHours"` // Start is refused outside them
 	Usage                  UsageResponse                 `json:"usage"`
 	CanRun                 CanRunResult                  `json:"canRun"`
 }

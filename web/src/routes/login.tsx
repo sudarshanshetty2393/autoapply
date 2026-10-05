@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { api, errorMessage, unwrap } from '@/api/client'
 import { queryClient } from '@/app/query-client'
 import { Logo } from '@/app/shell/logo'
+import { ActivityTicker, LoginAmbient } from '@/features/auth/login-ambient'
 import { PipelineScene } from '@/features/auth/pipeline-scene'
 import { meQuery } from '@/features/auth/queries'
 import { Button } from '@/ui/button'
@@ -61,6 +62,7 @@ function Login() {
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-[22dvh] h-[17dvh] bg-[linear-gradient(180deg,transparent,var(--ink))] lg:hidden"
       />
+      <LoginAmbient className="absolute inset-0 lg:right-auto lg:w-[60%] lg:[mask-image:linear-gradient(90deg,black_55%,transparent)]" />
 
       <main className="relative z-10 flex min-h-dvh flex-col px-5 pt-[calc(38dvh-24px)] pb-8 sm:px-10 lg:w-[46%] lg:max-w-[620px] lg:justify-center lg:px-16 lg:py-12">
         <div className="flex w-full max-w-[440px] flex-col gap-8">
@@ -69,7 +71,10 @@ function Login() {
           <div className="flex flex-col gap-4">
             <p className="font-mono text-[11px] tracking-[0.16em] text-accent uppercase">Invite-only beta</p>
             <h1 className="text-[40px] leading-[1.02] font-extrabold tracking-[-0.03em] sm:text-[52px]">
-              Your job search, running while you sleep.
+              Your job search, running{' '}
+              <span className="animate-sweep bg-[linear-gradient(100deg,var(--fg)_40%,var(--accent-strong)_50%,var(--fg)_60%)] [background-size:250%_100%] bg-clip-text text-transparent">
+                while you sleep.
+              </span>
             </h1>
             <p className="max-w-[42ch] text-[15.5px] leading-relaxed text-muted">
               AutoApply reads every new opening at the companies you pick, matches it to your best resume, and fills the
@@ -102,6 +107,8 @@ function Login() {
             )}
             {config.data?.devLogin ? <DevLogin next={safeNext(next)} /> : null}
           </div>
+
+          <ActivityTicker />
 
           <p className="flex items-start gap-2 text-[13px] text-faint">
             <ShieldCheck className="mt-px size-4 shrink-0" aria-hidden />

@@ -2,11 +2,12 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Command } from 'cmdk'
-import { Building2, Keyboard, Moon, Pause, Play, Search, Square, Sun, Upload } from 'lucide-react'
+import { Building2, Clock, Keyboard, Moon, Pause, Play, Search, Square, Sun, Upload } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 
 import { adminNav, type NavItem, setupNav, systemNav, workNav } from '@/app/shell/nav'
 import { companyDirectoryQuery } from '@/features/companies/queries'
+import { startBlocked } from '@/features/controls/start-gate'
 import { useMasterSwitch } from '@/features/controls/use-master-switch'
 import { dashboardQuery } from '@/features/dashboard/queries'
 import { Dialog, DialogContent } from '@/ui/dialog'
@@ -40,7 +41,8 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
     fn()
   }
   const pages: NavItem[] = [...workNav, ...setupNav, ...systemNav, ...(isAdmin ? [adminNav] : [])]
-  const state = dashboard.data?.controls.state
+  const controls = dashboard.data?.controls
+  const state = controls?.state
   const dark = choice === 'dark' || (choice === 'system' && document.documentElement.dataset.theme === 'dark')
   const review = dashboard.data?.review ?? []
 
@@ -107,7 +109,14 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                 ) : null}
 
                 <Group heading="Actions">
-                  {state && state !== 'RUNNING' ? (
+                  {state && state !== 'RUNNING' && controls && startBlocked(controls) ? (
+                    <Item
+                      value="start applying active hours"
+                      onSelect={() => run(() => void navigate({ to: '/settings' }))}
+                    >
+                      <Clock className="size-4 text-amber" aria-hidden /> Change active hours to start
+                    </Item>
+                  ) : state && state !== 'RUNNING' ? (
                     <Item value="start applying" onSelect={() => run(sw.start)}>
                       <Play className="size-4 text-good" aria-hidden /> Start applying
                     </Item>
