@@ -36,6 +36,8 @@ export const companyQuery = (id: string) =>
   queryOptions({
     queryKey: ['companies', 'item', id],
     queryFn: () => unwrap(api.GET('/api/v1/companies/{id}', { params: { path: { id } } })),
+    // a newly added company is still being looked at: check again until its job board is known
+    refetchInterval: (q) => (q.state.data?.detectStatus === 'PENDING' ? 3000 : false),
   })
 
 export function useAddCompany() {
@@ -91,3 +93,33 @@ export const CRAWL: Record<Company['crawlStatus'], { label: string; tone: 'neutr
   FAILED: { label: 'Check failed', tone: 'bad' },
   UNSUPPORTED: { label: 'Job board not supported', tone: 'amber' },
 }
+
+/** Your own apply mode for a company; empty goes back to the company's. */
+export function useSetMyApplyMode() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, applyMode }: { id: string; applyMode: '' | 'AUTO' | 'MANUAL' }) =>
+      unwrap(
+        api.POST('/api/v1/companies/{id}/apply-mode', {
+          params: { path: { id } },
+          body: { applyMode: applyMode || undefined },
+        }),
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['companies'] })
+      void qc.invalidateQueries({ queryKey: ['manual'] })
+    },
+  })
+}
+
+/** Why a company is applied to by hand. */
+export const APPLY_MODE_REASON: Record<string, string> = {
+  NO_HANDLER: 'The bot can’t fill this job board’s forms yet.',
+  LOGIN_REQUIRED: 'Its careers site asks you to sign in before applying.',
+  BLOCKED_REPEATEDLY: 'Its forms hit a login wall or a CAPTCHA several times in a row.',
+  SET_BY_ADMIN: 'An admin set it to apply by hand.',
+}
+
+/** Whether you apply by hand here: your own choice first, otherwise the company's. */
+export const appliesByHand = (c: Pick<Company, 'applyMode' | 'myApplyMode'>) =>
+  (c.myApplyMode ?? c.applyMode) === 'MANUAL'

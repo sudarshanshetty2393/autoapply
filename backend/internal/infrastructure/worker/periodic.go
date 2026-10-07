@@ -19,6 +19,14 @@ func LoadPeriodicJobs(c *config.Config) []*river.PeriodicJob {
 			},
 			&river.PeriodicJobOpts{ID: queue.KindCrawlDueCompanies, RunOnStart: true},
 		),
+		// on start too, so a new form handler takes MANUAL companies back to AUTO right after a deploy
+		river.NewPeriodicJob(
+			river.PeriodicInterval(time.Duration(c.Crawl.ApplyModeRecheckHours)*time.Hour),
+			func() (river.JobArgs, *river.InsertOpts) {
+				return queue.RecheckApplyModesArgs{}, &river.InsertOpts{MaxAttempts: 1}
+			},
+			&river.PeriodicJobOpts{ID: queue.KindRecheckApplyModes, RunOnStart: true},
+		),
 		river.NewPeriodicJob(
 			river.PeriodicInterval(time.Duration(c.Apply.SchedulerMinutes)*time.Minute),
 			func() (river.JobArgs, *river.InsertOpts) {

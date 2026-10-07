@@ -2,7 +2,7 @@ import {
   Building2,
   FileText,
   History,
-  Inbox,
+  Hand,
   LayoutDashboard,
   type LucideIcon,
   MessageCircleQuestion,
@@ -26,7 +26,7 @@ export interface NavItem {
 export const workNav: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { to: '/matches', label: 'Matches', icon: Radar, badge: 'review' },
-  { to: '/queue', label: 'Continue later', icon: Inbox, badge: 'queue' },
+  { to: '/manual', label: 'Apply by hand', icon: Hand, badge: 'queue' },
   { to: '/questions', label: 'Questions', icon: MessageCircleQuestion, badge: 'questions' },
   { to: '/history', label: 'History', icon: History },
 ]

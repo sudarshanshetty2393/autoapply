@@ -10,6 +10,7 @@ import { api, errorMessage, unwrap } from '@/api/client'
 import { DryRunBadge } from '@/features/controls/master-switch'
 import { startBlocked } from '@/features/controls/start-gate'
 import { useMasterSwitch } from '@/features/controls/use-master-switch'
+import { REASONS } from '@/features/manual/reasons'
 import { cn } from '@/lib/cn'
 import { formatWhen } from '@/lib/format'
 import { countdown, useNow } from '@/lib/use-now'
@@ -378,14 +379,6 @@ export function ReviewCard({ data }: { data: Dashboard }) {
   )
 }
 
-const REASON_LABEL: Record<string, string> = {
-  CAPTCHA: 'CAPTCHA',
-  LOGIN_REQUIRED: 'Login needed',
-  NEEDS_INPUT: 'Questions',
-  UNSUPPORTED: 'Apply by hand',
-  INTERRUPTED: 'Interrupted',
-}
-
 export function NeedsYouCard({ data }: { data: Dashboard }) {
   const nothing = data.waiting.queue === 0 && data.waiting.questions === 0
 
@@ -393,13 +386,13 @@ export function NeedsYouCard({ data }: { data: Dashboard }) {
     <Panel className="flex flex-col">
       <PanelHeader
         title="Needs you"
-        description={nothing ? undefined : 'Applications the bot stopped, and questions only you can answer'}
+        description={nothing ? undefined : 'Jobs to apply to by hand, and questions only you can answer'}
       />
       {nothing ? (
         <EmptyState
           icon={Inbox}
           title="All clear"
-          description="When a form needs a CAPTCHA, a login or an answer you haven't given yet, it lands here."
+          description="Jobs the bot can't submit itself land here, along with questions it couldn't answer."
         />
       ) : (
         <div className="flex flex-col gap-1 px-2 pt-3 pb-2">
@@ -418,7 +411,12 @@ export function NeedsYouCard({ data }: { data: Dashboard }) {
             </Link>
           ) : null}
           {data.queue.map((q) => (
-            <Link key={q.id} to="/queue" className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-raised/60">
+            <Link
+              key={q.id}
+              to="/manual"
+              search={{ id: q.id }}
+              className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-raised/60"
+            >
               <span className="grid size-10 place-items-center rounded-xl bg-raised text-muted">
                 <Inbox className="size-[18px]" aria-hidden />
               </span>
@@ -428,7 +426,7 @@ export function NeedsYouCard({ data }: { data: Dashboard }) {
                   {q.company} · {formatWhen(q.at)}
                 </span>
               </span>
-              <Pill tone="amber">{REASON_LABEL[q.reason] ?? q.reason}</Pill>
+              <Pill tone="amber">{REASONS[q.reason]?.label ?? q.reason}</Pill>
             </Link>
           ))}
         </div>

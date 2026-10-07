@@ -74,5 +74,6 @@ func getMigrations() []*gormigrate.Migration {
 		Migration20261008100001_create_applying(),
 		Migration20261009100001_create_history(),
 		Migration20261010100001_drop_run_every_hours(),
+		Migration20261011100001_manual_apply_and_apply_mode(),
 	}
 }

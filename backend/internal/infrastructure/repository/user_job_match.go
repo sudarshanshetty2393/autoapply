@@ -39,6 +39,7 @@ type UserJobMatchRepository interface {
 	Save(ctx context.Context, match entity.UserJobMatch, db *gorm.DB) (entity.UserJobMatch, httperror.AppError)
 	GetById(ctx context.Context, userId string, id string, db *gorm.DB) (*entity.UserJobMatch, httperror.AppError)
 	GetByUserJob(ctx context.Context, userId string, jobId string, db *gorm.DB) (*entity.UserJobMatch, httperror.AppError)
+	UserIdsWaitingAt(ctx context.Context, companyId string, db *gorm.DB) ([]string, httperror.AppError)
 	GetByUserJobs(ctx context.Context, userId string, jobIds []string, db *gorm.DB) (map[string]entity.UserJobMatch, httperror.AppError)
 	GetDedupHashes(ctx context.Context, userId string, excludeJobIds []string, db *gorm.DB) (map[string]bool, httperror.AppError)
 	CountAppliedByCompany(ctx context.Context, userId string, since time.Time, db *gorm.DB) (map[string]int, httperror.AppError)
@@ -366,4 +367,24 @@ func (u userJobMatchRepository) getOne(
 	}
 
 	return &match, nil
+}
+
+// UserIdsWaitingAt lists the users with matches at this company still waiting to be applied (review or queued).
+func (u userJobMatchRepository) UserIdsWaitingAt(ctx context.Context, companyId string, db *gorm.DB) ([]string, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var ids []string
+
+	err := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).Distinct("user_id").
+		Where("company_id = ? AND status IN ?", companyId, []matchstatusenum.MatchStatus{matchstatusenum.REVIEW, matchstatusenum.QUEUED}).
+		Pluck("user_id", &ids).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting users waiting at company %s failed: %v", companyId, err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting matches failed")
+	}
+
+	return ids, nil
 }

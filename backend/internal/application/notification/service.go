@@ -35,7 +35,9 @@ type NotificationService interface {
 	// HandleTelegramMessage handles /start <code> and /stop from the bot's chat (worker poller).
 	HandleTelegramMessage(ctx context.Context, chatId int64, username string, text string) httperror.AppError
 	// AttemptFinished queues an alert about an application attempt (apply.Notifier).
-	AttemptFinished(ctx context.Context, attempt entity.ApplyAttempt, item *entity.ContinueItem) httperror.AppError
+	AttemptFinished(ctx context.Context, attempt entity.ApplyAttempt, item *entity.ManualApplyItem) httperror.AppError
+	// CompanySwitchedToManual tells users with waiting jobs that a company now needs applying by hand (apply.Notifier).
+	CompanySwitchedToManual(ctx context.Context, userIds []string, company entity.Company) httperror.AppError
 	// Send delivers one queued notification (notify job). retryAfter > 0 means Telegram asked us to wait.
 	Send(ctx context.Context, notificationId string, final bool) (time.Duration, httperror.AppError)
 	// SendDailySummaries queues today's summary for users whose summary hour has come.
@@ -235,7 +237,7 @@ func (s *notificationService) reply(ctx context.Context, chatId int64, text stri
 }
 
 func (s *notificationService) AttemptFinished(
-	ctx context.Context, attempt entity.ApplyAttempt, item *entity.ContinueItem,
+	ctx context.Context, attempt entity.ApplyAttempt, item *entity.ManualApplyItem,
 ) httperror.AppError {
 	settings, err := s.repo.NotificationSettingsRepository.GetByUserId(ctx, attempt.UserId, nil)
 	if err != nil || settings == nil || settings.TelegramChatId == nil {
@@ -272,6 +274,26 @@ func (s *notificationService) AttemptFinished(
 			reason = truncate(*attempt.Error, maxErrorInMessage)
 		}
 		return s.queue(ctx, attempt.UserId, notificationkindenum.FAILED, fmt.Sprintf(textFailed, title, company, reason), nil)
+	}
+
+	return nil
+}
+
+// CompanySwitchedToManual tells each user who had jobs waiting at the company that it now needs applying by hand.
+func (s *notificationService) CompanySwitchedToManual(ctx context.Context, userIds []string, company entity.Company) httperror.AppError {
+	text := fmt.Sprintf(textManualMode, company.Name, company.ConsecutiveBlocks)
+
+	for _, userId := range userIds {
+		settings, err := s.repo.NotificationSettingsRepository.GetByUserId(ctx, userId, nil)
+		if err != nil {
+			return err
+		}
+		if settings == nil || settings.TelegramChatId == nil || !settings.OnQueue {
+			continue
+		}
+		if err := s.queue(ctx, userId, notificationkindenum.QUEUE, text, nil); err != nil {
+			return err
+		}
 	}
 
 	return nil

@@ -145,19 +145,20 @@ type ControlsConfig struct {
 
 // CrawlConfig controls fetching company job boards (shared by all users).
 type CrawlConfig struct {
-	IntervalHours        int     `default:"6"`
-	SchedulerMinutes     int     `default:"60"`
-	HTTPTimeoutSeconds   int     `default:"20"`
-	DetectTimeoutSeconds int     `default:"10"`
-	UserAgent            string  `default:"AutoApplyBot/1.0 (+job search assistant; respects robots.txt)"`
-	HostRatePerSecond    float64 `default:"1"`
-	HostBurst            int     `default:"2"`
-	MaxBodyMB            int     `default:"20"`
-	MaxJobsPerCompany    int     `default:"3000"`
-	MaxAttempts          int     `default:"3"`
-	DueBatchSize         int     `default:"500"`
-	RespectRobots        bool    `default:"true"`
-	SeedFile             string  `default:"seed/companies.csv"`
+	IntervalHours         int     `default:"6"`
+	SchedulerMinutes      int     `default:"60"`
+	HTTPTimeoutSeconds    int     `default:"20"`
+	DetectTimeoutSeconds  int     `default:"10"`
+	UserAgent             string  `default:"AutoApplyBot/1.0 (+job search assistant; respects robots.txt)"`
+	HostRatePerSecond     float64 `default:"1"`
+	HostBurst             int     `default:"2"`
+	MaxBodyMB             int     `default:"20"`
+	MaxJobsPerCompany     int     `default:"3000"`
+	MaxAttempts           int     `default:"3"`
+	DueBatchSize          int     `default:"500"`
+	RespectRobots         bool    `default:"true"`
+	SeedFile              string  `default:"seed/companies.csv"`
+	ApplyModeRecheckHours int     `default:"24"` // how often MANUAL companies are checked for a new form handler
 }
 
 // LLMConfig: providers for JD analysis, embeddings and form-label mapping. Without any
@@ -235,6 +236,9 @@ type ApplyConfig struct {
 	MaxQuestionLength    int     `default:"500"`
 	MaxListItems         int     `default:"100"`
 	UnsupportedPerTick   int     `default:"20"` // matches on unsupported ATS parked per scheduling pass
+	BlocksBeforeManual   int     `default:"3"`  // login walls or CAPTCHAs in a row before a company switches to MANUAL
+	ManualArchiveDays    int     `default:"14"` // Manual apply items still pending after this many days are archived
+	ManualSnoozeDays     int     `default:"1"`  // a snoozed item comes back after this many days, at the start of active hours
 }
 
 // TelegramConfig is the bot that sends alerts. Empty BotToken turns Telegram off.
@@ -256,6 +260,7 @@ type NotifyConfig struct {
 	DefaultOnQueue      bool `default:"true"`
 	DefaultOnFailure    bool `default:"true"`
 	SummaryCheckMinutes int  `default:"15"`
+	SummaryManualItems  int  `default:"5"` // top pending Manual apply items listed in the daily summary
 }
 
 type HistoryConfig struct {

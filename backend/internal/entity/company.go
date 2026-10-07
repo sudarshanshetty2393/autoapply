@@ -3,8 +3,11 @@ package entity
 import (
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodereasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companyapplymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/crawlstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/detectstatusenum"
 )
 
 // Company is a shared directory entry: one crawl serves every user.
@@ -24,4 +27,8 @@ type Company struct {
 	ConsecutiveFailures int
 	OpenJobs            int
 	AddedByUserId       *string
+	ApplyMode           companyapplymodeenum.CompanyApplyMode `gorm:"default:AUTO"`
+	ApplyModeReason     *applymodereasonenum.ApplyModeReason
+	DetectStatus        detectstatusenum.DetectStatus `gorm:"default:DONE"`
+	ConsecutiveBlocks   int                           // login walls or CAPTCHAs in a row, over all users
 }

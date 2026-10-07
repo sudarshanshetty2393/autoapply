@@ -1,6 +1,7 @@
 package apply
 
 import (
+	"mime"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -47,50 +48,66 @@ func (ac *ApplyController) DryRun(c *gin.Context) httperror.AppError {
 	})
 }
 
-// @Summary Continue-later queue
-// @Description Applications the bot had to stop (CAPTCHA, login, unanswered questions, unsupported form).
-// @Description Newest first, with the open-item badge count.
-// @Tags Continue-later queue
+// @Summary Manual apply list
+// @Description Jobs the bot can't submit: companies set to apply by hand, job boards without a form handler, and
+// @Description forms that hit a CAPTCHA, a login wall or an unanswered required question. Highest priority first
+// @Description (company tier, then match score, then freshness), with the pending badge count.
+// @Tags Manual apply
 // @Produce json
-// @Param status query string false "OPEN, REQUEUED, DONE, DISMISSED or EXPIRED"
-// @Param reason query string false "CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT, UNSUPPORTED or INTERRUPTED"
+// @Param status query string false "PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED or ARCHIVED; several comma-separated"
+// @Param reason query string false "MANUAL_COMPANY, NO_HANDLER, CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT or INTERRUPTED"
 // @Param page query int false "Page"
 // @Param pageSize query int false "Page size"
-// @Success 200 {object} QueueListResponse "Items"
-// @Router /api/v1/queue [get]
-func (ac *ApplyController) ListQueue(c *gin.Context) httperror.AppError {
-	var req ListQueueRequest
+// @Success 200 {object} ManualListResponse "Items"
+// @Router /api/v1/manual-apply [get]
+func (ac *ApplyController) ListManual(c *gin.Context) httperror.AppError {
+	var req ListManualRequest
 	if bindErr := c.ShouldBindQuery(&req); bindErr != nil {
 		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(bindErr, &req))
 	}
 
 	return ac.respond(c, http.StatusOK, func(userId string) (any, httperror.AppError) {
-		return ac.applyService.ListQueue(c.Request.Context(), userId, req)
+		return ac.applyService.ListManual(c.Request.Context(), userId, req)
 	})
 }
 
-// @Summary Get a queue item
-// @Description Everything kept for finishing by hand: job, resume version, every mapped answer and the open questions.
-// @Tags Continue-later queue
+// @Summary Get a Manual apply item
+// @Description The item with every answer the bot filled and its open questions.
+// @Tags Manual apply
 // @Produce json
 // @Param id path string true "Item id"
-// @Success 200 {object} QueueItemResponse "Item"
+// @Success 200 {object} ManualItemResponse "Item"
 // @Failure 404 {object} map[string]interface{} "Not found"
-// @Router /api/v1/queue/{id} [get]
-func (ac *ApplyController) GetQueueItem(c *gin.Context) httperror.AppError {
+// @Router /api/v1/manual-apply/{id} [get]
+func (ac *ApplyController) GetManualItem(c *gin.Context) httperror.AppError {
 	return ac.respond(c, http.StatusOK, func(userId string) (any, httperror.AppError) {
-		return ac.applyService.GetQueueItem(c.Request.Context(), userId, c.Param("id"))
+		return ac.applyService.GetManualItem(c.Request.Context(), userId, c.Param("id"))
 	})
 }
 
-// @Summary Queue item screenshot
-// @Description Streams the screenshot of how far the bot got.
-// @Tags Continue-later queue
+// @Summary Details for applying by hand
+// @Description The direct job link, the JD snapshot, a download link for the chosen resume version, and a copy
+// @Description panel: phone, email, LinkedIn, GitHub, notice period, current and expected CTC, prepared answers.
+// @Tags Manual apply
+// @Produce json
+// @Param id path string true "Item id"
+// @Success 200 {object} ManualDetailsResponse "Details"
+// @Failure 404 {object} map[string]interface{} "Not found"
+// @Router /api/v1/manual-apply/{id}/details [get]
+func (ac *ApplyController) GetManualDetails(c *gin.Context) httperror.AppError {
+	return ac.respond(c, http.StatusOK, func(userId string) (any, httperror.AppError) {
+		return ac.applyService.GetManualDetails(c.Request.Context(), userId, c.Param("id"))
+	})
+}
+
+// @Summary Manual apply item screenshot
+// @Description Streams the screenshot of how far the bot got (forms it stopped on).
+// @Tags Manual apply
 // @Produce image/jpeg
 // @Param id path string true "Item id"
 // @Success 200 {file} file "JPEG"
 // @Failure 404 {object} map[string]interface{} "No screenshot"
-// @Router /api/v1/queue/{id}/screenshot [get]
+// @Router /api/v1/manual-apply/{id}/screenshot [get]
 func (ac *ApplyController) GetScreenshot(c *gin.Context) httperror.AppError {
 	ctx := c.Request.Context()
 
@@ -113,31 +130,76 @@ func (ac *ApplyController) GetScreenshot(c *gin.Context) httperror.AppError {
 	return nil
 }
 
+// @Summary Resume for a Manual apply item
+// @Description Downloads the exact resume version chosen for this job, under its original file name.
+// @Tags Manual apply
+// @Produce application/pdf
+// @Param id path string true "Item id"
+// @Success 200 {file} file "PDF"
+// @Failure 404 {object} map[string]interface{} "Not found"
+// @Router /api/v1/manual-apply/{id}/resume [get]
+func (ac *ApplyController) GetManualResume(c *gin.Context) httperror.AppError {
+	ctx := c.Request.Context()
+
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	file, err := ac.applyService.ResumeFile(ctx, userId, c.Param("id"))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = file.Body.Close() }()
+
+	c.DataFromReader(http.StatusOK, file.SizeBytes, file.ContentType, file.Body, map[string]string{
+		"Content-Disposition":    mime.FormatMediaType("attachment", map[string]string{"filename": file.FileName}),
+		"Cache-Control":          "private, no-store",
+		"X-Content-Type-Options": "nosniff",
+	})
+
+	return nil
+}
+
 // @Summary Mark applied by hand
-// @Description You finished this application yourself; the match counts as applied.
-// @Tags Continue-later queue
+// @Description You applied yourself: the match counts as applied and the application goes to history with the resume used.
+// @Tags Manual apply
 // @Produce json
 // @Param id path string true "Item id"
-// @Success 200 {object} QueueItemResponse "Closed item"
+// @Success 200 {object} ManualItemResponse "Closed item"
 // @Failure 409 {object} map[string]interface{} "Already closed"
-// @Router /api/v1/queue/{id}/complete [post]
-func (ac *ApplyController) CompleteQueueItem(c *gin.Context) httperror.AppError {
+// @Router /api/v1/manual-apply/{id}/applied [post]
+func (ac *ApplyController) MarkManualApplied(c *gin.Context) httperror.AppError {
 	return ac.respond(c, http.StatusOK, func(userId string) (any, httperror.AppError) {
-		return ac.applyService.CompleteQueueItem(c.Request.Context(), userId, c.Param("id"))
+		return ac.applyService.MarkManualApplied(c.Request.Context(), userId, c.Param("id"))
 	})
 }
 
-// @Summary Dismiss a queue item
-// @Description Drop this application; the match is rejected.
-// @Tags Continue-later queue
+// @Summary Skip a Manual apply item
+// @Description Hide it for good; the match is rejected so re-matching leaves it alone.
+// @Tags Manual apply
 // @Produce json
 // @Param id path string true "Item id"
-// @Success 200 {object} QueueItemResponse "Closed item"
+// @Success 200 {object} ManualItemResponse "Closed item"
 // @Failure 409 {object} map[string]interface{} "Already closed"
-// @Router /api/v1/queue/{id}/dismiss [post]
-func (ac *ApplyController) DismissQueueItem(c *gin.Context) httperror.AppError {
+// @Router /api/v1/manual-apply/{id}/skip [post]
+func (ac *ApplyController) SkipManualItem(c *gin.Context) httperror.AppError {
 	return ac.respond(c, http.StatusOK, func(userId string) (any, httperror.AppError) {
-		return ac.applyService.DismissQueueItem(c.Request.Context(), userId, c.Param("id"))
+		return ac.applyService.SkipManualItem(c.Request.Context(), userId, c.Param("id"))
+	})
+}
+
+// @Summary Snooze a Manual apply item
+// @Description Hide it until tomorrow (MANUAL_SNOOZEDAYS) at the start of your active hours.
+// @Tags Manual apply
+// @Produce json
+// @Param id path string true "Item id"
+// @Success 200 {object} ManualItemResponse "Snoozed item"
+// @Failure 409 {object} map[string]interface{} "Already closed"
+// @Router /api/v1/manual-apply/{id}/snooze [post]
+func (ac *ApplyController) SnoozeManualItem(c *gin.Context) httperror.AppError {
+	return ac.respond(c, http.StatusOK, func(userId string) (any, httperror.AppError) {
+		return ac.applyService.SnoozeManualItem(c.Request.Context(), userId, c.Param("id"))
 	})
 }
 

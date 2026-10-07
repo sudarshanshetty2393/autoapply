@@ -226,3 +226,21 @@ func TestTextHelpers(t *testing.T) {
 		t.Error("guessWorkMode")
 	}
 }
+
+func TestLooksLikeSignIn(t *testing.T) {
+	for u, want := range map[string]bool{
+		"https://accounts.google.com/v3/signin/identifier?continue=x": true,
+		"https://login.microsoftonline.com/common/oauth2":             true,
+		"https://acme.okta.com/app/x":                                 true,
+		"https://careers.acme.com/login?next=/jobs":                   true,
+		"https://careers.acme.com/sign-in":                            true,
+		"https://jobs.acme.com/sso/start":                             true,
+		"https://boards.greenhouse.io/acme":                           false,
+		"https://careers.acme.com/jobs/logistics-engineer":            false,
+		"https://careers.acme.com/blog/how-we-sign-interns":           false,
+	} {
+		if got := LooksLikeSignIn(u); got != want {
+			t.Errorf("LooksLikeSignIn(%q) = %t, want %t", u, got, want)
+		}
+	}
+}

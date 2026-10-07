@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ExternalLink, RefreshCw } from 'lucide-react'
+import { Bot, ExternalLink, Hand, RefreshCw } from 'lucide-react'
 
 import { errorMessage } from '@/api/client'
 import { meQuery } from '@/features/auth/queries'
@@ -9,18 +9,22 @@ import { SheetContent } from '@/ui/dialog'
 import { ErrorState } from '@/ui/empty-state'
 import { Field } from '@/ui/field'
 import { Pill } from '@/ui/pill'
+import { Segmented } from '@/ui/segmented'
 import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
 import { Switch } from '@/ui/switch'
 import { toast } from '@/ui/toaster'
 
 import {
+  APPLY_MODE_REASON,
+  appliesByHand,
   ATS_LABEL,
   COMPANY_TYPES,
   type Company,
   companyQuery,
   CRAWL,
   useCrawlCompany,
+  useSetMyApplyMode,
   useUpdateCompany,
 } from './queries'
 
@@ -57,6 +61,15 @@ export function CompanyDrawer({ id }: { id: string }) {
               {c.lastError}
             </p>
           ) : null}
+
+          {c.detectStatus === 'PENDING' ? (
+            <p className="flex items-center gap-2 rounded-xl bg-raised px-4 py-3 text-sm text-muted" aria-live="polite">
+              <span className="size-3.5 animate-spin rounded-full border-2 border-line border-t-accent" aria-hidden />
+              Finding its job board. This takes a few seconds.
+            </p>
+          ) : (
+            <ApplyingSection c={c} />
+          )}
 
           {me.data?.role === 'ADMIN' ? <AdminControls c={c} /> : null}
 
@@ -98,6 +111,62 @@ export function CompanyDrawer({ id }: { id: string }) {
   )
 }
 
+const MY_MODES = [
+  { value: 'DEFAULT', label: 'Company default' },
+  { value: 'AUTO', label: 'Bot applies' },
+  { value: 'MANUAL', label: 'I apply by hand' },
+]
+
+function ApplyingSection({ c }: { c: Company }) {
+  const set = useSetMyApplyMode()
+  const byHand = appliesByHand(c)
+  const companyByHand = c.applyMode === 'MANUAL'
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="text-sm font-semibold">Applying</h3>
+      <div className="flex gap-3 rounded-xl border border-line p-4 text-sm">
+        {byHand ? (
+          <Hand className="mt-0.5 size-4 shrink-0 text-amber" aria-hidden />
+        ) : (
+          <Bot className="mt-0.5 size-4 shrink-0 text-good" aria-hidden />
+        )}
+        <div className="flex flex-col gap-1">
+          <p className="font-medium">{byHand ? 'You apply here by hand' : 'The bot applies here'}</p>
+          <p className="text-[13px] text-muted">
+            {c.myApplyMode
+              ? 'Your own choice for this company.'
+              : companyByHand
+                ? (APPLY_MODE_REASON[c.applyModeReason ?? ''] ?? 'This company is set to apply by hand.')
+                : 'Its matched jobs are filled in by the bot.'}{' '}
+            {byHand ? 'Its jobs are still found and matched, and go to your Apply by hand list.' : ''}
+          </p>
+        </div>
+      </div>
+      <Segmented
+        label="Your choice for this company"
+        value={c.myApplyMode ?? 'DEFAULT'}
+        onChange={(v) =>
+          set.mutate(
+            { id: c.id, applyMode: v === 'DEFAULT' ? '' : (v as 'AUTO' | 'MANUAL') },
+            {
+              onSuccess: () => toast.success('Saved for your applications'),
+              onError: (e) => toast.error(errorMessage(e)),
+            },
+          )
+        }
+        options={MY_MODES}
+        className="self-start"
+      />
+      {c.myApplyMode === 'AUTO' && companyByHand && c.applyModeReason === 'NO_HANDLER' ? (
+        <p className="text-[13px] text-muted">
+          The bot can’t fill this job board yet, so its jobs still come to you until it can.
+        </p>
+      ) : null}
+    </section>
+  )
+}
+
 function AdminControls({ c }: { c: Company }) {
   const update = useUpdateCompany()
   const crawl = useCrawlCompany()
@@ -117,6 +186,22 @@ function AdminControls({ c }: { c: Company }) {
             placeholder="Not set"
             onChange={(v) => update.mutate({ id: c.id, companyType: v as 'PRODUCT' }, done('Saved'))}
             options={COMPANY_TYPES}
+          />
+        </Field>
+        <Field id="co-mode" label="Apply mode for everyone">
+          <Select
+            id="co-mode"
+            value={c.applyMode}
+            onChange={(v) =>
+              update.mutate(
+                { id: c.id, applyMode: v as 'AUTO' },
+                done(v === 'MANUAL' ? 'Everyone applies by hand' : 'The bot applies'),
+              )
+            }
+            options={[
+              { value: 'AUTO', label: 'Bot applies' },
+              { value: 'MANUAL', label: 'Apply by hand' },
+            ]}
           />
         </Field>
         <div className="flex flex-col gap-2">

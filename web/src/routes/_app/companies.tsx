@@ -1,11 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Building2, CheckCircle2, Link2, Plus, Search } from 'lucide-react'
+import { Bot, Building2, CheckCircle2, Hand, Link2, Plus, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { errorMessage } from '@/api/client'
 import { CompanyDrawer } from '@/features/companies/company-drawer'
 import {
+  appliesByHand,
   ATS_LABEL,
   COMPANY_TYPES,
   type Company,
@@ -194,7 +195,22 @@ function CompanyRow({ c, onOpen }: { c: Company; onOpen: () => void }) {
             {[ATS_LABEL[c.ats] ?? c.ats, type, c.isActive ? null : 'paused'].filter(Boolean).join(' · ')}
           </span>
         </span>
-        <span className="hidden w-28 text-right text-[13px] tabular-nums sm:block">
+        <span className="hidden w-32 justify-end sm:flex">
+          {c.detectStatus === 'PENDING' ? (
+            <Pill>Finding job board…</Pill>
+          ) : c.detectStatus === 'FAILED' ? (
+            <Pill tone="bad">Couldn’t open</Pill>
+          ) : appliesByHand(c) ? (
+            <Pill tone="amber">
+              <Hand className="size-3" aria-hidden /> By hand
+            </Pill>
+          ) : (
+            <Pill tone="good">
+              <Bot className="size-3" aria-hidden /> Bot applies
+            </Pill>
+          )}
+        </span>
+        <span className="hidden w-24 text-right text-[13px] tabular-nums sm:block">
           {c.openJobs} <span className="text-muted">open</span>
         </span>
         <span className="hidden w-44 justify-end md:flex">
@@ -251,7 +267,9 @@ function AddDialog({
                 </p>
                 <p className="text-[13px] text-muted">
                   {result.message}
-                  {result.company.crawlable ? '' : ' Jobs from this job board aren’t collected yet, but it is saved.'}
+                  {result.company.detectStatus === 'DONE' && !result.company.crawlable
+                    ? ' Jobs from this job board aren’t collected yet, but it is saved.'
+                    : ''}
                 </p>
               </div>
             </div>

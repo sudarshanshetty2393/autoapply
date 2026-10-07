@@ -107,10 +107,12 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 
 	companyService := company.NewCompanyService(
 		repository.CompanyRepository,
+		repository.UserCompanyPrefRepository,
 		repository.JobRepository,
 		repository.Transactor,
 		infraServices.JobQueue,
 		infraServices.SourceRegistry,
+		infraServices.ApplierRegistry,
 		matchingService,
 		infraServices.CompanySettings,
 	)

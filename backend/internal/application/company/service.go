@@ -10,10 +10,14 @@ import (
 	"time"
 
 	"github.com/riverqueue/river"
+	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodereasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companyapplymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/crawlstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/detectstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
@@ -31,10 +35,15 @@ const (
 var nonSlug = regexp.MustCompile(`[^a-z0-9]+`)
 
 type CompanyService interface {
-	ListCompanies(ctx context.Context, req ListCompaniesRequest) (CompanyListResponse, httperror.AppError)
-	GetCompany(ctx context.Context, id string) (CompanyDetailResponse, httperror.AppError)
+	ListCompanies(ctx context.Context, userId string, req ListCompaniesRequest) (CompanyListResponse, httperror.AppError)
+	GetCompany(ctx context.Context, userId string, id string) (CompanyDetailResponse, httperror.AppError)
 	AddCompany(ctx context.Context, userId string, req AddCompanyRequest) (AddCompanyResponse, httperror.AppError)
 	UpdateCompany(ctx context.Context, id string, req UpdateCompanyRequest) (CompanyResponse, httperror.AppError)
+	SetMyApplyMode(ctx context.Context, userId string, id string, req SetApplyModeRequest) (CompanyResponse, httperror.AppError)
+	// DetectCompany finds a new company's job board, sets its apply mode and queues its first crawl (detect_company job).
+	DetectCompany(ctx context.Context, id string, finalAttempt bool) httperror.AppError
+	// RecheckApplyModes switches companies between AUTO and MANUAL as form handlers come and go (periodic).
+	RecheckApplyModes(ctx context.Context) (RecheckResult, httperror.AppError)
 	QueueCrawl(ctx context.Context, id string) httperror.AppError
 	QueueDueCrawls(ctx context.Context) (int, httperror.AppError)
 	CrawlCompany(ctx context.Context, id string, finalAttempt bool) httperror.AppError
@@ -45,10 +54,12 @@ type CompanyService interface {
 
 type companyService struct {
 	companyRepo repository.CompanyRepository
+	prefRepo    repository.UserCompanyPrefRepository
 	jobRepo     repository.JobRepository
 	transactor  repository.Transactor
 	jobQueue    queue.JobQueue
 	registry    *source.Registry
+	handlers    HandlerChecker
 	listener    JobListener
 	settings    Settings
 	now         func() time.Time
@@ -56,26 +67,32 @@ type companyService struct {
 
 func NewCompanyService(
 	companyRepo repository.CompanyRepository,
+	prefRepo repository.UserCompanyPrefRepository,
 	jobRepo repository.JobRepository,
 	transactor repository.Transactor,
 	jobQueue queue.JobQueue,
 	registry *source.Registry,
+	handlers HandlerChecker,
 	listener JobListener,
 	settings Settings,
 ) CompanyService {
 	return &companyService{
 		companyRepo: companyRepo,
+		prefRepo:    prefRepo,
 		jobRepo:     jobRepo,
 		transactor:  transactor,
 		jobQueue:    jobQueue,
 		registry:    registry,
+		handlers:    handlers,
 		listener:    listener,
 		settings:    settings,
 		now:         time.Now,
 	}
 }
 
-func (s *companyService) ListCompanies(ctx context.Context, req ListCompaniesRequest) (CompanyListResponse, httperror.AppError) {
+func (s *companyService) ListCompanies(
+	ctx context.Context, userId string, req ListCompaniesRequest,
+) (CompanyListResponse, httperror.AppError) {
 	page, size := req.Page, req.PageSize
 	if page == 0 {
 		page = 1
@@ -91,16 +108,26 @@ func (s *companyService) ListCompanies(ctx context.Context, req ListCompaniesReq
 		return CompanyListResponse{}, err
 	}
 
+	mine, err := s.myModes(ctx, userId, companies)
+	if err != nil {
+		return CompanyListResponse{}, err
+	}
+
 	resp := CompanyListResponse{Companies: make([]CompanyResponse, 0, len(companies)), Total: total, Page: page, PageSize: size}
 	for _, c := range companies {
-		resp.Companies = append(resp.Companies, toResponse(c))
+		resp.Companies = append(resp.Companies, withMine(toResponse(c), mine))
 	}
 
 	return resp, nil
 }
 
-func (s *companyService) GetCompany(ctx context.Context, id string) (CompanyDetailResponse, httperror.AppError) {
+func (s *companyService) GetCompany(ctx context.Context, userId string, id string) (CompanyDetailResponse, httperror.AppError) {
 	company, err := s.get(ctx, id)
+	if err != nil {
+		return CompanyDetailResponse{}, err
+	}
+
+	mine, err := s.myModes(ctx, userId, []entity.Company{company})
 	if err != nil {
 		return CompanyDetailResponse{}, err
 	}
@@ -110,7 +137,7 @@ func (s *companyService) GetCompany(ctx context.Context, id string) (CompanyDeta
 		return CompanyDetailResponse{}, err
 	}
 
-	resp := CompanyDetailResponse{CompanyResponse: toResponse(company), Jobs: make([]JobSummary, 0, len(jobs))}
+	resp := CompanyDetailResponse{CompanyResponse: withMine(toResponse(company), mine), Jobs: make([]JobSummary, 0, len(jobs))}
 	for _, j := range jobs {
 		resp.Jobs = append(resp.Jobs, JobSummary{
 			Id: j.ID, Title: j.Title, Locations: nonNil(j.Locations), WorkMode: j.WorkMode,
@@ -121,16 +148,14 @@ func (s *companyService) GetCompany(ctx context.Context, id string) (CompanyDeta
 	return resp, nil
 }
 
-// AddCompany detects the ATS behind a careers URL, adds the company (or returns the
-// existing one) and queues a crawl when the ATS has an adapter.
+// AddCompany saves the company straight away and leaves the slow part (opening the careers page to find its job
+// board, spotting a sign-in wall) to a detect_company job, which then queues the first crawl. A URL that already
+// names its board (boards.greenhouse.io/acme…) is matched against the directory here, so it isn't added twice.
 func (s *companyService) AddCompany(ctx context.Context, userId string, req AddCompanyRequest) (AddCompanyResponse, httperror.AppError) {
 	log := logger.GetLogger()
 	careersURL := strings.TrimSpace(req.CareersURL)
 
-	detection, detectedFrom, err := s.detect(ctx, careersURL)
-	if err != nil {
-		return AddCompanyResponse{}, err
-	}
+	detection, fromURL := s.registry.DetectURL(careersURL)
 
 	existing, err := s.findExisting(ctx, careersURL, detection)
 	if err != nil {
@@ -138,7 +163,9 @@ func (s *companyService) AddCompany(ctx context.Context, userId string, req AddC
 	}
 
 	if existing != nil {
-		return AddCompanyResponse{Company: toResponse(*existing), DetectedFrom: detectedFrom, Message: "company already in the directory"}, nil
+		return AddCompanyResponse{
+			Company: toResponse(*existing), DetectedFrom: detectedFrom(fromURL), Message: "company already in the directory",
+		}, nil
 	}
 
 	name := strings.TrimSpace(req.Name)
@@ -151,14 +178,21 @@ func (s *companyService) AddCompany(ctx context.Context, userId string, req AddC
 		return AddCompanyResponse{}, err
 	}
 
+	ats := detection.ATS
+	if !fromURL {
+		ats = atsenum.UNKNOWN
+	}
+
 	company := entity.Company{
 		Name:          name,
 		Slug:          slug,
 		CareersURL:    careersURL,
-		ATS:           detection.ATS,
+		ATS:           ats,
 		IsActive:      true,
 		CrawlStatus:   crawlstatusenum.NEVER,
 		AddedByUserId: &userId,
+		ApplyMode:     companyapplymodeenum.AUTO,
+		DetectStatus:  detectstatusenum.PENDING,
 	}
 	if detection.BoardToken != "" {
 		company.BoardToken = &detection.BoardToken
@@ -167,26 +201,36 @@ func (s *companyService) AddCompany(ctx context.Context, userId string, req AddC
 		company.CompanyType = &req.CompanyType
 	}
 
-	saved, err := s.companyRepo.Save(ctx, company, nil)
+	var saved entity.Company
+
+	err = s.transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
+		var err httperror.AppError
+		if saved, err = s.companyRepo.Save(ctx, company, tx); err != nil {
+			return err
+		}
+		return s.jobQueue.Enqueue(ctx, queue.DetectCompanyArgs{CompanyId: saved.ID}, &river.InsertOpts{
+			MaxAttempts: s.settings.MaxAttempts,
+			UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: pendingStates()},
+		}, tx)
+	})
 	if err != nil {
 		return AddCompanyResponse{}, err
 	}
 
-	resp := AddCompanyResponse{Company: toResponse(saved), Created: true, DetectedFrom: detectedFrom}
+	log.InfoCtx(ctx, "user %s added company %s (%s); detecting its job board", userId, saved.Name, saved.CareersURL)
 
-	if crawlable(saved) {
-		if err := s.QueueCrawl(ctx, saved.ID); err != nil {
-			return AddCompanyResponse{}, err
-		}
-		resp.CrawlQueued = true
-		resp.Message = fmt.Sprintf("added; %s board %q will be crawled shortly", saved.ATS, detection.BoardToken)
-	} else {
-		resp.Message = fmt.Sprintf("added; %s boards are not crawled yet (planned for a later phase)", saved.ATS)
+	return AddCompanyResponse{
+		Company: toResponse(saved), Created: true, DetectedFrom: detectedFrom(fromURL),
+		Message: "added; finding its job board now, then its jobs are collected",
+	}, nil
+}
+
+func detectedFrom(fromURL bool) string {
+	if fromURL {
+		return "url"
 	}
 
-	log.InfoCtx(ctx, "user %s added company %s (%s)", userId, saved.Name, saved.ATS)
-
-	return resp, nil
+	return "pending"
 }
 
 func (s *companyService) UpdateCompany(ctx context.Context, id string, req UpdateCompanyRequest) (CompanyResponse, httperror.AppError) {
@@ -211,6 +255,21 @@ func (s *companyService) UpdateCompany(ctx context.Context, id string, req Updat
 	saved, err := s.companyRepo.Save(ctx, company, nil)
 	if err != nil {
 		return CompanyResponse{}, err
+	}
+
+	if req.ApplyMode != nil {
+		mode := companyapplymodeenum.CompanyApplyMode(*req.ApplyMode)
+		var reason *applymodereasonenum.ApplyModeReason
+		if mode == companyapplymodeenum.MANUAL {
+			byAdmin := applymodereasonenum.SET_BY_ADMIN
+			reason = &byAdmin
+		}
+		if err := s.companyRepo.SetApplyMode(ctx, saved.ID, mode, reason, nil); err != nil {
+			return CompanyResponse{}, err
+		}
+		if saved, err = s.get(ctx, saved.ID); err != nil {
+			return CompanyResponse{}, err
+		}
 	}
 
 	return toResponse(saved), nil
@@ -260,33 +319,25 @@ func (s *companyService) SeedCompany(
 
 	company := entity.Company{
 		Name: name, Slug: slug, CareersURL: careersURL, ATS: ats, BoardToken: &boardToken,
-		IsActive: true, CrawlStatus: crawlstatusenum.NEVER,
+		IsActive: true, CrawlStatus: crawlstatusenum.NEVER, DetectStatus: detectstatusenum.DONE,
 	}
 	if companyType != "" {
 		company.CompanyType = &companyType
 	}
 
-	_, err = s.companyRepo.Save(ctx, company, nil)
-
-	return err == nil, err
-}
-
-func (s *companyService) detect(ctx context.Context, careersURL string) (source.Detection, string, httperror.AppError) {
-	if d, ok := s.registry.DetectURL(careersURL); ok {
-		return d, "url", nil
-	}
-
-	detectCtx, cancel := context.WithTimeout(ctx, s.settings.DetectTimeout)
-	defer cancel()
-
-	d, err := s.registry.Detect(detectCtx, careersURL)
+	saved, err := s.companyRepo.Save(ctx, company, nil)
 	if err != nil {
-		logger.GetLogger().WarnCtx(ctx, "could not read careers page %s: %v", careersURL, err)
-		return source.Detection{}, "", httperror.NewHTTPError(httperror.BAD_REQUEST,
-			"could not open that careers page; check the URL and try again")
+		return false, err
 	}
 
-	return d, "page", nil
+	// boards the bot can't fill forms on start as MANUAL: their jobs go to the Manual apply list
+	if mode, reason := s.modeFor(saved.ATS, false); mode == companyapplymodeenum.MANUAL {
+		if err := s.companyRepo.SetApplyMode(ctx, saved.ID, mode, reason, nil); err != nil {
+			return false, err
+		}
+	}
+
+	return true, nil
 }
 
 func (s *companyService) findExisting(ctx context.Context, careersURL string, d source.Detection) (*entity.Company, httperror.AppError) {
@@ -366,6 +417,7 @@ func toResponse(c entity.Company) CompanyResponse {
 		Id: c.ID, Name: c.Name, Slug: c.Slug, CareersURL: c.CareersURL, ATS: c.ATS, BoardToken: c.BoardToken,
 		CompanyType: c.CompanyType, IsActive: c.IsActive, Crawlable: crawlable(c), CrawlStatus: c.CrawlStatus,
 		OpenJobs: c.OpenJobs, LastCheckedAt: c.LastCheckedAt, LastSuccessAt: c.LastSuccessAt, LastError: c.LastError,
+		ApplyMode: c.ApplyMode, ApplyModeReason: c.ApplyModeReason, DetectStatus: c.DetectStatus,
 	}
 }
 

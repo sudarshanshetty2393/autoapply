@@ -144,6 +144,17 @@ func NewRegistryWith(appliers ...Applier) *Registry {
 	return &Registry{appliers: appliers}
 }
 
+// HasHandler reports whether some handler fills forms on this job board.
+func (r *Registry) HasHandler(ats atsenum.ATS) bool {
+	for _, a := range r.appliers {
+		if a.ATS() == ats {
+			return true
+		}
+	}
+
+	return false
+}
+
 // For returns the handler that can fill this job's form, or nil (apply by hand).
 func (r *Registry) For(job entity.Job, company entity.Company) Applier {
 	for _, a := range r.appliers {

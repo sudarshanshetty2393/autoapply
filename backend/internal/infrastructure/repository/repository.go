@@ -29,7 +29,8 @@ type Repository struct {
 	SkippedJobRepository   SkippedJobRepository
 
 	ApplyAttemptRepository       ApplyAttemptRepository
-	ContinueItemRepository       ContinueItemRepository
+	ManualApplyRepository        ManualApplyRepository
+	UserCompanyPrefRepository    UserCompanyPrefRepository
 	UnansweredQuestionRepository UnansweredQuestionRepository
 
 	ApplicationRepository          ApplicationRepository
@@ -65,7 +66,8 @@ func NewRepository(db *gorm.DB) Repository {
 		SkippedJobRepository:   NewSkippedJobRepository(db),
 
 		ApplyAttemptRepository:       NewApplyAttemptRepository(db),
-		ContinueItemRepository:       NewContinueItemRepository(db),
+		ManualApplyRepository:        NewManualApplyRepository(db),
+		UserCompanyPrefRepository:    NewUserCompanyPrefRepository(db),
 		UnansweredQuestionRepository: NewUnansweredQuestionRepository(db),
 
 		ApplicationRepository:          NewApplicationRepository(db),

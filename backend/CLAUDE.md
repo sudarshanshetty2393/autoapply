@@ -98,7 +98,14 @@ Go service following Clean Architecture, laid out like the cognito service.
 - `infrastructure/browser` is a lazy go-rod Chrome pool (`BROWSER_MAXPAGES`); `infrastructure/applier` has one handler per
   ATS form (Greenhouse, Lever) on a shared engine: scan fields (`scan.js`), upload resume, fill, verify, screenshot.
 - `application/apply` maps fields (ATS field names → label rules → skill years → answer bank → LLM with labels only) and
-  never guesses: an unanswered required field goes to the Unanswered inbox and the Continue-later queue.
+  never guesses: an unanswered required field goes to the Unanswered inbox and the Manual apply list.
+- Manual apply list (`manual_apply_items`, `/api/v1/manual-apply`): jobs the bot can't submit — MANUAL companies
+  (never opened), boards with no form handler, and CAPTCHA / login / unanswered-question stops. One item per user+job,
+  sorted by tier, score, freshness; snooze, skip, mark applied (→ history), auto-expire and auto-archive.
+- Companies have `apply_mode` AUTO/MANUAL (+ reason); users override it per company (`user_company_prefs`). New
+  companies are detected by a `detect_company` job (job board, sign-in wall); `recheck_apply_modes` flips NO_HANDLER
+  companies back to AUTO when a handler ships; APPLY_BLOCKSBEFOREMANUAL blocks in a row switch a company to MANUAL.
+  `CompanyRepository.Save` never writes the apply-mode columns: use `SetApplyMode`, `AddBlock`, `ResetBlocks`.
 - Submit needs three locks open: user `dryRun=false`, `APPLY_SUBMITENABLED=true`, a handler with `SupportsSubmit()`.
   Phase 1 handlers return false, so nothing is ever submitted.
 - `apply_next` (periodic) and the end of each attempt schedule the user's next application after a 1-3 min gap;

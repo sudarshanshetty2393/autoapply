@@ -68,7 +68,7 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 		return result, err
 	}
 
-	if result.QueueItems, err = s.repo.ContinueItemRepository.ExpireForClosedJobs(ctx, now, nil); err != nil {
+	if result.QueueItems, err = s.repo.ManualApplyRepository.ExpireForClosedJobs(ctx, now, nil); err != nil {
 		return result, err
 	}
 

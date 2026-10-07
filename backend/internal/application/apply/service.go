@@ -27,14 +27,18 @@ type ApplyService interface {
 	ListUpcoming(ctx context.Context, userId string) (UpcomingResponse, httperror.AppError)
 	QueueDryRun(ctx context.Context, userId string, matchId string) (DryRunResponse, httperror.AppError)
 
-	ListQueue(ctx context.Context, userId string, req ListQueueRequest) (QueueListResponse, httperror.AppError)
-	GetQueueItem(ctx context.Context, userId string, id string) (QueueItemResponse, httperror.AppError)
+	// TidyManualList expires, wakes and archives Manual apply items (every scheduler pass).
+	TidyManualList(ctx context.Context) httperror.AppError
+	ListManual(ctx context.Context, userId string, req ListManualRequest) (ManualListResponse, httperror.AppError)
+	GetManualItem(ctx context.Context, userId string, id string) (ManualItemResponse, httperror.AppError)
+	GetManualDetails(ctx context.Context, userId string, id string) (ManualDetailsResponse, httperror.AppError)
 	GetScreenshot(ctx context.Context, userId string, id string) (storage.FileObject, httperror.AppError)
-	CompleteQueueItem(ctx context.Context, userId string, id string) (QueueItemResponse, httperror.AppError)
-	CompleteFromExtension(ctx context.Context, userId string, id string, req ExtensionCompleteRequest) (QueueItemResponse, httperror.AppError)
+	MarkManualApplied(ctx context.Context, userId string, id string) (ManualItemResponse, httperror.AppError)
+	SkipManualItem(ctx context.Context, userId string, id string) (ManualItemResponse, httperror.AppError)
+	SnoozeManualItem(ctx context.Context, userId string, id string) (ManualItemResponse, httperror.AppError)
+	CompleteFromExtension(ctx context.Context, userId string, id string, req ExtensionCompleteRequest) (ManualItemResponse, httperror.AppError)
 	FillData(ctx context.Context, userId string, id string) (FillDataResponse, httperror.AppError)
 	ResumeFile(ctx context.Context, userId string, id string) (ResumeDownload, httperror.AppError)
-	DismissQueueItem(ctx context.Context, userId string, id string) (QueueItemResponse, httperror.AppError)
 
 	ListQuestions(ctx context.Context, userId string, req ListQuestionsRequest) ([]QuestionResponse, httperror.AppError)
 	AnswerQuestion(ctx context.Context, userId string, id string, req AnswerQuestionRequest) (AnswerQuestionResponse, httperror.AppError)

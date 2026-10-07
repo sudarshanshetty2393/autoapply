@@ -240,6 +240,9 @@ func newApplySettings(c *config.Config) apply.Settings {
 		MaxListItems:         c.Apply.MaxListItems,
 		UnsupportedPerTick:   c.Apply.UnsupportedPerTick,
 		MaxNewAnswers:        c.Extension.MaxNewAnswers,
+		BlocksBeforeManual:   c.Apply.BlocksBeforeManual,
+		ManualArchiveAfter:   time.Duration(c.Apply.ManualArchiveDays) * 24 * time.Hour,
+		ManualSnoozeDays:     c.Apply.ManualSnoozeDays,
 	}
 }
 
@@ -253,6 +256,7 @@ func newNotifySettings(c *config.Config) notification.Settings {
 		DefaultOnQueue:      c.Notify.DefaultOnQueue,
 		DefaultOnFailure:    c.Notify.DefaultOnFailure,
 		DefaultTimezone:     c.Timezone,
+		SummaryManualItems:  c.Notify.SummaryManualItems,
 	}
 }
 

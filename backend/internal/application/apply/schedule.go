@@ -10,10 +10,11 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companyapplymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/controlstateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualreasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
-	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queuereasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
@@ -26,10 +27,8 @@ func (s *applyService) Tick(ctx context.Context) httperror.AppError {
 		return err
 	}
 
-	if expired, err := s.repo.ContinueItemRepository.ExpireForClosedJobs(ctx, s.now(), nil); err != nil {
+	if err := s.TidyManualList(ctx); err != nil {
 		return err
-	} else if expired > 0 {
-		log.InfoCtx(ctx, "expired %d Continue-later items of closed jobs", expired)
 	}
 
 	running, err := s.repo.UserControlsRepository.GetAllRunning(ctx, nil)
@@ -127,36 +126,61 @@ func (s *applyService) nextMatch(ctx context.Context, controls entity.UserContro
 				return nil, err
 			}
 		case s.registry.For(*job, *company) == nil:
-			if err := s.parkUnsupported(ctx, *match, *job, *company); err != nil {
+			detail := fmt.Sprintf(detailUnsupported, job.ATS)
+			if err := s.parkForHand(ctx, *match, *job, *company, manualreasonenum.NO_HANDLER, detail); err != nil {
 				return nil, err
 			}
 		default:
-			return match, nil
+			byHand, err := s.appliesByHand(ctx, controls.UserId, *company)
+			if err != nil {
+				return nil, err
+			}
+			if !byHand {
+				return match, nil
+			}
+			detail := fmt.Sprintf(detailManualCompany, company.Name)
+			if err := s.parkForHand(ctx, *match, *job, *company, manualreasonenum.MANUAL_COMPANY, detail); err != nil {
+				return nil, err
+			}
 		}
 	}
 
 	return nil, nil
 }
 
-func (s *applyService) parkUnsupported(
-	ctx context.Context, match entity.UserJobMatch, job entity.Job, company entity.Company,
-) httperror.AppError {
-	detail := fmt.Sprintf(detailUnsupported, job.ATS)
+// appliesByHand: the user's own setting for the company wins, otherwise the company's apply mode.
+func (s *applyService) appliesByHand(ctx context.Context, userId string, company entity.Company) (bool, httperror.AppError) {
+	pref, err := s.repo.UserCompanyPrefRepository.Get(ctx, userId, company.ID, nil)
+	if err != nil {
+		return false, err
+	}
+	if pref != nil {
+		return pref.ApplyMode == companyapplymodeenum.MANUAL, nil
+	}
 
+	return company.ApplyMode == companyapplymodeenum.MANUAL, nil
+}
+
+// parkForHand moves a queued match the bot won't fill into the Manual apply list (its form is never opened).
+func (s *applyService) parkForHand(
+	ctx context.Context, match entity.UserJobMatch, job entity.Job, company entity.Company,
+	reason manualreasonenum.ManualReason, detail string,
+) httperror.AppError {
 	err := s.repo.Transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
 		ok, err := s.repo.UserJobMatchRepository.UpdateStatus(ctx, match.ID, []matchstatusenum.MatchStatus{matchstatusenum.QUEUED},
 			matchstatusenum.BLOCKED, &detail, tx)
 		if err != nil || !ok {
 			return err
 		}
-		_, err = s.park(ctx, tx, parkInput{match: match, job: job, reason: queuereasonenum.UNSUPPORTED, detail: detail})
+		_, err = s.park(ctx, tx, parkInput{match: match, job: job, companyName: company.Name, reason: reason, detail: detail})
 		return err
 	})
 	if err != nil {
 		return err
 	}
 
-	logger.GetLogger().InfoCtx(ctx, "match %s of user %s needs a manual application (%s at %s)", match.ID, match.UserId, job.ATS, company.Name)
+	logger.GetLogger().InfoCtx(ctx, "match %s of user %s goes to the Manual apply list (%s, %s at %s)",
+		match.ID, match.UserId, reason, job.ATS, company.Name)
 
 	return nil
 }
@@ -175,7 +199,7 @@ func (s *applyService) recoverStale(ctx context.Context) httperror.AppError {
 		attempt.Status = attemptstatusenum.INTERRUPTED
 		attempt.FinishedAt = &now
 
-		var item *entity.ContinueItem
+		var item *entity.ManualApplyItem
 
 		err := s.repo.Transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
 			if _, err := s.repo.ApplyAttemptRepository.Save(ctx, attempt, tx); err != nil {
@@ -195,7 +219,7 @@ func (s *applyService) recoverStale(ctx context.Context) httperror.AppError {
 
 			job := entity.Job{BaseModel: entity.BaseModel{ID: attempt.JobId}, ApplyURL: attempt.FormURL}
 			item, err = s.park(ctx, tx, parkInput{
-				match: *match, job: job, attemptId: &attempt.ID, reason: queuereasonenum.INTERRUPTED,
+				match: *match, job: job, attemptId: &attempt.ID, reason: manualreasonenum.INTERRUPTED,
 				detail: detail, answers: attempt.Answers, screenshotKey: attempt.ScreenshotKey,
 			})
 			return err
@@ -241,7 +265,7 @@ func (s *applyService) clearNextApply(ctx context.Context, userId string) {
 	}
 }
 
-func (s *applyService) notify(ctx context.Context, attempt entity.ApplyAttempt, item *entity.ContinueItem) {
+func (s *applyService) notify(ctx context.Context, attempt entity.ApplyAttempt, item *entity.ManualApplyItem) {
 	if s.notifier == nil {
 		return
 	}

@@ -14,6 +14,7 @@ type Settings struct {
 	DefaultOnQueue      bool
 	DefaultOnFailure    bool
 	DefaultTimezone     string
+	SummaryManualItems  int // top pending Manual apply items in the daily summary
 }
 
 type SettingsResponse struct {

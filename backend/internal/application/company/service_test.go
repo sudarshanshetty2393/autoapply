@@ -3,6 +3,8 @@ package company
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"sort"
 	"testing"
 	"time"
@@ -10,8 +12,11 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodereasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companyapplymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/crawlstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/detectstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
@@ -32,6 +37,11 @@ func (f *fakeSource) FetchJobs(context.Context, entity.Company) ([]source.JobRec
 	return f.records, f.err
 }
 
+// fakeHandlers says which job boards have a form handler.
+type fakeHandlers map[atsenum.ATS]bool
+
+func (f fakeHandlers) HasHandler(ats atsenum.ATS) bool { return f[ats] }
+
 type recordingListener struct{ ids, closed []string }
 
 func (r *recordingListener) JobsChanged(_ context.Context, ids []string, _ *gorm.DB) httperror.AppError {
@@ -49,7 +59,7 @@ func record(id string, title string, jd string) source.JobRecord {
 	return source.JobRecord{ExternalId: id, Title: title, Locations: []string{"Bengaluru"}, JdText: jd, ApplyURL: "https://x/" + id, PostedAt: &posted}
 }
 
-func newEnv(t *testing.T) (*companyService, *fakeSource, *recordingListener, *queue.RecordingQueue, repository.Repository) {
+func newEnv(t *testing.T) (*companyService, *fakeSource, *recordingListener, *queue.RecordingQueue, repository.Repository, *gorm.DB) {
 	t.Helper()
 
 	tx := testutil.TxDB(t)
@@ -58,15 +68,18 @@ func newEnv(t *testing.T) (*companyService, *fakeSource, *recordingListener, *qu
 	listener := &recordingListener{}
 	q := &queue.RecordingQueue{}
 
-	svc := NewCompanyService(repo.CompanyRepository, repo.JobRepository, repo.Transactor, q,
-		source.NewRegistryWith(nil, src), listener,
+	fetcher := source.NewFetcher(source.FetcherConfig{
+		UserAgent: "test", Timeout: 5 * time.Second, HostRatePerSecond: 100, HostBurst: 10, MaxBodyBytes: 1 << 20,
+	})
+	svc := NewCompanyService(repo.CompanyRepository, repo.UserCompanyPrefRepository, repo.JobRepository, repo.Transactor, q,
+		source.NewRegistryWith(fetcher, src, source.NewLever(fetcher)), fakeHandlers{atsenum.GREENHOUSE: true}, listener,
 		Settings{Interval: 6 * time.Hour, MaxJobsPerCompany: 1000, MaxAttempts: 3, DueBatchSize: 100, DetectTimeout: 5 * time.Second}).(*companyService)
 
-	return svc, src, listener, q, repo
+	return svc, src, listener, q, repo, tx
 }
 
 func TestCrawlSyncsJobs(t *testing.T) {
-	svc, src, listener, _, repo := newEnv(t)
+	svc, src, listener, _, repo, _ := newEnv(t)
 	ctx := context.Background()
 
 	created, err := svc.SeedCompany(ctx, "Acme Test Co", "https://boards.greenhouse.io/acmetestco", atsenum.GREENHOUSE, "acmetestco", "STARTUP")
@@ -127,7 +140,7 @@ func TestCrawlSyncsJobs(t *testing.T) {
 }
 
 func TestCrawlFailures(t *testing.T) {
-	svc, src, _, _, repo := newEnv(t)
+	svc, src, _, _, repo, _ := newEnv(t)
 	ctx := context.Background()
 
 	_, _ = svc.SeedCompany(ctx, "Broken Co", "https://boards.greenhouse.io/brokenco", atsenum.GREENHOUSE, "brokenco", "")
@@ -154,17 +167,29 @@ func TestCrawlFailures(t *testing.T) {
 }
 
 func TestAddCompanyAndDueCrawls(t *testing.T) {
-	svc, _, _, q, _ := newEnv(t)
+	svc, _, _, q, _, _ := newEnv(t)
 	ctx := context.Background()
 	tx := testutil.TxDB(t)
 	user := testutil.CreateUser(t, tx, "company-adder@example.test")
 
+	// saved at once; detection runs as a job
 	resp, err := svc.AddCompany(ctx, user.ID, AddCompanyRequest{CareersURL: "https://boards.greenhouse.io/new-test-co"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !resp.Created || !resp.CrawlQueued || resp.Company.Name != "New Test Co" || resp.Company.ATS != atsenum.GREENHOUSE {
+	if !resp.Created || resp.CrawlQueued || resp.Company.Name != "New Test Co" || resp.Company.DetectStatus != detectstatusenum.PENDING {
 		t.Errorf("add = %+v", resp)
+	}
+	if kinds := q.Kinds(); len(kinds) != 1 || kinds[0] != queue.KindDetectCompany {
+		t.Fatalf("queued = %v, want one detect job", kinds)
+	}
+
+	if err := svc.DetectCompany(ctx, resp.Company.Id, false); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := svc.GetCompany(ctx, user.ID, resp.Company.Id)
+	if got.ATS != atsenum.GREENHOUSE || got.DetectStatus != detectstatusenum.DONE || got.ApplyMode != companyapplymodeenum.AUTO {
+		t.Errorf("after detection = %+v", got.CompanyResponse)
 	}
 
 	dup, _ := svc.AddCompany(ctx, user.ID, AddCompanyRequest{CareersURL: "https://job-boards.greenhouse.io/NEW-TEST-CO"})
@@ -185,5 +210,124 @@ func TestAddCompanyAndDueCrawls(t *testing.T) {
 	}
 	if crawls < 2 {
 		t.Errorf("queued crawl jobs = %v", q.Kinds())
+	}
+}
+
+func TestDetectSetsApplyMode(t *testing.T) {
+	svc, _, _, q, repo, _ := newEnv(t)
+	ctx := context.Background()
+	user := testutil.CreateUser(t, testutil.TxDB(t), "company-detect@example.test")
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/careers": // a careers page that wants you signed in first
+			http.Redirect(w, r, "/login?next=%2Fcareers", http.StatusFound)
+		case "/jobs": // jobs on a board the bot has no form handler for
+			_, _ = w.Write([]byte(`<html><a href="https://jobs.lever.co/leverco">Open roles</a></html>`))
+		default:
+			_, _ = w.Write([]byte(`<html><form><input name="password"></form></html>`))
+		}
+	}))
+	defer srv.Close()
+
+	add := func(path string) string {
+		t.Helper()
+		resp, err := svc.AddCompany(ctx, user.ID, AddCompanyRequest{CareersURL: srv.URL + path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.DetectCompany(ctx, resp.Company.Id, false); err != nil {
+			t.Fatal(err)
+		}
+		return resp.Company.Id
+	}
+
+	signIn, _ := repo.CompanyRepository.GetById(ctx, add("/careers"), nil)
+	if signIn.ApplyMode != companyapplymodeenum.MANUAL || *signIn.ApplyModeReason != applymodereasonenum.LOGIN_REQUIRED {
+		t.Errorf("sign-in wall: mode %s %v", signIn.ApplyMode, signIn.ApplyModeReason)
+	}
+
+	q.Jobs = nil
+	lever, _ := repo.CompanyRepository.GetById(ctx, add("/jobs"), nil)
+	if lever.ATS != atsenum.LEVER || lever.ApplyMode != companyapplymodeenum.MANUAL || *lever.ApplyModeReason != applymodereasonenum.NO_HANDLER {
+		t.Errorf("no handler: %s %s %v", lever.ATS, lever.ApplyMode, lever.ApplyModeReason)
+	}
+	// a MANUAL company is still crawled and matched; only applying is by hand
+	if kinds := q.Kinds(); len(kinds) != 2 || kinds[1] != queue.KindCrawlCompany {
+		t.Errorf("after detection queued %v, want a crawl", kinds)
+	}
+
+	// unreachable page: retried, then marked failed
+	dead, _ := svc.AddCompany(ctx, user.ID, AddCompanyRequest{CareersURL: "http://127.0.0.1:1/careers"})
+	if err := svc.DetectCompany(ctx, dead.Company.Id, false); err == nil {
+		t.Error("an unreachable page should ask for a retry")
+	}
+	_ = svc.DetectCompany(ctx, dead.Company.Id, true)
+	failed, _ := repo.CompanyRepository.GetById(ctx, dead.Company.Id, nil)
+	if failed.DetectStatus != detectstatusenum.FAILED || failed.LastError == nil {
+		t.Errorf("after the last try = %s %v", failed.DetectStatus, failed.LastError)
+	}
+}
+
+func TestRecheckApplyModes(t *testing.T) {
+	svc, _, _, _, repo, _ := newEnv(t)
+	ctx := context.Background()
+
+	_, _ = svc.SeedCompany(ctx, "Ashby Co", "https://jobs.ashbyhq.com/ashbyco", atsenum.ASHBY, "ashbyco", "")
+	_, _ = svc.SeedCompany(ctx, "Green Co", "https://boards.greenhouse.io/greenco", atsenum.GREENHOUSE, "greenco", "")
+	ashby, _ := repo.CompanyRepository.GetByBoard(ctx, atsenum.ASHBY, "ashbyco", nil)
+	green, _ := repo.CompanyRepository.GetByBoard(ctx, atsenum.GREENHOUSE, "greenco", nil)
+	if ashby.ApplyMode != companyapplymodeenum.MANUAL || green.ApplyMode != companyapplymodeenum.AUTO {
+		t.Fatalf("seeded modes: ashby %s, greenhouse %s", ashby.ApplyMode, green.ApplyMode)
+	}
+
+	// a company MANUAL for another reason stays MANUAL
+	login := applymodereasonenum.LOGIN_REQUIRED
+	_, _ = svc.SeedCompany(ctx, "Walled Co", "https://jobs.ashbyhq.com/walledco", atsenum.ASHBY, "walledco", "")
+	walled, _ := repo.CompanyRepository.GetByBoard(ctx, atsenum.ASHBY, "walledco", nil)
+	_ = repo.CompanyRepository.SetApplyMode(ctx, walled.ID, companyapplymodeenum.MANUAL, &login, nil)
+
+	// an Ashby form handler ships; Greenhouse's goes away
+	svc.handlers = fakeHandlers{atsenum.ASHBY: true}
+	if _, err := svc.RecheckApplyModes(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	for id, want := range map[string]companyapplymodeenum.CompanyApplyMode{
+		ashby.ID: companyapplymodeenum.AUTO, green.ID: companyapplymodeenum.MANUAL, walled.ID: companyapplymodeenum.MANUAL,
+	} {
+		c, _ := repo.CompanyRepository.GetById(ctx, id, nil)
+		if c.ApplyMode != want {
+			t.Errorf("%s: mode %s, want %s", c.Name, c.ApplyMode, want)
+		}
+	}
+	w, _ := repo.CompanyRepository.GetById(ctx, walled.ID, nil)
+	if *w.ApplyModeReason != applymodereasonenum.LOGIN_REQUIRED {
+		t.Errorf("walled reason = %v", *w.ApplyModeReason)
+	}
+}
+
+func TestMyApplyModeIsPerUser(t *testing.T) {
+	svc, _, _, _, repo, tx := newEnv(t)
+	ctx := context.Background()
+	me := testutil.CreateUser(t, tx, "mode-me@example.test")
+	other := testutil.CreateUser(t, tx, "mode-other@example.test")
+
+	_, _ = svc.SeedCompany(ctx, "Mode Co", "https://boards.greenhouse.io/modeco", atsenum.GREENHOUSE, "modeco", "")
+	c, _ := repo.CompanyRepository.GetByBoard(ctx, atsenum.GREENHOUSE, "modeco", nil)
+
+	set, err := svc.SetMyApplyMode(ctx, me.ID, c.ID, SetApplyModeRequest{ApplyMode: "MANUAL"})
+	if err != nil || set.MyApplyMode == nil || *set.MyApplyMode != companyapplymodeenum.MANUAL || set.ApplyMode != companyapplymodeenum.AUTO {
+		t.Fatalf("set = %+v %+v", set, err)
+	}
+
+	theirs, _ := svc.GetCompany(ctx, other.ID, c.ID)
+	if theirs.MyApplyMode != nil {
+		t.Errorf("another user sees an override: %v", *theirs.MyApplyMode)
+	}
+
+	cleared, _ := svc.SetMyApplyMode(ctx, me.ID, c.ID, SetApplyModeRequest{})
+	if cleared.MyApplyMode != nil {
+		t.Errorf("cleared = %v", *cleared.MyApplyMode)
 	}
 }

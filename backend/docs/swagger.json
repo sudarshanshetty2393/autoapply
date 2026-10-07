@@ -996,7 +996,7 @@
         },
         "/api/v1/companies": {
             "get": {
-                "description": "The shared company directory, searchable by name, ATS and type.",
+                "description": "The shared company directory, searchable by name, ATS and type, with each company's apply mode\n(AUTO: the bot fills its forms; MANUAL: its jobs go to the Manual apply list) and your own override.",
                 "produces": [
                     "application/json"
                 ],
@@ -1046,7 +1046,7 @@
                 }
             },
             "post": {
-                "description": "Detects the ATS from the URL or the page, adds the company to the shared directory and queues a crawl.",
+                "description": "Adds the company to the shared directory straight away (detectStatus PENDING). A background job then\nopens the careers page to find its job board (Greenhouse, Lever, Ashby, Workday… or UNKNOWN), sets its\napply mode (MANUAL when there's no form handler or the page needs a sign-in) and queues the first crawl.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1076,7 +1076,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid or unreachable URL",
+                        "description": "Invalid URL",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -1109,6 +1109,54 @@
                         "description": "Company",
                         "schema": {
                             "$ref": "#/definitions/company.CompanyDetailResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/companies/{id}/apply-mode": {
+            "post": {
+                "description": "Your own choice for this company, overriding its apply mode for your applications only:\nAUTO lets the bot fill its forms (when a handler exists), MANUAL sends its jobs to your Manual apply list.\nAn empty applyMode clears your choice.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Companies"
+                ],
+                "summary": "Set your apply mode for a company",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Apply mode",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/company.SetApplyModeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Company",
+                        "schema": {
+                            "$ref": "#/definitions/company.CompanyResponse"
                         }
                     },
                     "404": {
@@ -1287,7 +1335,7 @@
                         "ExtensionToken": []
                     }
                 ],
-                "description": "Continue-later items that are still open. Accepts the session cookie or an extension token.",
+                "description": "Manual apply items still pending. Accepts the session cookie or an extension token.",
                 "produces": [
                     "application/json"
                 ],
@@ -1299,7 +1347,7 @@
                     "200": {
                         "description": "Items",
                         "schema": {
-                            "$ref": "#/definitions/apply.QueueListResponse"
+                            "$ref": "#/definitions/apply.ManualListResponse"
                         }
                     }
                 }
@@ -1344,7 +1392,7 @@
                     "200": {
                         "description": "Closed item",
                         "schema": {
-                            "$ref": "#/definitions/apply.QueueItemResponse"
+                            "$ref": "#/definitions/apply.ManualItemResponse"
                         }
                     },
                     "409": {
@@ -1753,6 +1801,304 @@
                 }
             }
         },
+        "/api/v1/manual-apply": {
+            "get": {
+                "description": "Jobs the bot can't submit: companies set to apply by hand, job boards without a form handler, and\nforms that hit a CAPTCHA, a login wall or an unanswered required question. Highest priority first\n(company tier, then match score, then freshness), with the pending badge count.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Manual apply"
+                ],
+                "summary": "Manual apply list",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED or ARCHIVED; several comma-separated",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "MANUAL_COMPANY, NO_HANDLER, CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT or INTERRUPTED",
+                        "name": "reason",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Items",
+                        "schema": {
+                            "$ref": "#/definitions/apply.ManualListResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/manual-apply/{id}": {
+            "get": {
+                "description": "The item with every answer the bot filled and its open questions.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Manual apply"
+                ],
+                "summary": "Get a Manual apply item",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Item",
+                        "schema": {
+                            "$ref": "#/definitions/apply.ManualItemResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/manual-apply/{id}/applied": {
+            "post": {
+                "description": "You applied yourself: the match counts as applied and the application goes to history with the resume used.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Manual apply"
+                ],
+                "summary": "Mark applied by hand",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Closed item",
+                        "schema": {
+                            "$ref": "#/definitions/apply.ManualItemResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Already closed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/manual-apply/{id}/details": {
+            "get": {
+                "description": "The direct job link, the JD snapshot, a download link for the chosen resume version, and a copy\npanel: phone, email, LinkedIn, GitHub, notice period, current and expected CTC, prepared answers.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Manual apply"
+                ],
+                "summary": "Details for applying by hand",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Details",
+                        "schema": {
+                            "$ref": "#/definitions/apply.ManualDetailsResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/manual-apply/{id}/resume": {
+            "get": {
+                "description": "Downloads the exact resume version chosen for this job, under its original file name.",
+                "produces": [
+                    "application/pdf"
+                ],
+                "tags": [
+                    "Manual apply"
+                ],
+                "summary": "Resume for a Manual apply item",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PDF",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/manual-apply/{id}/screenshot": {
+            "get": {
+                "description": "Streams the screenshot of how far the bot got (forms it stopped on).",
+                "produces": [
+                    "image/jpeg"
+                ],
+                "tags": [
+                    "Manual apply"
+                ],
+                "summary": "Manual apply item screenshot",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "JPEG",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "404": {
+                        "description": "No screenshot",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/manual-apply/{id}/skip": {
+            "post": {
+                "description": "Hide it for good; the match is rejected so re-matching leaves it alone.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Manual apply"
+                ],
+                "summary": "Skip a Manual apply item",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Closed item",
+                        "schema": {
+                            "$ref": "#/definitions/apply.ManualItemResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Already closed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/manual-apply/{id}/snooze": {
+            "post": {
+                "description": "Hide it until tomorrow (MANUAL_SNOOZEDAYS) at the start of your active hours.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Manual apply"
+                ],
+                "summary": "Snooze a Manual apply item",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Snoozed item",
+                        "schema": {
+                            "$ref": "#/definitions/apply.ManualItemResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Already closed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/notifications/settings": {
             "get": {
                 "description": "Telegram link state and which alerts you get.",
@@ -2032,196 +2378,6 @@
                     },
                     "400": {
                         "description": "Not one of the options",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/queue": {
-            "get": {
-                "description": "Applications the bot had to stop (CAPTCHA, login, unanswered questions, unsupported form).\nNewest first, with the open-item badge count.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Continue-later queue"
-                ],
-                "summary": "Continue-later queue",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "OPEN, REQUEUED, DONE, DISMISSED or EXPIRED",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT, UNSUPPORTED or INTERRUPTED",
-                        "name": "reason",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Page",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Page size",
-                        "name": "pageSize",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Items",
-                        "schema": {
-                            "$ref": "#/definitions/apply.QueueListResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/queue/{id}": {
-            "get": {
-                "description": "Everything kept for finishing by hand: job, resume version, every mapped answer and the open questions.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Continue-later queue"
-                ],
-                "summary": "Get a queue item",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Item id",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Item",
-                        "schema": {
-                            "$ref": "#/definitions/apply.QueueItemResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not found",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/queue/{id}/complete": {
-            "post": {
-                "description": "You finished this application yourself; the match counts as applied.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Continue-later queue"
-                ],
-                "summary": "Mark applied by hand",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Item id",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Closed item",
-                        "schema": {
-                            "$ref": "#/definitions/apply.QueueItemResponse"
-                        }
-                    },
-                    "409": {
-                        "description": "Already closed",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/queue/{id}/dismiss": {
-            "post": {
-                "description": "Drop this application; the match is rejected.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Continue-later queue"
-                ],
-                "summary": "Dismiss a queue item",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Item id",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Closed item",
-                        "schema": {
-                            "$ref": "#/definitions/apply.QueueItemResponse"
-                        }
-                    },
-                    "409": {
-                        "description": "Already closed",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/queue/{id}/screenshot": {
-            "get": {
-                "description": "Streams the screenshot of how far the bot got.",
-                "produces": [
-                    "image/jpeg"
-                ],
-                "tags": [
-                    "Continue-later queue"
-                ],
-                "summary": "Queue item screenshot",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Item id",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "JPEG",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "404": {
-                        "description": "No screenshot",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -3333,6 +3489,70 @@
                 }
             }
         },
+        "apply.CopyPanel": {
+            "type": "object",
+            "required": [
+                "answers",
+                "currentCity",
+                "currentCtcLpa",
+                "email",
+                "expectedCtcLpa",
+                "fullName",
+                "gitHub",
+                "linkedIn",
+                "noticePeriodDays",
+                "phone",
+                "portfolio"
+            ],
+            "properties": {
+                "answers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apply.PreparedAnswer"
+                    }
+                },
+                "currentCity": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "currentCtcLpa": {
+                    "type": "number",
+                    "x-nullable": true
+                },
+                "email": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "expectedCtcLpa": {
+                    "type": "number",
+                    "x-nullable": true
+                },
+                "fullName": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "gitHub": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "linkedIn": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "noticePeriodDays": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "phone": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "portfolio": {
+                    "type": "string",
+                    "x-nullable": true
+                }
+            }
+        },
         "apply.DryRunResponse": {
             "type": "object",
             "required": [
@@ -3416,7 +3636,7 @@
                     "type": "string"
                 },
                 "item": {
-                    "$ref": "#/definitions/apply.QueueItemResponse"
+                    "$ref": "#/definitions/apply.ManualItemResponse"
                 },
                 "profile": {
                     "type": "object",
@@ -3428,6 +3648,217 @@
                     "type": "string"
                 },
                 "resumeUrl": {
+                    "type": "string"
+                }
+            }
+        },
+        "apply.ManualDetailsResponse": {
+            "type": "object",
+            "required": [
+                "applyUrl",
+                "copyPanel",
+                "item",
+                "jdSnapshot",
+                "resumeDownloadUrl",
+                "resumeFileName"
+            ],
+            "properties": {
+                "applyUrl": {
+                    "type": "string"
+                },
+                "copyPanel": {
+                    "$ref": "#/definitions/apply.CopyPanel"
+                },
+                "item": {
+                    "$ref": "#/definitions/apply.ManualItemResponse"
+                },
+                "jdSnapshot": {
+                    "type": "string"
+                },
+                "resumeDownloadUrl": {
+                    "type": "string"
+                },
+                "resumeFileName": {
+                    "type": "string"
+                }
+            }
+        },
+        "apply.ManualItemResponse": {
+            "type": "object",
+            "required": [
+                "answers",
+                "createdAt",
+                "detail",
+                "hasScreenshot",
+                "id",
+                "job",
+                "matchId",
+                "matchReason",
+                "matchScore",
+                "reason",
+                "resolvedAt",
+                "resume",
+                "snoozeUntil",
+                "status",
+                "tier"
+            ],
+            "properties": {
+                "answers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/entity.FilledAnswer"
+                    }
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "detail": {
+                    "type": "string"
+                },
+                "hasScreenshot": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "job": {
+                    "$ref": "#/definitions/apply.ManualJob"
+                },
+                "matchId": {
+                    "type": "string"
+                },
+                "matchReason": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "matchScore": {
+                    "type": "number",
+                    "x-nullable": true
+                },
+                "questions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apply.QuestionResponse"
+                    }
+                },
+                "reason": {
+                    "$ref": "#/definitions/manualreasonenum.ManualReason"
+                },
+                "resolvedAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "resume": {
+                    "$ref": "#/definitions/apply.ManualResume"
+                },
+                "snoozeUntil": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "status": {
+                    "$ref": "#/definitions/manualstatusenum.ManualStatus"
+                },
+                "tier": {
+                    "type": "integer"
+                }
+            }
+        },
+        "apply.ManualJob": {
+            "type": "object",
+            "required": [
+                "applyUrl",
+                "company",
+                "id",
+                "postedAt",
+                "title"
+            ],
+            "properties": {
+                "applyUrl": {
+                    "type": "string"
+                },
+                "company": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "postedAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "apply.ManualListResponse": {
+            "type": "object",
+            "required": [
+                "items",
+                "page",
+                "pageSize",
+                "pendingCount",
+                "total"
+            ],
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apply.ManualItemResponse"
+                    }
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "pageSize": {
+                    "type": "integer"
+                },
+                "pendingCount": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "apply.ManualResume": {
+            "type": "object",
+            "required": [
+                "id",
+                "name",
+                "versionId",
+                "versionNo"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "versionId": {
+                    "type": "string"
+                },
+                "versionNo": {
+                    "type": "integer"
+                }
+            }
+        },
+        "apply.PreparedAnswer": {
+            "type": "object",
+            "required": [
+                "label",
+                "source",
+                "value"
+            ],
+            "properties": {
+                "label": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "value": {
                     "type": "string"
                 }
             }
@@ -3477,143 +3908,6 @@
                 },
                 "updatedAt": {
                     "type": "string"
-                }
-            }
-        },
-        "apply.QueueItemResponse": {
-            "type": "object",
-            "required": [
-                "answers",
-                "createdAt",
-                "detail",
-                "hasScreenshot",
-                "id",
-                "job",
-                "matchId",
-                "reason",
-                "resolvedAt",
-                "resume",
-                "status"
-            ],
-            "properties": {
-                "answers": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/entity.FilledAnswer"
-                    }
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "detail": {
-                    "type": "string"
-                },
-                "hasScreenshot": {
-                    "type": "boolean"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "job": {
-                    "$ref": "#/definitions/apply.QueueJob"
-                },
-                "matchId": {
-                    "type": "string"
-                },
-                "questions": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/apply.QuestionResponse"
-                    }
-                },
-                "reason": {
-                    "$ref": "#/definitions/queuereasonenum.QueueReason"
-                },
-                "resolvedAt": {
-                    "type": "string",
-                    "x-nullable": true
-                },
-                "resume": {
-                    "$ref": "#/definitions/apply.QueueResume"
-                },
-                "status": {
-                    "$ref": "#/definitions/queueitemstatusenum.QueueItemStatus"
-                }
-            }
-        },
-        "apply.QueueJob": {
-            "type": "object",
-            "required": [
-                "applyUrl",
-                "company",
-                "id",
-                "title"
-            ],
-            "properties": {
-                "applyUrl": {
-                    "type": "string"
-                },
-                "company": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "title": {
-                    "type": "string"
-                }
-            }
-        },
-        "apply.QueueListResponse": {
-            "type": "object",
-            "required": [
-                "items",
-                "openCount",
-                "page",
-                "pageSize",
-                "total"
-            ],
-            "properties": {
-                "items": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/apply.QueueItemResponse"
-                    }
-                },
-                "openCount": {
-                    "type": "integer"
-                },
-                "page": {
-                    "type": "integer"
-                },
-                "pageSize": {
-                    "type": "integer"
-                },
-                "total": {
-                    "type": "integer"
-                }
-            }
-        },
-        "apply.QueueResume": {
-            "type": "object",
-            "required": [
-                "id",
-                "name",
-                "versionId",
-                "versionNo"
-            ],
-            "properties": {
-                "id": {
-                    "type": "string"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "versionId": {
-                    "type": "string"
-                },
-                "versionNo": {
-                    "type": "integer"
                 }
             }
         },
@@ -3695,6 +3989,32 @@
                     "type": "integer"
                 }
             }
+        },
+        "applymodereasonenum.ApplyModeReason": {
+            "type": "string",
+            "enum": [
+                "NO_HANDLER",
+                "LOGIN_REQUIRED",
+                "BLOCKED_REPEATEDLY",
+                "SET_BY_ADMIN"
+            ],
+            "x-enum-comments": {
+                "BLOCKED_REPEATEDLY": "forms hit a login wall or CAPTCHA several times in a row",
+                "LOGIN_REQUIRED": "its careers page sends you to a sign-in first",
+                "NO_HANDLER": "no form handler for its job board yet"
+            },
+            "x-enum-descriptions": [
+                "no form handler for its job board yet",
+                "its careers page sends you to a sign-in first",
+                "forms hit a login wall or CAPTCHA several times in a row",
+                ""
+            ],
+            "x-enum-varnames": [
+                "NO_HANDLER",
+                "LOGIN_REQUIRED",
+                "BLOCKED_REPEATEDLY",
+                "SET_BY_ADMIN"
+            ]
         },
         "atsenum.ATS": {
             "type": "string",
@@ -3857,23 +4177,43 @@
         "company.CompanyDetailResponse": {
             "type": "object",
             "required": [
+                "applyMode",
+                "applyModeReason",
                 "ats",
                 "boardToken",
                 "careersUrl",
                 "companyType",
                 "crawlStatus",
                 "crawlable",
+                "detectStatus",
                 "id",
                 "isActive",
                 "jobs",
                 "lastCheckedAt",
                 "lastError",
                 "lastSuccessAt",
+                "myApplyMode",
                 "name",
                 "openJobs",
                 "slug"
             ],
             "properties": {
+                "applyMode": {
+                    "description": "ApplyMode is the company's mode for everyone; MyApplyMode is your override (null: none).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/companyapplymodeenum.CompanyApplyMode"
+                        }
+                    ]
+                },
+                "applyModeReason": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/applymodereasonenum.ApplyModeReason"
+                        }
+                    ],
+                    "x-nullable": true
+                },
                 "ats": {
                     "$ref": "#/definitions/atsenum.ATS"
                 },
@@ -3893,6 +4233,9 @@
                 },
                 "crawlable": {
                     "type": "boolean"
+                },
+                "detectStatus": {
+                    "$ref": "#/definitions/detectstatusenum.DetectStatus"
                 },
                 "id": {
                     "type": "string"
@@ -3916,6 +4259,14 @@
                 },
                 "lastSuccessAt": {
                     "type": "string",
+                    "x-nullable": true
+                },
+                "myApplyMode": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/companyapplymodeenum.CompanyApplyMode"
+                        }
+                    ],
                     "x-nullable": true
                 },
                 "name": {
@@ -3958,22 +4309,42 @@
         "company.CompanyResponse": {
             "type": "object",
             "required": [
+                "applyMode",
+                "applyModeReason",
                 "ats",
                 "boardToken",
                 "careersUrl",
                 "companyType",
                 "crawlStatus",
                 "crawlable",
+                "detectStatus",
                 "id",
                 "isActive",
                 "lastCheckedAt",
                 "lastError",
                 "lastSuccessAt",
+                "myApplyMode",
                 "name",
                 "openJobs",
                 "slug"
             ],
             "properties": {
+                "applyMode": {
+                    "description": "ApplyMode is the company's mode for everyone; MyApplyMode is your override (null: none).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/companyapplymodeenum.CompanyApplyMode"
+                        }
+                    ]
+                },
+                "applyModeReason": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/applymodereasonenum.ApplyModeReason"
+                        }
+                    ],
+                    "x-nullable": true
+                },
                 "ats": {
                     "$ref": "#/definitions/atsenum.ATS"
                 },
@@ -3994,6 +4365,9 @@
                 "crawlable": {
                     "type": "boolean"
                 },
+                "detectStatus": {
+                    "$ref": "#/definitions/detectstatusenum.DetectStatus"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -4010,6 +4384,14 @@
                 },
                 "lastSuccessAt": {
                     "type": "string",
+                    "x-nullable": true
+                },
+                "myApplyMode": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/companyapplymodeenum.CompanyApplyMode"
+                        }
+                    ],
                     "x-nullable": true
                 },
                 "name": {
@@ -4070,9 +4452,30 @@
                 }
             }
         },
+        "company.SetApplyModeRequest": {
+            "type": "object",
+            "properties": {
+                "applyMode": {
+                    "type": "string",
+                    "enum": [
+                        "AUTO",
+                        "MANUAL"
+                    ]
+                }
+            }
+        },
         "company.UpdateCompanyRequest": {
             "type": "object",
             "properties": {
+                "applyMode": {
+                    "description": "ApplyMode sets the company's mode for everyone (MANUAL is recorded as set by an admin).",
+                    "type": "string",
+                    "enum": [
+                        "AUTO",
+                        "MANUAL"
+                    ],
+                    "x-nullable": true
+                },
                 "boardToken": {
                     "type": "string",
                     "maxLength": 120,
@@ -4100,6 +4503,17 @@
                     "x-nullable": true
                 }
             }
+        },
+        "companyapplymodeenum.CompanyApplyMode": {
+            "type": "string",
+            "enum": [
+                "AUTO",
+                "MANUAL"
+            ],
+            "x-enum-varnames": [
+                "AUTO",
+                "MANUAL"
+            ]
         },
         "control.CanRunResult": {
             "type": "object",
@@ -4388,7 +4802,7 @@
                     "type": "string"
                 },
                 "reason": {
-                    "$ref": "#/definitions/queuereasonenum.QueueReason"
+                    "$ref": "#/definitions/manualreasonenum.ManualReason"
                 },
                 "title": {
                     "type": "string"
@@ -4502,6 +4916,19 @@
                     "type": "integer"
                 }
             }
+        },
+        "detectstatusenum.DetectStatus": {
+            "type": "string",
+            "enum": [
+                "PENDING",
+                "DONE",
+                "FAILED"
+            ],
+            "x-enum-varnames": [
+                "PENDING",
+                "DONE",
+                "FAILED"
+            ]
         },
         "entity.FilledAnswer": {
             "type": "object",
@@ -5132,6 +5559,78 @@
             "x-enum-varnames": [
                 "OPEN",
                 "CLOSED"
+            ]
+        },
+        "manualreasonenum.ManualReason": {
+            "type": "string",
+            "enum": [
+                "MANUAL_COMPANY",
+                "NO_HANDLER",
+                "CAPTCHA",
+                "LOGIN_REQUIRED",
+                "NEEDS_INPUT",
+                "INTERRUPTED"
+            ],
+            "x-enum-comments": {
+                "INTERRUPTED": "the worker stopped mid-form",
+                "MANUAL_COMPANY": "the company (or the user's override) is set to apply by hand",
+                "NEEDS_INPUT": "a required question has no saved answer",
+                "NO_HANDLER": "the bot has no form handler for this job board yet"
+            },
+            "x-enum-descriptions": [
+                "the company (or the user's override) is set to apply by hand",
+                "the bot has no form handler for this job board yet",
+                "",
+                "",
+                "a required question has no saved answer",
+                "the worker stopped mid-form"
+            ],
+            "x-enum-varnames": [
+                "MANUAL_COMPANY",
+                "NO_HANDLER",
+                "CAPTCHA",
+                "LOGIN_REQUIRED",
+                "NEEDS_INPUT",
+                "INTERRUPTED"
+            ]
+        },
+        "manualstatusenum.ManualStatus": {
+            "type": "string",
+            "enum": [
+                "PENDING",
+                "REQUEUED",
+                "APPLIED",
+                "SKIPPED",
+                "SNOOZED",
+                "EXPIRED",
+                "ARCHIVED"
+            ],
+            "x-enum-comments": {
+                "APPLIED": "the user applied by hand",
+                "ARCHIVED": "left pending too long (MANUAL_ARCHIVEDAYS)",
+                "EXPIRED": "the job closed",
+                "PENDING": "waiting for the user",
+                "REQUEUED": "its questions were answered, so the bot tries again by itself",
+                "SKIPPED": "hidden for good",
+                "SNOOZED": "hidden until snooze_until"
+            },
+            "x-enum-descriptions": [
+                "waiting for the user",
+                "its questions were answered, so the bot tries again by itself",
+                "the user applied by hand",
+                "hidden for good",
+                "hidden until snooze_until",
+                "the job closed",
+                "left pending too long (MANUAL_ARCHIVEDAYS)"
+            ],
+            "x-enum-varnames": [
+                "PENDING",
+                "REQUEUED",
+                "APPLIED",
+                "SKIPPED",
+                "SNOOZED",
+                "EXPIRED",
+                "ARCHIVED"
             ]
         },
         "matching.AnalysisResponse": {
@@ -6145,40 +6644,6 @@
             "x-enum-varnames": [
                 "OPEN",
                 "ANSWERED"
-            ]
-        },
-        "queueitemstatusenum.QueueItemStatus": {
-            "type": "string",
-            "enum": [
-                "OPEN",
-                "REQUEUED",
-                "DONE",
-                "DISMISSED",
-                "EXPIRED"
-            ],
-            "x-enum-varnames": [
-                "OPEN",
-                "REQUEUED",
-                "DONE",
-                "DISMISSED",
-                "EXPIRED"
-            ]
-        },
-        "queuereasonenum.QueueReason": {
-            "type": "string",
-            "enum": [
-                "CAPTCHA",
-                "LOGIN_REQUIRED",
-                "NEEDS_INPUT",
-                "UNSUPPORTED",
-                "INTERRUPTED"
-            ],
-            "x-enum-varnames": [
-                "CAPTCHA",
-                "LOGIN_REQUIRED",
-                "NEEDS_INPUT",
-                "UNSUPPORTED",
-                "INTERRUPTED"
             ]
         },
         "resume.ConfirmSkillsRequest": {

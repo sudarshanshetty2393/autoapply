@@ -21,7 +21,7 @@ export function MobileNav({ badges }: { badges: Badges }) {
             className="relative flex h-16 flex-col items-center justify-center gap-1 text-[10.5px] text-muted data-[status=active]:text-accent"
           >
             <Icon className="size-5" aria-hidden />
-            <span className="max-w-full truncate px-1">{item.label === 'Continue later' ? 'Later' : item.label}</span>
+            <span className="max-w-full truncate px-1">{item.label === 'Apply by hand' ? 'By hand' : item.label}</span>
             {count ? (
               <span className="absolute top-2 left-[calc(50%+6px)] min-w-4 rounded-full bg-amber px-1 text-center font-mono text-[10px] leading-4 text-ink">
                 {count > 99 ? '99+' : count}

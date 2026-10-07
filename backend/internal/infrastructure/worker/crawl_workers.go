@@ -30,3 +30,25 @@ func (w *CrawlCompanyWorker) Work(ctx context.Context, job *river.Job[queue.Craw
 	final := job.Attempt >= job.MaxAttempts
 	return asError(w.companyService.CrawlCompany(ctx, job.Args.CompanyId, final))
 }
+
+// DetectCompanyWorker finds a newly added company's job board and sets its apply mode.
+type DetectCompanyWorker struct {
+	river.WorkerDefaults[queue.DetectCompanyArgs]
+	companyService company.CompanyService
+}
+
+func (w *DetectCompanyWorker) Work(ctx context.Context, job *river.Job[queue.DetectCompanyArgs]) error {
+	final := job.Attempt >= job.MaxAttempts
+	return asError(w.companyService.DetectCompany(ctx, job.Args.CompanyId, final))
+}
+
+// RecheckApplyModesWorker switches companies between AUTO and MANUAL as form handlers come and go (periodic).
+type RecheckApplyModesWorker struct {
+	river.WorkerDefaults[queue.RecheckApplyModesArgs]
+	companyService company.CompanyService
+}
+
+func (w *RecheckApplyModesWorker) Work(ctx context.Context, _ *river.Job[queue.RecheckApplyModesArgs]) error {
+	_, err := w.companyService.RecheckApplyModes(ctx)
+	return asError(err)
+}

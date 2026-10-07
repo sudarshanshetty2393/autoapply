@@ -31,7 +31,17 @@ type Detection struct {
 	ATS        atsenum.ATS
 	BoardToken string
 	FinalURL   string
+	// SignIn: opening the careers page ended on a sign-in page (Google, Microsoft, Okta, a /login path…),
+	// so applying there needs an account and can't be automated.
+	SignIn bool
 }
+
+// signInPage matches where a careers page lands when it needs a login first.
+var signInPage = regexp.MustCompile(`(?i)^https?://(?:accounts\.google\.com|login\.microsoftonline\.com|login\.live\.com|` +
+	`[^/]*\.okta\.com|[^/]*\.auth0\.com|[^/]*\.onelogin\.com)|/(?:log-?in|sign-?in|sso|auth/(?:login|signin))(?:[/?#.]|$)`)
+
+// LooksLikeSignIn reports whether a URL is a sign-in page.
+func LooksLikeSignIn(u string) bool { return signInPage.MatchString(u) }
 
 type Registry struct {
 	fetcher *Fetcher
@@ -89,17 +99,19 @@ func (r *Registry) Detect(ctx context.Context, careersURL string) (Detection, er
 		return Detection{}, err
 	}
 
+	signIn := LooksLikeSignIn(finalURL)
+
 	if d, ok := r.DetectURL(finalURL); ok {
-		d.FinalURL = finalURL
+		d.FinalURL, d.SignIn = finalURL, signIn
 		return d, nil
 	}
 
 	if d, ok := r.detectInPage(body); ok {
-		d.FinalURL = finalURL
+		d.FinalURL, d.SignIn = finalURL, signIn
 		return d, nil
 	}
 
-	return Detection{ATS: atsenum.UNKNOWN, FinalURL: finalURL}, nil
+	return Detection{ATS: atsenum.UNKNOWN, FinalURL: finalURL, SignIn: signIn}, nil
 }
 
 func (r *Registry) detectInPage(body []byte) (Detection, bool) {

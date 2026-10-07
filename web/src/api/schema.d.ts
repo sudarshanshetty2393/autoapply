@@ -1333,7 +1333,8 @@ export interface paths {
     }
     /**
      * List companies
-     * @description The shared company directory, searchable by name, ATS and type.
+     * @description The shared company directory, searchable by name, ATS and type, with each company's apply mode
+     *     (AUTO: the bot fills its forms; MANUAL: its jobs go to the Manual apply list) and your own override.
      */
     get: {
       parameters: {
@@ -1369,7 +1370,9 @@ export interface paths {
     put?: never
     /**
      * Add a company by careers URL
-     * @description Detects the ATS from the URL or the page, adds the company to the shared directory and queues a crawl.
+     * @description Adds the company to the shared directory straight away (detectStatus PENDING). A background job then
+     *     opens the careers page to find its job board (Greenhouse, Lever, Ashby, Workday… or UNKNOWN), sets its
+     *     apply mode (MANUAL when there's no form handler or the page needs a sign-in) and queues the first crawl.
      */
     post: {
       parameters: {
@@ -1394,7 +1397,7 @@ export interface paths {
             'application/json': components['schemas']['company.AddCompanyResponse']
           }
         }
-        /** @description Invalid or unreachable URL */
+        /** @description Invalid URL */
         400: {
           headers: {
             [name: string]: unknown
@@ -1460,6 +1463,66 @@ export interface paths {
     }
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/companies/{id}/apply-mode': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Set your apply mode for a company
+     * @description Your own choice for this company, overriding its apply mode for your applications only:
+     *     AUTO lets the bot fill its forms (when a handler exists), MANUAL sends its jobs to your Manual apply list.
+     *     An empty applyMode clears your choice.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Company id */
+          id: string
+        }
+        cookie?: never
+      }
+      /** @description Apply mode */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['company.SetApplyModeRequest']
+        }
+      }
+      responses: {
+        /** @description Company */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['company.CompanyResponse']
+          }
+        }
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
     delete?: never
     options?: never
     head?: never
@@ -1725,7 +1788,7 @@ export interface paths {
     }
     /**
      * Open queue items (extension)
-     * @description Continue-later items that are still open. Accepts the session cookie or an extension token.
+     * @description Manual apply items still pending. Accepts the session cookie or an extension token.
      */
     get: {
       parameters: {
@@ -1742,7 +1805,7 @@ export interface paths {
             [name: string]: unknown
           }
           content: {
-            'application/json': components['schemas']['apply.QueueListResponse']
+            'application/json': components['schemas']['apply.ManualListResponse']
           }
         }
       }
@@ -1791,7 +1854,7 @@ export interface paths {
             [name: string]: unknown
           }
           content: {
-            'application/json': components['schemas']['apply.QueueItemResponse']
+            'application/json': components['schemas']['apply.ManualItemResponse']
           }
         }
         /** @description Already closed */
@@ -2304,6 +2367,428 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/manual-apply': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Manual apply list
+     * @description Jobs the bot can't submit: companies set to apply by hand, job boards without a form handler, and
+     *     forms that hit a CAPTCHA, a login wall or an unanswered required question. Highest priority first
+     *     (company tier, then match score, then freshness), with the pending badge count.
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** @description PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED or ARCHIVED; several comma-separated */
+          status?: string
+          /** @description MANUAL_COMPANY, NO_HANDLER, CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT or INTERRUPTED */
+          reason?: string
+          /** @description Page */
+          page?: number
+          /** @description Page size */
+          pageSize?: number
+        }
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Items */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['apply.ManualListResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/manual-apply/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get a Manual apply item
+     * @description The item with every answer the bot filled and its open questions.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Item id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Item */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['apply.ManualItemResponse']
+          }
+        }
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/manual-apply/{id}/applied': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Mark applied by hand
+     * @description You applied yourself: the match counts as applied and the application goes to history with the resume used.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Item id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Closed item */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['apply.ManualItemResponse']
+          }
+        }
+        /** @description Already closed */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/manual-apply/{id}/details': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Details for applying by hand
+     * @description The direct job link, the JD snapshot, a download link for the chosen resume version, and a copy
+     *     panel: phone, email, LinkedIn, GitHub, notice period, current and expected CTC, prepared answers.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Item id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Details */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['apply.ManualDetailsResponse']
+          }
+        }
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/manual-apply/{id}/resume': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Resume for a Manual apply item
+     * @description Downloads the exact resume version chosen for this job, under its original file name.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Item id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description PDF */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/pdf': string
+          }
+        }
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/pdf': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/manual-apply/{id}/screenshot': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Manual apply item screenshot
+     * @description Streams the screenshot of how far the bot got (forms it stopped on).
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Item id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description JPEG */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'image/jpeg': string
+          }
+        }
+        /** @description No screenshot */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'image/jpeg': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/manual-apply/{id}/skip': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Skip a Manual apply item
+     * @description Hide it for good; the match is rejected so re-matching leaves it alone.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Item id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Closed item */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['apply.ManualItemResponse']
+          }
+        }
+        /** @description Already closed */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/manual-apply/{id}/snooze': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Snooze a Manual apply item
+     * @description Hide it until tomorrow (MANUAL_SNOOZEDAYS) at the start of your active hours.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Item id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Snoozed item */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['apply.ManualItemResponse']
+          }
+        }
+        /** @description Already closed */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/notifications/settings': {
     parameters: {
       query?: never
@@ -2711,267 +3196,6 @@ export interface paths {
         }
       }
     }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/v1/queue': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Continue-later queue
-     * @description Applications the bot had to stop (CAPTCHA, login, unanswered questions, unsupported form).
-     *     Newest first, with the open-item badge count.
-     */
-    get: {
-      parameters: {
-        query?: {
-          /** @description OPEN, REQUEUED, DONE, DISMISSED or EXPIRED */
-          status?: string
-          /** @description CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT, UNSUPPORTED or INTERRUPTED */
-          reason?: string
-          /** @description Page */
-          page?: number
-          /** @description Page size */
-          pageSize?: number
-        }
-        header?: never
-        path?: never
-        cookie?: never
-      }
-      requestBody?: never
-      responses: {
-        /** @description Items */
-        200: {
-          headers: {
-            [name: string]: unknown
-          }
-          content: {
-            'application/json': components['schemas']['apply.QueueListResponse']
-          }
-        }
-      }
-    }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/v1/queue/{id}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get a queue item
-     * @description Everything kept for finishing by hand: job, resume version, every mapped answer and the open questions.
-     */
-    get: {
-      parameters: {
-        query?: never
-        header?: never
-        path: {
-          /** @description Item id */
-          id: string
-        }
-        cookie?: never
-      }
-      requestBody?: never
-      responses: {
-        /** @description Item */
-        200: {
-          headers: {
-            [name: string]: unknown
-          }
-          content: {
-            'application/json': components['schemas']['apply.QueueItemResponse']
-          }
-        }
-        /** @description Not found */
-        404: {
-          headers: {
-            [name: string]: unknown
-          }
-          content: {
-            'application/json': {
-              [key: string]: unknown
-            }
-          }
-        }
-      }
-    }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/v1/queue/{id}/complete': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Mark applied by hand
-     * @description You finished this application yourself; the match counts as applied.
-     */
-    post: {
-      parameters: {
-        query?: never
-        header?: never
-        path: {
-          /** @description Item id */
-          id: string
-        }
-        cookie?: never
-      }
-      requestBody?: never
-      responses: {
-        /** @description Closed item */
-        200: {
-          headers: {
-            [name: string]: unknown
-          }
-          content: {
-            'application/json': components['schemas']['apply.QueueItemResponse']
-          }
-        }
-        /** @description Already closed */
-        409: {
-          headers: {
-            [name: string]: unknown
-          }
-          content: {
-            'application/json': {
-              [key: string]: unknown
-            }
-          }
-        }
-      }
-    }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/v1/queue/{id}/dismiss': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Dismiss a queue item
-     * @description Drop this application; the match is rejected.
-     */
-    post: {
-      parameters: {
-        query?: never
-        header?: never
-        path: {
-          /** @description Item id */
-          id: string
-        }
-        cookie?: never
-      }
-      requestBody?: never
-      responses: {
-        /** @description Closed item */
-        200: {
-          headers: {
-            [name: string]: unknown
-          }
-          content: {
-            'application/json': components['schemas']['apply.QueueItemResponse']
-          }
-        }
-        /** @description Already closed */
-        409: {
-          headers: {
-            [name: string]: unknown
-          }
-          content: {
-            'application/json': {
-              [key: string]: unknown
-            }
-          }
-        }
-      }
-    }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/v1/queue/{id}/screenshot': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Queue item screenshot
-     * @description Streams the screenshot of how far the bot got.
-     */
-    get: {
-      parameters: {
-        query?: never
-        header?: never
-        path: {
-          /** @description Item id */
-          id: string
-        }
-        cookie?: never
-      }
-      requestBody?: never
-      responses: {
-        /** @description JPEG */
-        200: {
-          headers: {
-            [name: string]: unknown
-          }
-          content: {
-            'image/jpeg': string
-          }
-        }
-        /** @description No screenshot */
-        404: {
-          headers: {
-            [name: string]: unknown
-          }
-          content: {
-            'image/jpeg': {
-              [key: string]: unknown
-            }
-          }
-        }
-      }
-    }
-    put?: never
-    post?: never
     delete?: never
     options?: never
     head?: never
@@ -4023,6 +4247,19 @@ export interface components {
       question: components['schemas']['apply.QuestionResponse']
       requeued: number
     }
+    'apply.CopyPanel': {
+      answers: components['schemas']['apply.PreparedAnswer'][]
+      currentCity: string | null
+      currentCtcLpa: number | null
+      email: string | null
+      expectedCtcLpa: number | null
+      fullName: string | null
+      gitHub: string | null
+      linkedIn: string | null
+      noticePeriodDays: number | null
+      phone: string | null
+      portfolio: string | null
+    }
     'apply.DryRunResponse': {
       matchId: string
       message: string
@@ -4042,12 +4279,63 @@ export interface components {
     'apply.FillDataResponse': {
       answers: components['schemas']['apply.FillAnswer'][]
       applyUrl: string
-      item: components['schemas']['apply.QueueItemResponse']
+      item: components['schemas']['apply.ManualItemResponse']
       profile: {
         [key: string]: string
       }
       resumeName: string
       resumeUrl: string
+    }
+    'apply.ManualDetailsResponse': {
+      applyUrl: string
+      copyPanel: components['schemas']['apply.CopyPanel']
+      item: components['schemas']['apply.ManualItemResponse']
+      jdSnapshot: string
+      resumeDownloadUrl: string
+      resumeFileName: string
+    }
+    'apply.ManualItemResponse': {
+      answers: components['schemas']['entity.FilledAnswer'][]
+      createdAt: string
+      detail: string
+      hasScreenshot: boolean
+      id: string
+      job: components['schemas']['apply.ManualJob']
+      matchId: string
+      matchReason: string | null
+      matchScore: number | null
+      questions?: components['schemas']['apply.QuestionResponse'][]
+      reason: components['schemas']['manualreasonenum.ManualReason']
+      resolvedAt: string | null
+      resume: components['schemas']['apply.ManualResume']
+      snoozeUntil: string | null
+      status: components['schemas']['manualstatusenum.ManualStatus']
+      tier: number
+    }
+    'apply.ManualJob': {
+      applyUrl: string
+      company: string
+      id: string
+      postedAt: string | null
+      title: string
+    }
+    'apply.ManualListResponse': {
+      items: components['schemas']['apply.ManualItemResponse'][]
+      page: number
+      pageSize: number
+      pendingCount: number
+      total: number
+    }
+    'apply.ManualResume': {
+      id: string
+      name: string
+      versionId: string
+      versionNo: number
+    }
+    'apply.PreparedAnswer': {
+      label: string
+      source: string
+      value: string
     }
     'apply.QuestionResponse': {
       answerKey: string | null
@@ -4059,39 +4347,6 @@ export interface components {
       options: string[]
       status: components['schemas']['questionstatusenum.QuestionStatus']
       updatedAt: string
-    }
-    'apply.QueueItemResponse': {
-      answers: components['schemas']['entity.FilledAnswer'][]
-      createdAt: string
-      detail: string
-      hasScreenshot: boolean
-      id: string
-      job: components['schemas']['apply.QueueJob']
-      matchId: string
-      questions?: components['schemas']['apply.QuestionResponse'][]
-      reason: components['schemas']['queuereasonenum.QueueReason']
-      resolvedAt: string | null
-      resume: components['schemas']['apply.QueueResume']
-      status: components['schemas']['queueitemstatusenum.QueueItemStatus']
-    }
-    'apply.QueueJob': {
-      applyUrl: string
-      company: string
-      id: string
-      title: string
-    }
-    'apply.QueueListResponse': {
-      items: components['schemas']['apply.QueueItemResponse'][]
-      openCount: number
-      page: number
-      pageSize: number
-      total: number
-    }
-    'apply.QueueResume': {
-      id: string
-      name: string
-      versionId: string
-      versionNo: number
     }
     'apply.UpcomingItem': {
       applyUrl: string
@@ -4112,6 +4367,8 @@ export interface components {
       submitEnabled: boolean
       total: number
     }
+    /** @enum {string} */
+    'applymodereasonenum.ApplyModeReason': 'NO_HANDLER' | 'LOGIN_REQUIRED' | 'BLOCKED_REPEATEDLY' | 'SET_BY_ADMIN'
     /** @enum {string} */
     'atsenum.ATS':
       | 'GREENHOUSE'
@@ -4159,18 +4416,23 @@ export interface components {
       message: string
     }
     'company.CompanyDetailResponse': {
+      /** @description ApplyMode is the company's mode for everyone; MyApplyMode is your override (null: none). */
+      applyMode: components['schemas']['companyapplymodeenum.CompanyApplyMode']
+      applyModeReason: components['schemas']['applymodereasonenum.ApplyModeReason'] | null
       ats: components['schemas']['atsenum.ATS']
       boardToken: string | null
       careersUrl: string
       companyType: string | null
       crawlStatus: components['schemas']['crawlstatusenum.CrawlStatus']
       crawlable: boolean
+      detectStatus: components['schemas']['detectstatusenum.DetectStatus']
       id: string
       isActive: boolean
       jobs: components['schemas']['company.JobSummary'][]
       lastCheckedAt: string | null
       lastError: string | null
       lastSuccessAt: string | null
+      myApplyMode: components['schemas']['companyapplymodeenum.CompanyApplyMode'] | null
       name: string
       openJobs: number
       slug: string
@@ -4182,17 +4444,22 @@ export interface components {
       total: number
     }
     'company.CompanyResponse': {
+      /** @description ApplyMode is the company's mode for everyone; MyApplyMode is your override (null: none). */
+      applyMode: components['schemas']['companyapplymodeenum.CompanyApplyMode']
+      applyModeReason: components['schemas']['applymodereasonenum.ApplyModeReason'] | null
       ats: components['schemas']['atsenum.ATS']
       boardToken: string | null
       careersUrl: string
       companyType: string | null
       crawlStatus: components['schemas']['crawlstatusenum.CrawlStatus']
       crawlable: boolean
+      detectStatus: components['schemas']['detectstatusenum.DetectStatus']
       id: string
       isActive: boolean
       lastCheckedAt: string | null
       lastError: string | null
       lastSuccessAt: string | null
+      myApplyMode: components['schemas']['companyapplymodeenum.CompanyApplyMode'] | null
       name: string
       openJobs: number
       slug: string
@@ -4208,13 +4475,24 @@ export interface components {
     'company.MessageResponse': {
       message: string
     }
+    'company.SetApplyModeRequest': {
+      /** @enum {string} */
+      applyMode?: 'AUTO' | 'MANUAL'
+    }
     'company.UpdateCompanyRequest': {
+      /**
+       * @description ApplyMode sets the company's mode for everyone (MANUAL is recorded as set by an admin).
+       * @enum {string|null}
+       */
+      applyMode?: 'AUTO' | 'MANUAL' | null
       boardToken?: string | null
       /** @enum {string|null} */
       companyType?: 'PRODUCT' | 'STARTUP' | 'MNC' | 'SERVICE' | null
       isActive?: boolean | null
       name?: string | null
     }
+    /** @enum {string} */
+    'companyapplymodeenum.CompanyApplyMode': 'AUTO' | 'MANUAL'
     'control.CanRunResult': {
       allowed: boolean
       reason: string
@@ -4281,7 +4559,7 @@ export interface components {
       at: string
       company: string
       id: string
-      reason: components['schemas']['queuereasonenum.QueueReason']
+      reason: components['schemas']['manualreasonenum.ManualReason']
       title: string
     }
     'dashboard.RecentApplication': {
@@ -4312,6 +4590,8 @@ export interface components {
       queued: number
       review: number
     }
+    /** @enum {string} */
+    'detectstatusenum.DetectStatus': 'PENDING' | 'DONE' | 'FAILED'
     'entity.FilledAnswer': {
       label: string
       required: boolean
@@ -4458,6 +4738,11 @@ export interface components {
     }
     /** @enum {string} */
     'jobstatusenum.JobStatus': 'OPEN' | 'CLOSED'
+    /** @enum {string} */
+    'manualreasonenum.ManualReason':
+      'MANUAL_COMPANY' | 'NO_HANDLER' | 'CAPTCHA' | 'LOGIN_REQUIRED' | 'NEEDS_INPUT' | 'INTERRUPTED'
+    /** @enum {string} */
+    'manualstatusenum.ManualStatus': 'PENDING' | 'REQUEUED' | 'APPLIED' | 'SKIPPED' | 'SNOOZED' | 'EXPIRED' | 'ARCHIVED'
     'matching.AnalysisResponse': {
       domain: string
       experienceMaxYears: number | null
@@ -4686,10 +4971,6 @@ export interface components {
     }
     /** @enum {string} */
     'questionstatusenum.QuestionStatus': 'OPEN' | 'ANSWERED'
-    /** @enum {string} */
-    'queueitemstatusenum.QueueItemStatus': 'OPEN' | 'REQUEUED' | 'DONE' | 'DISMISSED' | 'EXPIRED'
-    /** @enum {string} */
-    'queuereasonenum.QueueReason': 'CAPTCHA' | 'LOGIN_REQUIRED' | 'NEEDS_INPUT' | 'UNSUPPORTED' | 'INTERRUPTED'
     'resume.ConfirmSkillsRequest': {
       skills: string[]
     }

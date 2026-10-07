@@ -6,7 +6,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applicationoriginenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applicationstatusenum"
-	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queuereasonenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualreasonenum"
 )
 
 // Settings come from env (DASHBOARD_*).
@@ -46,11 +46,11 @@ type ReviewMatch struct {
 }
 
 type QueueEntry struct {
-	Id      string                      `json:"id"`
-	Company string                      `json:"company"`
-	Title   string                      `json:"title"`
-	Reason  queuereasonenum.QueueReason `json:"reason"`
-	At      time.Time                   `json:"at"`
+	Id      string                        `json:"id"`
+	Company string                        `json:"company"`
+	Title   string                        `json:"title"`
+	Reason  manualreasonenum.ManualReason `json:"reason"`
+	At      time.Time                     `json:"at"`
 }
 
 type RecentApplication struct {

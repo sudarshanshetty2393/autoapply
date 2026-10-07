@@ -9,7 +9,10 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodereasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companyapplymodeenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/detectstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 )
@@ -31,7 +34,15 @@ type CompanyRepository interface {
 	SlugExists(ctx context.Context, slug string, db *gorm.DB) (bool, httperror.AppError)
 	List(ctx context.Context, filter CompanyFilter, db *gorm.DB) ([]entity.Company, int64, httperror.AppError)
 	GetDueForCrawl(ctx context.Context, checkedBefore time.Time, limit int, db *gorm.DB) ([]entity.Company, httperror.AppError)
+	GetAllDetected(ctx context.Context, db *gorm.DB) ([]entity.Company, httperror.AppError)
+	AddBlock(ctx context.Context, id string, db *gorm.DB) (int, httperror.AppError)
+	ResetBlocks(ctx context.Context, id string, db *gorm.DB) httperror.AppError
+	SetApplyMode(
+		ctx context.Context, id string, mode companyapplymodeenum.CompanyApplyMode, reason *applymodereasonenum.ApplyModeReason, db *gorm.DB,
+	) httperror.AppError
 }
+
+var applyModeColumns = []string{"ApplyMode", "ApplyModeReason", "ConsecutiveBlocks"}
 
 type companyRepository struct {
 	DB *gorm.DB
@@ -49,7 +60,9 @@ func (u companyRepository) Save(ctx context.Context, company entity.Company, db 
 		tx = db
 	}
 
-	if err := tx.WithContext(ctx).Save(&company).Error; err != nil {
+	// the apply mode and the block count change only through SetApplyMode, AddBlock and ResetBlocks, so a crawl
+	// that saves the company it loaded earlier can't undo a switch made meanwhile
+	if err := tx.WithContext(ctx).Omit(applyModeColumns...).Save(&company).Error; err != nil {
 		logger.GetLogger().ErrorCtx(ctx, "saving company %s failed: %v", company.Name, err)
 		return entity.Company{}, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "saving company failed")
 	}
@@ -183,4 +196,81 @@ func (u companyRepository) getOne(ctx context.Context, db *gorm.DB, query string
 	}
 
 	return &company, nil
+}
+
+// GetAllDetected returns every company whose job board is known, for the apply-mode recheck.
+func (u companyRepository) GetAllDetected(ctx context.Context, db *gorm.DB) ([]entity.Company, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var companies []entity.Company
+
+	if err := tx.WithContext(ctx).Where("detect_status = ?", detectstatusenum.DONE).Find(&companies).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting companies for the apply-mode check failed: %v", err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting companies failed")
+	}
+
+	return companies, nil
+}
+
+// AddBlock counts one more login wall or CAPTCHA in a row and returns the new count (one statement, so
+// attempts finishing at the same time can't lose a count).
+func (u companyRepository) AddBlock(ctx context.Context, id string, db *gorm.DB) (int, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var count int
+
+	err := tx.WithContext(ctx).
+		Raw("UPDATE companies SET consecutive_blocks = consecutive_blocks + 1, updated_at = now() WHERE id = ? RETURNING consecutive_blocks", id).
+		Scan(&count).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "counting a block for company %s failed: %v", id, err)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "updating company failed")
+	}
+
+	return count, nil
+}
+
+// ResetBlocks starts the count again after a form went through.
+func (u companyRepository) ResetBlocks(ctx context.Context, id string, db *gorm.DB) httperror.AppError {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	err := tx.WithContext(ctx).Model(&entity.Company{}).Where("id = ? AND consecutive_blocks <> 0", id).
+		Update("consecutive_blocks", 0).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "resetting blocks for company %s failed: %v", id, err)
+		return httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "updating company failed")
+	}
+
+	return nil
+}
+
+// SetApplyMode switches the company to AUTO or MANUAL (reason only for MANUAL). Going AUTO clears the block count.
+func (u companyRepository) SetApplyMode(
+	ctx context.Context, id string, mode companyapplymodeenum.CompanyApplyMode, reason *applymodereasonenum.ApplyModeReason, db *gorm.DB,
+) httperror.AppError {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	updates := map[string]interface{}{"apply_mode": mode, "apply_mode_reason": reason}
+	if mode == companyapplymodeenum.AUTO {
+		updates["apply_mode_reason"], updates["consecutive_blocks"] = nil, 0
+	}
+
+	if err := tx.WithContext(ctx).Model(&entity.Company{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "setting apply mode of company %s failed: %v", id, err)
+		return httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "updating company failed")
+	}
+
+	return nil
 }

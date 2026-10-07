@@ -12,9 +12,9 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/answertypeenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/questionstatusenum"
-	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queueitemstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/applier"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
@@ -187,7 +187,7 @@ func (s *applyService) saveToAnswerBank(ctx context.Context, tx *gorm.DB, q *ent
 
 // requeueWaiting moves NEEDS_INPUT items whose questions are now all answered back to the apply queue.
 func (s *applyService) requeueWaiting(ctx context.Context, tx *gorm.DB, userId string, questionId string) (int, httperror.AppError) {
-	items, err := s.repo.ContinueItemRepository.GetOpenWaitingOn(ctx, userId, questionId, tx)
+	items, err := s.repo.ManualApplyRepository.GetWaitingOn(ctx, userId, questionId, tx)
 	if err != nil {
 		return 0, err
 	}
@@ -204,8 +204,8 @@ func (s *applyService) requeueWaiting(ctx context.Context, tx *gorm.DB, userId s
 		}
 
 		now := s.now()
-		item.Status, item.ResolvedAt = queueitemstatusenum.REQUEUED, &now
-		if _, err := s.repo.ContinueItemRepository.Save(ctx, item, tx); err != nil {
+		item.Status, item.ResolvedAt = manualstatusenum.REQUEUED, &now
+		if _, err := s.repo.ManualApplyRepository.Save(ctx, item, tx); err != nil {
 			return 0, err
 		}
 

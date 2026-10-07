@@ -223,6 +223,55 @@ definitions:
     - question
     - requeued
     type: object
+  apply.CopyPanel:
+    properties:
+      answers:
+        items:
+          $ref: '#/definitions/apply.PreparedAnswer'
+        type: array
+      currentCity:
+        type: string
+        x-nullable: true
+      currentCtcLpa:
+        type: number
+        x-nullable: true
+      email:
+        type: string
+        x-nullable: true
+      expectedCtcLpa:
+        type: number
+        x-nullable: true
+      fullName:
+        type: string
+        x-nullable: true
+      gitHub:
+        type: string
+        x-nullable: true
+      linkedIn:
+        type: string
+        x-nullable: true
+      noticePeriodDays:
+        type: integer
+        x-nullable: true
+      phone:
+        type: string
+        x-nullable: true
+      portfolio:
+        type: string
+        x-nullable: true
+    required:
+    - answers
+    - currentCity
+    - currentCtcLpa
+    - email
+    - expectedCtcLpa
+    - fullName
+    - gitHub
+    - linkedIn
+    - noticePeriodDays
+    - phone
+    - portfolio
+    type: object
   apply.DryRunResponse:
     properties:
       matchId:
@@ -274,7 +323,7 @@ definitions:
       applyUrl:
         type: string
       item:
-        $ref: '#/definitions/apply.QueueItemResponse'
+        $ref: '#/definitions/apply.ManualItemResponse'
       profile:
         additionalProperties:
           type: string
@@ -290,6 +339,157 @@ definitions:
     - profile
     - resumeName
     - resumeUrl
+    type: object
+  apply.ManualDetailsResponse:
+    properties:
+      applyUrl:
+        type: string
+      copyPanel:
+        $ref: '#/definitions/apply.CopyPanel'
+      item:
+        $ref: '#/definitions/apply.ManualItemResponse'
+      jdSnapshot:
+        type: string
+      resumeDownloadUrl:
+        type: string
+      resumeFileName:
+        type: string
+    required:
+    - applyUrl
+    - copyPanel
+    - item
+    - jdSnapshot
+    - resumeDownloadUrl
+    - resumeFileName
+    type: object
+  apply.ManualItemResponse:
+    properties:
+      answers:
+        items:
+          $ref: '#/definitions/entity.FilledAnswer'
+        type: array
+      createdAt:
+        type: string
+      detail:
+        type: string
+      hasScreenshot:
+        type: boolean
+      id:
+        type: string
+      job:
+        $ref: '#/definitions/apply.ManualJob'
+      matchId:
+        type: string
+      matchReason:
+        type: string
+        x-nullable: true
+      matchScore:
+        type: number
+        x-nullable: true
+      questions:
+        items:
+          $ref: '#/definitions/apply.QuestionResponse'
+        type: array
+      reason:
+        $ref: '#/definitions/manualreasonenum.ManualReason'
+      resolvedAt:
+        type: string
+        x-nullable: true
+      resume:
+        $ref: '#/definitions/apply.ManualResume'
+      snoozeUntil:
+        type: string
+        x-nullable: true
+      status:
+        $ref: '#/definitions/manualstatusenum.ManualStatus'
+      tier:
+        type: integer
+    required:
+    - answers
+    - createdAt
+    - detail
+    - hasScreenshot
+    - id
+    - job
+    - matchId
+    - matchReason
+    - matchScore
+    - reason
+    - resolvedAt
+    - resume
+    - snoozeUntil
+    - status
+    - tier
+    type: object
+  apply.ManualJob:
+    properties:
+      applyUrl:
+        type: string
+      company:
+        type: string
+      id:
+        type: string
+      postedAt:
+        type: string
+        x-nullable: true
+      title:
+        type: string
+    required:
+    - applyUrl
+    - company
+    - id
+    - postedAt
+    - title
+    type: object
+  apply.ManualListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/apply.ManualItemResponse'
+        type: array
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      pendingCount:
+        type: integer
+      total:
+        type: integer
+    required:
+    - items
+    - page
+    - pageSize
+    - pendingCount
+    - total
+    type: object
+  apply.ManualResume:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+      versionId:
+        type: string
+      versionNo:
+        type: integer
+    required:
+    - id
+    - name
+    - versionId
+    - versionNo
+    type: object
+  apply.PreparedAnswer:
+    properties:
+      label:
+        type: string
+      source:
+        type: string
+      value:
+        type: string
+    required:
+    - label
+    - source
+    - value
     type: object
   apply.QuestionResponse:
     properties:
@@ -325,103 +525,6 @@ definitions:
     - options
     - status
     - updatedAt
-    type: object
-  apply.QueueItemResponse:
-    properties:
-      answers:
-        items:
-          $ref: '#/definitions/entity.FilledAnswer'
-        type: array
-      createdAt:
-        type: string
-      detail:
-        type: string
-      hasScreenshot:
-        type: boolean
-      id:
-        type: string
-      job:
-        $ref: '#/definitions/apply.QueueJob'
-      matchId:
-        type: string
-      questions:
-        items:
-          $ref: '#/definitions/apply.QuestionResponse'
-        type: array
-      reason:
-        $ref: '#/definitions/queuereasonenum.QueueReason'
-      resolvedAt:
-        type: string
-        x-nullable: true
-      resume:
-        $ref: '#/definitions/apply.QueueResume'
-      status:
-        $ref: '#/definitions/queueitemstatusenum.QueueItemStatus'
-    required:
-    - answers
-    - createdAt
-    - detail
-    - hasScreenshot
-    - id
-    - job
-    - matchId
-    - reason
-    - resolvedAt
-    - resume
-    - status
-    type: object
-  apply.QueueJob:
-    properties:
-      applyUrl:
-        type: string
-      company:
-        type: string
-      id:
-        type: string
-      title:
-        type: string
-    required:
-    - applyUrl
-    - company
-    - id
-    - title
-    type: object
-  apply.QueueListResponse:
-    properties:
-      items:
-        items:
-          $ref: '#/definitions/apply.QueueItemResponse'
-        type: array
-      openCount:
-        type: integer
-      page:
-        type: integer
-      pageSize:
-        type: integer
-      total:
-        type: integer
-    required:
-    - items
-    - openCount
-    - page
-    - pageSize
-    - total
-    type: object
-  apply.QueueResume:
-    properties:
-      id:
-        type: string
-      name:
-        type: string
-      versionId:
-        type: string
-      versionNo:
-        type: integer
-    required:
-    - id
-    - name
-    - versionId
-    - versionNo
     type: object
   apply.UpcomingItem:
     properties:
@@ -480,6 +583,27 @@ definitions:
     - submitEnabled
     - total
     type: object
+  applymodereasonenum.ApplyModeReason:
+    enum:
+    - NO_HANDLER
+    - LOGIN_REQUIRED
+    - BLOCKED_REPEATEDLY
+    - SET_BY_ADMIN
+    type: string
+    x-enum-comments:
+      BLOCKED_REPEATEDLY: forms hit a login wall or CAPTCHA several times in a row
+      LOGIN_REQUIRED: its careers page sends you to a sign-in first
+      NO_HANDLER: no form handler for its job board yet
+    x-enum-descriptions:
+    - no form handler for its job board yet
+    - its careers page sends you to a sign-in first
+    - forms hit a login wall or CAPTCHA several times in a row
+    - ""
+    x-enum-varnames:
+    - NO_HANDLER
+    - LOGIN_REQUIRED
+    - BLOCKED_REPEATEDLY
+    - SET_BY_ADMIN
   atsenum.ATS:
     enum:
     - GREENHOUSE
@@ -599,6 +723,15 @@ definitions:
     type: object
   company.CompanyDetailResponse:
     properties:
+      applyMode:
+        allOf:
+        - $ref: '#/definitions/companyapplymodeenum.CompanyApplyMode'
+        description: 'ApplyMode is the company''s mode for everyone; MyApplyMode is
+          your override (null: none).'
+      applyModeReason:
+        allOf:
+        - $ref: '#/definitions/applymodereasonenum.ApplyModeReason'
+        x-nullable: true
       ats:
         $ref: '#/definitions/atsenum.ATS'
       boardToken:
@@ -613,6 +746,8 @@ definitions:
         $ref: '#/definitions/crawlstatusenum.CrawlStatus'
       crawlable:
         type: boolean
+      detectStatus:
+        $ref: '#/definitions/detectstatusenum.DetectStatus'
       id:
         type: string
       isActive:
@@ -630,6 +765,10 @@ definitions:
       lastSuccessAt:
         type: string
         x-nullable: true
+      myApplyMode:
+        allOf:
+        - $ref: '#/definitions/companyapplymodeenum.CompanyApplyMode'
+        x-nullable: true
       name:
         type: string
       openJobs:
@@ -637,18 +776,22 @@ definitions:
       slug:
         type: string
     required:
+    - applyMode
+    - applyModeReason
     - ats
     - boardToken
     - careersUrl
     - companyType
     - crawlStatus
     - crawlable
+    - detectStatus
     - id
     - isActive
     - jobs
     - lastCheckedAt
     - lastError
     - lastSuccessAt
+    - myApplyMode
     - name
     - openJobs
     - slug
@@ -673,6 +816,15 @@ definitions:
     type: object
   company.CompanyResponse:
     properties:
+      applyMode:
+        allOf:
+        - $ref: '#/definitions/companyapplymodeenum.CompanyApplyMode'
+        description: 'ApplyMode is the company''s mode for everyone; MyApplyMode is
+          your override (null: none).'
+      applyModeReason:
+        allOf:
+        - $ref: '#/definitions/applymodereasonenum.ApplyModeReason'
+        x-nullable: true
       ats:
         $ref: '#/definitions/atsenum.ATS'
       boardToken:
@@ -687,6 +839,8 @@ definitions:
         $ref: '#/definitions/crawlstatusenum.CrawlStatus'
       crawlable:
         type: boolean
+      detectStatus:
+        $ref: '#/definitions/detectstatusenum.DetectStatus'
       id:
         type: string
       isActive:
@@ -700,6 +854,10 @@ definitions:
       lastSuccessAt:
         type: string
         x-nullable: true
+      myApplyMode:
+        allOf:
+        - $ref: '#/definitions/companyapplymodeenum.CompanyApplyMode'
+        x-nullable: true
       name:
         type: string
       openJobs:
@@ -707,17 +865,21 @@ definitions:
       slug:
         type: string
     required:
+    - applyMode
+    - applyModeReason
     - ats
     - boardToken
     - careersUrl
     - companyType
     - crawlStatus
     - crawlable
+    - detectStatus
     - id
     - isActive
     - lastCheckedAt
     - lastError
     - lastSuccessAt
+    - myApplyMode
     - name
     - openJobs
     - slug
@@ -755,8 +917,24 @@ definitions:
     required:
     - message
     type: object
+  company.SetApplyModeRequest:
+    properties:
+      applyMode:
+        enum:
+        - AUTO
+        - MANUAL
+        type: string
+    type: object
   company.UpdateCompanyRequest:
     properties:
+      applyMode:
+        description: ApplyMode sets the company's mode for everyone (MANUAL is recorded
+          as set by an admin).
+        enum:
+        - AUTO
+        - MANUAL
+        type: string
+        x-nullable: true
       boardToken:
         maxLength: 120
         minLength: 1
@@ -779,6 +957,14 @@ definitions:
         type: string
         x-nullable: true
     type: object
+  companyapplymodeenum.CompanyApplyMode:
+    enum:
+    - AUTO
+    - MANUAL
+    type: string
+    x-enum-varnames:
+    - AUTO
+    - MANUAL
   control.CanRunResult:
     properties:
       allowed:
@@ -982,7 +1168,7 @@ definitions:
       id:
         type: string
       reason:
-        $ref: '#/definitions/queuereasonenum.QueueReason'
+        $ref: '#/definitions/manualreasonenum.ManualReason'
       title:
         type: string
     required:
@@ -1068,6 +1254,16 @@ definitions:
     - queued
     - review
     type: object
+  detectstatusenum.DetectStatus:
+    enum:
+    - PENDING
+    - DONE
+    - FAILED
+    type: string
+    x-enum-varnames:
+    - PENDING
+    - DONE
+    - FAILED
   entity.FilledAnswer:
     properties:
       label:
@@ -1527,6 +1723,68 @@ definitions:
     x-enum-varnames:
     - OPEN
     - CLOSED
+  manualreasonenum.ManualReason:
+    enum:
+    - MANUAL_COMPANY
+    - NO_HANDLER
+    - CAPTCHA
+    - LOGIN_REQUIRED
+    - NEEDS_INPUT
+    - INTERRUPTED
+    type: string
+    x-enum-comments:
+      INTERRUPTED: the worker stopped mid-form
+      MANUAL_COMPANY: the company (or the user's override) is set to apply by hand
+      NEEDS_INPUT: a required question has no saved answer
+      NO_HANDLER: the bot has no form handler for this job board yet
+    x-enum-descriptions:
+    - the company (or the user's override) is set to apply by hand
+    - the bot has no form handler for this job board yet
+    - ""
+    - ""
+    - a required question has no saved answer
+    - the worker stopped mid-form
+    x-enum-varnames:
+    - MANUAL_COMPANY
+    - NO_HANDLER
+    - CAPTCHA
+    - LOGIN_REQUIRED
+    - NEEDS_INPUT
+    - INTERRUPTED
+  manualstatusenum.ManualStatus:
+    enum:
+    - PENDING
+    - REQUEUED
+    - APPLIED
+    - SKIPPED
+    - SNOOZED
+    - EXPIRED
+    - ARCHIVED
+    type: string
+    x-enum-comments:
+      APPLIED: the user applied by hand
+      ARCHIVED: left pending too long (MANUAL_ARCHIVEDAYS)
+      EXPIRED: the job closed
+      PENDING: waiting for the user
+      REQUEUED: its questions were answered, so the bot tries again by itself
+      SKIPPED: hidden for good
+      SNOOZED: hidden until snooze_until
+    x-enum-descriptions:
+    - waiting for the user
+    - its questions were answered, so the bot tries again by itself
+    - the user applied by hand
+    - hidden for good
+    - hidden until snooze_until
+    - the job closed
+    - left pending too long (MANUAL_ARCHIVEDAYS)
+    x-enum-varnames:
+    - PENDING
+    - REQUEUED
+    - APPLIED
+    - SKIPPED
+    - SNOOZED
+    - EXPIRED
+    - ARCHIVED
   matching.AnalysisResponse:
     properties:
       domain:
@@ -2253,34 +2511,6 @@ definitions:
     x-enum-varnames:
     - OPEN
     - ANSWERED
-  queueitemstatusenum.QueueItemStatus:
-    enum:
-    - OPEN
-    - REQUEUED
-    - DONE
-    - DISMISSED
-    - EXPIRED
-    type: string
-    x-enum-varnames:
-    - OPEN
-    - REQUEUED
-    - DONE
-    - DISMISSED
-    - EXPIRED
-  queuereasonenum.QueueReason:
-    enum:
-    - CAPTCHA
-    - LOGIN_REQUIRED
-    - NEEDS_INPUT
-    - UNSUPPORTED
-    - INTERRUPTED
-    type: string
-    x-enum-varnames:
-    - CAPTCHA
-    - LOGIN_REQUIRED
-    - NEEDS_INPUT
-    - UNSUPPORTED
-    - INTERRUPTED
   resume.ConfirmSkillsRequest:
     properties:
       skills:
@@ -3484,7 +3714,9 @@ paths:
       - Auth
   /api/v1/companies:
     get:
-      description: The shared company directory, searchable by name, ATS and type.
+      description: |-
+        The shared company directory, searchable by name, ATS and type, with each company's apply mode
+        (AUTO: the bot fills its forms; MANUAL: its jobs go to the Manual apply list) and your own override.
       parameters:
       - description: Name contains
         in: query
@@ -3519,8 +3751,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: Detects the ATS from the URL or the page, adds the company to the
-        shared directory and queues a crawl.
+      description: |-
+        Adds the company to the shared directory straight away (detectStatus PENDING). A background job then
+        opens the careers page to find its job board (Greenhouse, Lever, Ashby, Workday… or UNKNOWN), sets its
+        apply mode (MANUAL when there's no form handler or the page needs a sign-in) and queues the first crawl.
       parameters:
       - description: Careers URL
         in: body
@@ -3536,7 +3770,7 @@ paths:
           schema:
             $ref: '#/definitions/company.AddCompanyResponse'
         "400":
-          description: Invalid or unreachable URL
+          description: Invalid URL
           schema:
             additionalProperties: true
             type: object
@@ -3565,6 +3799,41 @@ paths:
             additionalProperties: true
             type: object
       summary: Get a company
+      tags:
+      - Companies
+  /api/v1/companies/{id}/apply-mode:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Your own choice for this company, overriding its apply mode for your applications only:
+        AUTO lets the bot fill its forms (when a handler exists), MANUAL sends its jobs to your Manual apply list.
+        An empty applyMode clears your choice.
+      parameters:
+      - description: Company id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Apply mode
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/company.SetApplyModeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Company
+          schema:
+            $ref: '#/definitions/company.CompanyResponse'
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Set your apply mode for a company
       tags:
       - Companies
   /api/v1/controls:
@@ -3678,15 +3947,15 @@ paths:
       - Dashboard
   /api/v1/extension/queue:
     get:
-      description: Continue-later items that are still open. Accepts the session cookie
-        or an extension token.
+      description: Manual apply items still pending. Accepts the session cookie or
+        an extension token.
       produces:
       - application/json
       responses:
         "200":
           description: Items
           schema:
-            $ref: '#/definitions/apply.QueueListResponse'
+            $ref: '#/definitions/apply.ManualListResponse'
       security:
       - ExtensionToken: []
       summary: Open queue items (extension)
@@ -3715,7 +3984,7 @@ paths:
         "200":
           description: Closed item
           schema:
-            $ref: '#/definitions/apply.QueueItemResponse'
+            $ref: '#/definitions/apply.ManualItemResponse'
         "409":
           description: Already closed
           schema:
@@ -3989,6 +4258,216 @@ paths:
       summary: List skipped jobs
       tags:
       - Matching
+  /api/v1/manual-apply:
+    get:
+      description: |-
+        Jobs the bot can't submit: companies set to apply by hand, job boards without a form handler, and
+        forms that hit a CAPTCHA, a login wall or an unanswered required question. Highest priority first
+        (company tier, then match score, then freshness), with the pending badge count.
+      parameters:
+      - description: PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED
+          or ARCHIVED; several comma-separated
+        in: query
+        name: status
+        type: string
+      - description: MANUAL_COMPANY, NO_HANDLER, CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT
+          or INTERRUPTED
+        in: query
+        name: reason
+        type: string
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      - description: Page size
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Items
+          schema:
+            $ref: '#/definitions/apply.ManualListResponse'
+      summary: Manual apply list
+      tags:
+      - Manual apply
+  /api/v1/manual-apply/{id}:
+    get:
+      description: The item with every answer the bot filled and its open questions.
+      parameters:
+      - description: Item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Item
+          schema:
+            $ref: '#/definitions/apply.ManualItemResponse'
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get a Manual apply item
+      tags:
+      - Manual apply
+  /api/v1/manual-apply/{id}/applied:
+    post:
+      description: 'You applied yourself: the match counts as applied and the application
+        goes to history with the resume used.'
+      parameters:
+      - description: Item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Closed item
+          schema:
+            $ref: '#/definitions/apply.ManualItemResponse'
+        "409":
+          description: Already closed
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Mark applied by hand
+      tags:
+      - Manual apply
+  /api/v1/manual-apply/{id}/details:
+    get:
+      description: |-
+        The direct job link, the JD snapshot, a download link for the chosen resume version, and a copy
+        panel: phone, email, LinkedIn, GitHub, notice period, current and expected CTC, prepared answers.
+      parameters:
+      - description: Item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Details
+          schema:
+            $ref: '#/definitions/apply.ManualDetailsResponse'
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Details for applying by hand
+      tags:
+      - Manual apply
+  /api/v1/manual-apply/{id}/resume:
+    get:
+      description: Downloads the exact resume version chosen for this job, under its
+        original file name.
+      parameters:
+      - description: Item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/pdf
+      responses:
+        "200":
+          description: PDF
+          schema:
+            type: file
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Resume for a Manual apply item
+      tags:
+      - Manual apply
+  /api/v1/manual-apply/{id}/screenshot:
+    get:
+      description: Streams the screenshot of how far the bot got (forms it stopped
+        on).
+      parameters:
+      - description: Item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - image/jpeg
+      responses:
+        "200":
+          description: JPEG
+          schema:
+            type: file
+        "404":
+          description: No screenshot
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Manual apply item screenshot
+      tags:
+      - Manual apply
+  /api/v1/manual-apply/{id}/skip:
+    post:
+      description: Hide it for good; the match is rejected so re-matching leaves it
+        alone.
+      parameters:
+      - description: Item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Closed item
+          schema:
+            $ref: '#/definitions/apply.ManualItemResponse'
+        "409":
+          description: Already closed
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Skip a Manual apply item
+      tags:
+      - Manual apply
+  /api/v1/manual-apply/{id}/snooze:
+    post:
+      description: Hide it until tomorrow (MANUAL_SNOOZEDAYS) at the start of your
+        active hours.
+      parameters:
+      - description: Item id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Snoozed item
+          schema:
+            $ref: '#/definitions/apply.ManualItemResponse'
+        "409":
+          description: Already closed
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Snooze a Manual apply item
+      tags:
+      - Manual apply
   /api/v1/notifications/settings:
     get:
       description: Telegram link state and which alerts you get.
@@ -4186,135 +4665,6 @@ paths:
       summary: Answer a question
       tags:
       - Questions
-  /api/v1/queue:
-    get:
-      description: |-
-        Applications the bot had to stop (CAPTCHA, login, unanswered questions, unsupported form).
-        Newest first, with the open-item badge count.
-      parameters:
-      - description: OPEN, REQUEUED, DONE, DISMISSED or EXPIRED
-        in: query
-        name: status
-        type: string
-      - description: CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT, UNSUPPORTED or INTERRUPTED
-        in: query
-        name: reason
-        type: string
-      - description: Page
-        in: query
-        name: page
-        type: integer
-      - description: Page size
-        in: query
-        name: pageSize
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Items
-          schema:
-            $ref: '#/definitions/apply.QueueListResponse'
-      summary: Continue-later queue
-      tags:
-      - Continue-later queue
-  /api/v1/queue/{id}:
-    get:
-      description: 'Everything kept for finishing by hand: job, resume version, every
-        mapped answer and the open questions.'
-      parameters:
-      - description: Item id
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Item
-          schema:
-            $ref: '#/definitions/apply.QueueItemResponse'
-        "404":
-          description: Not found
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Get a queue item
-      tags:
-      - Continue-later queue
-  /api/v1/queue/{id}/complete:
-    post:
-      description: You finished this application yourself; the match counts as applied.
-      parameters:
-      - description: Item id
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Closed item
-          schema:
-            $ref: '#/definitions/apply.QueueItemResponse'
-        "409":
-          description: Already closed
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Mark applied by hand
-      tags:
-      - Continue-later queue
-  /api/v1/queue/{id}/dismiss:
-    post:
-      description: Drop this application; the match is rejected.
-      parameters:
-      - description: Item id
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Closed item
-          schema:
-            $ref: '#/definitions/apply.QueueItemResponse'
-        "409":
-          description: Already closed
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Dismiss a queue item
-      tags:
-      - Continue-later queue
-  /api/v1/queue/{id}/screenshot:
-    get:
-      description: Streams the screenshot of how far the bot got.
-      parameters:
-      - description: Item id
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - image/jpeg
-      responses:
-        "200":
-          description: JPEG
-          schema:
-            type: file
-        "404":
-          description: No screenshot
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Queue item screenshot
-      tags:
-      - Continue-later queue
   /api/v1/resumes:
     get:
       description: Your resumes (drafts included) with lock state and versions in

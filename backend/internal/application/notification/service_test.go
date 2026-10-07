@@ -11,9 +11,9 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/controlstateenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualreasonenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/notificationstatusenum"
-	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queueitemstatusenum"
-	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queuereasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/telegram"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
@@ -118,9 +118,9 @@ func TestLinkAlertsAndSummary(t *testing.T) {
 		BaseModel: entity.BaseModel{ID: "a1"}, UserId: user.ID, JobId: "missing", CompanyId: company.ID,
 		Status: attemptstatusenum.NEEDS_INPUT,
 	}
-	item := &entity.ContinueItem{
-		UserId: user.ID, Reason: queuereasonenum.NEEDS_INPUT, Detail: "Answer the questions.",
-		Status: queueitemstatusenum.OPEN, QuestionIds: []string{question.ID},
+	item := &entity.ManualApplyItem{
+		UserId: user.ID, Reason: manualreasonenum.NEEDS_INPUT, Detail: "Answer the questions.",
+		Status: manualstatusenum.PENDING, QuestionIds: []string{question.ID},
 	}
 	must(t, svc.AttemptFinished(ctx, attempt, item))
 

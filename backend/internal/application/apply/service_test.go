@@ -20,10 +20,10 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/controlstateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/crawlstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualreasonenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/questionstatusenum"
-	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queueitemstatusenum"
-	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queuereasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumestateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/applier"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage/storagetest"
@@ -302,9 +302,9 @@ func TestNeedsInputThenAnswerRequeues(t *testing.T) {
 		t.Fatalf("questions = %+v", questions)
 	}
 
-	queueList, err := f.svc.ListQueue(context.Background(), f.user.ID, ListQueueRequest{})
+	queueList, err := f.svc.ListManual(context.Background(), f.user.ID, ListManualRequest{})
 	must(t, err)
-	if queueList.OpenCount != 1 || queueList.Items[0].Reason != queuereasonenum.NEEDS_INPUT {
+	if queueList.PendingCount != 1 || queueList.Items[0].Reason != manualreasonenum.NEEDS_INPUT {
 		t.Fatalf("queue = %+v", queueList)
 	}
 
@@ -348,10 +348,10 @@ func TestCaptchaGoesToQueueAndCanBeCompleted(t *testing.T) {
 		t.Fatalf("match = %s", got)
 	}
 
-	list, err := f.svc.ListQueue(context.Background(), f.user.ID, ListQueueRequest{Status: "OPEN"})
+	list, err := f.svc.ListManual(context.Background(), f.user.ID, ListManualRequest{Status: "PENDING"})
 	must(t, err)
 	item := list.Items[0]
-	if item.Reason != queuereasonenum.CAPTCHA || !item.HasScreenshot || len(item.Answers) != 1 || item.Job.Company != "ApplyCo" {
+	if item.Reason != manualreasonenum.CAPTCHA || !item.HasScreenshot || len(item.Answers) != 1 || item.Job.Company != "ApplyCo" {
 		t.Fatalf("item = %+v", item)
 	}
 
@@ -359,9 +359,9 @@ func TestCaptchaGoesToQueueAndCanBeCompleted(t *testing.T) {
 	must(t, err)
 	_ = shot.Body.Close()
 
-	done, err := f.svc.CompleteQueueItem(context.Background(), f.user.ID, item.Id)
+	done, err := f.svc.MarkManualApplied(context.Background(), f.user.ID, item.Id)
 	must(t, err)
-	if done.Status != queueitemstatusenum.DONE || f.matchStatus(t) != matchstatusenum.APPLIED {
+	if done.Status != manualstatusenum.APPLIED || f.matchStatus(t) != matchstatusenum.APPLIED {
 		t.Fatalf("complete = %+v, match %s", done, f.matchStatus(t))
 	}
 
@@ -371,7 +371,7 @@ func TestCaptchaGoesToQueueAndCanBeCompleted(t *testing.T) {
 		t.Fatalf("manual application = %+v", apps)
 	}
 
-	if _, err := f.svc.DismissQueueItem(context.Background(), f.user.ID, item.Id); err == nil || err.Code != httperror.CONFLICT {
+	if _, err := f.svc.SkipManualItem(context.Background(), f.user.ID, item.Id); err == nil || err.Code != httperror.CONFLICT {
 		t.Fatalf("closing twice should conflict, got %v", err)
 	}
 }
@@ -433,7 +433,7 @@ func TestStaleAttemptIsInterrupted(t *testing.T) {
 		t.Fatalf("attempt = %s", a[0].Status)
 	}
 
-	list, err := f.svc.ListQueue(context.Background(), f.user.ID, ListQueueRequest{Reason: "INTERRUPTED"})
+	list, err := f.svc.ListManual(context.Background(), f.user.ID, ListManualRequest{Reason: "INTERRUPTED"})
 	must(t, err)
 	if list.Total != 1 {
 		t.Fatalf("queue = %+v", list)
@@ -498,7 +498,7 @@ func TestExtensionCompleteSavesAnswers(t *testing.T) {
 	}}
 	must(t, f.run(t, false))
 
-	list, err := f.svc.ListQueue(context.Background(), f.user.ID, ListQueueRequest{Status: "OPEN"})
+	list, err := f.svc.ListManual(context.Background(), f.user.ID, ListManualRequest{Status: "PENDING"})
 	must(t, err)
 	id := list.Items[0].Id
 
@@ -524,7 +524,7 @@ func TestExtensionCompleteSavesAnswers(t *testing.T) {
 		t.Fatalf("answer bank = %+v", answers)
 	}
 
-	questions, err := f.svc.ListQuestions(context.Background(), f.user.ID, ListQuestionsRequest{Status: "OPEN"})
+	questions, err := f.svc.ListQuestions(context.Background(), f.user.ID, ListQuestionsRequest{Status: "PENDING"})
 	must(t, err)
 	if len(questions) != 0 {
 		t.Fatalf("the question should be answered now: %+v", questions)

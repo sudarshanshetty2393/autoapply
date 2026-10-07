@@ -10,6 +10,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/notificationkindenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/questionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -92,7 +93,7 @@ func (s *notificationService) summaryText(ctx context.Context, userId string, si
 		return "", err
 	}
 
-	waiting, err := s.repo.ContinueItemRepository.CountOpen(ctx, userId, nil)
+	waiting, err := s.repo.ManualApplyRepository.CountPending(ctx, userId, nil)
 	if err != nil {
 		return "", err
 	}
@@ -112,5 +113,37 @@ func (s *notificationService) summaryText(ctx context.Context, userId string, si
 		return "", err
 	}
 
-	return fmt.Sprintf(textSummary, real+dry, dry, waiting, len(questions), failed, matches, state), nil
+	text := fmt.Sprintf(textSummary, real+dry, dry, waiting, len(questions), failed, matches, state)
+
+	top, err := s.topManual(ctx, userId)
+	if err != nil {
+		return "", err
+	}
+
+	return text + top, nil
+}
+
+// topManual lists the best pending Manual apply items, highest priority first.
+func (s *notificationService) topManual(ctx context.Context, userId string) (string, httperror.AppError) {
+	if s.settings.SummaryManualItems < 1 {
+		return "", nil
+	}
+
+	rows, _, err := s.repo.ManualApplyRepository.List(ctx, repository.ManualApplyFilter{
+		UserId: userId, Statuses: []manualstatusenum.ManualStatus{manualstatusenum.PENDING}, Limit: s.settings.SummaryManualItems,
+	}, nil)
+	if err != nil || len(rows) == 0 {
+		return "", err
+	}
+
+	lines := make([]string, 0, len(rows))
+	for _, r := range rows {
+		score := ""
+		if r.MatchScore != nil {
+			score = fmt.Sprintf(" (%.0f)", *r.MatchScore)
+		}
+		lines = append(lines, fmt.Sprintf(textManualLine, r.JobTitle, r.CompanyName, score, r.ApplyURL))
+	}
+
+	return fmt.Sprintf(textManualTop, strings.Join(lines, "\n")), nil
 }

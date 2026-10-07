@@ -25,7 +25,8 @@ type MessageResponse struct {
 }
 
 // @Summary List companies
-// @Description The shared company directory, searchable by name, ATS and type.
+// @Description The shared company directory, searchable by name, ATS and type, with each company's apply mode
+// @Description (AUTO: the bot fills its forms; MANUAL: its jobs go to the Manual apply list) and your own override.
 // @Tags Companies
 // @Produce json
 // @Param q query string false "Name contains"
@@ -41,7 +42,14 @@ func (cc *CompanyController) ListCompanies(c *gin.Context) httperror.AppError {
 		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(bindErr, &req))
 	}
 
-	resp, err := cc.companyService.ListCompanies(c.Request.Context(), req)
+	ctx := c.Request.Context()
+
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	resp, err := cc.companyService.ListCompanies(ctx, userId, req)
 	if err != nil {
 		return err
 	}
@@ -59,7 +67,14 @@ func (cc *CompanyController) ListCompanies(c *gin.Context) httperror.AppError {
 // @Failure 404 {object} map[string]interface{} "Not found"
 // @Router /api/v1/companies/{id} [get]
 func (cc *CompanyController) GetCompany(c *gin.Context) httperror.AppError {
-	resp, err := cc.companyService.GetCompany(c.Request.Context(), c.Param("id"))
+	ctx := c.Request.Context()
+
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	resp, err := cc.companyService.GetCompany(ctx, userId, c.Param("id"))
 	if err != nil {
 		return err
 	}
@@ -69,13 +84,15 @@ func (cc *CompanyController) GetCompany(c *gin.Context) httperror.AppError {
 }
 
 // @Summary Add a company by careers URL
-// @Description Detects the ATS from the URL or the page, adds the company to the shared directory and queues a crawl.
+// @Description Adds the company to the shared directory straight away (detectStatus PENDING). A background job then
+// @Description opens the careers page to find its job board (Greenhouse, Lever, Ashby, Workday… or UNKNOWN), sets its
+// @Description apply mode (MANUAL when there's no form handler or the page needs a sign-in) and queues the first crawl.
 // @Tags Companies
 // @Accept json
 // @Produce json
 // @Param request body AddCompanyRequest true "Careers URL"
 // @Success 200 {object} AddCompanyResponse "Added (or already listed)"
-// @Failure 400 {object} map[string]interface{} "Invalid or unreachable URL"
+// @Failure 400 {object} map[string]interface{} "Invalid URL"
 // @Router /api/v1/companies [post]
 func (cc *CompanyController) AddCompany(c *gin.Context) httperror.AppError {
 	ctx := c.Request.Context()
@@ -131,7 +148,7 @@ func (cc *CompanyController) UpdateCompany(c *gin.Context) httperror.AppError {
 func (cc *CompanyController) CrawlNow(c *gin.Context) httperror.AppError {
 	ctx := c.Request.Context()
 
-	if _, err := cc.companyService.GetCompany(ctx, c.Param("id")); err != nil {
+	if _, err := cc.companyService.GetCompany(ctx, "", c.Param("id")); err != nil {
 		return err
 	}
 
@@ -139,6 +156,40 @@ func (cc *CompanyController) CrawlNow(c *gin.Context) httperror.AppError {
 		return err
 	}
 	c.JSON(http.StatusOK, MessageResponse{Message: "crawl queued"})
+
+	return nil
+}
+
+// @Summary Set your apply mode for a company
+// @Description Your own choice for this company, overriding its apply mode for your applications only:
+// @Description AUTO lets the bot fill its forms (when a handler exists), MANUAL sends its jobs to your Manual apply list.
+// @Description An empty applyMode clears your choice.
+// @Tags Companies
+// @Accept json
+// @Produce json
+// @Param id path string true "Company id"
+// @Param request body SetApplyModeRequest true "Apply mode"
+// @Success 200 {object} CompanyResponse "Company"
+// @Failure 404 {object} map[string]interface{} "Not found"
+// @Router /api/v1/companies/{id}/apply-mode [post]
+func (cc *CompanyController) SetMyApplyMode(c *gin.Context) httperror.AppError {
+	ctx := c.Request.Context()
+
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	var req SetApplyModeRequest
+	if bindErr := c.ShouldBindJSON(&req); bindErr != nil {
+		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(bindErr, &req))
+	}
+
+	resp, err := cc.companyService.SetMyApplyMode(ctx, userId, c.Param("id"), req)
+	if err != nil {
+		return err
+	}
+	c.JSON(http.StatusOK, resp)
 
 	return nil
 }

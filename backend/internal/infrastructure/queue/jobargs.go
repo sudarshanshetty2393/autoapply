@@ -16,7 +16,22 @@ func (ExtractResumeTextArgs) Kind() string { return KindExtractResumeText }
 const (
 	KindCrawlDueCompanies = "crawl_due_companies"
 	KindCrawlCompany      = "crawl_company"
+	KindDetectCompany     = "detect_company"
+	KindRecheckApplyModes = "recheck_apply_modes"
 )
+
+// DetectCompanyArgs finds the job board behind a newly added company's careers page, sets its apply mode
+// and queues its first crawl.
+type DetectCompanyArgs struct {
+	CompanyId string `json:"companyId"`
+}
+
+func (DetectCompanyArgs) Kind() string { return KindDetectCompany }
+
+// RecheckApplyModesArgs switches companies between AUTO and MANUAL as form handlers come and go (periodic).
+type RecheckApplyModesArgs struct{}
+
+func (RecheckApplyModesArgs) Kind() string { return KindRecheckApplyModes }
 
 // CrawlDueCompaniesArgs queues a crawl for every company not checked recently (periodic).
 type CrawlDueCompaniesArgs struct{}

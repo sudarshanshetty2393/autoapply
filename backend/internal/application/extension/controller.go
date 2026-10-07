@@ -68,15 +68,15 @@ func (ec *ExtensionController) RevokeToken(c *gin.Context) httperror.AppError {
 }
 
 // @Summary Open queue items (extension)
-// @Description Continue-later items that are still open. Accepts the session cookie or an extension token.
+// @Description Manual apply items still pending. Accepts the session cookie or an extension token.
 // @Tags Extension
 // @Produce json
 // @Security ExtensionToken
-// @Success 200 {object} apply.QueueListResponse "Items"
+// @Success 200 {object} apply.ManualListResponse "Items"
 // @Router /api/v1/extension/queue [get]
 func (ec *ExtensionController) ListQueue(c *gin.Context) httperror.AppError {
 	return ec.respond(c, func(userId string) (any, httperror.AppError) {
-		return ec.applyService.ListQueue(c.Request.Context(), userId, apply.ListQueueRequest{Status: "OPEN"})
+		return ec.applyService.ListManual(c.Request.Context(), userId, apply.ListManualRequest{Status: "PENDING"})
 	})
 }
 
@@ -133,7 +133,7 @@ func (ec *ExtensionController) Resume(c *gin.Context) httperror.AppError {
 // @Security ExtensionToken
 // @Param id path string true "Queue item id"
 // @Param request body apply.ExtensionCompleteRequest false "New answers"
-// @Success 200 {object} apply.QueueItemResponse "Closed item"
+// @Success 200 {object} apply.ManualItemResponse "Closed item"
 // @Failure 409 {object} map[string]interface{} "Already closed"
 // @Router /api/v1/extension/queue/{id}/complete [post]
 func (ec *ExtensionController) Complete(c *gin.Context) httperror.AppError {

@@ -16,8 +16,8 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applicationoriginenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualreasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
-	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queuereasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/applier"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
@@ -117,7 +117,17 @@ func (s *applyService) prepare(ctx context.Context, req AttemptRequest) (*attemp
 			log.InfoCtx(ctx, "dry run of match %s skipped: %s forms are not automated", match.ID, job.ATS)
 			return nil, false, nil
 		}
-		return nil, false, s.parkUnsupported(ctx, *match, *job, *company)
+		return nil, false, s.parkForHand(ctx, *match, *job, *company, manualreasonenum.NO_HANDLER, fmt.Sprintf(detailUnsupported, job.ATS))
+	}
+
+	// the company may have switched to applying by hand since this application was scheduled
+	if !req.Manual {
+		if byHand, err := s.appliesByHand(ctx, match.UserId, *company); err != nil {
+			return nil, false, err
+		} else if byHand {
+			return nil, false, s.parkForHand(ctx, *match, *job, *company, manualreasonenum.MANUAL_COMPANY,
+				fmt.Sprintf(detailManualCompany, company.Name))
+		}
 	}
 
 	return &attemptRun{req: req, match: *match, job: *job, company: *company, handler: handler}, true, nil
@@ -314,7 +324,7 @@ func (s *applyService) finish(ctx context.Context, run *attemptRun, result appli
 	}
 
 	var (
-		item   *entity.ContinueItem
+		item   *entity.ManualApplyItem
 		status matchstatusenum.MatchStatus
 		reason *string
 		park   *parkInput
@@ -329,15 +339,15 @@ func (s *applyService) finish(ctx context.Context, run *attemptRun, result appli
 	case applier.OutcomeClosed:
 		attempt.Status, status, reason = attemptstatusenum.EXPIRED, matchstatusenum.EXPIRED, strPtr(reasonClosed)
 	case applier.OutcomeCaptcha, applier.OutcomeLogin:
-		queueReason, detail := queuereasonenum.CAPTCHA, detailCaptcha
+		queueReason, detail := manualreasonenum.CAPTCHA, detailCaptcha
 		if result.Outcome == applier.OutcomeLogin {
-			queueReason, detail = queuereasonenum.LOGIN_REQUIRED, detailLogin
+			queueReason, detail = manualreasonenum.LOGIN_REQUIRED, detailLogin
 		}
 		attempt.Status, status, reason = attemptstatusenum.BLOCKED, matchstatusenum.BLOCKED, strPtr(detail)
 		park = &parkInput{reason: queueReason, detail: detail}
 	case applier.OutcomeNeedsInput:
 		attempt.Status, status, reason = attemptstatusenum.NEEDS_INPUT, matchstatusenum.NEEDS_INPUT, strPtr(detailNeedsInput)
-		park = &parkInput{reason: queuereasonenum.NEEDS_INPUT, detail: detailNeedsInput, missing: result.Missing}
+		park = &parkInput{reason: manualreasonenum.NEEDS_INPUT, detail: detailNeedsInput, missing: result.Missing}
 	default:
 		return s.fail(ctx, run, attempt, fmt.Errorf("form handler returned unknown outcome %q", result.Outcome))
 	}
@@ -375,6 +385,7 @@ func (s *applyService) finish(ctx context.Context, run *attemptRun, result appli
 	log.InfoCtx(ctx, "attempt %s for match %s ended %s (%d fields filled, %d missing)",
 		attempt.ID, run.match.ID, attempt.Status, len(result.Filled), len(result.Missing))
 	s.notify(ctx, attempt, item)
+	s.trackBlocks(ctx, run.company, result.Outcome, run.match.UserId)
 
 	return nil
 }

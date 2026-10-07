@@ -9,9 +9,9 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/questionstatusenum"
-	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queueitemstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 )
@@ -119,7 +119,7 @@ func (s *dashboardService) waiting(ctx context.Context, userId string) (Waiting,
 		return err
 	})
 	p.Go(func() (err httperror.AppError) {
-		w.Queue, err = s.repo.ContinueItemRepository.CountOpen(ctx, userId, nil)
+		w.Queue, err = s.repo.ManualApplyRepository.CountPending(ctx, userId, nil)
 		return err
 	})
 	p.Go(func() httperror.AppError {
@@ -140,8 +140,8 @@ func (s *dashboardService) waiting(ctx context.Context, userId string) (Waiting,
 }
 
 func (s *dashboardService) queue(ctx context.Context, userId string) ([]QueueEntry, httperror.AppError) {
-	rows, _, err := s.repo.ContinueItemRepository.List(ctx, repository.ContinueItemFilter{
-		UserId: userId, Status: queueitemstatusenum.OPEN, Limit: s.settings.ListItems,
+	rows, _, err := s.repo.ManualApplyRepository.List(ctx, repository.ManualApplyFilter{
+		UserId: userId, Statuses: []manualstatusenum.ManualStatus{manualstatusenum.PENDING}, Limit: s.settings.ListItems,
 	}, nil)
 	if err != nil {
 		return nil, err

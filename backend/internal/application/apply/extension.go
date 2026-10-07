@@ -10,9 +10,9 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/answertypeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applicationoriginenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/questionstatusenum"
-	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/queueitemstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/applier"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -41,16 +41,16 @@ type FillAnswer struct {
 
 // FillDataResponse is everything the extension needs to fill the form in the user's browser.
 type FillDataResponse struct {
-	Item       QueueItemResponse `json:"item"`
-	ApplyURL   string            `json:"applyUrl"`
-	Profile    map[string]string `json:"profile"`
-	Answers    []FillAnswer      `json:"answers"`
-	ResumeURL  string            `json:"resumeUrl"`
-	ResumeName string            `json:"resumeName"`
+	Item       ManualItemResponse `json:"item"`
+	ApplyURL   string             `json:"applyUrl"`
+	Profile    map[string]string  `json:"profile"`
+	Answers    []FillAnswer       `json:"answers"`
+	ResumeURL  string             `json:"resumeUrl"`
+	ResumeName string             `json:"resumeName"`
 }
 
 func (s *applyService) FillData(ctx context.Context, userId string, id string) (FillDataResponse, httperror.AppError) {
-	item, err := s.GetQueueItem(ctx, userId, id)
+	item, err := s.GetManualItem(ctx, userId, id)
 	if err != nil {
 		return FillDataResponse{}, err
 	}
@@ -96,7 +96,7 @@ type ResumeDownload struct {
 
 // ResumeFile streams the exact resume version chosen for this item.
 func (s *applyService) ResumeFile(ctx context.Context, userId string, id string) (ResumeDownload, httperror.AppError) {
-	item, err := s.repo.ContinueItemRepository.GetById(ctx, userId, id, nil)
+	item, err := s.repo.ManualApplyRepository.GetById(ctx, userId, id, nil)
 	if err != nil {
 		return ResumeDownload{}, err
 	}
@@ -123,13 +123,13 @@ func (s *applyService) ResumeFile(ctx context.Context, userId string, id string)
 // CompleteFromExtension saves the answers typed in the form, then records the application.
 func (s *applyService) CompleteFromExtension(
 	ctx context.Context, userId string, id string, req ExtensionCompleteRequest,
-) (QueueItemResponse, httperror.AppError) {
+) (ManualItemResponse, httperror.AppError) {
 	if len(req.Answers) > s.settings.MaxNewAnswers {
-		return QueueItemResponse{}, httperror.NewHTTPError(httperror.BAD_REQUEST,
+		return ManualItemResponse{}, httperror.NewHTTPError(httperror.BAD_REQUEST,
 			fmt.Sprintf(MsgTooManyAnswers, s.settings.MaxNewAnswers))
 	}
 
-	saveAnswers := func(tx *gorm.DB, item entity.ContinueItem) httperror.AppError {
+	saveAnswers := func(tx *gorm.DB, item entity.ManualApplyItem) httperror.AppError {
 		company, err := s.repo.CompanyRepository.GetById(ctx, item.CompanyId, tx)
 		if err != nil {
 			return err
@@ -149,7 +149,7 @@ func (s *applyService) CompleteFromExtension(
 		return nil
 	}
 
-	return s.closeItemWith(ctx, userId, id, queueitemstatusenum.DONE, matchstatusenum.APPLIED, reasonExtensionApplied,
+	return s.closeItemWith(ctx, userId, id, manualstatusenum.APPLIED, matchstatusenum.APPLIED, reasonExtensionApplied,
 		applicationoriginenum.EXTENSION, saveAnswers)
 }
 

@@ -118,7 +118,7 @@ func TestMatchFlowWithAnalysis(t *testing.T) {
 	ctx := context.Background()
 
 	// first pass: cheap filters only, analysis requested for jobs that pass them
-	if err := f.svc.MatchJobs(ctx, f.ids(), ""); err != nil {
+	if err := f.svc.MatchJobs(ctx, f.ids(), f.user.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -147,7 +147,7 @@ func TestMatchFlowWithAnalysis(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := f.svc.MatchJobs(ctx, f.ids(), ""); err != nil {
+	if err := f.svc.MatchJobs(ctx, f.ids(), f.user.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -185,7 +185,7 @@ func TestMatchFlowWithAnalysis(t *testing.T) {
 	}
 
 	// re-matching keeps an approved match approved
-	_ = f.svc.MatchJobs(ctx, f.ids(), "")
+	_ = f.svc.MatchJobs(ctx, f.ids(), f.user.ID)
 	again, _ := f.svc.GetMatch(ctx, f.user.ID, m.Id)
 	if again.Status != matchstatusenum.QUEUED {
 		t.Errorf("rematch changed an approved match to %s", again.Status)
@@ -196,7 +196,7 @@ func TestMatchFlowWithAnalysis(t *testing.T) {
 	}
 
 	// closing the job expires a not-yet-applied match; expired is never changed again
-	_ = f.svc.MatchJobs(ctx, f.ids(), "")
+	_ = f.svc.MatchJobs(ctx, f.ids(), f.user.ID)
 	if err := f.svc.JobsClosed(ctx, []string{f.jobs["good"].ID}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestAutoModeAndOverrides(t *testing.T) {
 	ctx := context.Background()
 
 	_ = f.svc.AnalyzeJob(ctx, f.jobs["good"].ID)
-	_ = f.svc.MatchJobs(ctx, f.ids(), "")
+	_ = f.svc.MatchJobs(ctx, f.ids(), f.user.ID)
 
 	matches, _ := f.svc.ListMatches(ctx, f.user.ID, ListMatchesRequest{Status: "QUEUED"})
 	if matches.Total != 1 {
@@ -223,7 +223,7 @@ func TestAutoModeAndOverrides(t *testing.T) {
 	}
 
 	// a rejected match is locked: re-matching never brings it back
-	_ = f.svc.MatchJobs(ctx, f.ids(), "")
+	_ = f.svc.MatchJobs(ctx, f.ids(), f.user.ID)
 	after, _ := f.svc.ListMatches(ctx, f.user.ID, ListMatchesRequest{Status: "QUEUED,REVIEW"})
 	if after.Total != 0 {
 		t.Errorf("rejected job came back: %+v", after)

@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 export const GO_KEYS: Record<string, string> = {
   d: '/',
   m: '/matches',
-  l: '/queue',
+  l: '/manual',
   q: '/questions',
   h: '/history',
   r: '/resumes',

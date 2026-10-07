@@ -6,8 +6,11 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodereasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companyapplymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/crawlstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/detectstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 )
 
@@ -18,6 +21,11 @@ type Settings struct {
 	MaxAttempts       int
 	DueBatchSize      int
 	DetectTimeout     time.Duration
+}
+
+// HandlerChecker says whether the bot can fill forms on a job board (the applier registry).
+type HandlerChecker interface {
+	HasHandler(ats atsenum.ATS) bool
 }
 
 // JobListener hears about new or changed jobs after a crawl (B6 queues JD analysis).
@@ -37,6 +45,13 @@ type UpdateCompanyRequest struct {
 	CompanyType *string `json:"companyType,omitempty" validate:"omitempty,oneof=PRODUCT STARTUP MNC SERVICE" extensions:"x-nullable"`
 	BoardToken  *string `json:"boardToken,omitempty" validate:"omitempty,min=1,max=120" extensions:"x-nullable"`
 	IsActive    *bool   `json:"isActive,omitempty" extensions:"x-nullable"`
+	// ApplyMode sets the company's mode for everyone (MANUAL is recorded as set by an admin).
+	ApplyMode *string `json:"applyMode,omitempty" validate:"omitempty,oneof=AUTO MANUAL" extensions:"x-nullable"`
+}
+
+// SetApplyModeRequest is your own apply mode for a company; empty clears it (the company's mode applies again).
+type SetApplyModeRequest struct {
+	ApplyMode string `json:"applyMode,omitempty" validate:"omitempty,oneof=AUTO MANUAL"`
 }
 
 type ListCompaniesRequest struct {
@@ -62,6 +77,11 @@ type CompanyResponse struct {
 	LastCheckedAt *time.Time                  `json:"lastCheckedAt" extensions:"x-nullable"`
 	LastSuccessAt *time.Time                  `json:"lastSuccessAt" extensions:"x-nullable"`
 	LastError     *string                     `json:"lastError" extensions:"x-nullable"`
+	// ApplyMode is the company's mode for everyone; MyApplyMode is your override (null: none).
+	ApplyMode       companyapplymodeenum.CompanyApplyMode  `json:"applyMode"`
+	ApplyModeReason *applymodereasonenum.ApplyModeReason   `json:"applyModeReason" extensions:"x-nullable"`
+	MyApplyMode     *companyapplymodeenum.CompanyApplyMode `json:"myApplyMode" extensions:"x-nullable"`
+	DetectStatus    detectstatusenum.DetectStatus          `json:"detectStatus"`
 }
 
 type CompanyListResponse struct {
@@ -91,6 +111,12 @@ type AddCompanyResponse struct {
 	CrawlQueued  bool            `json:"crawlQueued"`
 	DetectedFrom string          `json:"detectedFrom"`
 	Message      string          `json:"message"`
+}
+
+// RecheckResult counts companies switched by the apply-mode recheck.
+type RecheckResult struct {
+	ToAuto   int
+	ToManual int
 }
 
 // CrawlResult summarizes one company crawl.

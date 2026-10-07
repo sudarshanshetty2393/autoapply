@@ -7,7 +7,7 @@ import { devLogin, E2E_ADMIN_EMAIL, settled, skipSetup } from './helpers'
 const PAGES = [
   '/',
   '/matches',
-  '/queue',
+  '/manual',
   '/questions',
   '/history',
   '/resumes',

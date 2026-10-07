@@ -117,11 +117,14 @@ func registerApplyRoutes(user *gin.RouterGroup, s apply.ApplyService) {
 
 	user.GET("/apply/queue", wrapHandler(ctrl.ListUpcoming))
 	user.POST("/apply/dry-run/:matchId", wrapHandler(ctrl.DryRun))
-	user.GET("/queue", wrapHandler(ctrl.ListQueue))
-	user.GET("/queue/:id", wrapHandler(ctrl.GetQueueItem))
-	user.GET("/queue/:id/screenshot", wrapHandler(ctrl.GetScreenshot))
-	user.POST("/queue/:id/complete", wrapHandler(ctrl.CompleteQueueItem))
-	user.POST("/queue/:id/dismiss", wrapHandler(ctrl.DismissQueueItem))
+	user.GET("/manual-apply", wrapHandler(ctrl.ListManual))
+	user.GET("/manual-apply/:id", wrapHandler(ctrl.GetManualItem))
+	user.GET("/manual-apply/:id/details", wrapHandler(ctrl.GetManualDetails))
+	user.GET("/manual-apply/:id/screenshot", wrapHandler(ctrl.GetScreenshot))
+	user.GET("/manual-apply/:id/resume", wrapHandler(ctrl.GetManualResume))
+	user.POST("/manual-apply/:id/applied", wrapHandler(ctrl.MarkManualApplied))
+	user.POST("/manual-apply/:id/skip", wrapHandler(ctrl.SkipManualItem))
+	user.POST("/manual-apply/:id/snooze", wrapHandler(ctrl.SnoozeManualItem))
 	user.GET("/questions", wrapHandler(ctrl.ListQuestions))
 	user.POST("/questions/:id/answer", wrapHandler(ctrl.AnswerQuestion))
 }
@@ -144,6 +147,7 @@ func registerCompanyRoutes(user *gin.RouterGroup, s company.CompanyService) {
 	user.GET("/companies", wrapHandler(ctrl.ListCompanies))
 	user.POST("/companies", wrapHandler(ctrl.AddCompany))
 	user.GET("/companies/:id", wrapHandler(ctrl.GetCompany))
+	user.POST("/companies/:id/apply-mode", wrapHandler(ctrl.SetMyApplyMode))
 }
 
 func registerAdminCompanyRoutes(adminGroup *gin.RouterGroup, s company.CompanyService) {
