@@ -48,10 +48,12 @@ type Registry struct {
 	sources []Source
 }
 
-func NewRegistry(fetcher *Fetcher) *Registry {
+// NewRegistry has every job-board adapter; maxDetailsPerCrawl bounds the one-request-per-job description reads
+// of boards whose lists have no descriptions (Workday).
+func NewRegistry(fetcher *Fetcher, maxDetailsPerCrawl int) *Registry {
 	return &Registry{
 		fetcher: fetcher,
-		sources: []Source{NewGreenhouse(fetcher), NewLever(fetcher), NewAshby(fetcher)},
+		sources: []Source{NewGreenhouse(fetcher), NewLever(fetcher), NewAshby(fetcher), NewWorkday(fetcher, maxDetailsPerCrawl)},
 	}
 }
 

@@ -1,6 +1,7 @@
 package source
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -61,7 +62,7 @@ func NewFetcher(cfg FetcherConfig) *Fetcher {
 
 // GetJSON fetches rawURL and decodes the JSON body into out.
 func (f *Fetcher) GetJSON(ctx context.Context, rawURL string, out any) error {
-	body, _, err := f.get(ctx, rawURL, "application/json")
+	body, _, err := f.do(ctx, http.MethodGet, rawURL, "application/json", nil)
 	if err != nil {
 		return err
 	}
@@ -78,7 +79,31 @@ func (f *Fetcher) GetPage(ctx context.Context, rawURL string) ([]byte, string, e
 	return f.get(ctx, rawURL, "text/html")
 }
 
+// PostJSON sends a JSON body (a job-board search that is read with POST, like Workday's) and decodes the reply.
+// Same robots.txt check and per-site pacing as GetJSON.
+func (f *Fetcher) PostJSON(ctx context.Context, rawURL string, in any, out any) error {
+	payload, err := json.Marshal(in)
+	if err != nil {
+		return fmt.Errorf("encoding request for %s: %w", rawURL, err)
+	}
+
+	body, _, err := f.do(ctx, http.MethodPost, rawURL, "application/json", payload)
+	if err != nil {
+		return err
+	}
+
+	if err := json.Unmarshal(body, out); err != nil {
+		return fmt.Errorf("decoding %s: %w", rawURL, err)
+	}
+
+	return nil
+}
+
 func (f *Fetcher) get(ctx context.Context, rawURL string, accept string) ([]byte, string, error) {
+	return f.do(ctx, http.MethodGet, rawURL, accept, nil)
+}
+
+func (f *Fetcher) do(ctx context.Context, method string, rawURL string, accept string, payload []byte) ([]byte, string, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Host == "" {
 		return nil, "", fmt.Errorf("invalid url %q", rawURL)
@@ -98,12 +123,20 @@ func (f *Fetcher) get(ctx context.Context, rawURL string, accept string) ([]byte
 		return nil, "", err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, http.NoBody)
+	var reqBody io.Reader = http.NoBody
+	if payload != nil {
+		reqBody = bytes.NewReader(payload)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, rawURL, reqBody)
 	if err != nil {
 		return nil, "", err
 	}
 	req.Header.Set("User-Agent", f.cfg.UserAgent)
 	req.Header.Set("Accept", accept)
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 
 	resp, err := f.client.Do(req)
 	if err != nil {

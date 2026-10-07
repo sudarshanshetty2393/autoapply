@@ -39,7 +39,24 @@ func (s *companyService) CrawlCompany(ctx context.Context, id string, finalAttem
 		return s.markCrawl(ctx, *company, crawlstatusenum.UNSUPPORTED, "no job adapter for "+string(company.ATS)+" yet")
 	}
 
-	records, fetchErr := src.FetchJobs(ctx, *company)
+	existing, err := s.jobRepo.GetAllByCompanyId(ctx, company.ID, nil)
+	if err != nil {
+		return err
+	}
+
+	var (
+		records  []source.JobRecord
+		fetchErr error
+	)
+	if incremental, ok := src.(source.IncrementalSource); ok {
+		known := make(map[string]bool, len(existing))
+		for _, j := range existing {
+			known[j.ExternalId] = true
+		}
+		records, fetchErr = incremental.FetchJobsKnowing(ctx, *company, known)
+	} else {
+		records, fetchErr = src.FetchJobs(ctx, *company)
+	}
 	if fetchErr != nil {
 		permanent := errors.Is(fetchErr, source.ErrNotFound) || errors.Is(fetchErr, source.ErrRobotsDisallowed)
 		if markErr := s.markCrawl(ctx, *company, crawlstatusenum.FAILED, fetchErr.Error()); markErr != nil {
@@ -56,7 +73,7 @@ func (s *companyService) CrawlCompany(ctx context.Context, id string, finalAttem
 		records = records[:s.settings.MaxJobsPerCompany]
 	}
 
-	result, err := s.syncJobs(ctx, *company, records)
+	result, err := s.syncJobs(ctx, *company, records, existing)
 	if err != nil {
 		return err
 	}
@@ -70,8 +87,8 @@ func (s *companyService) CrawlCompany(ctx context.Context, id string, finalAttem
 // classify splits fetched records into new, changed and unchanged jobs.
 func classify(
 	company entity.Company, records []source.JobRecord, byExternal map[string]entity.Job, now time.Time,
-) (newJobs []entity.Job, changed []entity.Job, unchangedIds []string, seen map[string]bool) {
-	seen = map[string]bool{}
+) (newJobs []entity.Job, changed []entity.Job, unchangedIds []string, seen map[string]bool, kept map[string]bool) {
+	seen, kept = map[string]bool{}, map[string]bool{}
 
 	for _, r := range records {
 		if r.ExternalId == "" || seen[r.ExternalId] {
@@ -81,6 +98,14 @@ func classify(
 
 		job := toJob(company, r, now)
 		old, found := byExternal[r.ExternalId]
+
+		if r.KeepStoredDetails {
+			if !found {
+				continue // nothing stored to keep: the adapter reads this job's page on a later crawl
+			}
+			keepStoredDetails(&job, old)
+			kept[old.ID] = true
+		}
 
 		switch {
 		case !found:
@@ -94,17 +119,24 @@ func classify(
 		}
 	}
 
-	return newJobs, changed, unchangedIds, seen
+	return newJobs, changed, unchangedIds, seen, kept
+}
+
+// keepStoredDetails copies what the adapter didn't read again from the stored job, so it doesn't count as changed.
+// The crawl compares against a few columns only; a kept job that is saved gets its full row first (fillKept).
+func keepStoredDetails(job *entity.Job, old entity.Job) {
+	job.Locations, job.JdText, job.JdHash = old.Locations, old.JdText, old.JdHash
+	job.Department, job.WorkMode, job.ExperienceText = old.Department, old.WorkMode, old.ExperienceText
+	job.SalaryMin, job.SalaryMax, job.SalaryCurrency, job.SalaryPeriod = old.SalaryMin, old.SalaryMax, old.SalaryCurrency, old.SalaryPeriod
+	job.DedupHash = old.DedupHash
+	if job.PostedAt == nil {
+		job.PostedAt = old.PostedAt
+	}
 }
 
 func (s *companyService) syncJobs(
-	ctx context.Context, company entity.Company, records []source.JobRecord,
+	ctx context.Context, company entity.Company, records []source.JobRecord, existing []entity.Job,
 ) (CrawlResult, httperror.AppError) {
-	existing, err := s.jobRepo.GetAllByCompanyId(ctx, company.ID, nil)
-	if err != nil {
-		return CrawlResult{}, err
-	}
-
 	byExternal := map[string]entity.Job{}
 	for _, j := range existing {
 		byExternal[j.ExternalId] = j
@@ -112,7 +144,11 @@ func (s *companyService) syncJobs(
 
 	now := s.now()
 	result := CrawlResult{}
-	newJobs, changed, unchangedIds, seen := classify(company, records, byExternal, now)
+	newJobs, changed, unchangedIds, seen, kept := classify(company, records, byExternal, now)
+
+	if err := s.fillKept(ctx, changed, kept); err != nil {
+		return CrawlResult{}, err
+	}
 
 	var closeIds []string
 	for _, j := range existing {
@@ -123,7 +159,7 @@ func (s *companyService) syncJobs(
 
 	result.New, result.Changed, result.Unchanged, result.Closed = len(newJobs), len(changed), len(unchangedIds), len(closeIds)
 
-	err = s.transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
+	err := s.transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
 		if err := s.jobRepo.CreateMany(ctx, newJobs, tx); err != nil {
 			return err
 		}
@@ -158,6 +194,37 @@ func (s *companyService) syncJobs(
 	})
 
 	return result, err
+}
+
+// fillKept: a kept job that still has to be saved (its title changed, or it reopened) takes its stored
+// description, locations and the rest from its full row, so saving it doesn't blank them.
+func (s *companyService) fillKept(ctx context.Context, changed []entity.Job, kept map[string]bool) httperror.AppError {
+	ids := []string{}
+	for _, j := range changed {
+		if kept[j.ID] {
+			ids = append(ids, j.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	full, err := s.jobRepo.GetByIds(ctx, ids, nil)
+	if err != nil {
+		return err
+	}
+
+	byId := make(map[string]entity.Job, len(full))
+	for _, j := range full {
+		byId[j.ID] = j
+	}
+	for i := range changed {
+		if stored, ok := byId[changed[i].ID]; ok && kept[changed[i].ID] {
+			keepStoredDetails(&changed[i], stored)
+		}
+	}
+
+	return nil
 }
 
 func (s *companyService) notify(ctx context.Context, newJobs []entity.Job, changed []entity.Job, tx *gorm.DB) httperror.AppError {

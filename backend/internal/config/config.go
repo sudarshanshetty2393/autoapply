@@ -158,7 +158,9 @@ type CrawlConfig struct {
 	DueBatchSize          int     `default:"500"`
 	RespectRobots         bool    `default:"true"`
 	SeedFile              string  `default:"seed/companies.csv"`
-	ApplyModeRecheckHours int     `default:"24"` // how often MANUAL companies are checked for a new form handler
+	ApplyModeRecheckHours int     `default:"24"`  // how often MANUAL companies are checked for a new form handler
+	MaxDetailsPerCrawl    int     `default:"100"` // job pages read per crawl on boards whose lists have no descriptions (Workday)
+	JobTimeoutSeconds     int     `default:"900"` // a crawl job may run this long (Workday reads many pages, one per second)
 }
 
 // LLMConfig: providers for JD analysis, embeddings and form-label mapping. Without any

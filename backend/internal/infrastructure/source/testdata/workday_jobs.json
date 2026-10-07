@@ -1,0 +1,33 @@
+{
+ "total": 3,
+ "jobPostings": [
+  {
+   "title": "QA and Automation Engineer",
+   "externalPath": "/job/Israel-Raanana/QA-and-Automation-Engineer_JR2024858-1",
+   "locationsText": "2 Locations",
+   "postedOn": "Posted Today",
+   "bulletFields": [
+    "JR2024858"
+   ]
+  },
+  {
+   "title": "Project Technical Delivery Manager",
+   "externalPath": "/job/Germany-Remote/Project-Technical-Delivery-Manager_JR2003336",
+   "locationsText": "Germany, Remote",
+   "postedOn": "Posted Today",
+   "bulletFields": [
+    "JR2003336"
+   ]
+  },
+  {
+   "title": "Systems Software Engineer,  AI and Cloud - New College Grad 2026",
+   "externalPath": "/job/US-CA-Santa-Clara/Systems-Software-Engineer---AI-and-Cloud---New-College-Grad-2026_JR2025458",
+   "locationsText": "US, CA, Santa Clara",
+   "postedOn": "Posted Yesterday",
+   "bulletFields": [
+    "JR2025458"
+   ]
+  }
+ ],
+ "userAuthenticated": false
+}

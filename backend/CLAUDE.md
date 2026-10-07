@@ -86,7 +86,10 @@ Go service following Clean Architecture, laid out like the cognito service.
 - Files (resumes, screenshots) go to Backblaze B2 (S3 API) via `client/storage.FileStorage`; `storagetest.MemoryStorage` in tests.
 
 ### Crawling & matching (B5-B6)
-- `infrastructure/source` fetches Greenhouse/Lever/Ashby boards politely (per-host rate limit, robots.txt);
+- `infrastructure/source` fetches Greenhouse/Lever/Ashby/Workday boards politely (per-host rate limit, robots.txt);
+  Workday lists have no descriptions, so it is an `IncrementalSource`: only new jobs' pages are read
+  (CRAWL_MAXDETAILSPERCRAWL per crawl) and known jobs return `KeepStoredDetails`. Workday gives the total only on page 1.
+  SmartRecruiters is not crawled: its API's robots.txt disallows all bots.
   `application/company` diffs each crawl into new/changed/unchanged/closed jobs and notifies matching.
 - `application/matching` runs cheap filters first (dedup, freshness, title, location, experience, company, CTC),
   then LLM analysis (cached per `jd_hash`, `analyze_jd` on the `llm` queue), then skills and score.

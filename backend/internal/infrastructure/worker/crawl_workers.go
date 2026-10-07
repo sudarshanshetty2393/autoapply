@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"time"
 
 	"github.com/riverqueue/river"
 
@@ -24,6 +25,12 @@ func (w *CrawlDueCompaniesWorker) Work(ctx context.Context, _ *river.Job[queue.C
 type CrawlCompanyWorker struct {
 	river.WorkerDefaults[queue.CrawlCompanyArgs]
 	companyService company.CompanyService
+	timeout        time.Duration
+}
+
+// Timeout: a big Workday site is read one page per second, longer than the default job timeout.
+func (w *CrawlCompanyWorker) Timeout(*river.Job[queue.CrawlCompanyArgs]) time.Duration {
+	return w.timeout
 }
 
 func (w *CrawlCompanyWorker) Work(ctx context.Context, job *river.Job[queue.CrawlCompanyArgs]) error {

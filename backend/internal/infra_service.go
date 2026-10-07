@@ -55,6 +55,7 @@ type InfraServices struct {
 	BrowserPool       browser.Pool
 	ApplySettings     apply.Settings
 	ApplyJobTimeout   time.Duration
+	CrawlJobTimeout   time.Duration
 	TelegramClient    telegram.TelegramClient
 	NotifySettings    notification.Settings
 	HistorySettings   history.Settings
@@ -117,7 +118,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			HostBurst:         c.Crawl.HostBurst,
 			MaxBodyBytes:      int64(c.Crawl.MaxBodyMB) * resume.BytesPerMB,
 			RespectRobots:     c.Crawl.RespectRobots,
-		})),
+		}), c.Crawl.MaxDetailsPerCrawl),
 		CompanySettings: company.Settings{
 			Interval:          time.Duration(c.Crawl.IntervalHours) * time.Hour,
 			MaxJobsPerCompany: c.Crawl.MaxJobsPerCompany,
@@ -132,6 +133,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 		BrowserPool:       browser.NewPool(c.Browser),
 		ApplySettings:     newApplySettings(c),
 		ApplyJobTimeout:   time.Duration(c.Apply.JobTimeoutSeconds) * time.Second,
+		CrawlJobTimeout:   time.Duration(c.Crawl.JobTimeoutSeconds) * time.Second,
 		TelegramClient:    telegram.NewTelegramClient(c.Telegram),
 		NotifySettings:    newNotifySettings(c),
 		HistorySettings:   newHistorySettings(c),

@@ -1,0 +1,34 @@
+{
+ "jobPostingInfo": {
+  "id": "245df72417b4102a0bceff3000f70001",
+  "title": "QA and Automation Engineer",
+  "jobDescription": "<p>We are looking for a QA and Automation Engineer to join the NMX project team. NMX is a unified management, monitoring, and analytics platform for cloud and data center telemetry, built around key subsystems for telemetry collection, event-driven data processing, and control-plane management of networked systems.</p><p></p><p>This role is a strong fit for an early-career engineer who enjoys learning complex systems, building reliable automated tests, and working closely with developers to improve product quality.</p><p></p><p><b>What you\u2019ll be doing:</b></p><ul><li>Design, execute, and maintain manual and automated test coverage for NMX features across functional, integration, and end-to-end scenarios.</li><li>Validate core NMX workflows across telemetry, monitoring, analytics, and control-plane behaviors in data center and cluster environments.</li><li>Develop and improve automation scripts, regression suites, and validation flows to increase coverage, stability, and execution efficiency.</li><li>Investigate test failures, analyze logs and system behavior, reproduce issues, and work with developers to drive resolution.</li><li>Collaborate with QA, software, DevOps, and architecture teams to support continuous integration and release readiness.</li><li>Contribute to the team\u2019s automation infrastructure, tools, and methodologies, in line with current QA automation team responsibilities around frameworks, infrastructure, and DevOps support.</li></ul><p></p><p><b>What we need to see:</b></p><ul><li>B.Sc. in Computer Science, Software Engineering, Electrical Engineering, or equivalent experience.</li><li>1&#43; years of experience in software QA, validation, or test automation for complex systems.</li><li>Hands-on programming or scripting ability in Python, Bash, or a similar language used for automation.</li><li>Familiarity with Linux environments, debugging, and log analysis.</li><li>Basic understanding of networking, distributed systems, or infrastructure software.</li><li>Good collaboration and communication skills, with the ability to work closely with developers and other QA engineers.</li></ul><p></p><p><b>Ways to stand out from the crowd:</b></p><ul><li>Exposure to automation frameworks, CI pipelines, or test infrastructure tooling.</li><li>Familiarity with telemetry, observability, or monitoring systems.</li><li>Background in networking technologies such as Ethernet, InfiniBand, or NVLink-related environments, which are relevant to NMX scope.</li><li>Experience working with containerized or microservice-based systems; NMX Manager is described as a microservice architecture built around a message bus and Kubernetes-based orchestration.</li><li>Interest in improving test quality through automation, tooling, and scalable validation practices.</li></ul><p style=\"text-align:inherit\"></p><p style=\"text-align:inherit\"></p><p style=\"text-align:inherit\"></p><p style=\"text-align:inherit\"></p>",
+  "location": "Israel, Raanana",
+  "additionalLocations": [
+   "Israel, Yokneam"
+  ],
+  "postedOn": "Posted Today",
+  "startDate": "2026-10-07",
+  "timeType": "Full time",
+  "jobReqId": "JR2024858",
+  "jobPostingId": "QA-and-Automation-Engineer_JR2024858-1",
+  "jobPostingSiteId": "NVIDIAExternalCareerSite",
+  "country": {
+   "descriptor": "Israel",
+   "id": "084562884af243748dad7c84c304d89a"
+  },
+  "canApply": true,
+  "posted": true,
+  "includeResumeParsing": true,
+  "jobRequisitionLocation": {
+   "descriptor": "Israel, Raanana",
+   "country": {
+    "descriptor": "Israel",
+    "id": "084562884af243748dad7c84c304d89a",
+    "alpha2Code": "IL"
+   }
+  },
+  "externalUrl": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/Israel-Raanana/QA-and-Automation-Engineer_JR2024858-1",
+  "questionnaireId": "2f2764b3a82910064296831695150000"
+ }
+}

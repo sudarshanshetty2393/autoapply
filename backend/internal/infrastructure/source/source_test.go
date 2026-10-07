@@ -113,7 +113,7 @@ func TestMissingBoardIsNotFound(t *testing.T) {
 }
 
 func TestDetectURL(t *testing.T) {
-	r := NewRegistry(testFetcher())
+	r := NewRegistry(testFetcher(), 10)
 
 	cases := map[string]struct {
 		ats   atsenum.ATS
@@ -125,7 +125,7 @@ func TestDetectURL(t *testing.T) {
 		"https://jobs.lever.co/meesho":                                             {atsenum.LEVER, "meesho"},
 		"https://jobs.lever.co/cred/abc-123/apply":                                 {atsenum.LEVER, "cred"},
 		"https://jobs.ashbyhq.com/supabase":                                        {atsenum.ASHBY, "supabase"},
-		"https://acme.wd5.myworkdayjobs.com/en-US/careers":                         {atsenum.WORKDAY, ""},
+		"https://acme.wd5.myworkdayjobs.com/en-US/careers":                         {atsenum.WORKDAY, "acme.wd5/careers"},
 		"https://acme.darwinbox.in/ms/candidate/careers":                           {atsenum.DARWINBOX, ""},
 	}
 
@@ -156,7 +156,7 @@ func TestDetectFromPage(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	r := NewRegistry(testFetcher())
+	r := NewRegistry(testFetcher(), 10)
 
 	d, err := r.Detect(context.Background(), srv.URL+"/careers")
 	if err != nil || d.ATS != atsenum.GREENHOUSE || d.BoardToken != "acmeinc" {

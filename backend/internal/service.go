@@ -50,6 +50,7 @@ type Services struct {
 	AuthSettings    auth.Settings
 	ResumeSettings  resume.Settings
 	ApplyJobTimeout time.Duration
+	CrawlJobTimeout time.Duration
 	RateLimit       config.RateLimitConfig
 }
 
@@ -135,6 +136,7 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		AuthSettings:     infraServices.AuthSettings,
 		ResumeSettings:   infraServices.ResumeSettings,
 		ApplyJobTimeout:  infraServices.ApplyJobTimeout,
+		CrawlJobTimeout:  infraServices.CrawlJobTimeout,
 		RateLimit:        infraServices.RateLimit,
 	}
 	addApplyServices(&services, repository, infraServices, controlService)

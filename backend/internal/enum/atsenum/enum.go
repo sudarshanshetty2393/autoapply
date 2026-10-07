@@ -32,8 +32,8 @@ var ATSEnumMap = map[string]ATS{
 	"UNKNOWN":         UNKNOWN,
 }
 
-// Crawlable lists the ATS types with a job adapter in Phase 1.
-var Crawlable = []ATS{GREENHOUSE, LEVER, ASHBY}
+// Crawlable lists the ATS types with a job adapter.
+var Crawlable = []ATS{GREENHOUSE, LEVER, ASHBY, WORKDAY}
 
 // Appliable lists the ATS types with a form handler in Phase 1.
 var Appliable = []ATS{GREENHOUSE, LEVER}

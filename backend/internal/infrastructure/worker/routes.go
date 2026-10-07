@@ -15,7 +15,7 @@ import (
 func LoadWorkers(workers *river.Workers, s internal.Services) {
 	river.AddWorker(workers, &ExtractResumeTextWorker{resumeService: s.ResumeService})
 	river.AddWorker(workers, &CrawlDueCompaniesWorker{companyService: s.CompanyService})
-	river.AddWorker(workers, &CrawlCompanyWorker{companyService: s.CompanyService})
+	river.AddWorker(workers, &CrawlCompanyWorker{companyService: s.CompanyService, timeout: s.CrawlJobTimeout})
 	river.AddWorker(workers, &DetectCompanyWorker{companyService: s.CompanyService})
 	river.AddWorker(workers, &RecheckApplyModesWorker{companyService: s.CompanyService})
 	river.AddWorker(workers, &AnalyzeJobWorker{matchingService: s.MatchingService})

@@ -27,6 +27,9 @@ type JobRecord struct {
 	PostedAt       *time.Time
 	JdText         string
 	ApplyURL       string
+	// KeepStoredDetails: the adapter didn't fetch this job's page again (one request per job is expensive),
+	// so the crawl keeps the description, locations, work mode, experience and salary it already has.
+	KeepStoredDetails bool
 }
 
 // Source is one ATS adapter (requirements "Core Go interfaces").
@@ -35,6 +38,14 @@ type Source interface {
 	// Detect reports whether careersURL belongs to this ATS and returns the board token.
 	Detect(careersURL string) (string, bool)
 	FetchJobs(ctx context.Context, company entity.Company) ([]JobRecord, error)
+}
+
+// IncrementalSource is a board whose list has no descriptions, so each one costs a request. It reads full
+// details only for jobs not in known (by external id), a bounded number per crawl, newest first; the rest
+// come in on later crawls. Known jobs come back with KeepStoredDetails.
+type IncrementalSource interface {
+	Source
+	FetchJobsKnowing(ctx context.Context, company entity.Company, known map[string]bool) ([]JobRecord, error)
 }
 
 var (

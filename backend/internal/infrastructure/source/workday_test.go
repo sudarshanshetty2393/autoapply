@@ -1,0 +1,143 @@
+package source
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+)
+
+func TestWorkdayDetect(t *testing.T) {
+	w := NewWorkday(nil, 5)
+	for u, want := range map[string]string{
+		"https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite":  "nvidia.wd5/NVIDIAExternalCareerSite",
+		"https://Salesforce.wd12.myworkdayjobs.com/External_Career_Site/job/x": "salesforce.wd12/External_Career_Site",
+		"https://acme.wd1.myworkdayjobs.com/wday/cxs/acme/Careers/jobs":        "",
+		"https://boards.greenhouse.io/acme":                                    "",
+	} {
+		got, ok := w.Detect(u)
+		if got != want || ok != (want != "") {
+			t.Errorf("Detect(%q) = %q %t, want %q", u, got, ok, want)
+		}
+	}
+}
+
+func TestWorkdayPostedAt(t *testing.T) {
+	now := time.Date(2026, 10, 7, 15, 0, 0, 0, time.UTC)
+	for text, days := range map[string]int{"Posted Today": 0, "Posted Yesterday": 1, "Posted 3 Days Ago": 3, "Posted 30+ Days Ago": 30} {
+		got := workdayPostedAt(text, now)
+		want := time.Date(2026, 10, 7, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -days)
+		if got == nil || !got.Equal(want) {
+			t.Errorf("%q = %v, want %v", text, got, want)
+		}
+	}
+	if workdayPostedAt("Posted sometime", now) != nil {
+		t.Error("unknown text should give no date")
+	}
+}
+
+func TestWorkdayFetchesDetailsOnlyForNewJobs(t *testing.T) {
+	list, err := os.ReadFile("testdata/workday_jobs.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	detail, err := os.ReadFile("testdata/workday_job.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	details := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/robots.txt":
+			_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
+		case r.Method == http.MethodPost && r.URL.Path == "/wday/cxs/nvidia/NVIDIAExternalCareerSite/jobs":
+			_, _ = w.Write(list)
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/wday/cxs/nvidia/NVIDIAExternalCareerSite/job/"):
+			details++
+			_, _ = w.Write(detail)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	wd := NewWorkday(testFetcher(), 1)
+	wd.baseURLFn = func(string, string) string { return srv.URL }
+	token := "nvidia.wd5/NVIDIAExternalCareerSite"
+	company := entity.Company{BoardToken: &token}
+
+	// the first job is already stored; of the two new ones only one fits this crawl's budget
+	known := map[string]bool{"/job/Israel-Raanana/QA-and-Automation-Engineer_JR2024858-1": true}
+	records, err := wd.FetchJobsKnowing(context.Background(), company, known)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(records) != 2 || details != 1 {
+		t.Fatalf("records %d, detail requests %d; want 2 and 1", len(records), details)
+	}
+	if !records[0].KeepStoredDetails || records[0].JdText != "" {
+		t.Errorf("a known job keeps its stored details: %+v", records[0])
+	}
+
+	fresh := records[1]
+	if fresh.KeepStoredDetails || len(fresh.JdText) < 200 || len(fresh.Locations) == 0 || fresh.PostedAt == nil ||
+		!strings.HasPrefix(fresh.ApplyURL, "https://") {
+		t.Errorf("new job = %+v", fresh)
+	}
+}
+
+func TestWorkdayPagesPastTheFirst(t *testing.T) {
+	const jobs = 45
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
+			return
+		}
+		var req struct {
+			Offset int `json:"offset"`
+			Limit  int `json:"limit"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+
+		resp := workdayList{}
+		if req.Offset == 0 {
+			resp.Total = jobs // only the first page says how many there are
+		}
+		for i := req.Offset; i < jobs && i < req.Offset+req.Limit; i++ {
+			resp.JobPostings = append(resp.JobPostings, struct {
+				Title         string   `json:"title"`
+				ExternalPath  string   `json:"externalPath"`
+				LocationsText string   `json:"locationsText"`
+				PostedOn      string   `json:"postedOn"`
+				BulletFields  []string `json:"bulletFields"`
+			}{Title: "Engineer", ExternalPath: fmt.Sprintf("/job/x_%d", i), PostedOn: "Posted Today"})
+		}
+		_ = json.NewEncoder(w).Encode(resp)
+	}))
+	defer srv.Close()
+
+	wd := NewWorkday(testFetcher(), 0)
+	wd.baseURLFn = func(string, string) string { return srv.URL }
+	token := "acme.wd1/Careers"
+
+	known := map[string]bool{}
+	for i := range jobs {
+		known[fmt.Sprintf("/job/x_%d", i)] = true
+	}
+	records, err := wd.FetchJobsKnowing(context.Background(), entity.Company{BoardToken: &token}, known)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != jobs {
+		t.Errorf("read %d jobs over the pages, want %d", len(records), jobs)
+	}
+}

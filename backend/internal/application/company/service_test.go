@@ -37,6 +37,26 @@ func (f *fakeSource) FetchJobs(context.Context, entity.Company) ([]source.JobRec
 	return f.records, f.err
 }
 
+// incremental is the Workday-like board of the current test's env.
+var incremental *fakeIncremental
+
+// fakeIncremental is a Workday-like board: it says which jobs it was told are already stored.
+type fakeIncremental struct {
+	records []source.JobRecord
+	known   map[string]bool
+}
+
+func (f *fakeIncremental) ATS() atsenum.ATS             { return atsenum.WORKDAY }
+func (f *fakeIncremental) Detect(string) (string, bool) { return "", false }
+func (f *fakeIncremental) FetchJobs(context.Context, entity.Company) ([]source.JobRecord, error) {
+	return f.records, nil
+}
+
+func (f *fakeIncremental) FetchJobsKnowing(_ context.Context, _ entity.Company, known map[string]bool) ([]source.JobRecord, error) {
+	f.known = known
+	return f.records, nil
+}
+
 // fakeHandlers says which job boards have a form handler.
 type fakeHandlers map[atsenum.ATS]bool
 
@@ -67,12 +87,13 @@ func newEnv(t *testing.T) (*companyService, *fakeSource, *recordingListener, *qu
 	src := &fakeSource{}
 	listener := &recordingListener{}
 	q := &queue.RecordingQueue{}
+	incremental = &fakeIncremental{}
 
 	fetcher := source.NewFetcher(source.FetcherConfig{
 		UserAgent: "test", Timeout: 5 * time.Second, HostRatePerSecond: 100, HostBurst: 10, MaxBodyBytes: 1 << 20,
 	})
 	svc := NewCompanyService(repo.CompanyRepository, repo.UserCompanyPrefRepository, repo.JobRepository, repo.Transactor, q,
-		source.NewRegistryWith(fetcher, src, source.NewLever(fetcher)), fakeHandlers{atsenum.GREENHOUSE: true}, listener,
+		source.NewRegistryWith(fetcher, src, source.NewLever(fetcher), incremental), fakeHandlers{atsenum.GREENHOUSE: true}, listener,
 		Settings{Interval: 6 * time.Hour, MaxJobsPerCompany: 1000, MaxAttempts: 3, DueBatchSize: 100, DetectTimeout: 5 * time.Second}).(*companyService)
 
 	return svc, src, listener, q, repo, tx
@@ -329,5 +350,68 @@ func TestMyApplyModeIsPerUser(t *testing.T) {
 	cleared, _ := svc.SetMyApplyMode(ctx, me.ID, c.ID, SetApplyModeRequest{})
 	if cleared.MyApplyMode != nil {
 		t.Errorf("cleared = %v", *cleared.MyApplyMode)
+	}
+}
+
+func TestCrawlKeepsStoredDetailsOfKnownJobs(t *testing.T) {
+	svc, _, listener, _, repo, _ := newEnv(t)
+	ctx := context.Background()
+
+	_, _ = svc.SeedCompany(ctx, "Day Co", "https://dayco.wd5.myworkdayjobs.com/en-US/Careers", atsenum.WORKDAY, "dayco.wd5/Careers", "MNC")
+	company, _ := repo.CompanyRepository.GetByBoard(ctx, atsenum.WORKDAY, "dayco.wd5/Careers", nil)
+
+	// first crawl: both jobs are new, read in full
+	incremental.records = []source.JobRecord{record("a", "Backend Engineer", "Go and Kafka"), record("b", "SRE", "Kubernetes")}
+	must(t, svc.CrawlCompany(ctx, company.ID, false))
+	if len(listener.ids) != 2 {
+		t.Fatalf("first crawl reported %d jobs", len(listener.ids))
+	}
+
+	// second crawl: the board only lists them (no description), plus a third it couldn't read yet
+	listener.ids = nil
+	incremental.records = []source.JobRecord{
+		{ExternalId: "a", Title: "Backend Engineer", KeepStoredDetails: true},
+		{ExternalId: "b", Title: "SRE", KeepStoredDetails: true},
+		{ExternalId: "c", Title: "Data Engineer", KeepStoredDetails: true}, // not stored: skipped until read
+	}
+	must(t, svc.CrawlCompany(ctx, company.ID, false))
+
+	if !incremental.known["a"] || !incremental.known["b"] || len(incremental.known) != 2 {
+		t.Errorf("known ids passed to the board = %v", incremental.known)
+	}
+	if len(listener.ids) != 0 {
+		t.Errorf("unchanged jobs reported as changed: %v", listener.ids)
+	}
+
+	// third crawl: one job was renamed, so it is saved; its details must survive that
+	incremental.records = []source.JobRecord{
+		{ExternalId: "a", Title: "Backend Engineer II", KeepStoredDetails: true},
+		{ExternalId: "b", Title: "SRE", KeepStoredDetails: true},
+	}
+	must(t, svc.CrawlCompany(ctx, company.ID, false))
+	if len(listener.ids) != 1 {
+		t.Errorf("the renamed job should be reported once, got %v", listener.ids)
+	}
+
+	ids := []string{}
+	slim, _ := repo.JobRepository.GetAllByCompanyId(ctx, company.ID, nil)
+	for _, j := range slim {
+		ids = append(ids, j.ID)
+	}
+	jobs, _ := repo.JobRepository.GetByIds(ctx, ids, nil)
+	if len(jobs) != 2 {
+		t.Fatalf("jobs = %d, want 2", len(jobs))
+	}
+	for _, j := range jobs {
+		if j.JdText == "" || j.Status != jobstatusenum.OPEN || len(j.Locations) == 0 || j.PostedAt == nil {
+			t.Errorf("job %s (%s) lost its stored details: jd %q locations %v", j.ExternalId, j.Title, j.JdText, j.Locations)
+		}
+	}
+}
+
+func must(t *testing.T, err httperror.AppError) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err.Message)
 	}
 }
