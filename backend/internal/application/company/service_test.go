@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -413,5 +414,23 @@ func must(t *testing.T, err httperror.AppError) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err.Message)
+	}
+}
+
+// Workday ids are page paths and can be long: a crawl must still save them.
+func TestCrawlSavesLongJobIds(t *testing.T) {
+	svc, _, _, _, repo, _ := newEnv(t)
+	ctx := context.Background()
+
+	_, _ = svc.SeedCompany(ctx, "Long Co", "https://longco.wd5.myworkdayjobs.com/en-US/Careers", atsenum.WORKDAY, "longco.wd5/Careers", "MNC")
+	company, _ := repo.CompanyRepository.GetByBoard(ctx, atsenum.WORKDAY, "longco.wd5/Careers", nil)
+
+	longId := "/job/Bengaluru-Karnataka-India/" + strings.Repeat("Senior-Software-Engineer-Platform-", 8) + "_JR2024858-1"
+	incremental.records = []source.JobRecord{record(longId, "Senior Software Engineer", "Go and Kafka")}
+	must(t, svc.CrawlCompany(ctx, company.ID, false))
+
+	jobs, _ := repo.JobRepository.GetAllByCompanyId(ctx, company.ID, nil)
+	if len(jobs) != 1 || jobs[0].ExternalId != longId {
+		t.Fatalf("stored jobs = %d, want the %d-character id saved", len(jobs), len(longId))
 	}
 }
