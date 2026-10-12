@@ -48,12 +48,26 @@ type Registry struct {
 	sources []Source
 }
 
-// NewRegistry has every job-board adapter; maxDetailsPerCrawl bounds the one-request-per-job description reads
-// of boards whose lists have no descriptions (Workday).
-func NewRegistry(fetcher *Fetcher, maxDetailsPerCrawl int) *Registry {
+// Settings tune the adapters whose boards are big or have no descriptions in their lists.
+type Settings struct {
+	// MaxDetailsPerCrawl bounds the one-request-per-job description reads (Workday, Eightfold, Oracle).
+	MaxDetailsPerCrawl int
+	// Country: own-site boards (Amazon, Eightfold, Oracle) list jobs worldwide, so only this country's are read
+	// ("" reads all).
+	Country string
+}
+
+// NewRegistry has every job-board adapter.
+func NewRegistry(fetcher *Fetcher, settings Settings) *Registry {
 	return &Registry{
 		fetcher: fetcher,
-		sources: []Source{NewGreenhouse(fetcher), NewLever(fetcher), NewAshby(fetcher), NewWorkday(fetcher, maxDetailsPerCrawl)},
+		sources: []Source{
+			NewGreenhouse(fetcher), NewLever(fetcher), NewAshby(fetcher),
+			NewWorkday(fetcher, settings.MaxDetailsPerCrawl),
+			NewAmazon(fetcher, settings.Country),
+			NewEightfold(fetcher, settings.MaxDetailsPerCrawl, settings.Country),
+			NewOracle(fetcher, settings.MaxDetailsPerCrawl, settings.Country),
+		},
 	}
 }
 

@@ -14,6 +14,9 @@ const (
 	KEKA            ATS = "KEKA"
 	ZOHO_RECRUIT    ATS = "ZOHO_RECRUIT"
 	FRESHTEAM       ATS = "FRESHTEAM"
+	AMAZON          ATS = "AMAZON"
+	EIGHTFOLD       ATS = "EIGHTFOLD"
+	ORACLE_HCM      ATS = "ORACLE_HCM"
 	UNKNOWN         ATS = "UNKNOWN"
 )
 
@@ -29,11 +32,15 @@ var ATSEnumMap = map[string]ATS{
 	"KEKA":            KEKA,
 	"ZOHO_RECRUIT":    ZOHO_RECRUIT,
 	"FRESHTEAM":       FRESHTEAM,
+	"AMAZON":          AMAZON,
+	"EIGHTFOLD":       EIGHTFOLD,
+	"ORACLE_HCM":      ORACLE_HCM,
 	"UNKNOWN":         UNKNOWN,
 }
 
-// Crawlable lists the ATS types with a job adapter.
-var Crawlable = []ATS{GREENHOUSE, LEVER, ASHBY, WORKDAY}
+// Crawlable lists the ATS types with a job adapter. AMAZON is amazon.jobs; EIGHTFOLD and ORACLE_HCM
+// (Oracle Recruiting Cloud) host many companies' own careers sites.
+var Crawlable = []ATS{GREENHOUSE, LEVER, ASHBY, WORKDAY, AMAZON, EIGHTFOLD, ORACLE_HCM}
 
 // Appliable lists the ATS types with a form handler in Phase 1.
 var Appliable = []ATS{GREENHOUSE, LEVER}

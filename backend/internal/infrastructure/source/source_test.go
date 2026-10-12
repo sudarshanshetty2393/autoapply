@@ -113,7 +113,7 @@ func TestMissingBoardIsNotFound(t *testing.T) {
 }
 
 func TestDetectURL(t *testing.T) {
-	r := NewRegistry(testFetcher(), 10)
+	r := NewRegistry(testFetcher(), Settings{MaxDetailsPerCrawl: 10})
 
 	cases := map[string]struct {
 		ats   atsenum.ATS
@@ -127,6 +127,11 @@ func TestDetectURL(t *testing.T) {
 		"https://jobs.ashbyhq.com/supabase":                                        {atsenum.ASHBY, "supabase"},
 		"https://acme.wd5.myworkdayjobs.com/en-US/careers":                         {atsenum.WORKDAY, "acme.wd5/careers"},
 		"https://acme.darwinbox.in/ms/candidate/careers":                           {atsenum.DARWINBOX, ""},
+		"https://www.amazon.jobs/en/search?country=IND":                            {atsenum.AMAZON, "amazon"},
+		"https://careers.qualcomm.com/careers?domain=qualcomm.com&location=India":  {atsenum.EIGHTFOLD, "careers.qualcomm.com/qualcomm.com"},
+		"https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_45001/jobs": {
+			atsenum.ORACLE_HCM, "eeho.fa.us2.oraclecloud.com/CX_45001",
+		},
 	}
 
 	for u, want := range cases {
@@ -156,7 +161,7 @@ func TestDetectFromPage(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	r := NewRegistry(testFetcher(), 10)
+	r := NewRegistry(testFetcher(), Settings{MaxDetailsPerCrawl: 10})
 
 	d, err := r.Detect(context.Background(), srv.URL+"/careers")
 	if err != nil || d.ATS != atsenum.GREENHOUSE || d.BoardToken != "acmeinc" {
@@ -242,5 +247,51 @@ func TestLooksLikeSignIn(t *testing.T) {
 		if got := LooksLikeSignIn(u); got != want {
 			t.Errorf("LooksLikeSignIn(%q) = %t, want %t", u, got, want)
 		}
+	}
+}
+
+func TestBusySiteIsAskedAgainAfterRetryAfter(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			http.NotFound(w, r)
+			return
+		}
+		calls++
+		if calls <= 2 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok": true}`))
+	}))
+	defer srv.Close()
+
+	f := NewFetcher(FetcherConfig{
+		UserAgent: "test", Timeout: 5 * time.Second, HostRatePerSecond: 100, HostBurst: 10, MaxBodyBytes: 1 << 20,
+		RespectRobots: true, BusyRetries: 2, BusyWait: time.Minute, BusyMaxWait: time.Minute,
+	})
+
+	var out map[string]bool
+	if err := f.GetJSON(context.Background(), srv.URL+"/jobs", &out); err != nil || !out["ok"] || calls != 3 {
+		t.Fatalf("err = %v, out = %v, calls = %d; want success on the third call", err, out, calls)
+	}
+
+	host := strings.TrimPrefix(srv.URL, "http://")
+	if got := f.limiter(host).Limit(); float64(got) > 25 {
+		t.Errorf("two busy answers should halve the rate twice, got %v", got)
+	}
+
+	// out of retries: the busy answer is the error
+	calls = -10
+	if err := f.GetJSON(context.Background(), srv.URL+"/jobs", &out); err == nil || !strings.Contains(err.Error(), "status 429") {
+		t.Errorf("err = %v, want status 429", err)
+	}
+
+	if got := f.busyWait(""); got != time.Minute {
+		t.Errorf("no Retry-After waits BusyWait, got %v", got)
+	}
+	if got := f.busyWait("3600"); got != time.Minute {
+		t.Errorf("Retry-After is capped at BusyMaxWait, got %v", got)
 	}
 }

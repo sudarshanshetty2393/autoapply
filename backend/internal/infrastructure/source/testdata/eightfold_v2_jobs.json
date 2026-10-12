@@ -1,0 +1,27 @@
+{
+ "count": 2,
+ "positions": [
+  {
+   "id": 790318866949,
+   "name": "Partner Operations Manager",
+   "locations": [
+    "Mumbai,India"
+   ],
+   "department": "Program Management",
+   "t_create": 1791504000,
+   "canonicalPositionUrl": "https://explore.jobs.netflix.net/careers/job/790318866949",
+   "work_location_option": "onsite"
+  },
+  {
+   "id": 790318865052,
+   "name": "Language Producer, India",
+   "locations": [
+    "Mumbai,India"
+   ],
+   "department": "Content Production",
+   "t_create": 1791504000,
+   "canonicalPositionUrl": "https://explore.jobs.netflix.net/careers/job/790318865052",
+   "work_location_option": "onsite"
+  }
+ ]
+}

@@ -4037,6 +4037,9 @@ const docTemplate = `{
                 "KEKA",
                 "ZOHO_RECRUIT",
                 "FRESHTEAM",
+                "AMAZON",
+                "EIGHTFOLD",
+                "ORACLE_HCM",
                 "UNKNOWN"
             ],
             "x-enum-varnames": [
@@ -4051,6 +4054,9 @@ const docTemplate = `{
                 "KEKA",
                 "ZOHO_RECRUIT",
                 "FRESHTEAM",
+                "AMAZON",
+                "EIGHTFOLD",
+                "ORACLE_HCM",
                 "UNKNOWN"
             ]
         },

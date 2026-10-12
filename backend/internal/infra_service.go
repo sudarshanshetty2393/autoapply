@@ -111,14 +111,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 		MaxAnswerLength: c.Resume.MaxAnswerLength,
 		MaxSkillYears:   c.Resume.MaxSkillYears,
 		SearchSettings:  newSearchSettings(c.Search),
-		SourceRegistry: source.NewRegistry(source.NewFetcher(source.FetcherConfig{
-			UserAgent:         c.Crawl.UserAgent,
-			Timeout:           time.Duration(c.Crawl.HTTPTimeoutSeconds) * time.Second,
-			HostRatePerSecond: c.Crawl.HostRatePerSecond,
-			HostBurst:         c.Crawl.HostBurst,
-			MaxBodyBytes:      int64(c.Crawl.MaxBodyMB) * resume.BytesPerMB,
-			RespectRobots:     c.Crawl.RespectRobots,
-		}), c.Crawl.MaxDetailsPerCrawl),
+		SourceRegistry:  newSourceRegistry(c.Crawl),
 		CompanySettings: company.Settings{
 			Interval:          time.Duration(c.Crawl.IntervalHours) * time.Hour,
 			MaxJobsPerCompany: c.Crawl.MaxJobsPerCompany,
@@ -300,4 +293,20 @@ func newCleanupSettings(c *config.Config) maintenance.Settings {
 		NotificationKeep: time.Duration(c.Cleanup.NotificationKeepDays) * 24 * time.Hour,
 		TokenKeep:        time.Duration(c.Cleanup.TokenKeepDays) * 24 * time.Hour,
 	}
+}
+
+func newSourceRegistry(c config.CrawlConfig) *source.Registry {
+	fetcher := source.NewFetcher(source.FetcherConfig{
+		UserAgent:         c.UserAgent,
+		Timeout:           time.Duration(c.HTTPTimeoutSeconds) * time.Second,
+		HostRatePerSecond: c.HostRatePerSecond,
+		HostBurst:         c.HostBurst,
+		MaxBodyBytes:      int64(c.MaxBodyMB) * resume.BytesPerMB,
+		RespectRobots:     c.RespectRobots,
+		BusyRetries:       c.BusyRetries,
+		BusyWait:          time.Duration(c.BusyWaitSeconds) * time.Second,
+		BusyMaxWait:       time.Duration(c.BusyMaxWaitSeconds) * time.Second,
+	})
+
+	return source.NewRegistry(fetcher, source.Settings{MaxDetailsPerCrawl: c.MaxDetailsPerCrawl, Country: c.OwnSiteCountry})
 }

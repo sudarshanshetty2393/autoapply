@@ -1,0 +1,43 @@
+{
+ "items": [
+  {
+   "TotalJobsCount": 3,
+   "requisitionList": [
+    {
+     "Id": "346858",
+     "Title": "Senior Network Developer",
+     "PostedDate": "2026-10-12",
+     "PrimaryLocation": "BENGALURU, KARNATAKA, India",
+     "WorkplaceType": "",
+     "secondaryLocations": []
+    },
+    {
+     "Id": "345834",
+     "Title": "Principal Data Center Facilities Development Manager",
+     "PostedDate": "2026-10-07",
+     "PrimaryLocation": "India",
+     "WorkplaceType": "",
+     "secondaryLocations": []
+    },
+    {
+     "Id": "336378",
+     "Title": "Data Center Technician",
+     "PostedDate": "2026-09-30",
+     "PrimaryLocation": "NAVI MUMBAI, MAHARASHTRA, India",
+     "WorkplaceType": "",
+     "secondaryLocations": [
+      {
+       "RequisitionLocationId": 302966277237916,
+       "GeographyNodeId": 100865088700011,
+       "GeographyId": 300001842985413,
+       "Name": "MUMBAI, MAHARASHTRA, India",
+       "CountryCode": "IN",
+       "Latitude": 18.94017,
+       "Longitude": 72.83483
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

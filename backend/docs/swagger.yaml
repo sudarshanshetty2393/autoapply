@@ -617,6 +617,9 @@ definitions:
     - KEKA
     - ZOHO_RECRUIT
     - FRESHTEAM
+    - AMAZON
+    - EIGHTFOLD
+    - ORACLE_HCM
     - UNKNOWN
     type: string
     x-enum-varnames:
@@ -631,6 +634,9 @@ definitions:
     - KEKA
     - ZOHO_RECRUIT
     - FRESHTEAM
+    - AMAZON
+    - EIGHTFOLD
+    - ORACLE_HCM
     - UNKNOWN
   auth.ConfigResponse:
     properties:

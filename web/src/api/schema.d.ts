@@ -4382,6 +4382,9 @@ export interface components {
       | 'KEKA'
       | 'ZOHO_RECRUIT'
       | 'FRESHTEAM'
+      | 'AMAZON'
+      | 'EIGHTFOLD'
+      | 'ORACLE_HCM'
       | 'UNKNOWN'
     'auth.ConfigResponse': {
       devLogin: boolean

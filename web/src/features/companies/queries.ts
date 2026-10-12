@@ -84,6 +84,9 @@ export const ATS_LABEL: Record<string, string> = {
   KEKA: 'Keka',
   ZOHO_RECRUIT: 'Zoho Recruit',
   FRESHTEAM: 'Freshteam',
+  AMAZON: 'Amazon Jobs',
+  EIGHTFOLD: 'Eightfold',
+  ORACLE_HCM: 'Oracle Recruiting',
   UNKNOWN: 'Unknown',
 }
 

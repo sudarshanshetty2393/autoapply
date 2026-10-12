@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,6 +35,11 @@ type FetcherConfig struct {
 	HostBurst         int
 	MaxBodyBytes      int64
 	RespectRobots     bool
+	// BusyRetries: a site that answers 429/503 is asked again this many times, after its Retry-After
+	// (or BusyWait when it gives none, capped at BusyMaxWait), and that host is slowed down.
+	BusyRetries int
+	BusyWait    time.Duration
+	BusyMaxWait time.Duration
 }
 
 // Fetcher makes polite HTTP requests: one rate limiter per host (slowed further by
@@ -119,6 +126,58 @@ func (f *Fetcher) do(ctx context.Context, method string, rawURL string, accept s
 		}
 	}
 
+	for attempt := 0; ; attempt++ {
+		body, finalURL, err := f.send(ctx, method, u, rawURL, accept, payload)
+
+		var busy *busyError
+		if !errors.As(err, &busy) || attempt >= f.cfg.BusyRetries {
+			return body, finalURL, err
+		}
+
+		f.halveRate(u.Host)
+
+		select {
+		case <-ctx.Done():
+			return nil, "", ctx.Err()
+		case <-time.After(f.busyWait(busy.retryAfter)):
+		}
+	}
+}
+
+// busySlowdown: each busy answer halves the host's request rate.
+const busySlowdown = 0.5
+
+// busyError: the site said it is busy or we are too fast (429, 503).
+type busyError struct {
+	rawURL     string
+	status     int
+	retryAfter string
+}
+
+func (e *busyError) Error() string { return fmt.Sprintf("fetching %s: status %d", e.rawURL, e.status) }
+
+// busyWait reads Retry-After (seconds or an HTTP date), else BusyWait; never longer than BusyMaxWait.
+func (f *Fetcher) busyWait(retryAfter string) time.Duration {
+	wait := f.cfg.BusyWait
+	if secs, err := strconv.Atoi(strings.TrimSpace(retryAfter)); err == nil && secs >= 0 {
+		wait = time.Duration(secs) * time.Second
+	} else if at, err := http.ParseTime(retryAfter); err == nil {
+		wait = time.Until(at)
+	}
+
+	return min(max(wait, 0), f.cfg.BusyMaxWait)
+}
+
+// halveRate halves the host's request rate for the rest of this process.
+func (f *Fetcher) halveRate(host string) {
+	l := f.limiter(host)
+	l.SetLimit(l.Limit() * busySlowdown)
+	l.SetBurst(1)
+}
+
+func (f *Fetcher) send(
+	ctx context.Context, method string, u *url.URL, rawURL string, accept string, payload []byte,
+) ([]byte, string, error) {
 	if err := f.limiter(u.Host).Wait(ctx); err != nil {
 		return nil, "", err
 	}
@@ -146,6 +205,10 @@ func (f *Fetcher) do(ctx context.Context, method string, rawURL string, accept s
 
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, "", fmt.Errorf("%w: %s", ErrNotFound, rawURL)
+	}
+
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+		return nil, "", &busyError{rawURL: rawURL, status: resp.StatusCode, retryAfter: resp.Header.Get("Retry-After")}
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {

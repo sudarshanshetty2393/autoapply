@@ -158,9 +158,13 @@ type CrawlConfig struct {
 	DueBatchSize          int     `default:"500"`
 	RespectRobots         bool    `default:"true"`
 	SeedFile              string  `default:"seed/companies.csv"`
-	ApplyModeRecheckHours int     `default:"24"`  // how often MANUAL companies are checked for a new form handler
-	MaxDetailsPerCrawl    int     `default:"100"` // job pages read per crawl on boards whose lists have no descriptions (Workday)
-	JobTimeoutSeconds     int     `default:"900"` // a crawl job may run this long (Workday reads many pages, one per second)
+	ApplyModeRecheckHours int     `default:"24"`    // how often MANUAL companies are checked for a new form handler
+	MaxDetailsPerCrawl    int     `default:"100"`   // job pages read per crawl on boards whose lists have no descriptions (Workday)
+	OwnSiteCountry        string  `default:"India"` // own-site boards (Amazon, Eightfold, Oracle) read only this country's jobs; "" = all
+	BusyRetries           int     `default:"3"`     // a site answering 429/503 is asked again this many times…
+	BusyWaitSeconds       int     `default:"30"`    // …after its Retry-After, or this long when it gives none…
+	BusyMaxWaitSeconds    int     `default:"120"`   // …but never longer than this
+	JobTimeoutSeconds     int     `default:"900"`   // a crawl job may run this long (Workday reads many pages, one per second)
 }
 
 // LLMConfig: providers for JD analysis, embeddings and form-label mapping. Without any

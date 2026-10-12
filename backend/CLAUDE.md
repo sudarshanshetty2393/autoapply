@@ -90,6 +90,10 @@ Go service following Clean Architecture, laid out like the cognito service.
   Workday lists have no descriptions, so it is an `IncrementalSource`: only new jobs' pages are read
   (CRAWL_MAXDETAILSPERCRAWL per crawl) and known jobs return `KeepStoredDetails`. Workday gives the total only on page 1.
   SmartRecruiters is not crawled: its API's robots.txt disallows all bots.
+- Own careers sites: `AMAZON` (amazon.jobs), `EIGHTFOLD` (token `host/domain`; tries the `pcsx` API, then `apply/v2`)
+  and `ORACLE_HCM` (Oracle Recruiting Cloud, token `host/siteNumber`). They list jobs worldwide, so only
+  CRAWL_OWNSITECOUNTRY's are read; Eightfold and Oracle are incremental like Workday. None has a form handler,
+  so their companies are MANUAL. A site answering 429/503 is retried after Retry-After (CRAWL_BUSY*) and slowed down.
   `application/company` diffs each crawl into new/changed/unchanged/closed jobs and notifies matching.
 - `application/matching` runs cheap filters first (dedup, freshness, title, location, experience, company, CTC),
   then LLM analysis (cached per `jd_hash`, `analyze_jd` on the `llm` queue), then skills and score.

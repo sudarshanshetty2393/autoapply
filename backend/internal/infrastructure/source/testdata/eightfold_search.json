@@ -1,0 +1,44 @@
+{
+ "status": 200,
+ "data": {
+  "count": 3,
+  "positions": [
+   {
+    "id": 446718568444,
+    "name": "Engineer, Senior- DSP (CE)",
+    "locations": [
+     "Hyderabad, Telang\u0101na, India"
+    ],
+    "department": "Software Applications Engineering",
+    "postedTs": 1791417600,
+    "creationTs": 1778803200,
+    "positionUrl": "/careers/job/446718568444",
+    "workLocationOption": "onsite"
+   },
+   {
+    "id": 446718572200,
+    "name": "Engineer, Staff-Video Codec Engineer, C/Embedded/Video Codec",
+    "locations": [
+     "Hyderabad, Telang\u0101na, India"
+    ],
+    "department": "Systems Engineering",
+    "postedTs": 1783555200,
+    "creationTs": 1778630400,
+    "positionUrl": "/careers/job/446718572200",
+    "workLocationOption": "onsite"
+   },
+   {
+    "id": 446719783573,
+    "name": "2027 Campus Hire_Engineer_SW",
+    "locations": [
+     "Hyderabad, Telang\u0101na, India"
+    ],
+    "department": "Software Engineering",
+    "postedTs": 1788912000,
+    "creationTs": 1784160000,
+    "positionUrl": "/careers/job/446719783573",
+    "workLocationOption": "onsite"
+   }
+  ]
+ }
+}
