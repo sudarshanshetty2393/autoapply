@@ -90,6 +90,8 @@ Go service following Clean Architecture, laid out like the cognito service.
   Workday lists have no descriptions, so it is an `IncrementalSource`: only new jobs' pages are read
   (CRAWL_MAXDETAILSPERCRAWL per crawl) and known jobs return `KeepStoredDetails`. Workday gives the total only on page 1.
   SmartRecruiters is not crawled: its API's robots.txt disallows all bots.
+- `KEKA` (token = tenant, `{tenant}.keka.com/careers`): one public request per company under `/careers`, the only path
+  its robots.txt opens. Salary amounts are read by size (lakhs / monthly / yearly) because Keka's period code is unreliable.
 - Own careers sites: `AMAZON` (amazon.jobs), `EIGHTFOLD` (token `host/domain`; tries the `pcsx` API, then `apply/v2`)
   and `ORACLE_HCM` (Oracle Recruiting Cloud, token `host/siteNumber`). They list jobs worldwide, so only
   CRAWL_OWNSITECOUNTRY's are read; Eightfold and Oracle are incremental like Workday. None has a form handler,

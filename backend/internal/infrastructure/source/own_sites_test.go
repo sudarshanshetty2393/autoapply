@@ -162,3 +162,69 @@ func TestOracleFixture(t *testing.T) {
 		t.Errorf("apply url = %q, want %q", records[0].ApplyURL, want)
 	}
 }
+
+func TestKekaFixture(t *testing.T) {
+	srv := newRouteServer(t, map[string]string{"/careers/api/jobs/default/active": "keka_jobs.json"})
+
+	k := NewKeka(testFetcher())
+	k.baseURLFn = func(string) string { return srv.URL }
+
+	records, err := k.FetchJobs(context.Background(), company("wingify"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	checkRecords(t, records, 3)
+
+	if want := srv.URL + "/careers/jobdetails/144029"; records[0].ApplyURL != want || records[0].ExperienceText != "0 - 1 year" {
+		t.Errorf("first job: apply url %q, experience %q", records[0].ApplyURL, records[0].ExperienceText)
+	}
+	if records[0].SalaryMax != nil {
+		t.Error("a salary range with no amounts should give no salary")
+	}
+}
+
+func TestKekaDetectAndValues(t *testing.T) {
+	k := NewKeka(nil)
+	for u, want := range map[string]string{
+		"https://wingify.keka.com/careers/":              "wingify",
+		"https://Dhan.keka.com/careers/jobdetails/12345": "dhan",
+		"https://www.keka.com/careers":                   "",
+		"https://keka.com/careers":                       "",
+	} {
+		if got, ok := k.Detect(u); got != want || ok != (want != "") {
+			t.Errorf("Detect(%q) = %q %t, want %q", u, got, ok, want)
+		}
+	}
+
+	if got := kekaExperience("2-4"); got != "2-4 years" {
+		t.Errorf("kekaExperience(2-4) = %q", got)
+	}
+	if got := kekaExperience("3+ Years"); got != "3+ Years" {
+		t.Errorf("kekaExperience keeps a unit, got %q", got)
+	}
+
+	for _, c := range []struct {
+		low, high float64
+		currency  string
+		period    int
+		wantHigh  float64
+		wantUnit  string
+	}{
+		{3.6, 4.8, "INR", 4, 480000, "YEAR"},         // lakhs
+		{45000, 55000, "INR", 3, 55000, "MONTH"},     // a monthly amount
+		{15000, 20000, "INR", 0, 20000, "MONTH"},     // period not set
+		{800000, 1000000, "INR", 3, 1000000, "YEAR"}, // a yearly amount marked monthly
+		{5000, 7000, "AED", 3, 7000, "MONTH"},        // other currencies keep their code
+		{100000, 120000, "USD", 0, 0, ""},            // …and give nothing without one
+	} {
+		_, high, _, unit := kekaSalary(c.low, c.high, c.currency, c.period)
+		got := 0.0
+		if high != nil {
+			got = *high
+		}
+		if got != c.wantHigh || unit != c.wantUnit {
+			t.Errorf("kekaSalary(%v, %v, %s, %d) = %v %s, want %v %s", c.low, c.high, c.currency, c.period, got, unit, c.wantHigh, c.wantUnit)
+		}
+	}
+}

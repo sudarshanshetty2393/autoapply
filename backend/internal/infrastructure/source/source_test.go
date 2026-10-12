@@ -127,6 +127,7 @@ func TestDetectURL(t *testing.T) {
 		"https://jobs.ashbyhq.com/supabase":                                        {atsenum.ASHBY, "supabase"},
 		"https://acme.wd5.myworkdayjobs.com/en-US/careers":                         {atsenum.WORKDAY, "acme.wd5/careers"},
 		"https://acme.darwinbox.in/ms/candidate/careers":                           {atsenum.DARWINBOX, ""},
+		"https://wingify.keka.com/careers/":                                        {atsenum.KEKA, "wingify"},
 		"https://www.amazon.jobs/en/search?country=IND":                            {atsenum.AMAZON, "amazon"},
 		"https://careers.qualcomm.com/careers?domain=qualcomm.com&location=India":  {atsenum.EIGHTFOLD, "careers.qualcomm.com/qualcomm.com"},
 		"https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_45001/jobs": {

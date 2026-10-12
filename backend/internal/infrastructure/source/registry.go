@@ -21,7 +21,6 @@ var otherATS = []struct {
 	{atsenum.WORKABLE, regexp.MustCompile(`(?i)apply\.workable\.com|\.workable\.com`)},
 	{atsenum.RECRUITEE, regexp.MustCompile(`(?i)\.recruitee\.com`)},
 	{atsenum.DARWINBOX, regexp.MustCompile(`(?i)darwinbox\.(?:in|com)`)},
-	{atsenum.KEKA, regexp.MustCompile(`(?i)\.keka\.com`)},
 	{atsenum.ZOHO_RECRUIT, regexp.MustCompile(`(?i)zohorecruit\.|recruit\.zoho\.`)},
 	{atsenum.FRESHTEAM, regexp.MustCompile(`(?i)freshteam\.com`)},
 }
@@ -64,6 +63,7 @@ func NewRegistry(fetcher *Fetcher, settings Settings) *Registry {
 		sources: []Source{
 			NewGreenhouse(fetcher), NewLever(fetcher), NewAshby(fetcher),
 			NewWorkday(fetcher, settings.MaxDetailsPerCrawl),
+			NewKeka(fetcher),
 			NewAmazon(fetcher, settings.Country),
 			NewEightfold(fetcher, settings.MaxDetailsPerCrawl, settings.Country),
 			NewOracle(fetcher, settings.MaxDetailsPerCrawl, settings.Country),

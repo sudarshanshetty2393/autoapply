@@ -109,12 +109,20 @@ function CompaniesPage() {
           onChange={(v) => set({ ats: v === ANY ? undefined : v, page: undefined })}
           options={[
             { value: ANY, label: 'Any job board' },
-            ...['GREENHOUSE', 'LEVER', 'ASHBY', 'WORKDAY', 'EIGHTFOLD', 'ORACLE_HCM', 'AMAZON', 'SMARTRECRUITERS'].map(
-              (a) => ({
-                value: a,
-                label: ATS_LABEL[a] ?? a,
-              }),
-            ),
+            ...[
+              'GREENHOUSE',
+              'LEVER',
+              'ASHBY',
+              'WORKDAY',
+              'KEKA',
+              'EIGHTFOLD',
+              'ORACLE_HCM',
+              'AMAZON',
+              'SMARTRECRUITERS',
+            ].map((a) => ({
+              value: a,
+              label: ATS_LABEL[a] ?? a,
+            })),
           ]}
           className="w-44"
           aria-label="Job board"

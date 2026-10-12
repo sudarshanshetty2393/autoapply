@@ -40,7 +40,7 @@ var ATSEnumMap = map[string]ATS{
 
 // Crawlable lists the ATS types with a job adapter. AMAZON is amazon.jobs; EIGHTFOLD and ORACLE_HCM
 // (Oracle Recruiting Cloud) host many companies' own careers sites.
-var Crawlable = []ATS{GREENHOUSE, LEVER, ASHBY, WORKDAY, AMAZON, EIGHTFOLD, ORACLE_HCM}
+var Crawlable = []ATS{GREENHOUSE, LEVER, ASHBY, WORKDAY, KEKA, AMAZON, EIGHTFOLD, ORACLE_HCM}
 
 // Appliable lists the ATS types with a form handler in Phase 1.
 var Appliable = []ATS{GREENHOUSE, LEVER}
