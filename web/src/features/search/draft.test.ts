@@ -19,7 +19,6 @@ const profile: SearchProfile = {
   maxCtcLpa: null,
   unknownSalaryRule: 'REVIEW',
   companyTypes: [],
-  sources: ['GREENHOUSE'],
   tier1CompanyIds: ['c1'],
   tier2CompanyIds: [],
   tier3CompanyIds: [],
@@ -55,6 +54,5 @@ describe('search draft', () => {
     expect(validateDraft({ ...d, expMin: '5', expMax: '2' }).expMin).toBeDefined()
     expect(validateDraft({ ...d, maxCtc: '10' }).maxCtc).toBe('The maximum is below the minimum')
     expect(validateDraft({ ...d, weights: { ...d.weights, role: 31 } }).weights).toBeDefined()
-    expect(validateDraft({ ...d, sources: [] }).sources).toBeDefined()
   })
 })

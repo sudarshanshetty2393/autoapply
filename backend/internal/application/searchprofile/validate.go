@@ -2,14 +2,12 @@ package searchprofile
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/lib/pq"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodeenum"
-	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companytypeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/unknownsalaryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/workmodeenum"
@@ -104,7 +102,6 @@ func (s *searchProfileService) applyLists(p *entity.SearchProfile, req SearchPro
 		{"companyTypes", req.CompanyTypes, &p.CompanyTypes, upper},
 		{"requiredSkills", req.RequiredSkills, &p.RequiredSkills, normalizeSkill},
 		{"excludedSkills", req.ExcludedSkills, &p.ExcludedSkills, normalizeSkill},
-		{"sources", req.Sources, &p.Sources, upper},
 	}
 
 	for _, f := range fields {
@@ -226,15 +223,6 @@ func checkChoices(p entity.SearchProfile) httperror.AppError {
 		if _, ok := companytypeenum.CompanyTypeEnumMap[t]; !ok {
 			return badRequest(fmt.Sprintf(msgInvalidChoice, "companyTypes", "PRODUCT, STARTUP, MNC, SERVICE"))
 		}
-	}
-
-	for _, src := range p.Sources {
-		if !slices.Contains(atsenum.Crawlable, atsenum.ATS(src)) {
-			return badRequest(fmt.Sprintf(msgInvalidChoice, "sources", "GREENHOUSE, LEVER, ASHBY"))
-		}
-	}
-	if len(p.Sources) == 0 {
-		return badRequest("sources must have at least 1 entry")
 	}
 
 	return nil

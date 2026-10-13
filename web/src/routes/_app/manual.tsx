@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { AlarmClock, Check, ChevronDown, Download, ExternalLink, Hand, Maximize2, Trash2 } from 'lucide-react'
+import { AlarmClock, Bot, Check, ChevronDown, Download, ExternalLink, Hand, Maximize2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
@@ -167,7 +167,15 @@ function ItemRow({ item, onOpen }: { item: ManualItem; onOpen: () => void }) {
       </div>
       <div className="hidden flex-col items-end gap-1 sm:flex">
         <Pill tone={waiting ? 'amber' : 'neutral'}>
-          <Icon className="size-3" aria-hidden /> {reason?.label ?? item.reason}
+          {item.status === 'BOT_DONE' ? (
+            <>
+              <Bot className="size-3" aria-hidden /> Done by the bot
+            </>
+          ) : (
+            <>
+              <Icon className="size-3" aria-hidden /> {reason?.label ?? item.reason}
+            </>
+          )}
         </Pill>
         <span className="text-xs text-muted">
           {item.status === 'SNOOZED' && item.snoozeUntil

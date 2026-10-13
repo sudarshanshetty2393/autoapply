@@ -111,6 +111,9 @@ Go service following Clean Architecture, laid out like the cognito service.
 - Manual apply list (`manual_apply_items`, `/api/v1/manual-apply`): jobs the bot can't submit — MANUAL companies
   (never opened), boards with no form handler, and CAPTCHA / login / unanswered-question stops. One item per user+job,
   sorted by tier, score, freshness; snooze, skip, mark applied (→ history), auto-expire and auto-archive.
+  Queued matches the bot won't fill are listed on every apply pass (`ListByHand`) whatever the user's switch says;
+  only bot-fillable matches wait for the switch. After answered questions the item is REQUEUED: the bot's retry ends
+  it as BOT_DONE (form finished) or PENDING again (failed for good).
 - Companies have `apply_mode` AUTO/MANUAL (+ reason); users override it per company (`user_company_prefs`). New
   companies are detected by a `detect_company` job (job board, sign-in wall); `recheck_apply_modes` flips NO_HANDLER
   companies back to AUTO when a handler ships; APPLY_BLOCKSBEFOREMANUAL blocks in a row switch a company to MANUAL.

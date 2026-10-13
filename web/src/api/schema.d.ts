@@ -2383,7 +2383,7 @@ export interface paths {
     get: {
       parameters: {
         query?: {
-          /** @description PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED or ARCHIVED; several comma-separated */
+          /** @description PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED, ARCHIVED, BOT_DONE; comma-separated */
           status?: string
           /** @description MANUAL_COMPANY, NO_HANDLER, CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT or INTERRUPTED */
           reason?: string
@@ -4745,7 +4745,8 @@ export interface components {
     'manualreasonenum.ManualReason':
       'MANUAL_COMPANY' | 'NO_HANDLER' | 'CAPTCHA' | 'LOGIN_REQUIRED' | 'NEEDS_INPUT' | 'INTERRUPTED'
     /** @enum {string} */
-    'manualstatusenum.ManualStatus': 'PENDING' | 'REQUEUED' | 'APPLIED' | 'SKIPPED' | 'SNOOZED' | 'EXPIRED' | 'ARCHIVED'
+    'manualstatusenum.ManualStatus':
+      'PENDING' | 'REQUEUED' | 'APPLIED' | 'SKIPPED' | 'SNOOZED' | 'EXPIRED' | 'ARCHIVED' | 'BOT_DONE'
     'matching.AnalysisResponse': {
       domain: string
       experienceMaxYears: number | null
@@ -5065,7 +5066,6 @@ export interface components {
       minMatchScore?: number | null
       name?: string | null
       requiredSkills?: string[] | null
-      sources?: string[] | null
       targetRoles?: string[] | null
       tier1CompanyIds?: string[] | null
       tier2CompanyIds?: string[] | null
@@ -5093,7 +5093,6 @@ export interface components {
       minMatchScore: number
       name: string
       requiredSkills: string[]
-      sources: string[]
       targetRoles: string[]
       tier1CompanyIds: string[]
       tier2CompanyIds: string[]

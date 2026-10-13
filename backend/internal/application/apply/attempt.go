@@ -17,6 +17,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualreasonenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/applier"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -365,6 +366,9 @@ func (s *applyService) finish(ctx context.Context, run *attemptRun, result appli
 		}
 
 		if attempt.Status == attemptstatusenum.DONE {
+			if err := s.settleRequeued(ctx, tx, run.match, manualstatusenum.BOT_DONE, nil); err != nil {
+				return err
+			}
 			return s.record(ctx, tx, run, attempt)
 		}
 
@@ -426,9 +430,16 @@ func (s *applyService) fail(ctx context.Context, run *attemptRun, attempt entity
 		if _, err := s.repo.ApplyAttemptRepository.Save(ctx, attempt, tx); err != nil {
 			return err
 		}
-		_, err := s.repo.UserJobMatchRepository.UpdateStatus(ctx, run.match.ID,
-			[]matchstatusenum.MatchStatus{matchstatusenum.APPLYING}, status, &message, tx)
-		return err
+		if _, err := s.repo.UserJobMatchRepository.UpdateStatus(ctx, run.match.ID,
+			[]matchstatusenum.MatchStatus{matchstatusenum.APPLYING}, status, &message, tx); err != nil {
+			return err
+		}
+		if !final {
+			return nil
+		}
+		// the retry after the user's answers failed for good: the job is theirs to apply to by hand again
+		detail := fmt.Sprintf(detailRetryFailed, message)
+		return s.settleRequeued(ctx, tx, run.match, manualstatusenum.PENDING, &detail)
 	})
 	if err != nil {
 		return err

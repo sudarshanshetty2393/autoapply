@@ -339,6 +339,27 @@ func snoozeEnd(now time.Time, c entity.UserControls, days int) time.Time {
 	return time.Date(local.Year(), local.Month(), local.Day()+days, hour, minute, 0, 0, loc)
 }
 
+// settleRequeued ends the bot's retry of a job whose questions the user answered (its item is REQUEUED):
+// BOT_DONE when the form was finished, PENDING with the reason when the retry failed. Other items are left alone.
+func (s *applyService) settleRequeued(
+	ctx context.Context, tx *gorm.DB, match entity.UserJobMatch, to manualstatusenum.ManualStatus, detail *string,
+) httperror.AppError {
+	item, err := s.repo.ManualApplyRepository.GetByJob(ctx, match.UserId, match.JobId, tx)
+	if err != nil || item == nil || item.Status != manualstatusenum.REQUEUED {
+		return err
+	}
+
+	now := s.now()
+	item.Status, item.ResolvedAt = to, &now
+	if to == manualstatusenum.PENDING {
+		item.ResolvedAt, item.Detail = nil, *detail
+	}
+
+	_, err = s.repo.ManualApplyRepository.Save(ctx, *item, tx)
+
+	return err
+}
+
 // waitingItem loads an item that still needs the user (pending or snoozed).
 func (s *applyService) waitingItem(
 	ctx context.Context, tx *gorm.DB, userId string, id string,

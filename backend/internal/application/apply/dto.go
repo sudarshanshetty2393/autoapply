@@ -27,6 +27,7 @@ type Settings struct {
 	MaxQuestionLength    int
 	MaxListItems         int
 	UnsupportedPerTick   int
+	ManualParkPerTick    int // queued matches moved to the Manual apply list per scheduling pass, for every user
 	MaxNewAnswers        int
 	BlocksBeforeManual   int           // login walls or CAPTCHAs in a row before a company switches to MANUAL
 	ManualArchiveAfter   time.Duration // pending Manual apply items older than this are archived

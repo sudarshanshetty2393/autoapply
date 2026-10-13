@@ -1766,10 +1766,13 @@ definitions:
     - SNOOZED
     - EXPIRED
     - ARCHIVED
+    - BOT_DONE
     type: string
     x-enum-comments:
       APPLIED: the user applied by hand
       ARCHIVED: left pending too long (MANUAL_ARCHIVEDAYS)
+      BOT_DONE: after its questions were answered the bot finished the form (dry run
+        or sent)
       EXPIRED: the job closed
       PENDING: waiting for the user
       REQUEUED: its questions were answered, so the bot tries again by itself
@@ -1783,6 +1786,7 @@ definitions:
     - hidden until snooze_until
     - the job closed
     - left pending too long (MANUAL_ARCHIVEDAYS)
+    - after its questions were answered the bot finished the form (dry run or sent)
     x-enum-varnames:
     - PENDING
     - REQUEUED
@@ -1791,6 +1795,7 @@ definitions:
     - SNOOZED
     - EXPIRED
     - ARCHIVED
+    - BOT_DONE
   matching.AnalysisResponse:
     properties:
       domain:
@@ -2824,11 +2829,6 @@ definitions:
           type: string
         type: array
         x-nullable: true
-      sources:
-        items:
-          type: string
-        type: array
-        x-nullable: true
       targetRoles:
         items:
           type: string
@@ -2913,10 +2913,6 @@ definitions:
         items:
           type: string
         type: array
-      sources:
-        items:
-          type: string
-        type: array
       targetRoles:
         items:
           type: string
@@ -2962,7 +2958,6 @@ definitions:
     - minMatchScore
     - name
     - requiredSkills
-    - sources
     - targetRoles
     - tier1CompanyIds
     - tier2CompanyIds
@@ -4271,8 +4266,8 @@ paths:
         forms that hit a CAPTCHA, a login wall or an unanswered required question. Highest priority first
         (company tier, then match score, then freshness), with the pending badge count.
       parameters:
-      - description: PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED
-          or ARCHIVED; several comma-separated
+      - description: PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED,
+          ARCHIVED, BOT_DONE; comma-separated
         in: query
         name: status
         type: string

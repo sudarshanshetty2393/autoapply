@@ -1821,7 +1821,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED or ARCHIVED; several comma-separated",
+                        "description": "PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED, ARCHIVED, BOT_DONE; comma-separated",
                         "name": "status",
                         "in": "query"
                     },
@@ -5616,11 +5616,13 @@ const docTemplate = `{
                 "SKIPPED",
                 "SNOOZED",
                 "EXPIRED",
-                "ARCHIVED"
+                "ARCHIVED",
+                "BOT_DONE"
             ],
             "x-enum-comments": {
                 "APPLIED": "the user applied by hand",
                 "ARCHIVED": "left pending too long (MANUAL_ARCHIVEDAYS)",
+                "BOT_DONE": "after its questions were answered the bot finished the form (dry run or sent)",
                 "EXPIRED": "the job closed",
                 "PENDING": "waiting for the user",
                 "REQUEUED": "its questions were answered, so the bot tries again by itself",
@@ -5634,7 +5636,8 @@ const docTemplate = `{
                 "hidden for good",
                 "hidden until snooze_until",
                 "the job closed",
-                "left pending too long (MANUAL_ARCHIVEDAYS)"
+                "left pending too long (MANUAL_ARCHIVEDAYS)",
+                "after its questions were answered the bot finished the form (dry run or sent)"
             ],
             "x-enum-varnames": [
                 "PENDING",
@@ -5643,7 +5646,8 @@ const docTemplate = `{
                 "SKIPPED",
                 "SNOOZED",
                 "EXPIRED",
-                "ARCHIVED"
+                "ARCHIVED",
+                "BOT_DONE"
             ]
         },
         "matching.AnalysisResponse": {
@@ -7093,13 +7097,6 @@ const docTemplate = `{
                     },
                     "x-nullable": true
                 },
-                "sources": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "x-nullable": true
-                },
                 "targetRoles": {
                     "type": "array",
                     "items": {
@@ -7170,7 +7167,6 @@ const docTemplate = `{
                 "minMatchScore",
                 "name",
                 "requiredSkills",
-                "sources",
                 "targetRoles",
                 "tier1CompanyIds",
                 "tier2CompanyIds",
@@ -7249,12 +7245,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "requiredSkills": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "sources": {
                     "type": "array",
                     "items": {
                         "type": "string"

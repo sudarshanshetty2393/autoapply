@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companyapplymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/controlstateenum"
@@ -28,6 +29,10 @@ func (s *applyService) Tick(ctx context.Context) httperror.AppError {
 	}
 
 	if err := s.TidyManualList(ctx); err != nil {
+		return err
+	}
+
+	if err := s.ListByHand(ctx); err != nil {
 		return err
 	}
 
@@ -146,6 +151,46 @@ func (s *applyService) nextMatch(ctx context.Context, controls entity.UserContro
 	}
 
 	return nil, nil
+}
+
+// ListByHand moves queued matches the bot won't fill into the Manual apply list for every user, whether their
+// switch is on or off: the list only shows jobs, it never applies. Matches the bot can fill wait for the switch.
+func (s *applyService) ListByHand(ctx context.Context) httperror.AppError {
+	matches, err := s.repo.UserJobMatchRepository.QueuedByHand(ctx, atsenum.Appliable, s.settings.ManualParkPerTick, nil)
+	if err != nil {
+		return err
+	}
+
+	listed := 0
+	for _, match := range matches {
+		job, company, err := s.jobAndCompany(ctx, match.JobId, match.CompanyId)
+		if err != nil {
+			return err
+		}
+		if job == nil || company == nil || job.Status != jobstatusenum.OPEN {
+			continue // the scheduler expires it when it reaches it
+		}
+
+		reason, detail := manualreasonenum.MANUAL_COMPANY, fmt.Sprintf(detailManualCompany, company.Name)
+		if s.registry.For(*job, *company) == nil {
+			reason, detail = manualreasonenum.NO_HANDLER, fmt.Sprintf(detailUnsupported, job.ATS)
+		} else if byHand, err := s.appliesByHand(ctx, match.UserId, *company); err != nil {
+			return err
+		} else if !byHand {
+			continue
+		}
+
+		if err := s.parkForHand(ctx, match, *job, *company, reason, detail); err != nil {
+			return err
+		}
+		listed++
+	}
+
+	if listed > 0 {
+		logger.GetLogger().InfoCtx(ctx, "manual apply list: %d jobs added for users to apply by hand", listed)
+	}
+
+	return nil
 }
 
 // appliesByHand: the user's own setting for the company wins, otherwise the company's apply mode.

@@ -13,7 +13,6 @@ type Settings struct {
 	DefaultExperienceMaxYears int
 	DefaultLocations          []string
 	DefaultWorkModes          []string
-	DefaultSources            []string
 	DefaultFreshnessDays      int
 	DefaultApplyMode          string
 	DefaultAutoApplyMinScore  int
@@ -54,7 +53,6 @@ type SearchProfileRequest struct {
 	RequiredSkills     *[]string `json:"requiredSkills,omitempty" extensions:"x-nullable"`
 	ExcludedSkills     *[]string `json:"excludedSkills,omitempty" extensions:"x-nullable"`
 	FreshnessDays      *int      `json:"freshnessDays,omitempty" extensions:"x-nullable"`
-	Sources            *[]string `json:"sources,omitempty" extensions:"x-nullable"`
 	ApplyMode          *string   `json:"applyMode,omitempty" extensions:"x-nullable"`
 	AutoApplyMinScore  *int      `json:"autoApplyMinScore,omitempty" extensions:"x-nullable"`
 	MinMatchScore      *int      `json:"minMatchScore,omitempty" extensions:"x-nullable"`
@@ -82,7 +80,6 @@ type SearchProfileResponse struct {
 	RequiredSkills     []string  `json:"requiredSkills"`
 	ExcludedSkills     []string  `json:"excludedSkills"`
 	FreshnessDays      int       `json:"freshnessDays"`
-	Sources            []string  `json:"sources"`
 	ApplyMode          string    `json:"applyMode"`
 	AutoApplyMinScore  int       `json:"autoApplyMinScore"`
 	MinMatchScore      int       `json:"minMatchScore"`

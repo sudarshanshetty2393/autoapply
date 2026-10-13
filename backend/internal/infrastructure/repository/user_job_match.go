@@ -8,6 +8,8 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companyapplymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
@@ -52,6 +54,7 @@ type UserJobMatchRepository interface {
 		*entity.UserJobMatch, httperror.AppError)
 	UpdateStatus(ctx context.Context, id string, from []matchstatusenum.MatchStatus, to matchstatusenum.MatchStatus,
 		reason *string, db *gorm.DB) (bool, httperror.AppError)
+	QueuedByHand(ctx context.Context, appliable []atsenum.ATS, limit int, db *gorm.DB) ([]entity.UserJobMatch, httperror.AppError)
 }
 
 type userJobMatchRepository struct {
@@ -327,6 +330,32 @@ func (u userJobMatchRepository) NextQueued(
 	}
 
 	return &match, nil
+}
+
+// QueuedByHand returns queued matches, of every user, that the bot won't fill: the job board has no form handler,
+// or the company applies by hand (the user's own setting first, then the company's apply mode). Oldest first.
+func (u userJobMatchRepository) QueuedByHand(
+	ctx context.Context, appliable []atsenum.ATS, limit int, db *gorm.DB,
+) ([]entity.UserJobMatch, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var matches []entity.UserJobMatch
+
+	err := tx.WithContext(ctx).Table("user_job_matches AS m").Select("m.*").
+		Joins("JOIN companies c ON c.id = m.company_id").
+		Joins("LEFT JOIN user_company_prefs p ON p.user_id = m.user_id AND p.company_id = m.company_id AND p.deleted_at IS NULL").
+		Where("m.status = ? AND m.deleted_at IS NULL", matchstatusenum.QUEUED).
+		Where("c.ats NOT IN ? OR COALESCE(p.apply_mode, c.apply_mode) = ?", appliable, companyapplymodeenum.MANUAL).
+		Order("m.created_at ASC").Limit(limit).Find(&matches).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting queued matches to apply by hand failed: %v", err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting apply queue failed")
+	}
+
+	return matches, nil
 }
 
 // UpdateStatus moves a match to a new status only from one of the given statuses (race-safe).

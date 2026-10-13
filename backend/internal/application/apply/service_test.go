@@ -134,7 +134,7 @@ func setup(t *testing.T) *fixture {
 	})
 	f.svc = NewApplyService(repo, f.q, f.controls, applier.NewRegistryWith(f.form), fakePool{}, f.files, nil, recorder, nil, Settings{
 		MinGap: time.Minute, MaxGap: 3 * time.Minute, MaxAttempts: 3, StaleAfter: 20 * time.Minute, CompanyLimitWindow: 30 * 24 * time.Hour,
-		AnswerMatchThreshold: 0.75, MaxQuestionLength: 500, MaxListItems: 100, UnsupportedPerTick: 5, MaxNewAnswers: 50,
+		AnswerMatchThreshold: 0.75, MaxQuestionLength: 500, MaxListItems: 100, UnsupportedPerTick: 5, ManualParkPerTick: 50, MaxNewAnswers: 50,
 	}, 5000).(*applyService)
 
 	name := "Asha Rao"
@@ -332,6 +332,37 @@ func TestNeedsInputThenAnswerRequeues(t *testing.T) {
 	must(t, f.run(t, false))
 	if strings.Join(f.form.labels, ",") != "Asha,LinkedIn" && strings.Join(f.form.labels, ",") != "LinkedIn,Asha" {
 		t.Fatalf("second run filled %v", f.form.labels)
+	}
+
+	// the bot finished the form, so its item leaves the list as done by the bot
+	if items := f.items(t); len(items) != 1 || items[0].Status != manualstatusenum.BOT_DONE || items[0].ResolvedAt == nil {
+		t.Fatalf("item after the finished retry = %+v", items)
+	}
+}
+
+func TestFailedRetryGoesBackToTheList(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	f.form.result = applier.ApplyResult{Outcome: applier.OutcomeNeedsInput, Missing: []applier.Field{
+		{Ref: "q", Label: "Notice period?", Kind: applier.KindText, Required: true},
+	}}
+	must(t, f.run(t, false))
+
+	questions, err := f.svc.ListQuestions(ctx, f.user.ID, ListQuestionsRequest{})
+	must(t, err)
+	_, err = f.svc.AnswerQuestion(ctx, f.user.ID, questions[0].Id, AnswerQuestionRequest{Value: "30 days"})
+	must(t, err)
+	if items := f.items(t); items[0].Status != manualstatusenum.REQUEUED {
+		t.Fatalf("answered item = %s, want REQUEUED", items[0].Status)
+	}
+
+	f.form.err = errors.New("navigation timeout")
+	must(t, f.run(t, true))
+
+	items := f.items(t)
+	if len(items) != 1 || items[0].Status != manualstatusenum.PENDING || items[0].ResolvedAt != nil ||
+		!strings.Contains(items[0].Detail, "navigation timeout") {
+		t.Fatalf("item after the failed retry = %+v", items)
 	}
 }
 

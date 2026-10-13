@@ -11,6 +11,8 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodereasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companyapplymodeenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/controlstateenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/crawlstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualreasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
@@ -45,6 +47,27 @@ func (f *fixture) otherMatch(t *testing.T, tier int, score float64) (entity.Job,
 	must(t, f.tx.Create(&m).Error)
 
 	return job, m
+}
+
+// companyMatch adds a company on the given board and a queued match for one of its jobs.
+func (f *fixture) companyMatch(t *testing.T, ats atsenum.ATS) (entity.Company, entity.UserJobMatch) {
+	t.Helper()
+
+	token := entity.NewID()
+	company := entity.Company{
+		Name: "Co " + token, Slug: "co-" + token, CareersURL: "https://x", ATS: ats, BoardToken: &token, IsActive: true,
+		CrawlStatus: crawlstatusenum.OK,
+	}
+	must(t, f.tx.Create(&company).Error)
+
+	job := f.addJob(t, ats)
+	must(t, f.tx.Model(&job).Update("company_id", company.ID).Error)
+
+	m := f.match
+	m.ID, m.JobId, m.CompanyId, m.DedupHash = "", job.ID, company.ID, job.DedupHash
+	must(t, f.tx.Create(&m).Error)
+
+	return company, m
 }
 
 func (f *fixture) items(t *testing.T) []entity.ManualApplyItem {
@@ -91,6 +114,40 @@ func TestManualCompanyGoesToTheListWithoutOpeningItsForm(t *testing.T) {
 	}
 	if m, _ := f.repo.UserJobMatchRepository.GetById(ctx, f.user.ID, other.ID, nil); m.Status != matchstatusenum.QUEUED {
 		t.Errorf("overridden match = %s", m.Status)
+	}
+}
+
+func TestByHandJobsAreListedWhileTheSwitchIsOff(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+
+	controls, err := f.controls.GetOrCreate(ctx, f.user.ID)
+	must(t, err)
+	controls.State = controlstateenum.STOPPED
+	_, err = f.repo.UserControlsRepository.Save(ctx, controls, nil)
+	must(t, err)
+
+	_, kekaMatch := f.companyMatch(t, atsenum.KEKA) // no form handler
+	manualCo, manualMatch := f.companyMatch(t, atsenum.GREENHOUSE)
+	reason := applymodereasonenum.SET_BY_ADMIN
+	must(t, f.repo.CompanyRepository.SetApplyMode(ctx, manualCo.ID, companyapplymodeenum.MANUAL, &reason, nil))
+
+	must(t, f.svc.Tick(ctx))
+
+	byMatch := map[string]entity.ManualApplyItem{}
+	for _, it := range f.items(t) {
+		byMatch[it.MatchId] = it
+	}
+	if it := byMatch[kekaMatch.ID]; it.Reason != manualreasonenum.NO_HANDLER || it.Status != manualstatusenum.PENDING {
+		t.Errorf("Keka job item = %+v", it)
+	}
+	if it := byMatch[manualMatch.ID]; it.Reason != manualreasonenum.MANUAL_COMPANY || it.Status != manualstatusenum.PENDING {
+		t.Errorf("MANUAL company item = %+v", it)
+	}
+
+	// a job the bot can fill waits for the switch: not listed, not scheduled
+	if _, listed := byMatch[f.match.ID]; listed || f.matchStatus(t) != matchstatusenum.QUEUED || len(f.q.Kinds()) != 0 {
+		t.Errorf("bot-applied match: listed %t, status %s, queued %v", listed, f.matchStatus(t), f.q.Kinds())
 	}
 }
 

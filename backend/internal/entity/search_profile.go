@@ -30,7 +30,6 @@ type SearchProfile struct {
 	RequiredSkills     pq.StringArray `gorm:"type:text[]"`
 	ExcludedSkills     pq.StringArray `gorm:"type:text[]"`
 	FreshnessDays      int
-	Sources            pq.StringArray `gorm:"type:text[]"`
 	ApplyMode          applymodeenum.ApplyMode
 	AutoApplyMinScore  int
 	MinMatchScore      int

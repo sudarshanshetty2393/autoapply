@@ -11,6 +11,7 @@ const (
 	SNOOZED  ManualStatus = "SNOOZED"  // hidden until snooze_until
 	EXPIRED  ManualStatus = "EXPIRED"  // the job closed
 	ARCHIVED ManualStatus = "ARCHIVED" // left pending too long (MANUAL_ARCHIVEDAYS)
+	BOT_DONE ManualStatus = "BOT_DONE" // after its questions were answered the bot finished the form (dry run or sent)
 )
 
 var ManualStatusEnumMap = map[string]ManualStatus{
@@ -21,6 +22,7 @@ var ManualStatusEnumMap = map[string]ManualStatus{
 	"SNOOZED":  SNOOZED,
 	"EXPIRED":  EXPIRED,
 	"ARCHIVED": ARCHIVED,
+	"BOT_DONE": BOT_DONE,
 }
 
 // Waiting are the statuses of an item that still needs the user (shown and counted as to do).

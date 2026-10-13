@@ -54,7 +54,7 @@ func (ac *ApplyController) DryRun(c *gin.Context) httperror.AppError {
 // @Description (company tier, then match score, then freshness), with the pending badge count.
 // @Tags Manual apply
 // @Produce json
-// @Param status query string false "PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED or ARCHIVED; several comma-separated"
+// @Param status query string false "PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED, ARCHIVED, BOT_DONE; comma-separated"
 // @Param reason query string false "MANUAL_COMPANY, NO_HANDLER, CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT or INTERRUPTED"
 // @Param page query int false "Page"
 // @Param pageSize query int false "Page size"

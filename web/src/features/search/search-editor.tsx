@@ -16,15 +16,7 @@ import { Slider } from '@/ui/slider'
 import { toast } from '@/ui/toaster'
 
 import { type Draft, toDraft, toRequest, validateDraft } from './draft'
-import {
-  APPLY_MODES,
-  FRESHNESS,
-  LOCATION_SUGGESTIONS,
-  ROLE_SUGGESTIONS,
-  SOURCES,
-  UNKNOWN_SALARY,
-  WORK_MODES,
-} from './options'
+import { APPLY_MODES, FRESHNESS, LOCATION_SUGGESTIONS, ROLE_SUGGESTIONS, UNKNOWN_SALARY, WORK_MODES } from './options'
 import { type SearchProfile, useUpdateSearchProfile } from './queries'
 import { rebalance, total, WEIGHTS } from './weights'
 
@@ -199,9 +191,6 @@ export function SearchEditor({ profile }: { profile: SearchProfile }) {
             onChange={(v) => set('companyTypes', v)}
             options={COMPANY_TYPES}
           />
-        </Field>
-        <Field id="sp-src" label="Job boards" error={errors.sources}>
-          <MultiSegmented label="Job boards" value={d.sources} onChange={(v) => set('sources', v)} options={SOURCES} />
         </Field>
         {(
           [

@@ -16,7 +16,6 @@ export interface Draft {
   maxCtc: string
   unknownSalaryRule: string
   companyTypes: string[]
-  sources: string[]
   tier1: string[]
   tier2: string[]
   tier3: string[]
@@ -42,7 +41,6 @@ export const toDraft = (p: SearchProfile): Draft => ({
   maxCtc: p.maxCtcLpa ? String(p.maxCtcLpa) : '',
   unknownSalaryRule: p.unknownSalaryRule,
   companyTypes: p.companyTypes,
-  sources: p.sources,
   tier1: p.tier1CompanyIds,
   tier2: p.tier2CompanyIds,
   tier3: p.tier3CompanyIds,
@@ -61,7 +59,6 @@ export function validateDraft(d: Draft): Partial<Record<keyof Draft, string>> {
   if (!d.name.trim()) e.name = 'Give this search a name'
   if (!d.targetRoles.length) e.targetRoles = 'Add at least one job title'
   if (!d.workModes.length) e.workModes = 'Pick at least one'
-  if (!d.sources.length) e.sources = 'Pick at least one'
   const lo = n(d.expMin)
   const hi = n(d.expMax)
   if (!(lo >= 0 && hi >= lo && hi <= 50)) e.expMin = 'Use a range like 0 to 3, the first no larger than the second'
@@ -89,7 +86,6 @@ export const toRequest = (d: Draft): SearchProfileRequest => ({
   maxCtcLpa: d.maxCtc ? Number(d.maxCtc) : 0,
   unknownSalaryRule: d.unknownSalaryRule,
   companyTypes: d.companyTypes,
-  sources: d.sources,
   tier1CompanyIds: d.tier1,
   tier2CompanyIds: d.tier2,
   tier3CompanyIds: d.tier3,

@@ -2076,7 +2076,7 @@
                 "summary": "Manual apply list",
                 "parameters": [
                     {
-                        "description": "PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED or ARCHIVED; several comma-separated",
+                        "description": "PENDING (default), REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED, ARCHIVED, BOT_DONE; comma-separated",
                         "name": "status",
                         "in": "query",
                         "schema": {
@@ -6101,11 +6101,13 @@
                     "SKIPPED",
                     "SNOOZED",
                     "EXPIRED",
-                    "ARCHIVED"
+                    "ARCHIVED",
+                    "BOT_DONE"
                 ],
                 "x-enum-comments": {
                     "APPLIED": "the user applied by hand",
                     "ARCHIVED": "left pending too long (MANUAL_ARCHIVEDAYS)",
+                    "BOT_DONE": "after its questions were answered the bot finished the form (dry run or sent)",
                     "EXPIRED": "the job closed",
                     "PENDING": "waiting for the user",
                     "REQUEUED": "its questions were answered, so the bot tries again by itself",
@@ -6119,7 +6121,8 @@
                     "hidden for good",
                     "hidden until snooze_until",
                     "the job closed",
-                    "left pending too long (MANUAL_ARCHIVEDAYS)"
+                    "left pending too long (MANUAL_ARCHIVEDAYS)",
+                    "after its questions were answered the bot finished the form (dry run or sent)"
                 ],
                 "x-enum-varnames": [
                     "PENDING",
@@ -6128,7 +6131,8 @@
                     "SKIPPED",
                     "SNOOZED",
                     "EXPIRED",
-                    "ARCHIVED"
+                    "ARCHIVED",
+                    "BOT_DONE"
                 ]
             },
             "matching.AnalysisResponse": {
@@ -7578,13 +7582,6 @@
                         },
                         "nullable": true
                     },
-                    "sources": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "nullable": true
-                    },
                     "targetRoles": {
                         "type": "array",
                         "items": {
@@ -7655,7 +7652,6 @@
                     "minMatchScore",
                     "name",
                     "requiredSkills",
-                    "sources",
                     "targetRoles",
                     "tier1CompanyIds",
                     "tier2CompanyIds",
@@ -7734,12 +7730,6 @@
                         "type": "string"
                     },
                     "requiredSkills": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        }
-                    },
-                    "sources": {
                         "type": "array",
                         "items": {
                             "type": "string"

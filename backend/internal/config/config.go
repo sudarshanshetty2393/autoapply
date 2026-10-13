@@ -116,7 +116,6 @@ type SearchConfig struct {
 	DefaultExperienceMaxYears int     `default:"3"`
 	DefaultLocations          string  `default:"Bengaluru,Hyderabad,Pune,Remote"`
 	DefaultWorkModes          string  `default:"ONSITE,HYBRID,REMOTE"`
-	DefaultSources            string  `default:"GREENHOUSE,LEVER,ASHBY"`
 	DefaultFreshnessDays      int     `default:"7"`
 	DefaultApplyMode          string  `default:"REVIEW_FIRST"`
 	DefaultAutoApplyMinScore  int     `default:"80"`
@@ -241,10 +240,11 @@ type ApplyConfig struct {
 	AnswerMatchThreshold float64 `default:"0.75"` // word overlap needed to reuse a saved answer for a new label
 	MaxQuestionLength    int     `default:"500"`
 	MaxListItems         int     `default:"100"`
-	UnsupportedPerTick   int     `default:"20"` // matches on unsupported ATS parked per scheduling pass
-	BlocksBeforeManual   int     `default:"3"`  // login walls or CAPTCHAs in a row before a company switches to MANUAL
-	ManualArchiveDays    int     `default:"14"` // Manual apply items still pending after this many days are archived
-	ManualSnoozeDays     int     `default:"1"`  // a snoozed item comes back after this many days, at the start of active hours
+	UnsupportedPerTick   int     `default:"20"`  // matches on unsupported ATS parked per scheduling pass
+	ManualParkPerTick    int     `default:"200"` // queued by-hand matches (all users, switch on or off) listed per pass
+	BlocksBeforeManual   int     `default:"3"`   // login walls or CAPTCHAs in a row before a company switches to MANUAL
+	ManualArchiveDays    int     `default:"14"`  // Manual apply items still pending after this many days are archived
+	ManualSnoozeDays     int     `default:"1"`   // a snoozed item comes back after this many days, at the start of active hours
 }
 
 // TelegramConfig is the bot that sends alerts. Empty BotToken turns Telegram off.

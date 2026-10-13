@@ -47,7 +47,7 @@ export const MANUAL_TABS = [
   { value: 'SNOOZED', label: 'Snoozed' },
   { value: 'APPLIED', label: 'Applied' },
   { value: 'SKIPPED', label: 'Skipped' },
-  { value: 'EXPIRED,ARCHIVED', label: 'Closed' },
+  { value: 'EXPIRED,ARCHIVED,BOT_DONE', label: 'Closed' },
 ] as const
 
 export type ManualTab = (typeof MANUAL_TABS)[number]['value']
