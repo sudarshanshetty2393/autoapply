@@ -2,7 +2,7 @@ import { Check, X } from 'lucide-react'
 import { forwardRef } from 'react'
 
 import { cn } from '@/lib/cn'
-import { formatLpa, formatWhen } from '@/lib/format'
+import { formatLpa, formatPosted } from '@/lib/format'
 import { Button } from '@/ui/button'
 import { Pill } from '@/ui/pill'
 import { ScoreRing } from '@/ui/score-ring'
@@ -43,7 +43,7 @@ export const MatchRow = forwardRef<
         <span className="truncate text-[13px] text-muted">
           {m.job.company}
           {m.job.locations ? ` · ${m.job.locations}` : ''}
-          {m.postedAt ? ` · posted ${formatWhen(m.postedAt).toLowerCase()}` : ''}
+          {m.postedAt ? ` · posted ${formatPosted(m.postedAt).toLowerCase()}` : ''}
         </span>
         <span className="line-clamp-1 text-[13px] text-faint">{m.reason}</span>
         {m.missingSkills.length ? (

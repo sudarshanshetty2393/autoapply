@@ -107,6 +107,7 @@ func (s *matchingService) queueRematch(ctx context.Context, userId string) httpe
 	runAt := time.Unix(0, (window+1)*int64(debounce))
 
 	return s.jobQueue.Enqueue(ctx, queue.RematchUserArgs{UserId: userId, Window: window}, &river.InsertOpts{
+		Queue:       queue.QueueUser,
 		MaxAttempts: s.settings.MatchMaxAttempts,
 		ScheduledAt: runAt,
 		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: waitingStates()},
@@ -145,7 +146,7 @@ func (s *matchingService) RematchUser(ctx context.Context, userId string) httper
 	for start := 0; start < len(jobIds); start += s.settings.JobsPerBatch {
 		end := min(start+s.settings.JobsPerBatch, len(jobIds))
 		if err := s.jobQueue.Enqueue(ctx, queue.MatchJobsArgs{JobIds: jobIds[start:end], UserId: userId},
-			&river.InsertOpts{MaxAttempts: s.settings.MatchMaxAttempts}, nil); err != nil {
+			&river.InsertOpts{Queue: queue.QueueUser, MaxAttempts: s.settings.MatchMaxAttempts}, nil); err != nil {
 			return err
 		}
 	}

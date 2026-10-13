@@ -43,27 +43,32 @@ func NewDashboardService(repo repository.Repository, controls control.ControlSer
 func (s *dashboardService) Get(ctx context.Context, userId string) (DashboardResponse, httperror.AppError) {
 	var resp DashboardResponse
 
-	controls, err := s.controls.GetControls(ctx, userId)
+	// the stored controls give the time zone; the full switch status (several queries) then runs alongside the rest
+	stored, err := s.repo.UserControlsRepository.GetByUserId(ctx, userId, nil)
 	if err != nil {
 		return resp, err
 	}
-	resp.Controls = controls
 
-	loc, locErr := time.LoadLocation(controls.Timezone)
+	var p common.Parallel
+	timezone := ""
+	if stored == nil {
+		// first visit: GetControls creates the row, so it runs first
+		if resp.Controls, err = s.controls.GetControls(ctx, userId); err != nil {
+			return resp, err
+		}
+		timezone = resp.Controls.Timezone
+	} else {
+		resp.NextApplyAt, timezone = stored.NextApplyAt, stored.Timezone
+		p.Go(func() (err httperror.AppError) { resp.Controls, err = s.controls.GetControls(ctx, userId); return })
+	}
+
+	loc, locErr := time.LoadLocation(timezone)
 	if locErr != nil {
 		loc = time.UTC
 	}
 	local := s.now().In(loc)
 	midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
 
-	var p common.Parallel
-	p.Go(func() httperror.AppError {
-		stored, err := s.repo.UserControlsRepository.GetByUserId(ctx, userId, nil)
-		if err == nil && stored != nil {
-			resp.NextApplyAt = stored.NextApplyAt
-		}
-		return err
-	})
 	p.Go(func() (err httperror.AppError) { resp.Today, err = s.today(ctx, userId, midnight); return })
 	p.Go(func() (err httperror.AppError) { resp.Waiting, resp.Review, err = s.waiting(ctx, userId); return })
 	p.Go(func() (err httperror.AppError) { resp.Queue, err = s.queue(ctx, userId); return })

@@ -21,6 +21,7 @@ import { Pill } from '@/ui/pill'
 import { ScoreRing } from '@/ui/score-ring'
 import { toast } from '@/ui/toaster'
 import { Tooltip as Tip } from '@/ui/tooltip'
+import { SetupGapState } from '@/features/onboarding/setup-gap'
 
 import { type Dashboard, dashboardQuery } from './queries'
 
@@ -117,6 +118,16 @@ const sentence = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s)
 
 const STATE_TITLE = { RUNNING: 'Running', PAUSED: 'Paused', STOPPED: 'Stopped' } as const
 
+// The line under the big state word. The server's reason often just repeats it ("stopped", "stopped: stopped
+// by you"), so then say what to do instead.
+function stateLine(state: string, reason: string) {
+  const rest = reason.replace(/^(stopped|paused): /i, '').trim()
+  if (rest && !/^(stopped|paused)( by you)?\.?$/i.test(rest)) return sentence(rest)
+  return state === 'PAUSED'
+    ? 'Matches keep coming in; nothing is applied until you start again.'
+    : 'Nothing is applied until you press Start.'
+}
+
 export function SwitchPanel({ data }: { data: Dashboard }) {
   const c = data.controls
   const sw = useMasterSwitch()
@@ -129,8 +140,7 @@ export function SwitchPanel({ data }: { data: Dashboard }) {
       ? next && next > now
         ? `Next application ${countdown(next, now)}`
         : 'Looking for the next application'
-      : // "stopped: stopped by you" reads twice under the big "Stopped"
-        sentence(c.canRun.reason.replace(/^stopped: /, ''))
+      : stateLine(c.state, c.canRun.reason)
 
   return (
     <Panel className="relative overflow-hidden">
@@ -190,7 +200,7 @@ export function SwitchPanel({ data }: { data: Dashboard }) {
                 <Play /> Start
               </Button>
             ) : null}
-            {c.state !== 'PAUSED' ? (
+            {c.state === 'RUNNING' ? (
               <Button variant="secondary" onClick={sw.openPause}>
                 <Pause /> Pause…
               </Button>
@@ -326,10 +336,14 @@ export function ReviewCard({ data }: { data: Dashboard }) {
         }
       />
       {data.review.length === 0 ? (
-        <EmptyState
-          icon={Radar}
-          title="Nothing to review"
-          description="New matches appear here after each crawl. Strong ones may go straight to the queue, depending on your apply mode."
+        <SetupGapState
+          fallback={
+            <EmptyState
+              icon={Radar}
+              title="Nothing to review"
+              description="New matches appear here after each crawl. Strong ones may go straight to the queue, depending on your apply mode."
+            />
+          }
         />
       ) : (
         <ul className="flex flex-col px-2 pt-3 pb-2">

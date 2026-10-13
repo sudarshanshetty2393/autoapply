@@ -52,6 +52,14 @@ const (
 
 	// QueueLLM runs AI calls with their own small worker pool (LLM_WORKERS).
 	QueueLLM = "llm"
+
+	// QueueUser runs work a person is waiting on (reading their resume, re-matching after they change their
+	// settings) with its own workers (WORKER_USERWORKERS), so it never waits behind a round of crawls.
+	QueueUser = "user"
+
+	// PriorityUser puts a job ahead of background work in the same queue (River runs priority 1 first).
+	PriorityUser       = 1
+	PriorityBackground = 2
 )
 
 // AnalyzeJobArgs reads one job description (LLM or keyword analyzer).

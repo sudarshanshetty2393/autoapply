@@ -30,6 +30,7 @@ import { ScoreRing } from '@/ui/score-ring'
 import { Skeleton } from '@/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { toast } from '@/ui/toaster'
+import { SetupGapState } from '@/features/onboarding/setup-gap'
 
 const PAGE_SIZE = 30
 const isTab = (v: unknown): v is ManualTab => MANUAL_TABS.some((t) => t.value === v)
@@ -99,15 +100,19 @@ function ManualPage() {
             </Panel>
           ) : list.data.items.length === 0 ? (
             <Panel>
-              <EmptyState
-                icon={Hand}
-                title={status === 'PENDING' ? 'Nothing to apply to by hand' : 'Nothing here'}
-                description={
-                  status === 'PENDING'
-                    ? 'Jobs land here when the bot can’t submit them itself. Everything else is applied automatically.'
-                    : undefined
-                }
-              />
+              {status === 'PENDING' ? (
+                <SetupGapState
+                  fallback={
+                    <EmptyState
+                      icon={Hand}
+                      title="Nothing to apply to by hand"
+                      description="Jobs land here when the bot can’t submit them itself. Everything else is applied automatically."
+                    />
+                  }
+                />
+              ) : (
+                <EmptyState icon={Hand} title="Nothing here" />
+              )}
             </Panel>
           ) : (
             <div className={cn('flex flex-col gap-3 transition-opacity', list.isPlaceholderData && 'opacity-60')}>

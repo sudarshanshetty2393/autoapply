@@ -11,6 +11,8 @@ import { MatchRow } from '@/features/matches/match-row'
 import { type Match, matchesQuery, skippedQuery } from '@/features/matches/queries'
 import { type MatchTab, SKIP_STAGES, TABS } from '@/features/matches/status'
 import { useReviewKeys } from '@/features/matches/use-review-keys'
+import { SetupGapState } from '@/features/onboarding/setup-gap'
+import { useSetupGap } from '@/features/onboarding/use-setup-gap'
 import { formatWhen } from '@/lib/format'
 import { Button } from '@/ui/button'
 import { Dialog, DialogContent } from '@/ui/dialog'
@@ -169,6 +171,7 @@ function MatchList({
   const list = useQuery({ ...q, placeholderData: keepPreviousData })
   const decide = useDecide(q.queryKey)
   const reviewing = tab === 'review'
+  const setupGap = useSetupGap()
   const reduce = useReducedMotion()
   const [index, setIndex] = useState(0)
   const rows = useRef<(HTMLDivElement | null)[]>([])
@@ -203,24 +206,28 @@ function MatchList({
   if (matches.length === 0) {
     return (
       <Panel>
-        <EmptyState
-          icon={Radar}
-          title={reviewing ? 'You are all caught up' : 'Nothing here yet'}
-          description={
-            reviewing
-              ? 'New matches arrive after each crawl. If nothing ever shows up, your filters may be too strict.'
-              : 'Matches move here as they are approved and applied to.'
-          }
-          action={
-            reviewing ? (
-              <Button asChild variant="secondary" size="sm">
-                <Link to="/matches" search={{ tab: 'skipped' }}>
-                  See what was skipped and why
-                </Link>
-              </Button>
-            ) : null
-          }
-        />
+        {setupGap && reviewing ? (
+          <SetupGapState />
+        ) : (
+          <EmptyState
+            icon={Radar}
+            title={reviewing ? 'You are all caught up' : 'Nothing here yet'}
+            description={
+              reviewing
+                ? 'New matches arrive after each crawl. If nothing ever shows up, your filters may be too strict.'
+                : 'Matches move here as they are approved and applied to.'
+            }
+            action={
+              reviewing ? (
+                <Button asChild variant="secondary" size="sm">
+                  <Link to="/matches" search={{ tab: 'skipped' }}>
+                    See what was skipped and why
+                  </Link>
+                </Button>
+              ) : null
+            }
+          />
+        )}
       </Panel>
     )
   }

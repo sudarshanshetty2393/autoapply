@@ -7,6 +7,21 @@ import { Panel } from '@/ui/panel'
 
 import { STEPS, type StepKey, stepDone } from './steps'
 
+const NEXT = [
+  {
+    title: 'Matching starts right away',
+    body: 'Your search runs against the jobs already collected, so first matches usually show up within minutes.',
+  },
+  {
+    title: 'New openings every few hours',
+    body: 'Every company’s careers page is checked again through the day, and new jobs are matched as they appear.',
+  },
+  {
+    title: 'You stay in control',
+    body: 'Matches wait for your review (or go to the queue, if you chose that). Jobs the bot can’t fill go to Apply by hand.',
+  },
+]
+
 export function ReadyStep({
   status,
   onGoTo,
@@ -41,6 +56,23 @@ export function ReadyStep({
             </div>
           )
         })}
+      </Panel>
+
+      <Panel className="flex flex-col gap-4 p-5">
+        <p className="text-sm font-medium">What happens next</p>
+        <ol className="flex flex-col gap-3">
+          {NEXT.map((n, i) => (
+            <li key={n.title} className="flex gap-3 text-sm">
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-[11px] text-accent">
+                {i + 1}
+              </span>
+              <span className="flex flex-col gap-0.5">
+                <span className="font-medium">{n.title}</span>
+                <span className="text-muted">{n.body}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
       </Panel>
 
       <div className="flex gap-3 rounded-panel border border-accent/30 bg-accent-soft/50 p-5">

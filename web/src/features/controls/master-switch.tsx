@@ -80,7 +80,7 @@ export function TopBarSwitch({ controls }: { controls: Controls }) {
               <Play /> Start applying
             </DropdownMenuItem>
           ) : null}
-          {controls.state !== 'PAUSED' ? (
+          {controls.state === 'RUNNING' ? (
             <DropdownMenuItem onSelect={sw.openPause}>
               <Pause /> Pause…
             </DropdownMenuItem>

@@ -94,18 +94,25 @@ func (s *controlService) CheckSetup(ctx context.Context, userId string) (string,
 
 // setupProblem returns why applying can't start yet (missing resume or profile basics), or "".
 func (s *controlService) setupProblem(ctx context.Context, userId string) (string, httperror.AppError) {
-	resumes, err := s.resumeRepo.GetUsableByUserId(ctx, userId, nil)
-	if err != nil {
+	var (
+		resumes []entity.Resume
+		profile *entity.Profile
+		p       common.Parallel
+	)
+	p.Go(func() (err httperror.AppError) {
+		resumes, err = s.resumeRepo.GetUsableByUserId(ctx, userId, nil)
+		return err
+	})
+	p.Go(func() (err httperror.AppError) {
+		profile, err = s.profileRepo.GetByUserId(ctx, userId, nil)
+		return err
+	})
+	if err := p.Wait(); err != nil {
 		return "", err
 	}
 
 	if len(resumes) == 0 {
 		return ReasonNoResume, nil
-	}
-
-	profile, err := s.profileRepo.GetByUserId(ctx, userId, nil)
-	if err != nil {
-		return "", err
 	}
 
 	if profile == nil || empty(profile.FullName) || empty(profile.ContactEmail) || empty(profile.PhoneNumber) {

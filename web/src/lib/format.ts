@@ -23,3 +23,28 @@ export const formatDate = (iso: string | null | undefined) => (iso ? format(new 
 
 /** "in 2 min", "5 hours ago" */
 export const fromNow = (iso: string) => formatDistanceToNowStrict(new Date(iso), { addSuffix: true })
+
+/**
+ * When a job was posted. Many boards give only a date, stored as midnight UTC; showing that as a time
+ * ("05:30" in India) would be made up, so those read "Today", "Yesterday" or "7 Oct".
+ */
+export function formatPosted(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (d.getUTCHours() !== 0 || d.getUTCMinutes() !== 0 || d.getUTCSeconds() !== 0) return formatWhen(iso)
+  const day = new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+  if (isToday(day)) return 'Today'
+  if (isYesterday(day)) return 'Yesterday'
+  return format(day, 'd MMM')
+}
+
+/** A resume's starting name from its file: "asha-rao_backend.pdf" → "Asha Rao Backend" (typed capitals are kept). */
+export function resumeNameFromFile(fileName: string): string {
+  const base = fileName
+    .replace(/\.pdf$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const named = /[A-Z]/.test(base) ? base : base.replace(/\b\p{L}/gu, (c) => c.toUpperCase())
+  return named.slice(0, 60)
+}

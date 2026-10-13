@@ -17,6 +17,7 @@ import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { toast } from '@/ui/toaster'
+import { SetupGapState } from '@/features/onboarding/setup-gap'
 
 type Tab = 'OPEN' | 'ANSWERED'
 
@@ -65,15 +66,19 @@ function QuestionsPage() {
             </Panel>
           ) : list.data.length === 0 ? (
             <Panel>
-              <EmptyState
-                icon={tab === 'OPEN' ? CheckCircle2 : MessageCircleQuestion}
-                title={tab === 'OPEN' ? 'No questions waiting' : 'No answered questions yet'}
-                description={
-                  tab === 'OPEN'
-                    ? 'New questions appear here when a form asks something your profile and saved answers don’t cover.'
-                    : undefined
-                }
-              />
+              {tab === 'OPEN' ? (
+                <SetupGapState
+                  fallback={
+                    <EmptyState
+                      icon={CheckCircle2}
+                      title="No questions waiting"
+                      description="New questions appear here when a form asks something your profile and saved answers don’t cover."
+                    />
+                  }
+                />
+              ) : (
+                <EmptyState icon={MessageCircleQuestion} title="No answered questions yet" />
+              )}
             </Panel>
           ) : (
             <ul className="flex flex-col gap-4">

@@ -106,6 +106,9 @@ Go service following Clean Architecture, laid out like the cognito service.
   `pkg/skills/skills.json` covers business skills too (check new aliases against JD boilerplate before adding).
 - `client/llm.Router` tries providers in `LLM_ANALYZEPROVIDERS` order and falls back to the keyword analyzer when
   no key is set; keyword results are re-analyzed once an LLM key exists.
+- Queues: `default` (crawls, matching after crawls), `llm` (AI reads, LLM_WORKERS), `apply` (browser), and `user`
+  (WORKER_USERWORKERS) for work a person waits on: resume reading and re-matching after their own changes. AI reads
+  for a user's re-match go in at `queue.PriorityUser`, ahead of the crawl backlog (`PriorityBackground`).
 - Matches in `matchstatusenum.Locked` statuses are never changed by re-matching. Skips are kept in `skipped_jobs`.
 
 ### Applying (B7)

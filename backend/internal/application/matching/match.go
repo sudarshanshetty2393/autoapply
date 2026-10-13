@@ -49,7 +49,13 @@ func (s *matchingService) MatchJobs(ctx context.Context, jobIds []string, onlyUs
 		}
 	}
 
-	return s.queueAnalyses(ctx, candidates, needAnalysis)
+	// a match for one user is someone's settings change: their job reads go ahead of the crawl backlog
+	priority := queue.PriorityBackground
+	if onlyUserId != "" {
+		priority = queue.PriorityUser
+	}
+
+	return s.queueAnalyses(ctx, candidates, needAnalysis, priority)
 }
 
 func (s *matchingService) loadCandidates(ctx context.Context, jobIds []string) ([]*Candidate, httperror.AppError) {
@@ -351,7 +357,9 @@ func indexBands(bands []entity.SalaryBand) map[string]map[string]entity.SalaryBa
 	return result
 }
 
-func (s *matchingService) queueAnalyses(ctx context.Context, candidates []*Candidate, need map[string]bool) httperror.AppError {
+func (s *matchingService) queueAnalyses(
+	ctx context.Context, candidates []*Candidate, need map[string]bool, priority int,
+) httperror.AppError {
 	for _, c := range candidates {
 		if !need[c.Job.ID] {
 			continue
@@ -359,6 +367,7 @@ func (s *matchingService) queueAnalyses(ctx context.Context, candidates []*Candi
 
 		if err := s.jobQueue.Enqueue(ctx, queue.AnalyzeJobArgs{JobId: c.Job.ID}, &river.InsertOpts{
 			Queue:       queue.QueueLLM,
+			Priority:    priority,
 			MaxAttempts: s.settings.AnalyzeMaxAttempts,
 			UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: waitingStates()},
 		}, nil); err != nil {

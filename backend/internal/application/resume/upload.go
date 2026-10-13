@@ -235,7 +235,7 @@ func (s *resumeService) ConfirmResume(ctx context.Context, userId string, resume
 		}
 
 		return s.jobQueue.Enqueue(ctx, queue.ExtractResumeTextArgs{VersionId: draft.ID},
-			&river.InsertOpts{MaxAttempts: s.settings.ExtractMaxAttempts}, tx)
+			&river.InsertOpts{Queue: queue.QueueUser, MaxAttempts: s.settings.ExtractMaxAttempts}, tx)
 	})
 	if err != nil {
 		return ResumeResponse{}, err

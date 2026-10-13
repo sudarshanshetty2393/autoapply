@@ -76,6 +76,7 @@ func StartWorker() {
 		Queues: map[string]river.QueueConfig{
 			river.QueueDefault: {MaxWorkers: c.Worker.MaxWorkers},
 			queue.QueueLLM:     {MaxWorkers: c.LLM.Workers},
+			queue.QueueUser:    {MaxWorkers: c.Worker.UserWorkers},
 			queue.QueueApply:   {MaxWorkers: c.Browser.MaxPages},
 		},
 		Workers:                     workers,

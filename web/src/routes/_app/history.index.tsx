@@ -28,6 +28,7 @@ import { ScoreRing } from '@/ui/score-ring'
 import { Segmented } from '@/ui/segmented'
 import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
+import { Monogram } from '@/ui/monogram'
 
 const PAGE_SIZE = 25
 const ANY = 'ANY'
@@ -131,6 +132,13 @@ function StatsPanel({ dryRun, days, onDays }: { dryRun: 'true' | 'false'; days: 
       return { key, label: formatDate(d.toISOString()), count: byDate.get(key) ?? 0 }
     })
   })()
+
+  if (stats.isError && !s)
+    return (
+      <Panel>
+        <ErrorState message={errorMessage(stats.error)} onRetry={() => void stats.refetch()} />
+      </Panel>
+    )
 
   return (
     <Panel className="grid gap-0 overflow-hidden lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -443,9 +451,7 @@ function Row({ a }: { a: Application }) {
           {a.matchScore != null ? (
             <ScoreRing score={a.matchScore} size={36} />
           ) : (
-            <span className="grid size-9 place-items-center rounded-full bg-raised text-xs font-semibold text-muted">
-              {a.company.slice(0, 2).toUpperCase()}
-            </span>
+            <Monogram name={a.company} className="rounded-full" />
           )}
           <div className="hidden min-w-0 flex-col md:flex">
             <RoleLink a={a} />

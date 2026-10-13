@@ -25,11 +25,25 @@ export interface SectionDef {
   fields: FieldDef[]
 }
 
+// the server stores "prefer not to say" as PREFER_NOT_TO_SAY and the bot picks the form's decline option for it
+const PREFER_NOT = 'PREFER_NOT_TO_SAY'
 const DECLINE = [
-  { value: 'Decline to self identify', label: 'Prefer not to say' },
+  { value: PREFER_NOT, label: 'Prefer not to say' },
   { value: 'Yes', label: 'Yes' },
   { value: 'No', label: 'No' },
 ]
+const ETHNICITY = [
+  { value: PREFER_NOT, label: 'Prefer not to say' },
+  { value: 'Asian', label: 'Asian' },
+  { value: 'White', label: 'White' },
+  { value: 'Black or African American', label: 'Black or African American' },
+  { value: 'Hispanic or Latino', label: 'Hispanic or Latino' },
+  { value: 'Native Hawaiian or Other Pacific Islander', label: 'Native Hawaiian or Pacific Islander' },
+  { value: 'American Indian or Alaska Native', label: 'American Indian or Alaska Native' },
+  { value: 'Two or More Races', label: 'Two or more races' },
+]
+// an older version of this page saved this text instead
+const LEGACY_DECLINE = 'Decline to self identify'
 
 /** Every profile section, in the order the page shows them. Labels match what application forms ask. */
 export const SECTIONS: SectionDef[] = [
@@ -131,7 +145,7 @@ export const SECTIONS: SectionDef[] = [
     title: 'Voluntary questions',
     description: 'US-style forms ask these. Leave them as “prefer not to say” if you like.',
     fields: [
-      { key: 'ethnicity', label: 'Ethnicity', kind: 'text', placeholder: 'Decline to self identify' },
+      { key: 'ethnicity', label: 'Ethnicity', kind: 'select', options: ETHNICITY },
       { key: 'disabilityStatus', label: 'Disability', kind: 'select', options: DECLINE },
       { key: 'veteranStatus', label: 'Veteran', kind: 'select', options: DECLINE },
     ],
@@ -167,6 +181,9 @@ export function toValues(section: SectionDef, data: Raw): Values {
         v[`${f.key}.months`] = e ? String(e.months) : ''
         break
       }
+      case 'select':
+        v[f.key] = x === LEGACY_DECLINE ? PREFER_NOT : x == null ? '' : String(x)
+        break
       default:
         v[f.key] = x == null ? '' : String(x)
     }

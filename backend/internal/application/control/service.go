@@ -8,6 +8,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/controlstateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -325,16 +326,18 @@ func (s *controlService) parseUntil(raw string, timezone string) (time.Time, htt
 }
 
 func (s *controlService) toResponse(ctx context.Context, c entity.UserControls) (ControlsResponse, httperror.AppError) {
-	usage, err := s.usageFor(ctx, c)
-	if err != nil {
+	var (
+		usage  UsageResponse
+		canRun CanRunResult
+		p      common.Parallel
+	)
+	p.Go(func() (err httperror.AppError) { usage, err = s.usageFor(ctx, c); return })
+	p.Go(func() (err httperror.AppError) { canRun, err = s.CanRun(ctx, c.UserId); return })
+	if err := p.Wait(); err != nil {
 		return ControlsResponse{}, err
 	}
 
-	canRun, err := s.CanRun(ctx, c.UserId)
-	if err != nil {
-		return ControlsResponse{}, err
-	}
-
+	// CanRun may have ended a pause or stopped the bot: show the state as it is now
 	latest, err := s.controlsRepo.GetByUserId(ctx, c.UserId, nil)
 	if err == nil && latest != nil {
 		c = *latest

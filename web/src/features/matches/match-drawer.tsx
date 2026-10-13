@@ -6,7 +6,7 @@ import { errorMessage } from '@/api/client'
 import { resumesQuery } from '@/features/resumes/queries'
 import { categoryLabel } from '@/features/search/options'
 import { cn } from '@/lib/cn'
-import { formatLpa, formatWhen } from '@/lib/format'
+import { formatLpa, formatPosted } from '@/lib/format'
 import { Button } from '@/ui/button'
 import { Dialog, SheetContent } from '@/ui/dialog'
 import { ErrorState } from '@/ui/empty-state'
@@ -74,7 +74,7 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
           <div className="flex flex-wrap gap-1.5">
             <Pill tone={status.tone}>{status.label}</Pill>
             <Pill>Tier {m.tier}</Pill>
-            {m.postedAt ? <Pill>Posted {formatWhen(m.postedAt).toLowerCase()}</Pill> : null}
+            {m.postedAt ? <Pill>Posted {formatPosted(m.postedAt).toLowerCase()}</Pill> : null}
           </div>
           <p className="text-sm text-muted">{m.reason}</p>
           {m.statusReason ? <p className="text-[13px] text-faint">{m.statusReason}</p> : null}
@@ -134,7 +134,7 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
             <Fact
               label="Role"
               value={categoryLabel(m.analysis.roleCategory)}
-              hint={m.analysis.seniority.toLowerCase()}
+              hint={[m.analysis.seniority.toLowerCase(), m.analysis.domain].filter(Boolean).join(' · ')}
             />
             <Fact
               label="Experience asked"
@@ -143,7 +143,6 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
                   ? `${m.analysis.experienceMinYears}${m.analysis.experienceMaxYears != null ? `–${m.analysis.experienceMaxYears}` : '+'} years`
                   : 'Not stated'
               }
-              hint={m.analysis.domain || undefined}
             />
           </>
         ) : null}
@@ -229,7 +228,10 @@ function Actions({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
             loading={dryRun.isPending}
             onClick={() =>
               dryRun.mutate(m.id, {
-                onSuccess: (r) => toast.success('Dry run queued', { description: r.message }),
+                onSuccess: () =>
+                  toast.success('Dry run queued', {
+                    description: 'The form is filled within a minute, never submitted. See it under Dry runs.',
+                  }),
                 onError: (err) => toast.error(errorMessage(err)),
               })
             }

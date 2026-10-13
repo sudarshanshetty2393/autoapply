@@ -28,6 +28,7 @@ import { Pill } from '@/ui/pill'
 import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
 import { toast } from '@/ui/toaster'
+import { Monogram } from '@/ui/monogram'
 
 const PAGE_SIZE = 30
 const ANY = 'ANY'
@@ -196,9 +197,7 @@ function CompanyRow({ c, onOpen }: { c: Company; onOpen: () => void }) {
           !c.isActive && 'opacity-60',
         )}
       >
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-raised font-display text-sm font-bold text-muted">
-          {c.name.slice(0, 1).toUpperCase()}
-        </span>
+        <Monogram name={c.name} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">{c.name}</span>
           <span className="truncate text-[13px] text-muted">

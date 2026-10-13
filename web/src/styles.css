@@ -26,6 +26,13 @@
   --good-soft: #153325;
   --bad: #f2777a;
   --bad-soft: #3d1c1e;
+  /* company badges: one hue per company, picked from its name */
+  --mono-1: #8fb3ff;
+  --mono-2: #c4a5ff;
+  --mono-3: #ff8fa6;
+  --mono-4: #f0bd72;
+  --mono-5: #6fdcc9;
+  --mono-6: #a8d977;
   --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -12px rgb(0 0 0 / 0.6);
   color-scheme: dark;
 }
@@ -50,6 +57,12 @@
   --good-soft: #e0f3e8;
   --bad: #ba373b;
   --bad-soft: #fbe3e3;
+  --mono-1: #2f5fb3;
+  --mono-2: #6b46c1;
+  --mono-3: #b4234a;
+  --mono-4: #845400;
+  --mono-5: #0f6e66;
+  --mono-6: #3d6212;
   --shadow: 0 1px 2px rgb(15 23 34 / 0.05), 0 12px 32px -16px rgb(15 23 34 / 0.18);
   color-scheme: light;
 }

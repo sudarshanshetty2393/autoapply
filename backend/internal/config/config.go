@@ -99,6 +99,7 @@ type ResumeConfig struct {
 // WorkerConfig tunes the River job worker (the "worker" command).
 type WorkerConfig struct {
 	MaxWorkers          int `default:"10"`
+	UserWorkers         int `default:"3"` // the "user" queue: resume reading and re-matching people wait on
 	FetchPollSeconds    int `default:"5"`
 	ShutdownSeconds     int `default:"30"`
 	JobTimeoutSeconds   int `default:"300"`

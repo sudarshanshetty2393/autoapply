@@ -23,6 +23,7 @@ import { Input } from '@/ui/input'
 import { Panel } from '@/ui/panel'
 import { Skeleton } from '@/ui/skeleton'
 import { toast } from '@/ui/toaster'
+import { resumeNameFromFile } from '@/lib/format'
 
 import { StepActions } from './step-actions'
 
@@ -84,13 +85,7 @@ function Upload({ onBack }: { onBack?: () => void }) {
           hint="PDF, up to 2 MB. You can keep up to five resumes for different roles."
           onFile={(f) => {
             setFile(f)
-            if (!name)
-              setName(
-                f.name
-                  .replace(/\.pdf$/i, '')
-                  .replace(/[_-]+/g, ' ')
-                  .slice(0, 60),
-              )
+            if (!name) setName(resumeNameFromFile(f.name))
           }}
           onReject={(m) => toast.error(m)}
         />

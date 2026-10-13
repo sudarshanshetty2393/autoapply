@@ -26,6 +26,7 @@ import { Page, PageHeader } from '@/ui/page'
 import { Panel } from '@/ui/panel'
 import { Skeleton } from '@/ui/skeleton'
 import { toast } from '@/ui/toaster'
+import { resumeNameFromFile } from '@/lib/format'
 
 export const Route = createFileRoute('/_app/resumes')({
   validateSearch: (s: Record<string, unknown>): { id?: string } => ({
@@ -182,13 +183,7 @@ function UploadDialog({
               hint="PDF, up to 2 MB"
               onFile={(f) => {
                 setFile(f)
-                if (!name)
-                  setName(
-                    f.name
-                      .replace(/\.pdf$/i, '')
-                      .replace(/[_-]+/g, ' ')
-                      .slice(0, 60),
-                  )
+                if (!name) setName(resumeNameFromFile(f.name))
               }}
               onReject={(m) => toast.error(m)}
             />

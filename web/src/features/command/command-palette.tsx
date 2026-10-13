@@ -13,6 +13,7 @@ import { dashboardQuery } from '@/features/dashboard/queries'
 import { Dialog, DialogContent } from '@/ui/dialog'
 import { Kbd } from '@/ui/kbd'
 import { useTheme } from '@/ui/theme'
+import { Monogram } from '@/ui/monogram'
 
 import { GO_KEYS, useGlobalKeys } from './go-keys'
 import { matchWords } from './match-words'
@@ -161,9 +162,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                           value={`company ${c.name}`}
                           onSelect={() => run(() => void navigate({ to: '/companies', search: { id: c.id } }))}
                         >
-                          <span className="grid size-5 place-items-center rounded bg-raised text-[10px] font-bold text-muted">
-                            {c.name.slice(0, 1)}
-                          </span>
+                          <Monogram name={c.name} className="size-5 rounded text-[9px]" />
                           <span className="flex-1">{c.name}</span>
                           <span className="text-xs text-faint">{c.openJobs} open</span>
                         </Item>

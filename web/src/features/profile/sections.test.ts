@@ -66,3 +66,19 @@ describe('profile sections', () => {
     })
   })
 })
+
+describe('voluntary questions', () => {
+  const diversity = SECTIONS.find((s) => s.key === 'diversity')!
+
+  it("shows the server's PREFER_NOT_TO_SAY, and older saved text, as a chosen option", () => {
+    const v = toValues(diversity, {
+      ethnicity: 'PREFER_NOT_TO_SAY',
+      disabilityStatus: 'Decline to self identify',
+      veteranStatus: 'No',
+    })
+    expect(v).toEqual({ ethnicity: 'PREFER_NOT_TO_SAY', disabilityStatus: 'PREFER_NOT_TO_SAY', veteranStatus: 'No' })
+    for (const f of diversity.fields) {
+      expect(f.options?.some((o) => o.value === v[f.key])).toBe(true)
+    }
+  })
+})
