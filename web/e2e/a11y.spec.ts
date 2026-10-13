@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
-import { devLogin, E2E_ADMIN_EMAIL, settled, skipSetup } from './helpers'
+import { signIn, E2E_ADMIN_EMAIL, settled, skipSetup } from './helpers'
 
 // Every page, in both themes, checked against WCAG 2.1 A and AA. The admin user sees every page (Admin too).
 const PAGES = [
@@ -42,7 +42,7 @@ for (const theme of ['dark', 'light'] as const) {
     for (const path of PAGES) {
       test(path, async ({ page }) => {
         await skipSetup(page)
-        await devLogin(page, E2E_ADMIN_EMAIL, { goHome: false })
+        await signIn(page, E2E_ADMIN_EMAIL, { goHome: false })
         await page.goto(path)
         await settled(page)
         expect(await audit(page)).toEqual([])

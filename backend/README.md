@@ -19,16 +19,13 @@ Swagger UI: http://localhost:8080/swagger/index.html
 
 ## Logging in (local)
 
-1. In `.env`: `AUTH_BOOTSTRAPADMINEMAIL=<your gmail>`, `AUTH_DEVLOGIN=true`, `CRYPTO_KEYS=1:<key>`
+Sign-in is Google only, locally too.
+
+1. In `.env`: `GOOGLE_CLIENTID`, `GOOGLE_CLIENTSECRET` (an OAuth client whose redirect URI is
+   `GOOGLE_REDIRECTURL`), `AUTH_ADMINEMAILS=<your gmail>`, `CRYPTO_KEYS=1:<key>`
    (key from `go run cmd/main.go crypto genkey`).
-2. With Google credentials set: open http://localhost:8080/api/v1/auth/login in a browser.
-   Without them (local only):
-   ```sh
-   curl -c jar -X POST localhost:8080/api/v1/auth/dev-login -H 'Content-Type: application/json' \
-        -d '{"email":"<your gmail>"}'
-   curl -b jar localhost:8080/api/v1/auth/me
-   ```
-3. Invite others as admin: `curl -b jar -X POST localhost:8080/api/v1/admin/invites -H 'Content-Type: application/json' -d '{"email":"friend@gmail.com","role":"USER"}'`
+2. Open the web app and choose "Continue with Google". An email in `AUTH_ADMINEMAILS` always signs in as
+   ADMIN; anyone else needs an invite (Admin page).
 
 ## Commands
 

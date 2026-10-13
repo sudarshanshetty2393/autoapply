@@ -66,3 +66,17 @@ func TestLoadConfigEnvOverride(t *testing.T) {
 		t.Errorf("env = %q, want prod", cfg.Env)
 	}
 }
+
+func TestGoogleStandInOnlyOnLocal(t *testing.T) {
+	c := &Config{Env: envenum.LOCAL, Google: GoogleConfig{IssuerURL: "http://localhost:9100"}}
+	if got := c.GoogleIssuerURL(); got != "http://localhost:9100" {
+		t.Errorf("local issuer = %q", got)
+	}
+
+	for _, env := range []envenum.Env{envenum.DEV, envenum.PROD} {
+		c.Env = env
+		if got := c.GoogleIssuerURL(); got != GoogleIssuer {
+			t.Errorf("%s issuer = %q, want Google's", env, got)
+		}
+	}
+}

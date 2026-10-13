@@ -30,7 +30,6 @@ type AuthService interface {
 	StartLogin(ctx context.Context, next string) (StartLoginResult, httperror.AppError)
 	Config() ConfigResponse
 	CompleteLogin(ctx context.Context, req CallbackRequest) (LoginResult, httperror.AppError)
-	DevLogin(ctx context.Context, req DevLoginRequest, client ClientInfo) (LoginResult, httperror.AppError)
 	Authenticate(ctx context.Context, sessionToken string) (AuthUser, httperror.AppError)
 	Logout(ctx context.Context, sessionId string) httperror.AppError
 	GetMe(ctx context.Context, userId string) (UserResponse, httperror.AppError)
@@ -143,7 +142,7 @@ func (s *authService) CompleteLogin(ctx context.Context, req CallbackRequest) (L
 
 // Config tells the login page which sign-in options this server offers.
 func (s *authService) Config() ConfigResponse {
-	return ConfigResponse{GoogleEnabled: s.googleClient.IsConfigured(), DevLogin: s.settings.DevLoginEnabled}
+	return ConfigResponse{GoogleEnabled: s.googleClient.IsConfigured()}
 }
 
 // safeNext keeps only a path inside the web app ("/matches?tab=review"), never another site.
@@ -153,17 +152,6 @@ func safeNext(next string) string {
 	}
 
 	return next
-}
-
-// DevLogin skips Google but keeps every access rule. Only routed on local with AUTH_DEVLOGIN=true.
-func (s *authService) DevLogin(ctx context.Context, req DevLoginRequest, client ClientInfo) (LoginResult, httperror.AppError) {
-	if !s.settings.DevLoginEnabled {
-		return LoginResult{}, httperror.NewHTTPError(httperror.NOT_FOUND, "not found")
-	}
-
-	logger.GetLogger().WarnCtx(ctx, "dev login used for %s", common.NormalizeEmail(req.Email))
-
-	return s.login(ctx, req.Email, nil, client)
 }
 
 // Authenticate resolves a session cookie to the caller. Runs on every protected request.
@@ -216,7 +204,7 @@ func (s *authService) GetMe(ctx context.Context, userId string) (UserResponse, h
 }
 
 // login runs the access check, user upsert, invite acceptance and session
-// creation in one transaction. googleUser is nil for dev login.
+// creation in one transaction.
 func (s *authService) login(
 	ctx context.Context, email string, googleUser *google.GoogleUser, client ClientInfo,
 ) (LoginResult, httperror.AppError) {
@@ -301,14 +289,18 @@ func (s *authService) findUser(
 	return user, nil
 }
 
-// checkAccess returns the invite that allows this login, creating one for the
-// bootstrap admin on first login only.
+// checkAccess returns the invite that allows this login. An admin email (AUTH_ADMINEMAILS) always gets in:
+// its invite is created, or restored and made ADMIN.
 func (s *authService) checkAccess(
 	ctx context.Context, email string, user *entity.User, tx *gorm.DB,
 ) (entity.Invite, httperror.AppError) {
 	invite, err := s.inviteRepo.GetByEmail(ctx, email, tx)
 	if err != nil {
 		return entity.Invite{}, err
+	}
+
+	if s.isAdminEmail(email) {
+		return s.adminInvite(ctx, email, invite, tx)
 	}
 
 	switch {
@@ -319,16 +311,29 @@ func (s *authService) checkAccess(
 			return entity.Invite{}, httperror.NewHTTPError(httperror.FORBIDDEN, MsgAccountDisabled)
 		}
 		return *invite, nil
-	case user == nil && s.isBootstrapAdmin(email):
-		logger.GetLogger().InfoCtx(ctx, "creating bootstrap admin invite for %s", email)
-		return s.inviteRepo.Save(ctx, entity.Invite{
-			Email:  email,
-			Role:   roleenum.ADMIN,
-			Status: invitestatusenum.PENDING,
-		}, tx)
 	default:
 		return entity.Invite{}, httperror.NewHTTPError(httperror.FORBIDDEN, MsgNotInvited)
 	}
+}
+
+func (s *authService) adminInvite(
+	ctx context.Context, email string, invite *entity.Invite, tx *gorm.DB,
+) (entity.Invite, httperror.AppError) {
+	if invite == nil {
+		logger.GetLogger().InfoCtx(ctx, "creating admin invite for %s (AUTH_ADMINEMAILS)", email)
+		return s.inviteRepo.Save(ctx, entity.Invite{Email: email, Role: roleenum.ADMIN, Status: invitestatusenum.PENDING}, tx)
+	}
+
+	if invite.Role == roleenum.ADMIN && invite.Status != invitestatusenum.REVOKED {
+		return *invite, nil
+	}
+
+	invite.Role = roleenum.ADMIN
+	if invite.Status == invitestatusenum.REVOKED {
+		invite.Status = invitestatusenum.PENDING
+	}
+
+	return s.inviteRepo.Save(ctx, *invite, tx)
 }
 
 func (s *authService) upsertUser(
@@ -357,6 +362,10 @@ func (s *authService) upsertUser(
 		}
 	}
 
+	if s.isAdminEmail(email) {
+		user.Role, user.Status = roleenum.ADMIN, userstatusenum.ACTIVE
+	}
+
 	user.LastLoginAt = &now
 
 	return s.userRepo.Save(ctx, *user, tx)
@@ -375,9 +384,14 @@ func (s *authService) acceptInvite(ctx context.Context, invite entity.Invite, no
 	return err
 }
 
-func (s *authService) isBootstrapAdmin(email string) bool {
-	bootstrap := common.NormalizeEmail(s.settings.BootstrapAdminEmail)
-	return bootstrap != "" && bootstrap == email
+func (s *authService) isAdminEmail(email string) bool {
+	for _, admin := range s.settings.AdminEmails {
+		if a := common.NormalizeEmail(admin); a != "" && a == email {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (s *authService) readOAuthState(cookie string) (oauthState, httperror.AppError) {

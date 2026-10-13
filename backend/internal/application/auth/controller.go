@@ -9,7 +9,6 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
-	"github.com/sudarshanshetty2393/autoapply/backend/pkg/customvalidator"
 )
 
 type AuthController struct {
@@ -86,7 +85,7 @@ func (ac *AuthController) Callback(c *gin.Context) httperror.AppError {
 }
 
 // @Summary Sign-in options
-// @Description Which sign-in methods this server offers (Google, local dev login).
+// @Description Whether Google sign-in is set up on this server.
 // @Tags Auth
 // @Produce json
 // @Success 200 {object} ConfigResponse "Options"
@@ -102,34 +101,6 @@ func (ac *AuthController) webURL(path string) string {
 	}
 
 	return strings.TrimRight(ac.settings.WebBaseURL, "/") + path
-}
-
-// @Summary Local-only test login
-// @Description Logs in an invited email without Google. Only exists when ENV=local and AUTH_DEVLOGIN=true.
-// @Tags Auth
-// @Accept json
-// @Produce json
-// @Param request body DevLoginRequest true "Email to log in as"
-// @Success 200 {object} UserResponse "Logged in; aa_session cookie set"
-// @Failure 403 {object} map[string]interface{} "Email is not invited or account is disabled"
-// @Router /api/v1/auth/dev-login [post]
-func (ac *AuthController) DevLogin(c *gin.Context) httperror.AppError {
-	ctx := c.Request.Context()
-
-	var req DevLoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(err, &req))
-	}
-
-	resp, err := ac.authService.DevLogin(ctx, req, clientInfo(c))
-	if err != nil {
-		return err
-	}
-
-	ac.setSessionCookie(c, resp)
-	c.JSON(http.StatusOK, resp.User)
-
-	return nil
 }
 
 // @Summary Log out

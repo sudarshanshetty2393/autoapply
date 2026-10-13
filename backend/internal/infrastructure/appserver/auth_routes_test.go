@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -29,11 +30,16 @@ func (stubGoogle) AuthCodeURL(state string, _ string, _ string) string {
 	return "https://accounts.google.com/o/oauth2/v2/auth?state=" + state
 }
 
-func (stubGoogle) ExchangeAndVerify(context.Context, string, string, string) (google.GoogleUser, httperror.AppError) {
-	return google.GoogleUser{}, httperror.NewHTTPError(httperror.UNAUTHORIZED, "google login failed")
+// ExchangeAndVerify treats the code as the Google account's email ("fail" fails, like a bad code).
+func (stubGoogle) ExchangeAndVerify(_ context.Context, code string, _ string, _ string) (google.GoogleUser, httperror.AppError) {
+	if !strings.Contains(code, "@") {
+		return google.GoogleUser{}, httperror.NewHTTPError(httperror.UNAUTHORIZED, "google login failed")
+	}
+
+	return google.GoogleUser{Sub: "sub-" + strings.ToLower(code), Email: code, EmailVerified: true}, nil
 }
 
-func newTestRouter(t *testing.T, devLogin bool) *gin.Engine {
+func newTestRouter(t *testing.T) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	binding.Validator = customvalidator.NewCustomValidator()
@@ -49,11 +55,10 @@ func newTestRouter(t *testing.T, devLogin bool) *gin.Engine {
 		GoogleClient: stubGoogle{},
 		Cipher:       cipher,
 		AuthSettings: auth.Settings{
-			SessionTTL:          30 * 24 * time.Hour,
-			CookieSecure:        true,
-			WebBaseURL:          "http://localhost:5173",
-			BootstrapAdminEmail: "owner@gmail.com",
-			DevLoginEnabled:     devLogin,
+			SessionTTL:   30 * 24 * time.Hour,
+			CookieSecure: true,
+			WebBaseURL:   "http://localhost:5173",
+			AdminEmails:  []string{"owner@gmail.com"},
 		},
 	}
 
@@ -112,6 +117,37 @@ func sessionCookie(t *testing.T, w *httptest.ResponseRecorder) *http.Cookie {
 	return nil
 }
 
+// googleLogin signs in as a browser would: /login sets the state cookie and sends the browser to Google,
+// Google sends it back to /callback with a code. It returns the callback's response.
+func googleLogin(t *testing.T, r *gin.Engine, email string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	start, _ := do(t, r, call{method: http.MethodGet, path: "/api/v1/auth/login"})
+	location, err := url.Parse(start.Header().Get("Location"))
+	if err != nil || start.Code != http.StatusFound {
+		t.Fatalf("login = %d %q", start.Code, start.Header().Get("Location"))
+	}
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/auth/callback?code="+url.QueryEscape(email)+
+		"&state="+url.QueryEscape(location.Query().Get("state")), nil)
+	for _, c := range start.Result().Cookies() {
+		if c.Name == auth.OAuthCookieName {
+			req.AddCookie(c)
+		}
+	}
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	return w
+}
+
+// loginError is the reason a refused login shows on the app's login page ("" when it worked).
+func loginError(w *httptest.ResponseRecorder) string {
+	location, _ := url.Parse(w.Header().Get("Location"))
+	return location.Query().Get("error")
+}
+
 func expect(t *testing.T, w *httptest.ResponseRecorder, body map[string]interface{}, status int, message string) {
 	t.Helper()
 
@@ -125,11 +161,13 @@ func expect(t *testing.T, w *httptest.ResponseRecorder, body map[string]interfac
 }
 
 func TestAuthAndAdminFlowOverHTTP(t *testing.T) {
-	r := newTestRouter(t, true)
+	r := newTestRouter(t)
 
-	// 1. bootstrap admin logs in
-	w, body := do(t, r, call{method: http.MethodPost, path: "/api/v1/auth/dev-login", body: `{"email":"Owner@Gmail.com"}`})
-	expect(t, w, body, http.StatusOK, "")
+	// 1. the admin email (AUTH_ADMINEMAILS) signs in with Google and lands in the app
+	w := googleLogin(t, r, "Owner@Gmail.com")
+	if w.Code != http.StatusFound || w.Header().Get("Location") != "http://localhost:5173/" {
+		t.Fatalf("callback = %d %q", w.Code, w.Header().Get("Location"))
+	}
 	adminCookie := sessionCookie(t, w)
 
 	if !adminCookie.HttpOnly || !adminCookie.Secure || adminCookie.SameSite != http.SameSiteLaxMode ||
@@ -139,7 +177,7 @@ func TestAuthAndAdminFlowOverHTTP(t *testing.T) {
 
 	admin := adminCookie.Value
 
-	w, body = do(t, r, call{method: http.MethodGet, path: "/api/v1/auth/me", cookie: admin})
+	w, body := do(t, r, call{method: http.MethodGet, path: "/api/v1/auth/me", cookie: admin})
 	expect(t, w, body, http.StatusOK, "")
 	if body["role"] != "ADMIN" || body["email"] != "owner@gmail.com" {
 		t.Errorf("/me = %v", body)
@@ -170,12 +208,14 @@ func TestAuthAndAdminFlowOverHTTP(t *testing.T) {
 	expect(t, w, body, http.StatusConflict, "email is already invited")
 
 	// 4. stranger refused, friend logs in as USER and cannot use admin APIs
-	w, body = do(t, r, call{method: http.MethodPost, path: "/api/v1/auth/dev-login", body: `{"email":"stranger@gmail.com"}`})
-	expect(t, w, body, http.StatusForbidden, "email is not invited")
+	if reason := loginError(googleLogin(t, r, "stranger@gmail.com")); reason != "not_invited" {
+		t.Errorf("stranger login reason = %q, want not_invited", reason)
+	}
 
-	w, body = do(t, r, call{method: http.MethodPost, path: "/api/v1/auth/dev-login", body: `{"email":"friend@gmail.com"}`})
-	expect(t, w, body, http.StatusOK, "")
+	w = googleLogin(t, r, "friend@gmail.com")
 	friend := sessionCookie(t, w).Value
+	w, body = do(t, r, call{method: http.MethodGet, path: "/api/v1/auth/me", cookie: friend})
+	expect(t, w, body, http.StatusOK, "")
 	if body["role"] != "USER" {
 		t.Errorf("friend role = %v", body["role"])
 	}
@@ -229,7 +269,7 @@ func TestAuthAndAdminFlowOverHTTP(t *testing.T) {
 }
 
 func TestLoginRedirectsToGoogle(t *testing.T) {
-	r := newTestRouter(t, false)
+	r := newTestRouter(t)
 
 	w, _ := do(t, r, call{method: http.MethodGet, path: "/api/v1/auth/login"})
 	if w.Code != http.StatusFound || !strings.HasPrefix(w.Header().Get("Location"), "https://accounts.google.com/") {
@@ -259,11 +299,16 @@ func TestLoginRedirectsToGoogle(t *testing.T) {
 	}
 }
 
-func TestDevLoginRouteAbsentWhenDisabled(t *testing.T) {
-	r := newTestRouter(t, false)
+func TestDevLoginIsGone(t *testing.T) {
+	r := newTestRouter(t)
 
 	w, _ := do(t, r, call{method: http.MethodPost, path: "/api/v1/auth/dev-login", body: `{"email":"owner@gmail.com"}`})
 	if w.Code != http.StatusNotFound {
-		t.Fatalf("dev-login without the flag = %d, want 404", w.Code)
+		t.Fatalf("dev-login = %d, want 404", w.Code)
+	}
+
+	w, body := do(t, r, call{method: http.MethodGet, path: "/api/v1/auth/config"})
+	if _, ok := body["devLogin"]; ok || w.Code != http.StatusOK {
+		t.Errorf("config = %d %v", w.Code, body)
 	}
 }

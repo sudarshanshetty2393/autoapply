@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// End-to-end journeys against a real backend. Start the backend (AUTH_DEVLOGIN=true, ENV=local) first;
+// End-to-end journeys against a real backend. Start the stand-in Google (e2e/mock-google.mjs) and the backend
+// (ENV=local, GOOGLE_ISSUERURL=http://localhost:9100) first;
 // E2E_BASE_URL defaults to the Vite dev server.
 export default defineConfig({
   testDir: './e2e',

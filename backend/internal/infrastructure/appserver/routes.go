@@ -198,11 +198,6 @@ func registerAuthRoutes(v1 *gin.RouterGroup, s auth.AuthService, settings auth.S
 	authGroup.GET("/callback", wrapHandler(ctrl.Callback))
 	authGroup.POST("/logout", authMiddleware, wrapHandler(ctrl.Logout))
 	authGroup.GET("/me", authMiddleware, wrapHandler(ctrl.GetMe))
-
-	// local-only shortcut; the route does not exist unless ENV=local and AUTH_DEVLOGIN=true
-	if settings.DevLoginEnabled {
-		authGroup.POST("/dev-login", wrapHandler(ctrl.DevLogin))
-	}
 }
 
 func registerAdminRoutes(adminGroup *gin.RouterGroup, s admin.AdminService) {

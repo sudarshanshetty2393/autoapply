@@ -1,17 +1,14 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
-import { ArrowRight, ChevronDown, ShieldCheck, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { ShieldCheck, TriangleAlert } from 'lucide-react'
 
-import { api, errorMessage, unwrap } from '@/api/client'
+import { api, unwrap } from '@/api/client'
 import { queryClient } from '@/app/query-client'
 import { Logo } from '@/app/shell/logo'
 import { ActivityTicker, LoginAmbient } from '@/features/auth/login-ambient'
 import { PipelineScene } from '@/features/auth/pipeline-scene'
 import { meQuery } from '@/features/auth/queries'
 import { Button } from '@/ui/button'
-import { Field } from '@/ui/field'
-import { Input } from '@/ui/input'
 
 const LOGIN_ERRORS: Record<string, string> = {
   not_invited: "This Google account isn't invited yet. Ask the admin to invite this email, then sign in again.",
@@ -105,7 +102,6 @@ function Login() {
                 </a>
               </Button>
             )}
-            {config.data?.devLogin ? <DevLogin next={safeNext(next)} /> : null}
           </div>
 
           <ActivityTicker />
@@ -116,62 +112,6 @@ function Login() {
           </p>
         </div>
       </main>
-    </div>
-  )
-}
-
-function DevLogin({ next }: { next: string }) {
-  const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
-  const [email, setEmail] = useState('')
-  const login = useMutation({
-    mutationFn: () => unwrap(api.POST('/api/v1/auth/dev-login', { body: { email } })),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['me'] })
-      void navigate({ to: next })
-    },
-  })
-
-  return (
-    <div className="rounded-xl border border-dashed border-line">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between px-4 py-2.5 text-[13px] text-muted hover:text-fg"
-      >
-        Local dev sign-in
-        <ChevronDown className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
-      </button>
-      {open ? (
-        <form
-          className="flex flex-col gap-3 border-t border-dashed border-line px-4 pt-3 pb-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            login.mutate()
-          }}
-        >
-          <Field
-            id="dev-email"
-            label="Email"
-            hint="Works only on a local backend with dev login on."
-            error={login.error ? errorMessage(login.error) : undefined}
-          >
-            <Input
-              id="dev-email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@gmail.com"
-            />
-          </Field>
-          <Button type="submit" loading={login.isPending}>
-            Sign in <ArrowRight />
-          </Button>
-        </form>
-      ) : null}
     </div>
   )
 }

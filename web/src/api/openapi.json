@@ -1006,7 +1006,7 @@
         },
         "/api/v1/auth/config": {
             "get": {
-                "description": "Which sign-in methods this server offers (Google, local dev login).",
+                "description": "Whether Google sign-in is set up on this server.",
                 "tags": [
                     "Auth"
                 ],
@@ -1018,49 +1018,6 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/auth.ConfigResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/auth/dev-login": {
-            "post": {
-                "description": "Logs in an invited email without Google. Only exists when ENV=local and AUTH_DEVLOGIN=true.",
-                "tags": [
-                    "Auth"
-                ],
-                "summary": "Local-only test login",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/auth.DevLoginRequest"
-                            }
-                        }
-                    },
-                    "description": "Email to log in as",
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "Logged in; aa_session cookie set",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/auth.UserResponse"
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "Email is not invited or account is disabled",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "additionalProperties": true
                                 }
                             }
                         }
@@ -4548,26 +4505,11 @@
             "auth.ConfigResponse": {
                 "type": "object",
                 "required": [
-                    "devLogin",
                     "googleEnabled"
                 ],
                 "properties": {
-                    "devLogin": {
-                        "type": "boolean"
-                    },
                     "googleEnabled": {
                         "type": "boolean"
-                    }
-                }
-            },
-            "auth.DevLoginRequest": {
-                "type": "object",
-                "required": [
-                    "email"
-                ],
-                "properties": {
-                    "email": {
-                        "type": "string"
                     }
                 }
             },

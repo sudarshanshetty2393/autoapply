@@ -1,18 +1,40 @@
 import { type APIRequestContext, expect, type Page, request } from '@playwright/test'
 
 export const E2E_EMAIL = process.env.E2E_EMAIL || 'e2e-web@example.test'
-/** Becomes ADMIN on first login (the backend's AUTH_BOOTSTRAPADMINEMAIL), and invites the other test users. */
+/** In the backend's AUTH_ADMINEMAILS, so it always signs in as ADMIN; it invites the other test users. */
 export const E2E_ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || 'e2e-admin@example.test'
 
 const baseURL = () => process.env.E2E_BASE_URL || 'http://localhost:5173'
+
+/**
+ * Signs in with Google as a browser would, against the stand-in Google (e2e/mock-google.mjs): the app's
+ * /login sends us to its consent page, which we answer with `email`, and its callback sets the session
+ * cookie. Returns the login page's error reason ("not_invited"…), or null when signed in.
+ */
+async function googleSignIn(req: APIRequestContext, email: string): Promise<string | null> {
+  const hop = async (url: string) => {
+    const res = await req.get(url, { maxRedirects: 0 })
+    const location = res.headers()['location']
+    if (res.status() !== 302 || !location)
+      throw new Error(`sign-in stopped at ${url}: ${res.status()} ${await res.text()}`)
+    return location
+  }
+
+  const google = new URL(await hop('/api/v1/auth/login'))
+  google.searchParams.set('email', email)
+  const callback = await hop(google.toString())
+  const landing = new URL(await hop(callback), baseURL())
+
+  return landing.searchParams.get('error')
+}
 
 /** Makes sure the email may sign in: an admin invites it (an existing invite is fine). */
 export async function ensureInvited(email: string) {
   if (email === E2E_ADMIN_EMAIL) return
   const admin: APIRequestContext = await request.newContext({ baseURL: baseURL() })
   try {
-    const login = await admin.post('/api/v1/auth/dev-login', { data: { email: E2E_ADMIN_EMAIL } })
-    if (!login.ok()) throw new Error(`admin dev login failed: ${login.status()} ${await login.text()}`)
+    const refused = await googleSignIn(admin, E2E_ADMIN_EMAIL)
+    if (refused) throw new Error(`admin sign-in refused: ${refused}`)
     const res = await admin.post('/api/v1/admin/invites', { data: { email, role: 'USER' } })
     if (!res.ok() && res.status() !== 409) throw new Error(`invite failed: ${res.status()} ${await res.text()}`)
   } finally {
@@ -20,14 +42,14 @@ export async function ensureInvited(email: string) {
   }
 }
 
-/** Signs in through the local-only dev login (needs ENV=local and AUTH_DEVLOGIN=true). */
-export async function devLogin(page: Page, email = E2E_EMAIL, { goHome = true } = {}) {
-  let res = await page.request.post('/api/v1/auth/dev-login', { data: { email } })
-  if (res.status() === 403) {
+/** Signs in with (stand-in) Google, inviting the email first when needed. */
+export async function signIn(page: Page, email = E2E_EMAIL, { goHome = true } = {}) {
+  let refused = await googleSignIn(page.request, email)
+  if (refused === 'not_invited') {
     await ensureInvited(email)
-    res = await page.request.post('/api/v1/auth/dev-login', { data: { email } })
+    refused = await googleSignIn(page.request, email)
   }
-  if (!res.ok()) throw new Error(`dev login failed: ${res.status()} ${await res.text()}`)
+  if (refused) throw new Error(`sign-in refused: ${refused}`)
   if (goHome) await page.goto('/')
 }
 

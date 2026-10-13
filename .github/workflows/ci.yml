@@ -147,9 +147,13 @@ jobs:
       DB_DBUSER: autoapply
       DB_DBPASSWORD: autoapply
       DB_DBNAME: autoapply
-      AUTH_DEVLOGIN: "true"
       AUTH_COOKIESECURE: "false"
-      AUTH_BOOTSTRAPADMINEMAIL: e2e-admin@example.test
+      AUTH_ADMINEMAILS: e2e-admin@example.test
+      # sign-in runs the real Google flow against a stand-in Google (web/e2e/mock-google.mjs)
+      GOOGLE_ISSUERURL: http://localhost:9100
+      GOOGLE_CLIENTID: e2e-client
+      GOOGLE_CLIENTSECRET: e2e-secret
+      GOOGLE_REDIRECTURL: http://localhost:5173/api/v1/auth/callback
       AUTH_WEBBASEURL: http://localhost:5173
       STORAGE_ENDPOINT: http://localhost:9000
       STORAGE_REGION: us-east-1
@@ -183,6 +187,12 @@ jobs:
 
       - name: Install pdftotext
         run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      - name: Stand-in Google sign-in
+        run: |
+          nohup node web/e2e/mock-google.mjs > mock-google.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:9100/.well-known/openid-configuration >/dev/null && break; sleep 1; done
+          curl -sf http://localhost:9100/.well-known/openid-configuration >/dev/null || (cat mock-google.log; exit 1)
 
       - name: Build, migrate, start the API and the worker
         working-directory: backend
@@ -218,6 +228,7 @@ jobs:
             api.log
             worker.log
             moto.log
+            mock-google.log
           retention-days: 7
 
   docker:

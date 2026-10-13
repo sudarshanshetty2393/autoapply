@@ -1088,7 +1088,7 @@ export interface paths {
     }
     /**
      * Sign-in options
-     * @description Which sign-in methods this server offers (Google, local dev login).
+     * @description Whether Google sign-in is set up on this server.
      */
     get: {
       parameters: {
@@ -1112,61 +1112,6 @@ export interface paths {
     }
     put?: never
     post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/v1/auth/dev-login': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Local-only test login
-     * @description Logs in an invited email without Google. Only exists when ENV=local and AUTH_DEVLOGIN=true.
-     */
-    post: {
-      parameters: {
-        query?: never
-        header?: never
-        path?: never
-        cookie?: never
-      }
-      /** @description Email to log in as */
-      requestBody: {
-        content: {
-          'application/json': components['schemas']['auth.DevLoginRequest']
-        }
-      }
-      responses: {
-        /** @description Logged in; aa_session cookie set */
-        200: {
-          headers: {
-            [name: string]: unknown
-          }
-          content: {
-            'application/json': components['schemas']['auth.UserResponse']
-          }
-        }
-        /** @description Email is not invited or account is disabled */
-        403: {
-          headers: {
-            [name: string]: unknown
-          }
-          content: {
-            'application/json': {
-              [key: string]: unknown
-            }
-          }
-        }
-      }
-    }
     delete?: never
     options?: never
     head?: never
@@ -4387,11 +4332,7 @@ export interface components {
       | 'ORACLE_HCM'
       | 'UNKNOWN'
     'auth.ConfigResponse': {
-      devLogin: boolean
       googleEnabled: boolean
-    }
-    'auth.DevLoginRequest': {
-      email: string
     }
     'auth.MessageResponse': {
       message: string

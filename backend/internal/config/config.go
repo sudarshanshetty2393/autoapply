@@ -54,14 +54,15 @@ type GoogleConfig struct {
 	ClientId     string `default:""`
 	ClientSecret string `default:""`
 	RedirectURL  string `default:"http://localhost:8080/api/v1/auth/callback"`
+	// IssuerURL is Google's. Only ENV=local may point it elsewhere (the end-to-end tests' stand-in Google).
+	IssuerURL string `default:"https://accounts.google.com"`
 }
 
 type AuthConfig struct {
-	SessionTTLHours     int    `default:"720"`
-	CookieSecure        bool   `default:"true"`
-	WebBaseURL          string `default:"http://localhost:5173"` // the web app; logins end here
-	BootstrapAdminEmail string `default:""`
-	DevLogin            bool   `default:"false"`
+	SessionTTLHours int    `default:"720"`
+	CookieSecure    bool   `default:"true"`
+	WebBaseURL      string `default:"http://localhost:5173"` // the web app; logins end here
+	AdminEmails     string `default:""`                      // comma separated; these Google accounts always sign in as ADMIN
 }
 
 // CryptoConfig holds AES-256 keys as "version:base64key" pairs, comma separated,
@@ -322,10 +323,17 @@ func (c *Config) IsLocal() bool {
 	return c.Env == envenum.LOCAL
 }
 
-// IsDevLoginEnabled is true only on local with AUTH_DEVLOGIN=true, never on a server.
-func (c *Config) IsDevLoginEnabled() bool {
-	return c.IsLocal() && c.Auth.DevLogin
+// GoogleIssuerURL is Google's sign-in server; a stand-in is honoured only on local (end-to-end tests).
+func (c *Config) GoogleIssuerURL() string {
+	if c.IsLocal() && c.Google.IssuerURL != "" {
+		return c.Google.IssuerURL
+	}
+
+	return GoogleIssuer
 }
+
+// GoogleIssuer is Google's OpenID issuer.
+const GoogleIssuer = "https://accounts.google.com"
 
 var c *Config
 

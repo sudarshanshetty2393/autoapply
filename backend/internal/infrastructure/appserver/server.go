@@ -71,8 +71,8 @@ func StartServer() {
 	services := internal.NewServices(repository, infraServices)
 	LoadRoutes(r, services)
 
-	if infraServices.AuthSettings.DevLoginEnabled {
-		logger.GetLogger().Warnf("dev login is enabled (ENV=local, AUTH_DEVLOGIN=true): POST /api/v1/auth/dev-login")
+	if c.GoogleIssuerURL() != config.GoogleIssuer {
+		logger.GetLogger().Warnf("google sign-in uses a stand-in at %s (ENV=local only)", c.GoogleIssuerURL())
 	}
 
 	serverAddress := fmt.Sprintf("%s:%s", c.ServerAddress, c.ServerPort)

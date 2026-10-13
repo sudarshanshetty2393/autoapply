@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { devLogin, makePdf } from './helpers'
+import { signIn, makePdf } from './helpers'
 
 // A brand-new user from first sign-in to the dashboard: profile, resume (upload, confirm, skills read by the
 // worker), search, alerts, then around the app with the command menu and g-keys. Needs the API and the worker.
@@ -9,7 +9,7 @@ test('a new user sets up and reaches the dashboard', async ({ page, isMobile }) 
   test.setTimeout(180_000)
 
   const email = `e2e-journey-${Date.now()}@example.test`
-  await devLogin(page, email)
+  await signIn(page, email)
   await expect(page).toHaveURL(/\/welcome/)
 
   // 1. profile

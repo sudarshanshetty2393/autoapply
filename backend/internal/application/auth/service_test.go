@@ -170,12 +170,12 @@ func TestGoogleLoginInvitedUser(t *testing.T) {
 	}
 }
 
-func TestBootstrapAdmin(t *testing.T) {
-	env := newTestEnv(t, Settings{BootstrapAdminEmail: " Owner@Gmail.com "})
+func TestAdminEmailSignsInAsAdmin(t *testing.T) {
+	env := newTestEnv(t, Settings{AdminEmails: []string{" Owner@Gmail.com ", "second@gmail.com"}})
 
 	res, err := env.googleLogin(t, gUser("owner@gmail.com"))
 	if err != nil {
-		t.Fatalf("bootstrap login: %+v", err)
+		t.Fatalf("admin login: %+v", err)
 	}
 
 	if res.User.Role != roleenum.ADMIN {
@@ -184,24 +184,40 @@ func TestBootstrapAdmin(t *testing.T) {
 
 	invite, _ := env.svc.inviteRepo.GetByEmail(context.Background(), "owner@gmail.com", nil)
 	if invite == nil || invite.Status != invitestatusenum.ACCEPTED || invite.Role != roleenum.ADMIN {
-		t.Errorf("bootstrap invite = %+v", invite)
+		t.Errorf("admin invite = %+v", invite)
+	}
+
+	if res, err := env.googleLogin(t, gUser("second@gmail.com")); err != nil || res.User.Role != roleenum.ADMIN {
+		t.Errorf("second admin email = %+v %+v", res.User, err)
 	}
 
 	_, err = env.googleLogin(t, gUser("stranger@gmail.com"))
 	wantCode(t, err, httperror.FORBIDDEN, "email is not invited")
 }
 
-func TestBootstrapDoesNotApplyToExistingUser(t *testing.T) {
-	env := newTestEnv(t, Settings{BootstrapAdminEmail: "owner@gmail.com"})
+func TestAdminEmailWinsOverExistingAccess(t *testing.T) {
+	env := newTestEnv(t, Settings{AdminEmails: []string{"owner@gmail.com"}})
 
+	// demoted, disabled and revoked: the admin email still gets back in as an active admin
+	env.invite(t, "owner@gmail.com", roleenum.USER, invitestatusenum.REVOKED)
 	if _, err := env.svc.userRepo.Save(context.Background(), entity.User{
-		Email: "owner@gmail.com", Role: roleenum.USER, Status: userstatusenum.ACTIVE,
+		Email: "owner@gmail.com", Role: roleenum.USER, Status: userstatusenum.DISABLED,
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
 
-	_, err := env.googleLogin(t, gUser("owner@gmail.com"))
-	wantCode(t, err, httperror.FORBIDDEN, "email is not invited")
+	res, err := env.googleLogin(t, gUser("owner@gmail.com"))
+	if err != nil {
+		t.Fatalf("login: %+v", err)
+	}
+	if res.User.Role != roleenum.ADMIN || res.User.Status != userstatusenum.ACTIVE {
+		t.Errorf("user = %+v, want ACTIVE ADMIN", res.User)
+	}
+
+	invite, _ := env.svc.inviteRepo.GetByEmail(context.Background(), "owner@gmail.com", nil)
+	if invite.Status != invitestatusenum.ACCEPTED || invite.Role != roleenum.ADMIN {
+		t.Errorf("invite = %+v", invite)
+	}
 }
 
 func TestCompleteLoginRejections(t *testing.T) {
@@ -314,12 +330,12 @@ func TestLoginAccessRules(t *testing.T) {
 }
 
 func TestAuthenticateAndLogout(t *testing.T) {
-	env := newTestEnv(t, Settings{DevLoginEnabled: true})
+	env := newTestEnv(t, Settings{})
 	env.invite(t, "me@gmail.com", roleenum.USER, invitestatusenum.PENDING)
 
-	res, err := env.svc.DevLogin(context.Background(), DevLoginRequest{Email: "me@gmail.com"}, ClientInfo{})
+	res, err := env.googleLogin(t, gUser("me@gmail.com"))
 	if err != nil {
-		t.Fatalf("dev login: %+v", err)
+		t.Fatalf("login: %+v", err)
 	}
 
 	_, err = env.svc.Authenticate(context.Background(), "")
@@ -353,10 +369,10 @@ func TestAuthenticateAndLogout(t *testing.T) {
 }
 
 func TestSessionExpiryAndDisabledUser(t *testing.T) {
-	env := newTestEnv(t, Settings{DevLoginEnabled: true, SessionTTL: time.Hour})
+	env := newTestEnv(t, Settings{SessionTTL: time.Hour})
 	env.invite(t, "me@gmail.com", roleenum.USER, invitestatusenum.PENDING)
 
-	res, _ := env.svc.DevLogin(context.Background(), DevLoginRequest{Email: "me@gmail.com"}, ClientInfo{})
+	res, _ := env.googleLogin(t, gUser("me@gmail.com"))
 
 	env.now = env.now.Add(time.Hour + time.Second)
 	_, err := env.svc.Authenticate(context.Background(), res.SessionToken)
@@ -369,14 +385,6 @@ func TestSessionExpiryAndDisabledUser(t *testing.T) {
 
 	_, err = env.svc.Authenticate(context.Background(), res.SessionToken)
 	wantCode(t, err, httperror.UNAUTHORIZED, "")
-}
-
-func TestDevLoginDisabled(t *testing.T) {
-	env := newTestEnv(t, Settings{DevLoginEnabled: false})
-	env.invite(t, "me@gmail.com", roleenum.USER, invitestatusenum.PENDING)
-
-	_, err := env.svc.DevLogin(context.Background(), DevLoginRequest{Email: "me@gmail.com"}, ClientInfo{})
-	wantCode(t, err, httperror.NOT_FOUND, "")
 }
 
 func TestOAuthCookieIsEncrypted(t *testing.T) {

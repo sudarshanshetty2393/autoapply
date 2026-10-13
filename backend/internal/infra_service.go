@@ -83,14 +83,13 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 
 	return InfraServices{
 		ServiceName:  c.ServiceName,
-		GoogleClient: google.NewGoogleClient(c.Google),
+		GoogleClient: google.NewGoogleClient(c.Google, c.GoogleIssuerURL()),
 		Cipher:       cipher,
 		AuthSettings: auth.Settings{
-			SessionTTL:          time.Duration(c.Auth.SessionTTLHours) * time.Hour,
-			CookieSecure:        c.Auth.CookieSecure,
-			WebBaseURL:          c.Auth.WebBaseURL,
-			BootstrapAdminEmail: c.Auth.BootstrapAdminEmail,
-			DevLoginEnabled:     c.IsDevLoginEnabled(),
+			SessionTTL:   time.Duration(c.Auth.SessionTTLHours) * time.Hour,
+			CookieSecure: c.Auth.CookieSecure,
+			WebBaseURL:   c.Auth.WebBaseURL,
+			AdminEmails:  common.SplitList(c.Auth.AdminEmails),
 		},
 		FileStorage: storage.NewS3Storage(c.Storage),
 		JobQueue:    jobQueue,

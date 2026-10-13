@@ -859,7 +859,7 @@ const docTemplate = `{
         },
         "/api/v1/auth/config": {
             "get": {
-                "description": "Which sign-in methods this server offers (Google, local dev login).",
+                "description": "Whether Google sign-in is set up on this server.",
                 "produces": [
                     "application/json"
                 ],
@@ -872,47 +872,6 @@ const docTemplate = `{
                         "description": "Options",
                         "schema": {
                             "$ref": "#/definitions/auth.ConfigResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/auth/dev-login": {
-            "post": {
-                "description": "Logs in an invited email without Google. Only exists when ENV=local and AUTH_DEVLOGIN=true.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Auth"
-                ],
-                "summary": "Local-only test login",
-                "parameters": [
-                    {
-                        "description": "Email to log in as",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/auth.DevLoginRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Logged in; aa_session cookie set",
-                        "schema": {
-                            "$ref": "#/definitions/auth.UserResponse"
-                        }
-                    },
-                    "403": {
-                        "description": "Email is not invited or account is disabled",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
                         }
                     }
                 }
@@ -4063,26 +4022,11 @@ const docTemplate = `{
         "auth.ConfigResponse": {
             "type": "object",
             "required": [
-                "devLogin",
                 "googleEnabled"
             ],
             "properties": {
-                "devLogin": {
-                    "type": "boolean"
-                },
                 "googleEnabled": {
                     "type": "boolean"
-                }
-            }
-        },
-        "auth.DevLoginRequest": {
-            "type": "object",
-            "required": [
-                "email"
-            ],
-            "properties": {
-                "email": {
-                    "type": "string"
                 }
             }
         },

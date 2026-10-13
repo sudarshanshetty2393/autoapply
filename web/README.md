@@ -6,7 +6,7 @@ TanStack Router and Query. Conventions are in [CLAUDE.md](CLAUDE.md).
 ## Run locally
 
 ```sh
-cd backend && make run          # API on :8080 (ENV=local, AUTH_DEVLOGIN=true for dev login)
+cd backend && make run          # API on :8080; sign in with Google (your email in AUTH_ADMINEMAILS)
 cd web && npm install && npm run dev   # app on http://localhost:5173, /api is forwarded to :8080
 ```
 
@@ -31,8 +31,10 @@ Point the app at another backend with `VITE_API_PROXY=http://localhost:8090 npm 
 - `a11y.spec.ts`: every page in dark and light, on desktop and phone, checked with axe (WCAG 2.1 AA).
 - `login.spec.ts`, `shell.spec.ts`: sign-in errors and redirects, the app shell.
 
-`E2E_ADMIN_EMAIL` must be the backend's `AUTH_BOOTSTRAPADMINEMAIL` (or an admin); it invites the other test
-users. `E2E_BASE_URL` targets a running app instead of starting `npm run dev`. CI runs all of this against a
+Tests sign in through the real Google flow, with the backend pointed at a stand-in Google
+(`e2e/mock-google.mjs`, `GOOGLE_ISSUERURL=http://localhost:9100`, only honoured with `ENV=local`): it asks
+which email to sign in as and needs no account. `E2E_ADMIN_EMAIL` must be in the backend's `AUTH_ADMINEMAILS`;
+it invites the other test users. `E2E_BASE_URL` targets a running app instead of starting `npm run dev`. CI runs all of this against a
 throwaway Postgres and a local S3 (moto) with no seeded companies, so nothing is crawled or applied to.
 
 Locally, the journey creates an `e2e-journey-<time>@example.test` user and uploads one small PDF each run.

@@ -640,20 +640,10 @@ definitions:
     - UNKNOWN
   auth.ConfigResponse:
     properties:
-      devLogin:
-        type: boolean
       googleEnabled:
         type: boolean
     required:
-    - devLogin
     - googleEnabled
-    type: object
-  auth.DevLoginRequest:
-    properties:
-      email:
-        type: string
-    required:
-    - email
     type: object
   auth.MessageResponse:
     properties:
@@ -3627,7 +3617,7 @@ paths:
       - Auth
   /api/v1/auth/config:
     get:
-      description: Which sign-in methods this server offers (Google, local dev login).
+      description: Whether Google sign-in is set up on this server.
       produces:
       - application/json
       responses:
@@ -3636,34 +3626,6 @@ paths:
           schema:
             $ref: '#/definitions/auth.ConfigResponse'
       summary: Sign-in options
-      tags:
-      - Auth
-  /api/v1/auth/dev-login:
-    post:
-      consumes:
-      - application/json
-      description: Logs in an invited email without Google. Only exists when ENV=local
-        and AUTH_DEVLOGIN=true.
-      parameters:
-      - description: Email to log in as
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/auth.DevLoginRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Logged in; aa_session cookie set
-          schema:
-            $ref: '#/definitions/auth.UserResponse'
-        "403":
-          description: Email is not invited or account is disabled
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Local-only test login
       tags:
       - Auth
   /api/v1/auth/login:

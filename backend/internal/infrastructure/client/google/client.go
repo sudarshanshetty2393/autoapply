@@ -13,8 +13,6 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 )
 
-const issuerURL = "https://accounts.google.com"
-
 type GoogleClient interface {
 	IsConfigured() bool
 	AuthCodeURL(state string, nonce string, codeVerifier string) string
@@ -23,20 +21,29 @@ type GoogleClient interface {
 
 type googleClient struct {
 	oauthConfig *oauth2.Config
+	issuerURL   string
 
 	verifierMu sync.Mutex
 	verifier   *oidc.IDTokenVerifier
 }
 
-func NewGoogleClient(cfg config.GoogleConfig) GoogleClient {
+// NewGoogleClient signs in with Google. issuerURL is Google's, or on local the end-to-end tests' stand-in,
+// which serves Google's paths on its own host.
+func NewGoogleClient(cfg config.GoogleConfig, issuerURL string) GoogleClient {
+	endpoint := googleoauth.Endpoint
+	if issuerURL != config.GoogleIssuer {
+		endpoint = oauth2.Endpoint{AuthURL: issuerURL + "/o/oauth2/auth", TokenURL: issuerURL + "/token"}
+	}
+
 	return &googleClient{
 		oauthConfig: &oauth2.Config{
 			ClientID:     cfg.ClientId,
 			ClientSecret: cfg.ClientSecret,
 			RedirectURL:  cfg.RedirectURL,
-			Endpoint:     googleoauth.Endpoint,
+			Endpoint:     endpoint,
 			Scopes:       []string{oidc.ScopeOpenID, "email", "profile"},
 		},
+		issuerURL: issuerURL,
 	}
 }
 
@@ -115,7 +122,7 @@ func (g *googleClient) getVerifier(ctx context.Context) (*oidc.IDTokenVerifier, 
 		return g.verifier, nil
 	}
 
-	provider, err := oidc.NewProvider(context.WithoutCancel(ctx), issuerURL)
+	provider, err := oidc.NewProvider(context.WithoutCancel(ctx), g.issuerURL)
 	if err != nil {
 		return nil, err
 	}

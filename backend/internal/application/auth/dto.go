@@ -9,11 +9,10 @@ import (
 
 // Settings are the auth options from config that the service and controller need.
 type Settings struct {
-	SessionTTL          time.Duration
-	CookieSecure        bool
-	WebBaseURL          string
-	BootstrapAdminEmail string
-	DevLoginEnabled     bool
+	SessionTTL   time.Duration
+	CookieSecure bool
+	WebBaseURL   string
+	AdminEmails  []string // Google accounts that always sign in as ADMIN (AUTH_ADMINEMAILS)
 }
 
 type ClientInfo struct {
@@ -34,10 +33,6 @@ type CallbackRequest struct {
 	Client      ClientInfo
 }
 
-type DevLoginRequest struct {
-	Email string `json:"email" validate:"required,email"`
-}
-
 type LoginResult struct {
 	SessionToken string
 	ExpiresAt    time.Time
@@ -48,7 +43,6 @@ type LoginResult struct {
 // ConfigResponse lists the sign-in options for the login page.
 type ConfigResponse struct {
 	GoogleEnabled bool `json:"googleEnabled"`
-	DevLogin      bool `json:"devLogin"`
 }
 
 // AuthUser is the authenticated caller, placed in the request context by the middleware.

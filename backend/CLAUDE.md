@@ -67,8 +67,9 @@ Go service following Clean Architecture, laid out like the cognito service.
 - Every table with user data has `user_id`, and every repository query for it filters by `user_id`
 - Roles: `ADMIN` / `USER` (`roleenum`). Admin routes live under `/api/v1/admin` behind `RequireRole(ADMIN)`;
   admins manage invites and users only, they cannot read other users' data
-- First admin: `AUTH_BOOTSTRAPADMINEMAIL` (applies only when that email has no account yet)
-- `POST /api/v1/auth/dev-login` exists only when `ENV=local` and `AUTH_DEVLOGIN=true`
+- Sign-in is Google only (there is no dev login). Emails in `AUTH_ADMINEMAILS` always sign in as active ADMINs,
+  invited or not; everyone else needs an invite
+- `GOOGLE_ISSUERURL` may point at a stand-in Google only when `ENV=local` (`web/e2e/mock-google.mjs` in CI)
 - Google login ends in the web app: success redirects to `AUTH_WEBBASEURL` + the `next` path given to
   `/auth/login?next=`, a refused login to `/login?error=<reason>` (not_invited, disabled, cancelled, expired…)
 - No data encryption at rest; `CRYPTO_KEYS` only seals the short-lived OAuth state cookie
