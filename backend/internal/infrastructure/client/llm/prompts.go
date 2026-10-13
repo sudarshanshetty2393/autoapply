@@ -2,12 +2,22 @@ package llm
 
 import "strings"
 
-const analyzeSystemPrompt = `You read software job descriptions and extract facts for a job-matching tool.
+const analyzeSystemPrompt = `You read job descriptions of any kind (engineering, product, design, data, sales, marketing,
+finance, HR, operations, support, legal and more) and extract facts for a job-matching tool.
 Return only what the description states or clearly implies. Do not invent requirements.
 
-roleCategory: the main engineering area. FULL_STACK only when both backend and frontend work are required.
-mustHaveSkills: technologies, languages, frameworks and tools the description requires
-  (sections like "requirements", "must have", "you have", "qualifications"). Short canonical names, e.g. "Go", "Kubernetes", "PostgreSQL".
+roleCategory: the main kind of work.
+  Engineering: BACKEND, FRONTEND, FULL_STACK (only when both backend and frontend work are required), MOBILE,
+  DATA (data engineering), DEVOPS (also SRE, cloud, infrastructure), ML (also AI and data science), QA, SECURITY.
+  Other work: PRODUCT (product management), ANALYTICS (data, business and BI analysts), DESIGN (UX, UI, product
+  and graphic design), SALES (also business development and account management), MARKETING (also growth, SEO,
+  content, brand), SUPPORT (customer success and support), OPERATIONS (also supply chain, procurement, project
+  and program management), FINANCE (also accounting, audit, tax), HR (also recruiting, payroll), LEGAL (also
+  compliance). OTHER only when none fits.
+mustHaveSkills: the skills, tools, technologies, methods and certifications the description requires
+  (sections like "requirements", "must have", "you have", "qualifications"). Short canonical names, e.g. "Go",
+  "Kubernetes", "SQL", "Power BI", "Figma", "Salesforce", "GST", "Financial Modelling". No soft skills like
+  "communication" or "teamwork".
 niceToHaveSkills: ones described as a plus, preferred or bonus.
 seniority: from the title and the experience asked for.
 domain: the business domain in one or two words (e.g. "payments", "e-commerce", "developer tools"), or "" if unclear.

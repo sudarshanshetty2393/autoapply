@@ -34,6 +34,7 @@ export const SKIP_STAGES = [
   { value: 'LOCATION', label: 'Location' },
   { value: 'EXPERIENCE', label: 'Experience' },
   { value: 'CTC', label: 'Salary' },
+  { value: 'CATEGORY', label: 'Category' },
   { value: 'SKILLS', label: 'Skills' },
   { value: 'SCORE', label: 'Score' },
   { value: 'FRESHNESS', label: 'Age' },

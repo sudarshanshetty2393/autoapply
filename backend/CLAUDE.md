@@ -98,7 +98,11 @@ Go service following Clean Architecture, laid out like the cognito service.
   so their companies are MANUAL. A site answering 429/503 is retried after Retry-After (CRAWL_BUSY*) and slowed down.
   `application/company` diffs each crawl into new/changed/unchanged/closed jobs and notifies matching.
 - `application/matching` runs cheap filters first (dedup, freshness, title, location, experience, company, CTC),
-  then LLM analysis (cached per `jd_hash`, `analyze_jd` on the `llm` queue), then skills and score.
+  then LLM analysis (cached per `jd_hash`, `analyze_jd` on the `llm` queue), then job category, skills and score.
+- Job categories (`jobcategoryenum`, engineering and business kinds of work) are the analysis's `roleCategory`; each
+  search picks some from `jobcategoryenum.Selectable`. OTHER passes; full stack sits next to backend/frontend.
+  A resume with no category-naming role tags scores the role part against the search's categories.
+  `pkg/skills/skills.json` covers business skills too (check new aliases against JD boilerplate before adding).
 - `client/llm.Router` tries providers in `LLM_ANALYZEPROVIDERS` order and falls back to the keyword analyzer when
   no key is set; keyword results are re-analyzed once an LLM key exists.
 - Matches in `matchstatusenum.Locked` statuses are never changed by re-matching. Skips are kept in `skipped_jobs`.

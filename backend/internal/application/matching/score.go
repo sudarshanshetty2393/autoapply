@@ -29,6 +29,17 @@ var tagCategories = []struct {
 	{llm.RoleDevOps, []string{"devops", "sre", "platform", "infra", "cloud"}},
 	{llm.RoleML, []string{"ml", "ai", "machine learning"}},
 	{llm.RoleQA, []string{"qa", "test", "sdet", "quality"}},
+	{llm.RoleSecurity, []string{"security", "appsec", "infosec", "cyber"}},
+	{llm.RoleProduct, []string{"product manager", "product management", "product owner", "pm", "apm"}},
+	{llm.RoleAnalytics, []string{"analyst", "analytics", "bi", "business intelligence"}},
+	{llm.RoleDesign, []string{"design", "designer", "ux"}},
+	{llm.RoleSales, []string{"sales", "business development", "account executive", "account manager"}},
+	{llm.RoleMarketing, []string{"marketing", "seo", "growth", "content", "brand"}},
+	{llm.RoleSupport, []string{"support", "customer success", "customer experience"}},
+	{llm.RoleOperations, []string{"operations", "supply chain", "procurement", "logistics", "project manager", "program manager"}},
+	{llm.RoleFinance, []string{"finance", "accounting", "accountant", "accounts", "audit", "tax", "fp&a"}},
+	{llm.RoleHR, []string{"hr", "human resources", "recruiter", "recruiting", "recruitment", "talent acquisition", "payroll", "people"}},
+	{llm.RoleLegal, []string{"legal", "counsel", "lawyer", "compliance"}},
 }
 
 // Weights are the four score weights (sum 100) from the search profile.
@@ -49,14 +60,14 @@ type ScoreResult struct {
 	Missing        []string
 }
 
-// ScoreResume scores a resume 0-100 (requirements §5). Without both embeddings the
-// similarity weight is shared out over the other three parts.
-func ScoreResume(resumeTags []string, resumeSkills []string, resumeEmbedding []float32,
+// ScoreResume scores a resume 0-100 (requirements §5). roleCategories are the kinds of work the resume is for
+// (see ResumeCategories). Without both embeddings the similarity weight is shared out over the other three parts.
+func ScoreResume(roleCategories map[string]bool, resumeSkills []string, resumeEmbedding []float32,
 	analysis entity.JDAnalysis, jdEmbedding []float32, w Weights, similarityFloor float64,
 ) ScoreResult {
 	have := normalizedSet(resumeSkills)
 
-	r := ScoreResult{Role: roleScore(resumeTags, analysis.RoleCategory)}
+	r := ScoreResult{Role: roleScore(roleCategories, analysis.RoleCategory)}
 	r.MustHave, r.MustMatched, r.MustTotal, r.Missing = coverage(analysis.MustHaveSkills, have)
 	r.NiceToHave, _, _, _ = coverage(analysis.NiceToHaveSkills, have)
 
@@ -114,9 +125,22 @@ func TagCategories(tags []string) map[string]bool {
 	return found
 }
 
-func roleScore(tags []string, jobRole string) float64 {
-	categories := TagCategories(tags)
+// ResumeCategories are the categories a resume's role tags name, or the search's own categories when the tags
+// name none (a resume with no tags is taken to be for the work the search asks for).
+func ResumeCategories(tags []string, searchCategories []string) map[string]bool {
+	found := TagCategories(tags)
+	if len(found) > 0 {
+		return found
+	}
 
+	for _, c := range searchCategories {
+		found[c] = true
+	}
+
+	return found
+}
+
+func roleScore(categories map[string]bool, jobRole string) float64 {
 	switch {
 	case len(categories) == 0 || jobRole == "" || jobRole == llm.RoleOther:
 		return neutralScore

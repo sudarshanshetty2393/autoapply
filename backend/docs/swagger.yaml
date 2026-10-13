@@ -2807,6 +2807,11 @@ definitions:
       isEnabled:
         type: boolean
         x-nullable: true
+      jobCategories:
+        items:
+          type: string
+        type: array
+        x-nullable: true
       locations:
         items:
           type: string
@@ -2896,6 +2901,10 @@ definitions:
         type: string
       isEnabled:
         type: boolean
+      jobCategories:
+        items:
+          type: string
+        type: array
       locations:
         items:
           type: string
@@ -2952,6 +2961,7 @@ definitions:
     - freshnessDays
     - id
     - isEnabled
+    - jobCategories
     - locations
     - maxCtcLpa
     - minCtcLpa

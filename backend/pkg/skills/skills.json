@@ -1283,19 +1283,19 @@
 },
 {
 "name":"Tableau",
-"category":"Data",
+"category":"Analytics",
 "aliases":[]
 },
 {
 "name":"Power BI",
-"category":"Data",
+"category":"Analytics",
 "aliases":[
 "powerbi"
 ]
 },
 {
 "name":"Looker",
-"category":"Data",
+"category":"Analytics",
 "aliases":[]
 },
 {
@@ -1307,8 +1307,15 @@
 },
 {
 "name":"Excel",
-"category":"Data",
-"aliases":[]
+"category":"Analytics",
+"aliases":[
+"ms excel",
+"microsoft excel",
+"advanced excel"
+],
+"strict":[
+"Excel"
+]
 },
 {
 "name":"Presto",
@@ -1662,6 +1669,1008 @@
 "category":"Practices",
 "aliases":[
 "ecommerce"
+]
+},
+{
+"name":"Product Roadmap",
+"category":"Product",
+"aliases":[
+"product roadmaps",
+"roadmapping"
+]
+},
+{
+"name":"PRD",
+"category":"Product",
+"aliases":[
+"product requirements document",
+"product requirement documents"
+],
+"strict":[
+"PRD",
+"PRDs"
+]
+},
+{
+"name":"A/B Testing",
+"category":"Product",
+"aliases":[
+"a/b tests",
+"ab testing",
+"a/b test"
+]
+},
+{
+"name":"User Research",
+"category":"Product",
+"aliases":[
+"user interviews",
+"customer research"
+]
+},
+{
+"name":"Product Analytics",
+"category":"Product",
+"aliases":[]
+},
+{
+"name":"Go-to-Market",
+"category":"Product",
+"aliases":[
+"go to market",
+"gtm strategy"
+],
+"strict":[
+"GTM"
+]
+},
+{
+"name":"Product Strategy",
+"category":"Product",
+"aliases":[]
+},
+{
+"name":"Product Discovery",
+"category":"Product",
+"aliases":[]
+},
+{
+"name":"OKRs",
+"category":"Product",
+"aliases":[
+"okr"
+]
+},
+{
+"name":"Mixpanel",
+"category":"Product",
+"aliases":[]
+},
+{
+"name":"Amplitude",
+"category":"Product",
+"aliases":[]
+},
+{
+"name":"Confluence",
+"category":"Product",
+"aliases":[]
+},
+{
+"name":"Google Analytics",
+"category":"Analytics",
+"aliases":[
+"ga4",
+"universal analytics"
+]
+},
+{
+"name":"Statistics",
+"category":"Analytics",
+"aliases":[
+"statistical analysis",
+"statistical modelling",
+"statistical modeling"
+]
+},
+{
+"name":"Data Visualization",
+"category":"Analytics",
+"aliases":[
+"data visualisation",
+"dashboarding"
+]
+},
+{
+"name":"Data Analysis",
+"category":"Analytics",
+"aliases":[
+"data analytics"
+]
+},
+{
+"name":"SPSS",
+"category":"Analytics",
+"aliases":[]
+},
+{
+"name":"SAS",
+"category":"Analytics",
+"aliases":[],
+"strict":[
+"SAS"
+]
+},
+{
+"name":"Google Sheets",
+"category":"Analytics",
+"aliases":[]
+},
+{
+"name":"VBA",
+"category":"Analytics",
+"aliases":[
+"excel macros"
+]
+},
+{
+"name":"Hypothesis Testing",
+"category":"Analytics",
+"aliases":[]
+},
+{
+"name":"Regression Analysis",
+"category":"Analytics",
+"aliases":[]
+},
+{
+"name":"Qlik",
+"category":"Analytics",
+"aliases":[
+"qlikview",
+"qlik sense"
+]
+},
+{
+"name":"Metabase",
+"category":"Analytics",
+"aliases":[]
+},
+{
+"name":"Alteryx",
+"category":"Analytics",
+"aliases":[]
+},
+{
+"name":"Forecasting",
+"category":"Analytics",
+"aliases":[
+"demand forecasting"
+]
+},
+{
+"name":"Figma",
+"category":"Design",
+"aliases":[]
+},
+{
+"name":"Sketch",
+"category":"Design",
+"aliases":[],
+"strict":[
+"Sketch"
+]
+},
+{
+"name":"Adobe XD",
+"category":"Design",
+"aliases":[]
+},
+{
+"name":"Photoshop",
+"category":"Design",
+"aliases":[
+"adobe photoshop"
+]
+},
+{
+"name":"Illustrator",
+"category":"Design",
+"aliases":[
+"adobe illustrator"
+]
+},
+{
+"name":"InDesign",
+"category":"Design",
+"aliases":[
+"adobe indesign"
+]
+},
+{
+"name":"After Effects",
+"category":"Design",
+"aliases":[
+"adobe after effects"
+]
+},
+{
+"name":"Wireframing",
+"category":"Design",
+"aliases":[
+"wireframes",
+"wireframe"
+]
+},
+{
+"name":"Prototyping",
+"category":"Design",
+"aliases":[]
+},
+{
+"name":"Design Systems",
+"category":"Design",
+"aliases":[
+"design system"
+]
+},
+{
+"name":"Interaction Design",
+"category":"Design",
+"aliases":[]
+},
+{
+"name":"Visual Design",
+"category":"Design",
+"aliases":[]
+},
+{
+"name":"Usability Testing",
+"category":"Design",
+"aliases":[]
+},
+{
+"name":"Canva",
+"category":"Design",
+"aliases":[]
+},
+{
+"name":"Motion Design",
+"category":"Design",
+"aliases":[
+"motion graphics"
+]
+},
+{
+"name":"Typography",
+"category":"Design",
+"aliases":[]
+},
+{
+"name":"Salesforce",
+"category":"Sales",
+"aliases":[
+"sfdc",
+"salesforce crm"
+]
+},
+{
+"name":"HubSpot",
+"category":"Sales",
+"aliases":[
+"hubspot crm"
+]
+},
+{
+"name":"CRM",
+"category":"Sales",
+"aliases":[
+"crm tools",
+"crm software"
+],
+"strict":[
+"CRM"
+]
+},
+{
+"name":"Zoho CRM",
+"category":"Sales",
+"aliases":[]
+},
+{
+"name":"Lead Generation",
+"category":"Sales",
+"aliases":[
+"lead gen"
+]
+},
+{
+"name":"Cold Calling",
+"category":"Sales",
+"aliases":[
+"cold calls",
+"cold outreach"
+]
+},
+{
+"name":"B2B Sales",
+"category":"Sales",
+"aliases":[
+"b2b selling"
+]
+},
+{
+"name":"SaaS Sales",
+"category":"Sales",
+"aliases":[]
+},
+{
+"name":"Enterprise Sales",
+"category":"Sales",
+"aliases":[]
+},
+{
+"name":"Inside Sales",
+"category":"Sales",
+"aliases":[]
+},
+{
+"name":"Account Management",
+"category":"Sales",
+"aliases":[
+"key account management"
+]
+},
+{
+"name":"Pipeline Management",
+"category":"Sales",
+"aliases":[
+"sales pipeline"
+]
+},
+{
+"name":"Negotiation",
+"category":"Sales",
+"aliases":[
+"negotiation skills"
+]
+},
+{
+"name":"Sales Navigator",
+"category":"Sales",
+"aliases":[
+"linkedin sales navigator"
+]
+},
+{
+"name":"SEO",
+"category":"Marketing",
+"aliases":[
+"search engine optimization",
+"search engine optimisation"
+]
+},
+{
+"name":"SEM",
+"category":"Marketing",
+"aliases":[
+"search engine marketing"
+]
+},
+{
+"name":"Google Ads",
+"category":"Marketing",
+"aliases":[
+"adwords",
+"google adwords"
+]
+},
+{
+"name":"Meta Ads",
+"category":"Marketing",
+"aliases":[
+"facebook ads",
+"instagram ads"
+]
+},
+{
+"name":"Performance Marketing",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Digital Marketing",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Content Marketing",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Content Writing",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Copywriting",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Social Media Marketing",
+"category":"Marketing",
+"aliases":[
+"social media management"
+]
+},
+{
+"name":"Email Marketing",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Marketing Automation",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Brand Management",
+"category":"Marketing",
+"aliases":[
+"branding"
+]
+},
+{
+"name":"Product Marketing",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Affiliate Marketing",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Influencer Marketing",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Google Tag Manager",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"SEMrush",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Ahrefs",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Mailchimp",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"CleverTap",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"MoEngage",
+"category":"Marketing",
+"aliases":[]
+},
+{
+"name":"Zendesk",
+"category":"Support",
+"aliases":[]
+},
+{
+"name":"Freshdesk",
+"category":"Support",
+"aliases":[]
+},
+{
+"name":"Intercom",
+"category":"Support",
+"aliases":[]
+},
+{
+"name":"Customer Onboarding",
+"category":"Support",
+"aliases":[]
+},
+{
+"name":"Ticketing Systems",
+"category":"Support",
+"aliases":[
+"ticketing system",
+"ticketing tools"
+]
+},
+{
+"name":"Customer Retention",
+"category":"Support",
+"aliases":[
+"churn reduction"
+]
+},
+{
+"name":"Escalation Management",
+"category":"Support",
+"aliases":[]
+},
+{
+"name":"NPS",
+"category":"Support",
+"aliases":[
+"net promoter score"
+],
+"strict":[
+"NPS"
+]
+},
+{
+"name":"Supply Chain Management",
+"category":"Operations",
+"aliases":[
+"supply chain",
+"scm"
+]
+},
+{
+"name":"Procurement",
+"category":"Operations",
+"aliases":[
+"strategic sourcing"
+]
+},
+{
+"name":"Vendor Management",
+"category":"Operations",
+"aliases":[]
+},
+{
+"name":"Logistics Management",
+"category":"Operations",
+"aliases":[
+"logistics operations",
+"last-mile delivery",
+"last mile delivery"
+]
+},
+{
+"name":"Inventory Management",
+"category":"Operations",
+"aliases":[]
+},
+{
+"name":"Project Management",
+"category":"Operations",
+"aliases":[]
+},
+{
+"name":"Program Management",
+"category":"Operations",
+"aliases":[]
+},
+{
+"name":"PMP",
+"category":"Operations",
+"aliases":[],
+"strict":[
+"PMP"
+]
+},
+{
+"name":"Six Sigma",
+"category":"Operations",
+"aliases":[
+"lean six sigma"
+]
+},
+{
+"name":"Process Improvement",
+"category":"Operations",
+"aliases":[
+"process optimization",
+"process optimisation"
+]
+},
+{
+"name":"SAP",
+"category":"Operations",
+"aliases":[
+"sap erp",
+"sap s/4hana",
+"sap fico",
+"sap mm"
+],
+"strict":[
+"SAP"
+]
+},
+{
+"name":"ERP",
+"category":"Operations",
+"aliases":[],
+"strict":[
+"ERP"
+]
+},
+{
+"name":"MS Project",
+"category":"Operations",
+"aliases":[
+"microsoft project"
+]
+},
+{
+"name":"Risk Management",
+"category":"Operations",
+"aliases":[]
+},
+{
+"name":"Tally",
+"category":"Finance",
+"aliases":[
+"tally erp",
+"tally prime",
+"tallyprime"
+],
+"strict":[
+"Tally"
+]
+},
+{
+"name":"GST",
+"category":"Finance",
+"aliases":[
+"goods and services tax"
+],
+"strict":[
+"GST"
+]
+},
+{
+"name":"TDS",
+"category":"Finance",
+"aliases":[],
+"strict":[
+"TDS"
+]
+},
+{
+"name":"Accounting",
+"category":"Finance",
+"aliases":[
+"accountancy"
+]
+},
+{
+"name":"Bookkeeping",
+"category":"Finance",
+"aliases":[
+"book keeping"
+]
+},
+{
+"name":"Financial Modelling",
+"category":"Finance",
+"aliases":[
+"financial modeling",
+"financial models"
+]
+},
+{
+"name":"Financial Analysis",
+"category":"Finance",
+"aliases":[]
+},
+{
+"name":"Financial Reporting",
+"category":"Finance",
+"aliases":[]
+},
+{
+"name":"FP&A",
+"category":"Finance",
+"aliases":[
+"financial planning and analysis"
+]
+},
+{
+"name":"Budgeting",
+"category":"Finance",
+"aliases":[]
+},
+{
+"name":"Taxation",
+"category":"Finance",
+"aliases":[
+"direct tax",
+"indirect tax",
+"income tax"
+]
+},
+{
+"name":"Auditing",
+"category":"Finance",
+"aliases":[
+"internal audit",
+"statutory audit",
+"external audit"
+]
+},
+{
+"name":"IFRS",
+"category":"Finance",
+"aliases":[]
+},
+{
+"name":"Ind AS",
+"category":"Finance",
+"aliases":[]
+},
+{
+"name":"GAAP",
+"category":"Finance",
+"aliases":[
+"us gaap"
+]
+},
+{
+"name":"Accounts Payable",
+"category":"Finance",
+"aliases":[]
+},
+{
+"name":"Accounts Receivable",
+"category":"Finance",
+"aliases":[]
+},
+{
+"name":"Reconciliation",
+"category":"Finance",
+"aliases":[
+"bank reconciliation",
+"reconciliations"
+]
+},
+{
+"name":"QuickBooks",
+"category":"Finance",
+"aliases":[]
+},
+{
+"name":"Zoho Books",
+"category":"Finance",
+"aliases":[]
+},
+{
+"name":"Valuation",
+"category":"Finance",
+"aliases":[
+"valuations"
+]
+},
+{
+"name":"MIS Reporting",
+"category":"Finance",
+"aliases":[
+"mis reports"
+],
+"strict":[
+"MIS"
+]
+},
+{
+"name":"Full-Cycle Recruiting",
+"category":"HR",
+"aliases":[
+"full cycle recruiting",
+"end-to-end recruitment",
+"end to end recruitment",
+"full-cycle recruitment",
+"technical recruiting",
+"campus recruitment",
+"bulk hiring",
+"volume hiring"
+]
+},
+{
+"name":"Candidate Sourcing",
+"category":"HR",
+"aliases":[
+"sourcing candidates"
+]
+},
+{
+"name":"Employee Onboarding",
+"category":"HR",
+"aliases":[]
+},
+{
+"name":"Payroll",
+"category":"HR",
+"aliases":[
+"payroll processing"
+]
+},
+{
+"name":"HRMS",
+"category":"HR",
+"aliases":[
+"hris"
+],
+"strict":[
+"HRMS",
+"HRIS"
+]
+},
+{
+"name":"Darwinbox",
+"category":"HR",
+"aliases":[]
+},
+{
+"name":"Performance Management",
+"category":"HR",
+"aliases":[]
+},
+{
+"name":"Employee Engagement",
+"category":"HR",
+"aliases":[]
+},
+{
+"name":"Compensation & Benefits",
+"category":"HR",
+"aliases":[
+"c&b",
+"compensation benchmarking",
+"benefits administration"
+]
+},
+{
+"name":"Labour Law",
+"category":"HR",
+"aliases":[
+"labour laws",
+"statutory compliance"
+]
+},
+{
+"name":"Employee Relations",
+"category":"HR",
+"aliases":[]
+},
+{
+"name":"LinkedIn Recruiter",
+"category":"HR",
+"aliases":[]
+},
+{
+"name":"Contract Drafting",
+"category":"Legal",
+"aliases":[
+"contract management",
+"contract review",
+"drafting contracts"
+]
+},
+{
+"name":"Corporate Law",
+"category":"Legal",
+"aliases":[]
+},
+{
+"name":"Legal Research",
+"category":"Legal",
+"aliases":[]
+},
+{
+"name":"Litigation",
+"category":"Legal",
+"aliases":[]
+},
+{
+"name":"Intellectual Property",
+"category":"Legal",
+"aliases":[
+"ip law"
+]
+},
+{
+"name":"Regulatory Compliance",
+"category":"Legal",
+"aliases":[]
+},
+{
+"name":"Data Privacy",
+"category":"Legal",
+"aliases":[
+"dpdp"
+]
+},
+{
+"name":"Companies Act",
+"category":"Legal",
+"aliases":[
+"company law"
+]
+},
+{
+"name":"KYC",
+"category":"Legal",
+"aliases":[
+"know your customer"
+],
+"strict":[
+"KYC"
+]
+},
+{
+"name":"AML",
+"category":"Legal",
+"aliases":[
+"anti-money laundering",
+"anti money laundering"
+],
+"strict":[
+"AML"
+]
+},
+{
+"name":"SIEM",
+"category":"Security",
+"aliases":[]
+},
+{
+"name":"Penetration Testing",
+"category":"Security",
+"aliases":[
+"pentesting",
+"pen testing",
+"vapt"
+]
+},
+{
+"name":"Vulnerability Assessment",
+"category":"Security",
+"aliases":[
+"vulnerability management"
+]
+},
+{
+"name":"ISO 27001",
+"category":"Security",
+"aliases":[]
+},
+{
+"name":"SOC 2",
+"category":"Security",
+"aliases":[
+"soc2"
+]
+},
+{
+"name":"Burp Suite",
+"category":"Security",
+"aliases":[]
+},
+{
+"name":"Threat Modeling",
+"category":"Security",
+"aliases":[
+"threat modelling"
 ]
 }
 ]

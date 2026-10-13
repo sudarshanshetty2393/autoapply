@@ -7060,6 +7060,13 @@
                     "type": "boolean",
                     "x-nullable": true
                 },
+                "jobCategories": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "x-nullable": true
+                },
                 "locations": {
                     "type": "array",
                     "items": {
@@ -7154,6 +7161,7 @@
                 "freshnessDays",
                 "id",
                 "isEnabled",
+                "jobCategories",
                 "locations",
                 "maxCtcLpa",
                 "minCtcLpa",
@@ -7217,6 +7225,12 @@
                 },
                 "isEnabled": {
                     "type": "boolean"
+                },
+                "jobCategories": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "locations": {
                     "type": "array",

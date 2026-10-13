@@ -40,10 +40,12 @@ type ListMatchesRequest struct {
 }
 
 type ListSkippedRequest struct {
-	Stage           string `form:"stage" validate:"omitempty,oneof=DEDUP FRESHNESS TITLE LOCATION EXPERIENCE COMPANY CTC SKILLS SCORE"`
 	SearchProfileId string `form:"profileId" validate:"omitempty,max=32"`
 	Page            int    `form:"page" validate:"omitempty,gte=1"`
 	PageSize        int    `form:"pageSize" validate:"omitempty,gte=1,lte=200"`
+
+	// Stage is the filter step that skipped the job.
+	Stage string `form:"stage" validate:"omitempty,oneof=DEDUP FRESHNESS TITLE LOCATION EXPERIENCE COMPANY CTC CATEGORY SKILLS SCORE"`
 }
 
 type ApproveRequest struct {

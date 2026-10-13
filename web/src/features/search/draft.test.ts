@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import { toDraft, toRequest, validateDraft } from './draft'
+import { titleSuggestions } from './options'
 import type { SearchProfile } from './queries'
 
 const profile: SearchProfile = {
   id: 'p1',
   name: 'My search',
   isEnabled: true,
+  jobCategories: ['BACKEND'],
   targetRoles: ['Backend Engineer'],
   excludedTitleWords: ['Senior'],
   requiredSkills: [],
@@ -51,8 +53,21 @@ describe('search draft', () => {
   it('catches the mistakes the server would reject', () => {
     const d = toDraft(profile)
     expect(validateDraft({ ...d, targetRoles: [] }).targetRoles).toBeDefined()
+    expect(validateDraft({ ...d, jobCategories: [] }).jobCategories).toBeDefined()
     expect(validateDraft({ ...d, expMin: '5', expMax: '2' }).expMin).toBeDefined()
     expect(validateDraft({ ...d, maxCtc: '10' }).maxCtc).toBe('The maximum is below the minimum')
     expect(validateDraft({ ...d, weights: { ...d.weights, role: 31 } }).weights).toBeDefined()
+  })
+})
+
+describe('titleSuggestions', () => {
+  it('takes titles from each chosen category in turn', () => {
+    expect(titleSuggestions(['BACKEND', 'FINANCE']).slice(0, 4)).toEqual([
+      'Software Engineer',
+      'Accountant',
+      'Backend Engineer',
+      'Financial Analyst',
+    ])
+    expect(titleSuggestions([])).toEqual([])
   })
 })

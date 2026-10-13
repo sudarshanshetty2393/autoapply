@@ -214,3 +214,28 @@ func TestParseExperience(t *testing.T) {
 		}
 	}
 }
+
+func TestKeywordAnalyzeReadsEveryKindOfTitle(t *testing.T) {
+	for title, want := range map[string]string{
+		"Senior Product Manager - Payments": RoleProduct,
+		"Data Analyst":                      RoleAnalytics,
+		"Business Analyst II":               RoleAnalytics,
+		"Analytics Engineer":                RoleData,
+		"Product Designer (UX)":             RoleDesign,
+		"Enterprise Account Executive":      RoleSales,
+		"Performance Marketing Manager":     RoleMarketing,
+		"Customer Success Manager":          RoleSupport,
+		"Accountant - Accounts Payable":     RoleFinance,
+		"Talent Acquisition Partner":        RoleHR,
+		"Legal Counsel":                     RoleLegal,
+		"Supply Chain Operations Lead":      RoleOperations,
+		"Application Security Engineer":     RoleSecurity,
+		"Site Reliability Engineer":         RoleDevOps,
+		"Android Developer":                 RoleMobile,
+		"Backend Engineer, Payments":        RoleBackend,
+	} {
+		if got := KeywordAnalyze(title, "", 10).RoleCategory; got != want {
+			t.Errorf("%q = %s, want %s", title, got, want)
+		}
+	}
+}

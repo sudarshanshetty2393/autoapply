@@ -10,6 +10,7 @@ const (
 	EXPERIENCE SkipStage = "EXPERIENCE"
 	COMPANY    SkipStage = "COMPANY"
 	CTC        SkipStage = "CTC"
+	CATEGORY   SkipStage = "CATEGORY"
 	SKILLS     SkipStage = "SKILLS"
 	SCORE      SkipStage = "SCORE"
 )
@@ -22,6 +23,7 @@ var SkipStageEnumMap = map[string]SkipStage{
 	"EXPERIENCE": EXPERIENCE,
 	"COMPANY":    COMPANY,
 	"CTC":        CTC,
+	"CATEGORY":   CATEGORY,
 	"SKILLS":     SKILLS,
 	"SCORE":      SCORE,
 }

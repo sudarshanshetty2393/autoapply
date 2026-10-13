@@ -19,7 +19,8 @@ func ptr[T any](v T) *T { return &v }
 
 func profile() entity.SearchProfile {
 	return entity.SearchProfile{
-		TargetRoles: pq.StringArray{"SDE-1", "Backend Engineer", "Software Engineer"}, ExcludedTitleWords: pq.StringArray{"Senior", "Lead", "Intern"},
+		JobCategories: pq.StringArray{"BACKEND"},
+		TargetRoles:   pq.StringArray{"SDE-1", "Backend Engineer", "Software Engineer"}, ExcludedTitleWords: pq.StringArray{"Senior", "Lead", "Intern"},
 		MinCtcLpa: 18, UnknownSalaryRule: unknownsalaryenum.REVIEW, ExperienceMinYears: 0, ExperienceMaxYears: 3,
 		Locations: pq.StringArray{"Bengaluru", "Remote"}, WorkModes: pq.StringArray{"ONSITE", "HYBRID", "REMOTE"},
 		FreshnessDays: 7, MinMatchScore: 60, WeightRole: 30, WeightMustHave: 40, WeightNiceToHave: 15, WeightSimilarity: 15,
@@ -179,12 +180,12 @@ func TestSimilarityAndLevels(t *testing.T) {
 	a := entity.JDAnalysis{RoleCategory: "BACKEND", MustHaveSkills: pq.StringArray{"Go"}}
 	w := Weights{Role: 30, MustHave: 40, NiceToHave: 15, Similarity: 15}
 
-	same := ScoreResume([]string{"Backend"}, []string{"Go"}, []float32{1, 0}, a, []float32{1, 0}, w, 0.4)
+	same := ScoreResume(TagCategories([]string{"Backend"}), []string{"Go"}, []float32{1, 0}, a, []float32{1, 0}, w, 0.4)
 	if !same.SimilarityUsed || same.Similarity != 1 || same.Total != 92.5 {
 		t.Errorf("identical embeddings = %+v", same)
 	}
 
-	far := ScoreResume([]string{"Backend"}, []string{"Go"}, []float32{1, 0}, a, []float32{0, 1}, w, 0.4)
+	far := ScoreResume(TagCategories([]string{"Backend"}), []string{"Go"}, []float32{1, 0}, a, []float32{0, 1}, w, 0.4)
 	if far.Similarity != 0 {
 		t.Errorf("orthogonal embeddings = %+v", far)
 	}
@@ -222,5 +223,54 @@ func TestTitleMatching(t *testing.T) {
 		if got := titleMatchesRole(tc.title, tc.role); got != tc.want {
 			t.Errorf("titleMatchesRole(%q, %q) = %v", tc.title, tc.role, got)
 		}
+	}
+}
+
+func TestJobCategoryMustBeOneTheSearchAsksFor(t *testing.T) {
+	for _, c := range []struct {
+		job    string
+		wanted []string
+		passes bool
+	}{
+		{"BACKEND", []string{"BACKEND"}, true},
+		{"SALES", []string{"BACKEND"}, false},
+		{"BACKEND", []string{"FULL_STACK"}, true}, // full stack sits next to backend and frontend
+		{"FULL_STACK", []string{"FRONTEND"}, true},
+		{"MOBILE", []string{"FULL_STACK"}, false},
+		{"OTHER", []string{"FINANCE"}, true}, // not placed: the title and score decide
+	} {
+		cand, p := candidate(), profile()
+		cand.Analysis.RoleCategory, p.JobCategories = c.job, c.wanted
+
+		out := eval(cand, p, user())
+		if c.passes == (out.Stage == skipstageenum.CATEGORY) {
+			t.Errorf("%s job for %v: stage %s %q", c.job, c.wanted, out.Stage, out.Reason)
+		}
+	}
+}
+
+func TestFinanceSearchMatchesFinanceJobs(t *testing.T) {
+	p := profile()
+	p.JobCategories = pq.StringArray{"FINANCE"}
+	p.TargetRoles = pq.StringArray{"Accountant", "Finance Executive"}
+
+	cand := candidate()
+	cand.Job.Title = "Accountant"
+	cand.Job.JdText = "Requirements: Tally, GST and TDS filing, bank reconciliation, Excel."
+	cand.Analysis = &entity.JDAnalysis{
+		RoleCategory: "FINANCE", MustHaveSkills: pq.StringArray{"Tally", "GST", "TDS", "Reconciliation"},
+		NiceToHaveSkills: pq.StringArray{"Excel"}, Seniority: "JUNIOR",
+	}
+
+	u := user()
+	// an untagged resume is taken to be for the categories the search asks for
+	u.Resumes = []UsableResume{{Resume: entity.Resume{
+		BaseModel: entity.BaseModel{ID: "R3"}, Name: "Finance", IsDefault: true,
+		Skills: pq.StringArray{"tally prime", "GST", "TDS", "bank reconciliation", "MS Excel"},
+	}, VersionId: "V3"}}
+
+	out := eval(cand, p, u)
+	if !out.Passed || out.Score.Role != 1 || out.Score.MustMatched != 4 {
+		t.Fatalf("outcome = %+v, score %+v", out, out.Score)
 	}
 }

@@ -2,6 +2,7 @@ package searchprofile
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -18,7 +19,7 @@ func (r *recordingListener) SearchSettingsChanged(context.Context, string) httpe
 
 func testSettings() Settings {
 	return Settings{
-		DefaultName: "My search", DefaultTargetRoles: []string{"SDE-1", "Backend Engineer"},
+		DefaultName: "My search", DefaultJobCategories: []string{"BACKEND"}, DefaultTargetRoles: []string{"SDE-1", "Backend Engineer"},
 		DefaultExcludedTitleWords: []string{"Senior", "Lead"}, DefaultUnknownSalaryRule: "REVIEW",
 		DefaultExperienceMaxYears: 3, DefaultLocations: []string{"Bengaluru"},
 		DefaultWorkModes:     []string{"ONSITE", "HYBRID", "REMOTE"},
@@ -40,6 +41,7 @@ func TestCreateUsesDefaultsAndValidates(t *testing.T) {
 	created, err := svc.CreateSearchProfile(ctx, user.ID, SearchProfileRequest{
 		Name: ptr("Backend 18+ Bengaluru"), MinCtcLpa: ptr(18.0),
 		RequiredSkills: &[]string{"java", "golang", "Java"}, WorkModes: &[]string{"hybrid", "remote"},
+		JobCategories: &[]string{"backend", "finance", "Backend"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -51,6 +53,9 @@ func TestCreateUsesDefaultsAndValidates(t *testing.T) {
 	}
 	if len(created.RequiredSkills) != 2 || created.RequiredSkills[1] != "Go" || created.WorkModes[0] != "HYBRID" {
 		t.Errorf("lists not cleaned: %v %v", created.RequiredSkills, created.WorkModes)
+	}
+	if strings.Join(created.JobCategories, ",") != "BACKEND,FINANCE" {
+		t.Errorf("job categories not cleaned: %v", created.JobCategories)
 	}
 	if listener.calls != 1 {
 		t.Errorf("listener calls = %d", listener.calls)
@@ -75,6 +80,9 @@ func TestCreateUsesDefaultsAndValidates(t *testing.T) {
 		{ApplyMode: ptr("YOLO")},
 		{Tier1CompanyIds: &[]string{"C1"}, BlockedCompanyIds: &[]string{"C1"}},
 		{TargetRoles: &[]string{}},
+		{JobCategories: &[]string{}},
+		{JobCategories: &[]string{"ASTRONAUT"}},
+		{JobCategories: &[]string{"OTHER"}},
 	}
 	for _, req := range bad {
 		if _, err := svc.UpdateSearchProfile(ctx, user.ID, created.Id, req); err == nil || err.Code != httperror.BAD_REQUEST {

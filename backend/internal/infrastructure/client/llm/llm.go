@@ -6,19 +6,32 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobcategoryenum"
 )
 
-// Role categories (requirements §5).
+// Role categories (requirements §5), the job categories as plain strings.
 const (
-	RoleBackend   = "BACKEND"
-	RoleFrontend  = "FRONTEND"
-	RoleFullStack = "FULL_STACK"
-	RoleMobile    = "MOBILE"
-	RoleData      = "DATA"
-	RoleDevOps    = "DEVOPS"
-	RoleML        = "ML"
-	RoleQA        = "QA"
-	RoleOther     = "OTHER"
+	RoleBackend    = string(jobcategoryenum.BACKEND)
+	RoleFrontend   = string(jobcategoryenum.FRONTEND)
+	RoleFullStack  = string(jobcategoryenum.FULL_STACK)
+	RoleMobile     = string(jobcategoryenum.MOBILE)
+	RoleData       = string(jobcategoryenum.DATA)
+	RoleDevOps     = string(jobcategoryenum.DEVOPS)
+	RoleML         = string(jobcategoryenum.ML)
+	RoleQA         = string(jobcategoryenum.QA)
+	RoleSecurity   = string(jobcategoryenum.SECURITY)
+	RoleProduct    = string(jobcategoryenum.PRODUCT)
+	RoleAnalytics  = string(jobcategoryenum.ANALYTICS)
+	RoleDesign     = string(jobcategoryenum.DESIGN)
+	RoleSales      = string(jobcategoryenum.SALES)
+	RoleMarketing  = string(jobcategoryenum.MARKETING)
+	RoleSupport    = string(jobcategoryenum.SUPPORT)
+	RoleOperations = string(jobcategoryenum.OPERATIONS)
+	RoleFinance    = string(jobcategoryenum.FINANCE)
+	RoleHR         = string(jobcategoryenum.HR)
+	RoleLegal      = string(jobcategoryenum.LEGAL)
+	RoleOther      = string(jobcategoryenum.OTHER)
 
 	SeniorityIntern  = "INTERN"
 	SeniorityJunior  = "JUNIOR"
@@ -33,7 +46,7 @@ const (
 )
 
 var (
-	RoleCategories = []string{RoleBackend, RoleFrontend, RoleFullStack, RoleMobile, RoleData, RoleDevOps, RoleML, RoleQA, RoleOther}
+	RoleCategories = roleCategories()
 	Seniorities    = []string{
 		SeniorityIntern, SeniorityJunior, SeniorityMid, SenioritySenior, SeniorityStaff, SeniorityManager, SeniorityUnknown,
 	}
@@ -41,6 +54,15 @@ var (
 	ErrNotConfigured = errors.New("llm: provider not configured")
 	ErrInvalidOutput = errors.New("llm: invalid output")
 )
+
+func roleCategories() []string {
+	list := make([]string, 0, len(jobcategoryenum.Selectable)+1)
+	for _, c := range jobcategoryenum.Selectable {
+		list = append(list, string(c))
+	}
+
+	return append(list, RoleOther)
+}
 
 // RateLimitedError means every provider was busy; retry after the given time.
 type RateLimitedError struct {

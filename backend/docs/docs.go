@@ -7067,6 +7067,13 @@ const docTemplate = `{
                     "type": "boolean",
                     "x-nullable": true
                 },
+                "jobCategories": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "x-nullable": true
+                },
                 "locations": {
                     "type": "array",
                     "items": {
@@ -7161,6 +7168,7 @@ const docTemplate = `{
                 "freshnessDays",
                 "id",
                 "isEnabled",
+                "jobCategories",
                 "locations",
                 "maxCtcLpa",
                 "minCtcLpa",
@@ -7224,6 +7232,12 @@ const docTemplate = `{
                 },
                 "isEnabled": {
                     "type": "boolean"
+                },
+                "jobCategories": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "locations": {
                     "type": "array",

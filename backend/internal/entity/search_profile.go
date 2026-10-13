@@ -13,6 +13,7 @@ type SearchProfile struct {
 	UserId             string
 	Name               string
 	IsEnabled          bool
+	JobCategories      pq.StringArray `gorm:"type:text[]"`
 	TargetRoles        pq.StringArray `gorm:"type:text[]"`
 	ExcludedTitleWords pq.StringArray `gorm:"type:text[]"`
 	MinCtcLpa          float64

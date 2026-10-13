@@ -5060,6 +5060,7 @@ export interface components {
       experienceMinYears?: number | null
       freshnessDays?: number | null
       isEnabled?: boolean | null
+      jobCategories?: string[] | null
       locations?: string[] | null
       maxCtcLpa?: number | null
       minCtcLpa?: number | null
@@ -5087,6 +5088,7 @@ export interface components {
       freshnessDays: number
       id: string
       isEnabled: boolean
+      jobCategories: string[]
       locations: string[]
       maxCtcLpa: number | null
       minCtcLpa: number

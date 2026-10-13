@@ -1,16 +1,145 @@
 // Choices shown in search-profile forms (onboarding and the search editor).
 
-export const ROLE_SUGGESTIONS = [
-  'Software Engineer',
-  'Backend Engineer',
-  'Full Stack Engineer',
-  'Frontend Engineer',
-  'SDE-1',
-  'SDE-2',
-  'Platform Engineer',
-  'Member of Technical Staff',
-  'Data Engineer',
-]
+/** The job categories a search can ask for (the server accepts only these), with job titles to suggest for each. */
+export const JOB_CATEGORIES = [
+  {
+    value: 'BACKEND',
+    label: 'Backend',
+    group: 'Engineering',
+    titles: ['Software Engineer', 'Backend Engineer', 'SDE-1', 'SDE-2', 'Member of Technical Staff'],
+  },
+  {
+    value: 'FRONTEND',
+    label: 'Frontend',
+    group: 'Engineering',
+    titles: ['Frontend Engineer', 'UI Engineer', 'React Developer'],
+  },
+  {
+    value: 'FULL_STACK',
+    label: 'Full stack',
+    group: 'Engineering',
+    titles: ['Full Stack Engineer', 'Full Stack Developer'],
+  },
+  {
+    value: 'MOBILE',
+    label: 'Mobile',
+    group: 'Engineering',
+    titles: ['Android Developer', 'iOS Developer', 'Flutter Developer'],
+  },
+  { value: 'DATA', label: 'Data engineering', group: 'Engineering', titles: ['Data Engineer', 'Analytics Engineer'] },
+  {
+    value: 'DEVOPS',
+    label: 'DevOps & cloud',
+    group: 'Engineering',
+    titles: ['DevOps Engineer', 'Site Reliability Engineer', 'Platform Engineer', 'Cloud Engineer'],
+  },
+  {
+    value: 'ML',
+    label: 'ML & AI',
+    group: 'Engineering',
+    titles: ['Machine Learning Engineer', 'Data Scientist', 'AI Engineer'],
+  },
+  {
+    value: 'QA',
+    label: 'QA & testing',
+    group: 'Engineering',
+    titles: ['QA Engineer', 'SDET', 'Automation Test Engineer'],
+  },
+  {
+    value: 'SECURITY',
+    label: 'Security',
+    group: 'Engineering',
+    titles: ['Security Engineer', 'Application Security Engineer', 'SOC Analyst'],
+  },
+  {
+    value: 'PRODUCT',
+    label: 'Product management',
+    group: 'Business',
+    titles: ['Product Manager', 'Associate Product Manager', 'Product Owner'],
+  },
+  {
+    value: 'ANALYTICS',
+    label: 'Data & business analysis',
+    group: 'Business',
+    titles: ['Data Analyst', 'Business Analyst', 'Product Analyst', 'BI Analyst'],
+  },
+  {
+    value: 'DESIGN',
+    label: 'Design',
+    group: 'Business',
+    titles: ['Product Designer', 'UX Designer', 'UI/UX Designer', 'Graphic Designer'],
+  },
+  {
+    value: 'SALES',
+    label: 'Sales & business development',
+    group: 'Business',
+    titles: ['Account Executive', 'Business Development Executive', 'Sales Executive', 'Inside Sales Representative'],
+  },
+  {
+    value: 'MARKETING',
+    label: 'Marketing',
+    group: 'Business',
+    titles: [
+      'Marketing Executive',
+      'Digital Marketing Specialist',
+      'Content Writer',
+      'SEO Specialist',
+      'Growth Marketer',
+    ],
+  },
+  {
+    value: 'SUPPORT',
+    label: 'Customer success & support',
+    group: 'Business',
+    titles: ['Customer Success Manager', 'Customer Support Executive', 'Technical Support Engineer'],
+  },
+  {
+    value: 'OPERATIONS',
+    label: 'Operations & projects',
+    group: 'Business',
+    titles: ['Operations Executive', 'Project Manager', 'Program Manager', 'Supply Chain Analyst'],
+  },
+  {
+    value: 'FINANCE',
+    label: 'Finance & accounting',
+    group: 'Business',
+    titles: ['Accountant', 'Financial Analyst', 'Finance Executive', 'Chartered Accountant'],
+  },
+  {
+    value: 'HR',
+    label: 'HR & recruiting',
+    group: 'Business',
+    titles: ['HR Executive', 'Recruiter', 'Talent Acquisition Specialist', 'HR Business Partner'],
+  },
+  {
+    value: 'LEGAL',
+    label: 'Legal & compliance',
+    group: 'Business',
+    titles: ['Legal Counsel', 'Compliance Analyst', 'Company Secretary'],
+  },
+] as const
+
+export const CATEGORY_GROUPS = ['Engineering', 'Business'] as const
+
+/** Job titles to suggest for the chosen categories, taking one from each category in turn so every category shows. */
+export const titleSuggestions = (categories: string[]): string[] => {
+  const lists: readonly string[][] = JOB_CATEGORIES.filter((c) => categories.includes(c.value)).map((c) => [
+    ...c.titles,
+  ])
+  const out: string[] = []
+  for (let i = 0; out.length < lists.flat().length; i++) {
+    for (const l of lists) {
+      const title = l[i]
+      if (title !== undefined) out.push(title)
+    }
+  }
+  return out
+}
+
+/** A job category's display name, e.g. FULL_STACK → "Full stack". */
+export const categoryLabel = (value: string): string =>
+  JOB_CATEGORIES.find((c) => c.value === value)?.label ?? value.toLowerCase().replace('_', ' ')
+
 export const LOCATION_SUGGESTIONS = [
   'Bengaluru',
   'Hyderabad',

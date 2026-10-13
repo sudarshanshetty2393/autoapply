@@ -106,6 +106,10 @@ func (e Evaluator) Evaluate(c *Candidate, p entity.SearchProfile, u *UserData, n
 		return Outcome{NeedsAnalysis: true, Tier: tier, Ctc: ctc}
 	}
 
+	if reason := checkCategory(c.Analysis.RoleCategory, p.JobCategories); reason != "" {
+		return Outcome{Stage: skipstageenum.CATEGORY, Reason: reason}
+	}
+
 	if reason := e.checkSkills(c, p); reason != "" {
 		return Outcome{Stage: skipstageenum.SKILLS, Reason: reason}
 	}
@@ -262,6 +266,55 @@ func (e Evaluator) checkCtc(c *Candidate, p entity.SearchProfile, u *UserData) (
 	}
 }
 
+var categoryLabels = map[string]string{
+	llm.RoleFullStack: "full stack", llm.RoleData: "data engineering", llm.RoleDevOps: "DevOps", llm.RoleML: "ML / AI",
+	llm.RoleQA: "QA", llm.RoleProduct: "product management", llm.RoleAnalytics: "analytics", llm.RoleSupport: "customer support",
+	llm.RoleHR: "HR", llm.RoleFinance: "finance",
+}
+
+// checkCategory skips a job whose category isn't one the search asks for. A job the reader couldn't place
+// (OTHER) is let through for the title and score to decide; full stack sits next to backend and frontend.
+func checkCategory(jobCategory string, wanted []string) string {
+	if jobCategory == "" || jobCategory == llm.RoleOther || len(wanted) == 0 || acceptsCategory(wanted, jobCategory) {
+		return ""
+	}
+
+	return fmt.Sprintf("this is a %s job; your categories are %s", categoryName(jobCategory), categoryNames(wanted))
+}
+
+func acceptsCategory(wanted []string, jobCategory string) bool {
+	for _, w := range wanted {
+		if w == jobCategory || adjacentCategories(w, jobCategory) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func adjacentCategories(a string, b string) bool {
+	isPart := func(c string) bool { return c == llm.RoleBackend || c == llm.RoleFrontend }
+
+	return (a == llm.RoleFullStack && isPart(b)) || (b == llm.RoleFullStack && isPart(a))
+}
+
+func categoryName(c string) string {
+	if label, ok := categoryLabels[c]; ok {
+		return label
+	}
+
+	return strings.ToLower(strings.ReplaceAll(c, "_", " "))
+}
+
+func categoryNames(list []string) string {
+	names := make([]string, 0, len(list))
+	for _, c := range list {
+		names = append(names, categoryName(c))
+	}
+
+	return strings.Join(names, ", ")
+}
+
 func (e Evaluator) checkSkills(c *Candidate, p entity.SearchProfile) string {
 	jdSkills := lowerSet(append(append([]string{}, c.Analysis.MustHaveSkills...), c.Analysis.NiceToHaveSkills...))
 	for _, s := range c.TextSkills() {
@@ -314,7 +367,7 @@ func (e Evaluator) pickResume(c *Candidate, p entity.SearchProfile, u *UserData,
 	results := make([]scored, 0, len(u.Resumes))
 	for i := range u.Resumes {
 		r := &u.Resumes[i]
-		results = append(results, scored{r, ScoreResume(r.Resume.RoleTags, r.Resume.Skills, r.Embedding,
+		results = append(results, scored{r, ScoreResume(ResumeCategories(r.Resume.RoleTags, p.JobCategories), r.Resume.Skills, r.Embedding,
 			*c.Analysis, c.JdEmbedding, w, e.SimilarityFloor)})
 	}
 

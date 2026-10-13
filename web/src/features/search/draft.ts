@@ -4,6 +4,7 @@ import { total, type Weights } from './weights'
 /** The editor's state: numbers stay strings while typed. */
 export interface Draft {
   name: string
+  jobCategories: string[]
   targetRoles: string[]
   excludedTitleWords: string[]
   requiredSkills: string[]
@@ -29,6 +30,7 @@ export interface Draft {
 
 export const toDraft = (p: SearchProfile): Draft => ({
   name: p.name,
+  jobCategories: p.jobCategories,
   targetRoles: p.targetRoles,
   excludedTitleWords: p.excludedTitleWords,
   requiredSkills: p.requiredSkills,
@@ -57,6 +59,7 @@ const n = (s: string) => (s.trim() === '' ? NaN : Number(s))
 export function validateDraft(d: Draft): Partial<Record<keyof Draft, string>> {
   const e: Partial<Record<keyof Draft, string>> = {}
   if (!d.name.trim()) e.name = 'Give this search a name'
+  if (!d.jobCategories.length) e.jobCategories = 'Pick at least one category'
   if (!d.targetRoles.length) e.targetRoles = 'Add at least one job title'
   if (!d.workModes.length) e.workModes = 'Pick at least one'
   const lo = n(d.expMin)
@@ -73,6 +76,7 @@ export function validateDraft(d: Draft): Partial<Record<keyof Draft, string>> {
 
 export const toRequest = (d: Draft): SearchProfileRequest => ({
   name: d.name.trim(),
+  jobCategories: d.jobCategories,
   targetRoles: d.targetRoles,
   excludedTitleWords: d.excludedTitleWords,
   requiredSkills: d.requiredSkills,

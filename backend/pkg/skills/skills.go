@@ -1,4 +1,4 @@
-// Package skills holds the built-in tech skills dictionary: canonical names,
+// Package skills holds the built-in skills dictionary (tech and business roles): canonical names,
 // aliases, and a matcher that suggests skills found in free text.
 package skills
 

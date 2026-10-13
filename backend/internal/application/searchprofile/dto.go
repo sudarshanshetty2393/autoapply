@@ -5,6 +5,7 @@ import "time"
 // Settings: defaults for new profiles and limits, from SEARCH_* env settings.
 type Settings struct {
 	DefaultName               string
+	DefaultJobCategories      []string
 	DefaultTargetRoles        []string
 	DefaultExcludedTitleWords []string
 	DefaultMinCtcLpa          float64
@@ -32,10 +33,11 @@ type Weights struct {
 
 // SearchProfileRequest creates or updates a profile. Every field is optional: new
 // profiles start from the env defaults, updates change only the fields sent.
-// maxCtcLpa 0 means "no maximum".
+// maxCtcLpa 0 means "no maximum". jobCategories are picked from the fixed list (see validate.go).
 type SearchProfileRequest struct {
 	Name               *string   `json:"name,omitempty" extensions:"x-nullable"`
 	IsEnabled          *bool     `json:"isEnabled,omitempty" extensions:"x-nullable"`
+	JobCategories      *[]string `json:"jobCategories,omitempty" extensions:"x-nullable"`
 	TargetRoles        *[]string `json:"targetRoles,omitempty" extensions:"x-nullable"`
 	ExcludedTitleWords *[]string `json:"excludedTitleWords,omitempty" extensions:"x-nullable"`
 	MinCtcLpa          *float64  `json:"minCtcLpa,omitempty" extensions:"x-nullable"`
@@ -63,6 +65,7 @@ type SearchProfileResponse struct {
 	Id                 string    `json:"id"`
 	Name               string    `json:"name"`
 	IsEnabled          bool      `json:"isEnabled"`
+	JobCategories      []string  `json:"jobCategories"`
 	TargetRoles        []string  `json:"targetRoles"`
 	ExcludedTitleWords []string  `json:"excludedTitleWords"`
 	MinCtcLpa          float64   `json:"minCtcLpa"`

@@ -13,6 +13,7 @@ const (
 )
 
 var (
+	// titleRoles are checked in order, engineering first; a title none of them names is judged by its skills.
 	titleRoles = []struct {
 		role    string
 		pattern *regexp.Regexp
@@ -23,14 +24,31 @@ var (
 		{RoleML, regexp.MustCompile(`(?i)\b(machine learning|ml|ai engineer|data scientist|applied scientist)\b`)},
 		{RoleData, regexp.MustCompile(`(?i)\b(data engineer|analytics engineer|data platform|big data)\b`)},
 		{RoleDevOps, regexp.MustCompile(`(?i)\b(devops|sre|site reliability|platform engineer|infrastructure|cloud engineer)\b`)},
-		{RoleQA, regexp.MustCompile(`(?i)\b(qa|sdet|quality|test engineer|automation engineer)\b`)},
+		{RoleSecurity, regexp.MustCompile(`(?i)\b(security|appsec|infosec|penetration|soc analyst|cyber)\b`)},
+		{RoleQA, regexp.MustCompile(`(?i)\b(qa|sdet|quality assurance|quality engineer|test engineer|automation engineer)\b`)},
 		{RoleBackend, regexp.MustCompile(`(?i)\b(back[\s-]?end|server[\s-]side|api engineer|distributed systems)\b`)},
+		{RoleProduct, regexp.MustCompile(`(?i)\b(product manager|product owner|product lead|head of product|apm|product management)\b`)},
+		{RoleDesign, regexp.MustCompile(`(?i)\b(designer|ux|ui/ux|user research|design lead|creative)\b`)},
+		{RoleAnalytics, regexp.MustCompile(`(?i)\b(analyst|analytics|business intelligence|bi developer|insights)\b`)},
+		{RoleSales, regexp.MustCompile(`(?i)\b(sales|account executive|business development|bdr|sdr|account manager|pre-?sales|inside sales)\b`)},
+		{RoleMarketing, regexp.MustCompile(`(?i)\b(marketing|seo|sem|content|growth|brand|social media|communications|pr manager)\b`)},
+		{RoleSupport, regexp.MustCompile(`(?i)\b(customer success|customer support|customer experience|support|helpdesk|service desk)\b`)},
+		{RoleFinance, regexp.MustCompile(`(?i)\b(finance|financial|accountant|accounting|accounts|audit|auditor|tax|treasury|` +
+			`controller|fp&a|payable|receivable)\b`)},
+		{RoleHR, regexp.MustCompile(`(?i)\b(hr|hrbp|human resources|recruiter|recruiting|recruitment|talent acquisition|` +
+			`people partner|payroll)\b`)},
+		{RoleLegal, regexp.MustCompile(`(?i)\b(legal|counsel|lawyer|attorney|paralegal|compliance|company secretary)\b`)},
+		{RoleOperations, regexp.MustCompile(`(?i)\b(operations|supply chain|logistics|procurement|program manager|` +
+			`project manager|business operations|strategy)\b`)},
 	}
 
 	categoryRoles = map[string]string{
 		"Backend": RoleBackend, "Database": RoleBackend, "Messaging": RoleBackend,
 		"Frontend": RoleFrontend, "Mobile": RoleMobile, "Data": RoleData, "DevOps": RoleDevOps,
-		"Cloud": RoleDevOps, "ML": RoleML, "Testing": RoleQA,
+		"Cloud": RoleDevOps, "ML": RoleML, "Testing": RoleQA, "Security": RoleSecurity,
+		"Product": RoleProduct, "Analytics": RoleAnalytics, "Design": RoleDesign, "Sales": RoleSales,
+		"Marketing": RoleMarketing, "Support": RoleSupport, "Operations": RoleOperations,
+		"Finance": RoleFinance, "HR": RoleHR, "Legal": RoleLegal,
 	}
 
 	seniorityPatterns = []struct {

@@ -188,6 +188,7 @@ func newLLMRouter(c *config.Config) *llm.Router {
 func newSearchSettings(c config.SearchConfig) searchprofile.Settings {
 	return searchprofile.Settings{
 		DefaultName:               c.DefaultName,
+		DefaultJobCategories:      common.SplitList(c.DefaultJobCategories),
 		DefaultTargetRoles:        common.SplitList(c.DefaultTargetRoles),
 		DefaultExcludedTitleWords: common.SplitList(c.DefaultExcludedTitleWords),
 		DefaultMinCtcLpa:          c.DefaultMinCtcLpa,

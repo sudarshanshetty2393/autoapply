@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
 import { resumesQuery } from '@/features/resumes/queries'
+import { categoryLabel } from '@/features/search/options'
 import { cn } from '@/lib/cn'
 import { formatLpa, formatWhen } from '@/lib/format'
 import { Button } from '@/ui/button'
@@ -132,7 +133,7 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
           <>
             <Fact
               label="Role"
-              value={m.analysis.roleCategory.toLowerCase().replace('_', ' ')}
+              value={categoryLabel(m.analysis.roleCategory)}
               hint={m.analysis.seniority.toLowerCase()}
             />
             <Fact

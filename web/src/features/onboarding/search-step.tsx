@@ -21,14 +21,17 @@ import {
   APPLY_MODES,
   FRESHNESS,
   LOCATION_SUGGESTIONS,
-  ROLE_SUGGESTIONS,
+  titleSuggestions,
   UNKNOWN_SALARY,
   WORK_MODES,
 } from '@/features/search/options'
 
+import { CategoryPicker } from '@/features/search/category-picker'
+
 import { StepActions } from './step-actions'
 
 interface Draft {
+  jobCategories: string[]
   targetRoles: string[]
   excludedTitleWords: string[]
   locations: string[]
@@ -42,6 +45,7 @@ interface Draft {
 }
 
 const toDraft = (p: SearchProfile): Draft => ({
+  jobCategories: p.jobCategories,
   targetRoles: p.targetRoles,
   excludedTitleWords: p.excludedTitleWords,
   locations: p.locations,
@@ -81,6 +85,7 @@ function SearchForm({ profile, onDone, onBack }: { profile: SearchProfile; onDon
   const expMin = Number(d.expMin)
   const expMax = Number(d.expMax)
   const errors = {
+    jobCategories: d.jobCategories.length ? undefined : 'Pick at least one category',
     targetRoles: d.targetRoles.length ? undefined : 'Add at least one role',
     locations: d.locations.length ? undefined : 'Add at least one place',
     workModes: d.workModes.length ? undefined : 'Pick at least one',
@@ -99,6 +104,7 @@ function SearchForm({ profile, onDone, onBack }: { profile: SearchProfile; onDon
       {
         id: profile.id,
         body: {
+          jobCategories: d.jobCategories,
           targetRoles: d.targetRoles,
           excludedTitleWords: d.excludedTitleWords,
           locations: d.locations,
@@ -131,12 +137,20 @@ function SearchForm({ profile, onDone, onBack }: { profile: SearchProfile; onDon
       }}
     >
       <section className="flex flex-col gap-5">
+        <Field
+          id="jobCategories"
+          label="Job categories"
+          hint="Pick the kinds of work you want."
+          error={errors.jobCategories}
+        >
+          <CategoryPicker value={d.jobCategories} onChange={(v) => set('jobCategories', v)} />
+        </Field>
         <Field id="targetRoles" label="Job titles to look for" error={errors.targetRoles}>
           <ChipInput
             id="targetRoles"
             value={d.targetRoles}
             onChange={(v) => set('targetRoles', v)}
-            suggestions={ROLE_SUGGESTIONS}
+            suggestions={titleSuggestions(d.jobCategories)}
             invalid={!!errors.targetRoles}
           />
         </Field>

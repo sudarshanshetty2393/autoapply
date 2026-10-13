@@ -16,7 +16,8 @@ import { Slider } from '@/ui/slider'
 import { toast } from '@/ui/toaster'
 
 import { type Draft, toDraft, toRequest, validateDraft } from './draft'
-import { APPLY_MODES, FRESHNESS, LOCATION_SUGGESTIONS, ROLE_SUGGESTIONS, UNKNOWN_SALARY, WORK_MODES } from './options'
+import { CategoryPicker } from './category-picker'
+import { APPLY_MODES, FRESHNESS, LOCATION_SUGGESTIONS, titleSuggestions, UNKNOWN_SALARY, WORK_MODES } from './options'
 import { type SearchProfile, useUpdateSearchProfile } from './queries'
 import { rebalance, total, WEIGHTS } from './weights'
 
@@ -71,12 +72,21 @@ export function SearchEditor({ profile }: { profile: SearchProfile }) {
         <Field id="sp-name" label="Name of this search" error={errors.name}>
           <Input id="sp-name" value={d.name} maxLength={60} onChange={(e) => set('name', e.target.value)} />
         </Field>
+        <Field
+          id="sp-cats"
+          label="Job categories"
+          hint="Only jobs in these categories are matched."
+          error={errors.jobCategories}
+          className="sm:col-span-2"
+        >
+          <CategoryPicker value={d.jobCategories} onChange={(v) => set('jobCategories', v)} />
+        </Field>
         <Field id="sp-roles" label="Job titles to look for" error={errors.targetRoles} className="sm:col-span-2">
           <ChipInput
             id="sp-roles"
             value={d.targetRoles}
             onChange={(v) => set('targetRoles', v)}
-            suggestions={ROLE_SUGGESTIONS}
+            suggestions={titleSuggestions(d.jobCategories)}
             invalid={!!errors.targetRoles}
           />
         </Field>

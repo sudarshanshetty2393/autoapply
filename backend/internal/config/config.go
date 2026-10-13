@@ -108,6 +108,7 @@ type WorkerConfig struct {
 // SearchConfig: defaults for a new search profile (users can change theirs) and limits.
 type SearchConfig struct {
 	DefaultName               string  `default:"My search"`
+	DefaultJobCategories      string  `default:"BACKEND,FULL_STACK"`
 	DefaultTargetRoles        string  `default:"SDE-1,SDE-2,Software Engineer,Backend Engineer,Full Stack Engineer"`
 	DefaultExcludedTitleWords string  `default:"Senior,Lead,Staff,Principal,Manager,Intern,QA"`
 	DefaultMinCtcLpa          float64 `default:"0"`

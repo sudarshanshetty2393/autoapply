@@ -9,6 +9,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companytypeenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobcategoryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/unknownsalaryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/workmodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -91,6 +92,7 @@ func (s *searchProfileService) applyLists(p *entity.SearchProfile, req SearchPro
 	normalizeSkill := skills.Default().Normalize
 
 	fields := []listField{
+		{"jobCategories", req.JobCategories, &p.JobCategories, upper},
 		{"targetRoles", req.TargetRoles, &p.TargetRoles, nil},
 		{"excludedTitleWords", req.ExcludedTitleWords, &p.ExcludedTitleWords, nil},
 		{"locations", req.Locations, &p.Locations, nil},
@@ -153,6 +155,10 @@ func (s *searchProfileService) validate(p entity.SearchProfile) httperror.AppErr
 		return badRequest(fmt.Sprintf("name must be 1-%d characters", maxNameLength))
 	}
 
+	if len(p.JobCategories) == 0 {
+		return badRequest("jobCategories must have at least 1 entry")
+	}
+
 	if len(p.TargetRoles) == 0 {
 		return badRequest("targetRoles must have at least 1 entry")
 	}
@@ -210,6 +216,12 @@ func checkChoices(p entity.SearchProfile) httperror.AppError {
 		return badRequest(fmt.Sprintf(msgInvalidChoice, "applyMode", "FULL_AUTO, REVIEW_FIRST, AUTO_ABOVE_SCORE"))
 	}
 
+	for _, c := range p.JobCategories {
+		if c == string(jobcategoryenum.OTHER) || jobcategoryenum.JobCategoryEnumMap[c] == "" {
+			return badRequest(fmt.Sprintf(msgInvalidChoice, "jobCategories", selectableCategories()))
+		}
+	}
+
 	for _, m := range p.WorkModes {
 		if _, ok := workmodeenum.WorkModeEnumMap[m]; !ok {
 			return badRequest(fmt.Sprintf(msgInvalidChoice, "workModes", "ONSITE, HYBRID, REMOTE"))
@@ -226,6 +238,15 @@ func checkChoices(p entity.SearchProfile) httperror.AppError {
 	}
 
 	return nil
+}
+
+func selectableCategories() string {
+	names := make([]string, 0, len(jobcategoryenum.Selectable))
+	for _, c := range jobcategoryenum.Selectable {
+		names = append(names, string(c))
+	}
+
+	return strings.Join(names, ", ")
 }
 
 // checkCompanies makes sure a company sits in at most one tier or the blocklist.
