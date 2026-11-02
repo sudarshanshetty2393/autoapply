@@ -1,8 +1,8 @@
 {
     "swagger": "2.0",
     "info": {
-        "description": "Backend API for AutoApply: profile, resumes, search profiles, matched jobs, queue and history.",
-        "title": "AutoApply API",
+        "description": "Backend API for VighnaX: profile, resumes, search profiles, matched jobs, queue and history.",
+        "title": "VighnaX API",
         "contact": {},
         "version": "1.0"
     },

@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* AutoApply design tokens. Dark ("night shift") is the default; light follows the same roles.
+/* VighnaX design tokens. Dark ("night shift") is the default; light follows the same roles.
    Components use the Tailwind names below (bg-surface, text-muted, border-line, text-accent…),
    never raw colours, so both themes stay in step. */
 

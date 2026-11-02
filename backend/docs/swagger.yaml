@@ -3034,9 +3034,9 @@ definitions:
     - SUPERSEDED
 info:
   contact: {}
-  description: 'Backend API for AutoApply: profile, resumes, search profiles, matched
+  description: 'Backend API for VighnaX: profile, resumes, search profiles, matched
     jobs, queue and history.'
-  title: AutoApply API
+  title: VighnaX API
   version: "1.0"
 paths:
   /api/v1/admin/companies/{id}:

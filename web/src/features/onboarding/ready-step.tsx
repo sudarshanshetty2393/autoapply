@@ -80,7 +80,7 @@ export function ReadyStep({
         <div className="flex flex-col gap-1 text-sm">
           <p className="font-medium">Dry run is on</p>
           <p className="text-muted">
-            AutoApply fills each form, checks it and saves a screenshot, but never presses Submit. Review a few dry runs
+            VighnaX fills each form, checks it and saves a screenshot, but never presses Submit. Review a few dry runs
             in History before you switch it off in Settings.
           </p>
         </div>

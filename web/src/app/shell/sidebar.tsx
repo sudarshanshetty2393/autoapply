@@ -49,7 +49,7 @@ function Group({ title, items, badges }: { title?: string; items: NavItem[]; bad
 export function Sidebar({ badges, isAdmin }: { badges: Badges; isAdmin: boolean }) {
   return (
     <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col gap-2 border-r border-line bg-surface/60 px-3 pt-5 pb-4 lg:flex">
-      <Link to="/" className="mb-3 px-2" aria-label="AutoApply home">
+      <Link to="/" className="mb-3 px-2" aria-label="VighnaX home">
         <Logo />
       </Link>
       <nav aria-label="Main" className="flex flex-1 flex-col overflow-y-auto">

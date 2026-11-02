@@ -1,0 +1,61 @@
+# VighnaX in production: Caddy (HTTPS + web app) in front of the API, plus the background worker.
+# Settings come from deploy/.env (copy deploy/env.prod.example). Run deploy/deploy.sh on the server.
+name: vighnax
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
+x-app: &app
+  build: .
+  image: vighnax-app
+  restart: unless-stopped
+  env_file: deploy/.env
+  environment:
+    SERVERADDRESS: 0.0.0.0
+    SERVERPORT: "8080"
+  networks: [vighnax]
+  logging: *logging
+
+services:
+  caddy:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:-vighnax.duckdns.org}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [appserver]
+    networks: [vighnax]
+    logging: *logging
+
+  # runs migrations on start, then serves the API (reachable only through Caddy)
+  appserver:
+    <<: *app
+    command: appserver
+
+  # crawling, matching, form filling (dry run), alerts, cleanup
+  worker:
+    <<: *app
+    command: worker
+    shm_size: 1gb # Chrome needs more shared memory than Docker's 64 MB default
+    depends_on: [appserver]
+
+volumes:
+  caddy_data: # HTTPS certificates: keep across deploys
+  caddy_config:
+
+networks:
+  vighnax:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24 # SERVERTRUSTEDPROXIES trusts Caddy's forwarded client IP from this range

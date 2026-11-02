@@ -1,6 +1,6 @@
-# AutoApply backend
+# VighnaX backend
 
-Go service for AutoApply, structured like the cognito service: see [CLAUDE.md](CLAUDE.md) for layers
+Go service for VighnaX (repo and module still named autoapply), structured like the cognito service: see [CLAUDE.md](CLAUDE.md) for layers
 and patterns, and [`docs/requirements.md`](../docs/requirements.md) for the product requirements.
 
 ## Run locally (no Docker)
@@ -51,10 +51,13 @@ TEST_BROWSER=1 go test ./internal/application/apply -run TestLiveDryRun -v   # f
 
 ## Docker (for deploying)
 
+Production runs `compose.yaml` at the repo root (Caddy with HTTPS and the web app, the appserver and the worker);
+see [`docs/deploy.md`](../docs/deploy.md). The backend image alone:
+
 ```sh
-docker build -t autoapply .                        # from the repo root
-docker run --env-file backend/.env -p 8080:8080 autoapply appserver
-docker run --env-file backend/.env autoapply worker
+docker build -t vighnax-app .                      # from the repo root
+docker run --env-file backend/.env -p 8080:8080 vighnax-app appserver
+docker run --env-file backend/.env vighnax-app worker
 ```
 
 The image has Chromium (form filling) and poppler (`pdftotext`); set `ENV=prod` and the real settings.

@@ -15,9 +15,9 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/scripts"
 )
 
-// @title AutoApply API
+// @title VighnaX API
 // @version 1.0
-// @description Backend API for AutoApply: profile, resumes, search profiles, matched jobs, queue and history.
+// @description Backend API for VighnaX: profile, resumes, search profiles, matched jobs, queue and history.
 // @BasePath /
 // @securityDefinitions.apikey ExtensionToken
 // @in header

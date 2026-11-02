@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn'
 
-/** The AutoApply mark: a ring closing on a point (the match landing). */
+/** The VighnaX mark: a ring closing on a point (the match landing). */
 export function Logo({ className, withName = true }: { className?: string; withName?: boolean }) {
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
@@ -16,7 +16,11 @@ export function Logo({ className, withName = true }: { className?: string; withN
         />
         <circle cx="16" cy="16" r="2.4" fill="var(--accent)" />
       </svg>
-      {withName ? <span className="font-display text-[17px] font-bold tracking-tight">AutoApply</span> : null}
+      {withName ? (
+        <span className="font-display text-[17px] font-bold tracking-tight">
+          Vighna<span className="text-accent">X</span>
+        </span>
+      ) : null}
     </span>
   )
 }

@@ -5,11 +5,12 @@ import (
 )
 
 type Config struct {
-	ServiceName           string      `default:"AUTOAPPLY"`
+	ServiceName           string      `default:"VIGHNAX"`
 	Env                   envenum.Env `default:"local"`
 	ServerAddress         string      `default:"localhost"`
 	ServerPort            string      `default:"8080"`
 	ServerShutdownTimeout int         `default:"15"`
+	ServerTrustedProxies  string      `default:""` // comma separated IPs/CIDRs of a reverse proxy in front (Caddy); empty = none
 	Timezone              string      `default:"Asia/Kolkata"`
 	DB                    DBConfig
 	Log                   LogConfig
@@ -151,7 +152,7 @@ type CrawlConfig struct {
 	SchedulerMinutes      int     `default:"60"`
 	HTTPTimeoutSeconds    int     `default:"20"`
 	DetectTimeoutSeconds  int     `default:"10"`
-	UserAgent             string  `default:"AutoApplyBot/1.0 (+job search assistant; respects robots.txt)"`
+	UserAgent             string  `default:"VighnaXBot/1.0 (+https://vighnax.duckdns.org/bot; job search assistant; respects robots.txt)"`
 	HostRatePerSecond     float64 `default:"1"`
 	HostBurst             int     `default:"2"`
 	MaxBodyMB             int     `default:"20"`

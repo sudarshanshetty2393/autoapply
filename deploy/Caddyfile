@@ -1,0 +1,29 @@
+# VighnaX front door. SITE_DOMAIN comes from compose.yaml; Caddy gets and renews its HTTPS certificate.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# the API (Swagger stays private: it is not routed here)
+	@api path /api/* /health
+	handle @api {
+		reverse_proxy appserver:8080
+	}
+
+	# the web app: hashed assets cached for a year, everything else (index.html) checked on every visit
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

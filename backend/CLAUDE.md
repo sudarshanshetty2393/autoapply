@@ -147,8 +147,15 @@ Go service following Clean Architecture, laid out like the cognito service.
 - The `cleanup` periodic job (`application/maintenance`) deletes ended sessions, old alert logs and ended tokens.
 - `TEST_INTEGRATION=1 TEST_DB=container go test ./...` runs the database tests on a throwaway Postgres
   (testcontainers-go, needs Docker) instead of the database in `.env`.
-- `docker build -t autoapply .` at the repo root builds one image with Chromium and poppler;
-  run it with `appserver` or `worker` as the command and the settings as environment variables.
+- `docker build .` at the repo root builds one image with Chromium and poppler; run it with `appserver` or `worker`
+  as the command and the settings as environment variables.
+
+### Production (VighnaX)
+- The product is called VighnaX (repo, Go module, DB and bucket names stay `autoapply`). Live at
+  https://vighnax.duckdns.org on an Azure VM: `compose.yaml` runs `caddy` (`deploy/web.Dockerfile` + `deploy/Caddyfile`:
+  HTTPS, web app, `/api` and `/health` proxied, Swagger not routed), `appserver` and `worker`; settings in
+  `deploy/.env` (template `deploy/env.prod.example`). Runbook: `docs/deploy.md`; deploy with `deploy/deploy.sh` from `main`.
+- `SERVERTRUSTEDPROXIES` (Caddy's compose subnet) makes gin read the client IP from X-Forwarded-For.
 
 ### API Documentation
 - Swagger UI at `/swagger/index.html`; run `make swagger` after changing annotations

@@ -1,6 +1,6 @@
-# AutoApply web
+# VighnaX web
 
-The browser app for AutoApply: React 19, Vite, TypeScript, Tailwind CSS v4, Radix (shadcn-style components),
+The browser app for VighnaX: React 19, Vite, TypeScript, Tailwind CSS v4, Radix (shadcn-style components),
 TanStack Router and Query. Conventions are in [CLAUDE.md](CLAUDE.md).
 
 ## Run locally

@@ -10,7 +10,7 @@ import { UserMenu } from './user-menu'
 export function TopBar({ me, center }: { me: Me; center?: ReactNode }) {
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-ink/80 px-4 backdrop-blur-xl sm:px-8">
-      <Link to="/" className="lg:hidden" aria-label="AutoApply home">
+      <Link to="/" className="lg:hidden" aria-label="VighnaX home">
         <Logo withName={false} />
       </Link>
       <div className="flex min-w-0 flex-1 items-center gap-3">{center}</div>

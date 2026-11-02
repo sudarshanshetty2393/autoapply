@@ -8,6 +8,7 @@ import { Logo } from '@/app/shell/logo'
 import { ActivityTicker, LoginAmbient } from '@/features/auth/login-ambient'
 import { PipelineScene } from '@/features/auth/pipeline-scene'
 import { meQuery } from '@/features/auth/queries'
+import { LegalLinks } from '@/features/legal/legal-page'
 import { Button } from '@/ui/button'
 
 const LOGIN_ERRORS: Record<string, string> = {
@@ -74,7 +75,7 @@ function Login() {
               </span>
             </h1>
             <p className="max-w-[42ch] text-[15.5px] leading-relaxed text-muted">
-              AutoApply reads every new opening at the companies you pick, matches it to your best resume, and fills the
+              VighnaX reads every new opening at the companies you pick, matches it to your best resume, and fills the
               application. You only review what needs you.
             </p>
           </div>
@@ -110,6 +111,8 @@ function Login() {
             <ShieldCheck className="mt-px size-4 shrink-0" aria-hidden />
             Dry run is on until you switch it off: forms are filled and checked, never submitted without you.
           </p>
+
+          <LegalLinks />
         </div>
       </main>
     </div>

@@ -28,8 +28,7 @@ ENV ENV=prod \
     SERVERADDRESS=0.0.0.0 \
     LOG_ENCODING=json \
     BROWSER_BINPATH=/usr/bin/chromium \
-    BROWSER_NOSANDBOX=true \
-    AUTH_DEVLOGIN=false
+    BROWSER_NOSANDBOX=true
 
 USER autoapply
 EXPOSE 8080

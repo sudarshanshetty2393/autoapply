@@ -1,0 +1,446 @@
+# VighnaX (repo: autoapply): full project context
+
+> Give this file to Claude at the start of a new session. It explains what the product is, how it is built,
+> the rules the owner wants followed, what is finished, and exactly where work stopped.
+> Last updated: 2026-11-03. Branch `auto-ongoing` (merged to `main` for deploys). See section 11 for where work stopped.
+
+---
+
+## 1. What the product is
+
+An **automated job-application assistant**, mainly for job seekers in India. A user signs in with Google,
+uploads one or more resumes, fills in a profile and an answer bank, and creates search profiles (job
+categories, target titles, locations, experience, salary, skip words). The system then:
+
+1. **Crawls** company careers boards (Greenhouse, Lever, Ashby, Workday, Keka, Amazon, Eightfold, Oracle),
+   politely, respecting robots.txt.
+2. **Reads every job description** with an LLM (Gemini → Groq → Claude, with a keyword fallback) into a
+   structured analysis: job category, must-have and nice-to-have skills, experience, salary.
+3. **Matches** jobs to each user: cheap filters first, then category, skills and a weighted score.
+   It picks the best resume for each job.
+4. **Fills application forms** in headless Chrome (go-rod): Greenhouse and Lever for now. It maps fields from
+   the profile, answer bank and skill years, uploads the resume and takes screenshots. Questions it can't
+   answer go to an inbox. **It never submits for real today**: dry run only (see section 6).
+5. Lists jobs the bot can't fill (no form handler, MANUAL companies, CAPTCHA or login walls, unanswered
+   questions) on an **Apply by hand** list, with everything needed to apply in a minute.
+6. Tracks **history** (applications, status timeline, stats, CSV export), sends **Telegram alerts** and a daily
+   summary, and offers **browser-extension** endpoints.
+
+Access is **invite-only**. Admins invite users; emails in `AUTH_ADMINEMAILS` are always admin.
+
+### Brand
+
+- **New name, chosen on 2026-10-13: VighnaX.** *Vighna* means obstacle in Sanskrit, and the X crosses it out:
+  "removes the obstacles to your job".
+- The UI, Telegram texts, crawler name (VighnaXBot) and docs say **VighnaX**. The repo, Go module, binary, DB and
+  bucket names stay `autoapply` on purpose.
+- **Domain in use (2026-10-30): `vighnax.duckdns.org`**, a free DuckDNS subdomain. Its IP is set in the DuckDNS
+  dashboard. There is no `www`. vighnax.com and similar names were free on 2026-10-13 if the owner buys one later.
+
+---
+
+## 2. The owner's standing rules (always follow these)
+
+**Process**
+- **Plan first, then build.** For any new phase or feature, check the current state, report it, publish a
+  detailed plan (flows, tables, APIs, what is stored) as an Artifact page, wait for approval, then build.
+  Small fixes can go straight ahead.
+- **Branch:** all work goes on `auto-ongoing`, one commit per step. `main` has not had it merged yet.
+- **Scan the staged diff for secrets before every commit.** Never commit `.env`.
+- **Check CI after every push** (`gh run list --branch auto-ongoing`). Never leave CI red. It once stayed red
+  for 7 commits because nobody looked.
+- Commit or push only when the owner asks, or as part of an approved plan.
+
+**Code**
+- **Mirror the owner's "cognito" Go service style** exactly: controller → service → repository, every layer
+  returns `httperror.AppError`, `logger.GetLogger()` with `Infof/ErrorCtx`, repositories take an optional
+  `db *gorm.DB` transaction as their last argument, entities embed `BaseModel` (nanoid IDs), enums live in
+  `internal/enum/<x>enum`, gormigrate Go migrations are listed in `getMigrations()`, routes use `wrapHandler`.
+- **Writes are POST** (no PUT or PATCH); reads are GET; deletes are DELETE. The web app follows the same rule.
+- **Every tunable lives in env**: every limit, threshold, interval, default or weight is a `config.go` field
+  with a `default:` tag. **Add it to `backend/.env.example` in the same change**, or
+  `TestEnvExampleMatchesConfig` fails. Per-user database settings take their defaults from env.
+- **No data encryption at rest** (the owner decided this). `CRYPTO_KEYS` only seals the short-lived OAuth
+  login cookie.
+- Write code that reads like the code around it: same comment density, naming and idioms.
+
+**Safety**
+- **Dry run is the default. NEVER submit a real application.** Three locks must all be open to submit, and
+  today they are all closed (section 6).
+- **Respect robots.txt. Never fake a browser User-Agent.** If a site blocks bots, don't crawl it.
+  Many Indian own-sites do this: Zoho, PhonePe, Zomato, Infosys, TCS, Flipkart and others. SmartRecruiters
+  was dropped because its robots.txt disallows everything.
+
+**Local checks**
+- The owner runs the API on **:8080** and Vite on **:5173** themselves. For your own live checks use API
+  **:8090** and Vite **:5174**, and kill only processes you started.
+- Test database: Neon **`autoapply_test`** (from `DB_DBNAME` in `backend/.env`).
+- **B2 bulk deletes (`aws s3 rm`) are blocked by the permission classifier.** Leave B2 deletions to the
+  owner; don't work around it.
+- zsh: don't use `path` as a loop variable (it is tied to PATH). Use arrays for word lists.
+  `echo =====` fails, because `=` expands in zsh.
+
+**Communication style the owner likes**
+- Check first, report, then build. Give a recommendation, not an exhaustive survey.
+- End with a clear "what's left / what you need to do" list.
+- Give click-by-click setup checklists for anything they must do in a console (Google, Neon, Azure, DuckDNS, B2).
+
+---
+
+## 3. Tech stack
+
+| Area | Choice |
+|---|---|
+| Backend | Go 1.26, Gin 1.12, GORM 1.31 + gormigrate, River 0.48 (Postgres job queue), go-rod 0.116 (headless Chrome) |
+| Database | PostgreSQL on **Neon** (serverless). Test DB `autoapply_test`; prod DB to be created (`vighnax_prod` planned) |
+| Files | **Backblaze B2** through its S3 API (bucket `autoapply-files`, region `us-east-005`): resumes and screenshots. Moved from Cloudflare R2 on 2026-10-03 |
+| LLM | Gemini (`gemini-3.8-flash`, embeddings `gemini-embedding-001`), Groq (`openai/gpt-oss-120b`), Anthropic (`claude-haiku-4-5`; the key is valid but **the account has no credit**). Keyword analyzer when no key works |
+| PDF | `pdftotext` (poppler) for resume text |
+| Alerts | Telegram bot **@autoapply_sudarshan_bot**, made from a friend's account because the owner's own account can't create bots. Polling, not webhooks |
+| Errors | Sentry (Go-Gin project, free plan) |
+| Web | React 19, Vite 8, TypeScript 6, Tailwind CSS v4, Radix (shadcn-style), TanStack Router + Query, Vitest 5, Playwright 1.63 |
+| CI | GitHub Actions `.github/workflows/ci.yml`: `backend`, `web` and `e2e` jobs |
+| Deploy target | **Microsoft Azure VM** (Ubuntu 24.04, x86, at least 2 vCPU / 4 GB; switched from Oracle on 2026-11-03) with Docker, Caddy and `vighnax.duckdns.org`. **Not set up yet** |
+
+Repo: `github.com/sudarshanshetty2393/autoapply` (Go module path is the same plus `/backend`).
+
+---
+
+## 4. Repository layout
+
+```
+/Dockerfile                 one image for appserver and worker (Chromium, poppler); ENV=prod by default
+/.github/workflows/ci.yml   backend (lint, swagger check, build, migrate up/down/up, tests, testcontainers),
+                            web (api types, typecheck, lint, unit, build, perf budget),
+                            e2e (Postgres + moto S3 + API + worker + mock Google + Playwright)
+/docs/requirements.md       original requirements (actually a PDF saved with an .md name)
+/backend
+  CLAUDE.md                 backend conventions: read it, it is accurate
+  README.md                 run, commands, tests, Docker
+  Makefile                  run, worker, dev, test, lint, fmt, swagger, migrate, rollback, generate-migration
+  cmd/main.go               commands: appserver | worker | migrate | rollback [id] | seed companies|salary-bands | crypto genkey
+  internal/
+    application/<module>/   controller.go, service.go, dto.go, constants.go (+ tests)
+      admin answer apply auth company control dashboard extension health history job maintenance
+      matching notification onboarding profile resume searchprofile skill skillyear
+    entity/                 GORM entities (BaseModel with nanoid ids)
+    enum/<x>enum/           string enums + maps
+    config/                 config.go (every setting, default tags), load.go, env_example_test.go
+    infrastructure/
+      appserver/            gin server, routes.go, auth, rate-limit and request-id middleware
+      worker/               River server, routes.go (workers), periodic.go
+      queue/                jobargs.go (job kinds, queues, priorities)
+      repository/           one file per table
+      source/               job-board readers (greenhouse lever ashby workday keka amazon eightfold oracle)
+      applier/              form handlers (greenhouse, lever) + scan.js/page.js
+      browser/              go-rod Chrome pool
+      client/               google (OIDC), llm (router + providers + keyword), storage (S3/B2), telegram
+      errorreport/          Sentry; httperror/ logger/ storage/ (DB connection)
+    common/                 context helpers, Parallel (concurrent queries)
+    testutil/               db (rolled-back tx), container (testcontainers), pdf
+  migrations/               21 gormigrate migrations, latest 20261013100003_search_profile_job_categories
+  pkg/                      crypto customvalidator handlers loggerlib pdftext skills (skills.json, 416 skills)
+  seed/companies.csv        186 companies; salary_bands.csv: 80 bands
+  docs/                     swagger (generated; swag v1.16.6 pinned)
+/web
+  CLAUDE.md, README.md
+  src/routes/               login.tsx, welcome.tsx, _app.tsx (auth guard) and _app/*: index (dashboard),
+                            matches, queue, manual, questions, history.index, history.$id, resumes, profile,
+                            search, companies, settings, admin
+  src/features/<area>/      admin alerts answers auth command companies controls dashboard history manual
+                            matches onboarding profile questions resumes search settings
+  src/ui/                   design system (token classes only; dark default, light checked)
+  src/api/                  schema.d.ts (generated: npm run gen:api), client.ts (typed api, unwrap, ApiError)
+  e2e/                      Playwright specs (journey, a11y, login, shell), mock-google.mjs (port 9100), helpers.ts
+```
+
+---
+
+## 5. How it works end to end
+
+### Auth (Google only)
+- OAuth code flow with PKCE and a nonce. The session cookie `aa_session` holds a random token, and the DB
+  stores only its SHA-256 hash.
+- `AuthMiddleware` puts `userId`, `role` and `sessionId` in the context. Services read
+  `common.ExtractUserIdFromCtx(ctx)` and never trust a user id sent by the client.
+- **The dev login was removed** (commit 630c462). Emails in **`AUTH_ADMINEMAILS`** (comma-separated) always
+  sign in as active ADMIN; an invite is created or restored for them. Everyone else needs an invite.
+- `GOOGLE_ISSUERURL` can point at a stand-in Google **only when `ENV=local`** (`config.GoogleIssuerURL()`).
+  e2e tests and local UI checks use `web/e2e/mock-google.mjs` on :9100, which can sign in as any email.
+- Admins manage invites and users only; they can't read other users' data. Every user-data table has
+  `user_id`, and every query filters by it.
+
+### Crawling
+- The periodic `crawl_due_companies` job queues `crawl_company` for each company whose last crawl is older
+  than `CRAWL_INTERVALHOURS`.
+- Readers live in `infrastructure/source`. Each has a per-host rate limit and checks robots.txt.
+  Workday, Eightfold and Oracle are *incremental*: their lists have no descriptions, so only new jobs' pages
+  are read, up to `CRAWL_MAXDETAILSPERCRAWL` per crawl.
+- Own careers sites (Amazon, Eightfold, Oracle) list jobs worldwide, so only `CRAWL_OWNSITECOUNTRY=India` jobs
+  are read. Keka: one request per company under `/careers`.
+- Sites answering 429 or 503 are retried after Retry-After and slowed down.
+- `application/company` sorts each crawl into new, changed, unchanged and closed jobs, and triggers matching.
+- Seed: **186 companies**: Greenhouse 63, Keka 52, Workday 30, Ashby 26, Lever 10, Eightfold 3, Amazon 1,
+  Oracle HCM 1. Companies can also be added by careers URL; `detect_company` finds the job board.
+
+### Matching
+- Pipeline: dedup → freshness → title (target titles and skip words) → location → experience → company →
+  CTC → **LLM analysis** (cached per `jd_hash`, `analyze_jd` on the `llm` queue) → **job category** →
+  skills → score.
+- Skip stages: `DEDUP FRESHNESS TITLE LOCATION EXPERIENCE COMPANY CTC CATEGORY SKILLS SCORE`. Skips are kept
+  in `skipped_jobs` and shown to the user with the reason.
+- **Job categories** (`jobcategoryenum`):
+  - 9 engineering categories: BACKEND FRONTEND FULL_STACK MOBILE DATA DEVOPS ML QA SECURITY.
+  - 10 business categories: PRODUCT ANALYTICS DESIGN SALES MARKETING SUPPORT OPERATIONS FINANCE HR LEGAL.
+  - OTHER is only ever a reading result, and it passes the filter.
+  - Each search must pick categories from `Selectable`; the UI offers a fixed list, by the owner's choice.
+  - FULL_STACK is treated as next to BACKEND and FRONTEND.
+- **Skip words** (Senior, Manager, Intern…) are user-editable per search, and stay as they are by the owner's
+  choice: no automatic exemption.
+- **Score** = role (30) + must-have skills (40) + nice-to-have skills (15) + embedding similarity (15). The
+  weights are per search, with defaults from env.
+  - `ResumeCategories` falls back to the search's categories when the resume's tags name none.
+  - The highest-scoring resume wins; a tie within `MATCH_TIEMARGINPOINTS` goes to the default resume.
+- Match statuses: `REVIEW QUEUED APPLYING APPLIED DRY_RUN NEEDS_INPUT BLOCKED FAILED EXPIRED REJECTED CANCELLED`.
+  Locked statuses are never changed by re-matching.
+- The search's apply mode decides what happens to a match: FULL_AUTO, REVIEW_FIRST (the default) or
+  AUTO_ABOVE_SCORE.
+
+### Applying
+- **Master controls** (`user_controls`):
+  - State: RUNNING, PAUSED or STOPPED.
+  - Pace: daily limit, max per hour, per-company monthly limit, active hours with timezone.
+  - Dry run, and auto-stop rules.
+  - `CanRun` checks state → setup (resume and profile basics) → active hours → limits.
+  - **Setup never starts applying on its own**, and Start only works inside active hours.
+- `apply_next` (periodic, plus a reschedule after each attempt) picks the user's next QUEUED match, waiting
+  1–3 minutes between applications.
+- `apply_job` opens the form in the Chrome pool and scans the fields (`scan.js`). It maps each one: ATS field
+  names → label rules → skill years → answer bank → LLM (it sees labels only). Then it fills, uploads, checks
+  and takes a screenshot. It **never guesses**: an unanswered required field becomes a question in the
+  inbox, and the job goes to the Apply by hand list.
+- Form handlers exist for **Greenhouse and Lever** only. Companies on other boards have
+  `apply_mode=MANUAL` (reason NO_HANDLER), and `recheck_apply_modes` flips them back when a handler ships.
+  Users can override the mode per company.
+- **Apply by hand list** (`manual_apply_items`):
+  - Reasons: MANUAL_COMPANY, NO_HANDLER, CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT, INTERRUPTED.
+  - One item per user and job; actions are snooze, skip and mark applied (which goes to history). Items
+    expire and are archived automatically.
+  - It fills on every pass, even with the switch off.
+  - After the user answers questions, the item is REQUEUED; the bot's retry ends it as BOT_DONE or PENDING.
+- `apply_attempts` has partial unique indexes, so a job is never filled twice at once.
+
+### History, alerts, extension
+- `applications` row: JD snapshot, the exact resume version, answers, screenshot, `is_dry_run`, and origin
+  (AUTO, TEST, MANUAL or EXTENSION). `application_events` is the status timeline: APPLIED VIEWED ASSESSMENT
+  INTERVIEW OFFER REJECTED NO_RESPONSE. An OFFER can auto-stop applying.
+- `notifications` rows are sent by `notify` jobs. The worker polls Telegram for `/start <code>` and `/stop`.
+  `daily_summary` is periodic. **Only one poller per bot token**: don't run a local worker against the prod
+  bot.
+- Extension tokens (`aaext_…`, hash stored) work on `/api/v1/extension/*` only.
+
+### Hardening
+- `X-Request-ID` on every request, included in all `*Ctx` logs.
+- Rate limits per IP and per user, answering 429 with Retry-After.
+- Sentry gets 5xx errors, panics and final job failures.
+- The `cleanup` periodic job removes ended sessions, old alerts and ended tokens.
+
+### River queues (worker)
+| Queue | Size (env) | Work |
+|---|---|---|
+| `default` | `WORKER_MAXWORKERS=10` | crawls, detect, matching after crawls, notify, periodic jobs |
+| `llm` | `LLM_WORKERS=2` | `analyze_jd`. A user's own re-match uses `PriorityUser=1`; the crawl backlog uses `PriorityBackground=2` |
+| `apply` | browser pool `BROWSER_MAXPAGES=2` | `apply_job`, `apply_now` (dry-run button) |
+| `user` | `WORKER_USERWORKERS=3` | `extract_resume_text`, `rematch_user`, a user's `match_jobs`: work a person is waiting for (added 30e8280 so resumes don't wait behind crawls) |
+
+Periodic jobs: `crawl_due_companies`, `recheck_apply_modes`, `apply_next`, `daily_summary`, `cleanup`.
+All run on start too.
+
+### API (all under `/api/v1`, except `/health` and `/swagger`)
+- `auth/login|callback|config|me|logout`
+- `admin/invites`, `admin/users/:id/role|status`, `admin/companies/:id` (+ `/crawl`)
+- `profile`, `answers`, `skill-years`, `skills`
+- `resumes` (upload, update, delete, file, confirm, skills, view, versions)
+- `search-profiles`
+- `controls` (+ `start|pause|stop`)
+- `companies` (+ `:id/apply-mode`), `jobs/:id`, `jobs/matched` (+ `approve|reject`), `jobs/skipped`,
+  `salary-bands`
+- `apply/queue`, `apply/dry-run/:matchId`, `manual-apply` (+ `details|screenshot|resume|applied|skip|snooze`),
+  `questions` (+ `answer`)
+- `applications` (+ `export.csv`, `stats`, `:id`, `screenshots/:which`, `status`)
+- `notifications/settings|telegram/link|telegram/test`
+- `extension/tokens`, `extension/queue…`
+- `dashboard`, `onboarding`
+
+### Web app
+- **Pages:** sign-in page with an animated pipeline scene; welcome; onboarding wizard (profile → resume →
+  search with category picker → ready, with a "What happens next" panel); dashboard with the master switch;
+  Matches (drawer, j/k/a/r keys); Queue; Apply by hand; Questions; History (list, stats, CSV, detail);
+  Resumes; Profile; Search editor; Companies (monograms, drawer, add by URL); Settings (pace, hours, dry run,
+  alerts, extension keys, salary bands); Admin.
+- **Navigation:** ⌘K command palette and g-key shortcuts.
+- **Quality bar:** WCAG AA tokens; axe sweep in e2e on desktop and phone, in both themes; performance budget.
+  Every list has loading, empty and error states. Optimistic updates with rollback. Filters live in the URL.
+- **Setup guidance:** pages show a `SetupGapState` when the resume or profile is missing.
+
+---
+
+## 6. The submit locks (the most important safety rule)
+
+A form is submitted only if **all three** of these are open:
+1. **`APPLY_SUBMITENABLED`** in the server env. This is the main switch for the whole server, and it is
+   **`false`** everywhere.
+2. **The user's Dry run setting** (`user_controls.dry_run`, under Settings → Applying). It defaults to on
+   (`CONTROLS_DEFAULTDRYRUN=true`). Once the main switch is on, each user picks Dry run or Live mode.
+3. **The form handler's `SupportsSubmit()`**. It is **false for every handler** (Greenhouse, Lever), because
+   no submit step has been written.
+
+Nothing has ever been submitted. Real submission is a future decision for the owner.
+
+---
+
+## 7. Configuration
+
+- Every setting is in `backend/internal/config/config.go`. Env names are the field path in upper case:
+  `Config.DB.DBName` → `DB_DBNAME`. `backend/.env.example` lists every key with a comment. Read it rather than
+  this file for exact defaults.
+- **Groups:** server, DB, LOG, GOOGLE, AUTH, CRYPTO, TIMEZONE, STORAGE, RESUME, WORKER, SEARCH_DEFAULT*,
+  CONTROLS, CRAWL, LLM, MATCH, BROWSER, APPLY, TELEGRAM, NOTIFY, HISTORY, EXTENSION, RATELIMIT, SENTRY,
+  CLEANUP, DASHBOARD.
+- **`ENV` values:** `local | dev | prod`. **Use `prod`, not "production".** The Dockerfile sets `ENV=prod`.
+- The owner's `backend/.env` already has real credentials: Neon, Google OAuth client, B2, Gemini, Groq,
+  Anthropic (no credit), Telegram, Sentry, `CRYPTO_KEYS`, and `AUTH_ADMINEMAILS` (the owner's Gmail).
+  **Never print or commit them.**
+
+---
+
+## 8. Running locally
+
+```sh
+cd backend && make run          # owner's API on :8080 (migrations run on start)
+cd backend && make worker       # background worker (crawling etc.); the owner stops it when idle
+cd web && npm run dev           # :5173, /api goes to :8080
+```
+
+**Your own audit stack** (sign in as any `@example.test` email, no real Google):
+```sh
+node web/e2e/mock-google.mjs &                    # :9100
+ENV=local SERVERPORT=8090 GOOGLE_ISSUERURL=http://localhost:9100 GOOGLE_CLIENTID=e2e-client \
+GOOGLE_CLIENTSECRET=e2e-secret GOOGLE_REDIRECTURL=http://localhost:5174/api/v1/auth/callback \
+AUTH_WEBBASEURL=http://localhost:5174 AUTH_ADMINEMAILS=audit@example.test AUTH_COOKIESECURE=false \
+APPLY_SUBMITENABLED=false  <built binary> appserver      # and the same env with `worker`
+cd web && VITE_API_PROXY=http://localhost:8090 npx vite --port 5174
+```
+Afterwards, delete the `%@example.test` users and invites from the DB and stop everything you started.
+
+**Tests**
+- `make test` runs the unit tests.
+- `TEST_INTEGRATION=1 go test ./...` adds the DB tests, each in a rolled-back transaction on `autoapply_test`.
+- `TEST_DB=container` runs the DB tests on testcontainers instead.
+- `TEST_BROWSER=1 … TestLiveDryRun` fills real forms without submitting.
+- Web: `npm test`, `npm run e2e`, `npm run budget`.
+- After changing API annotations, run `make swagger`, then `npm run gen:api`. CI checks both are current.
+
+---
+
+## 9. Verified results so far
+
+- Full live flow on real services: upload → extract → match → worker dry run on a real Greenhouse form
+  (Okta, then Rubrik) → screenshot in B2. Forms with unknown questions correctly ended NEEDS_INPUT; nothing
+  was submitted.
+- The AI reader sorted 8 real non-engineering job descriptions into the right categories.
+- Resume reading: was stuck behind 68 crawls for over 2 minutes; now takes seconds (the `user` queue), with
+  first matches in about 30 seconds.
+- Dashboard median went from about 1190 ms to about 750 ms (parallel queries; a Neon round trip is ~50 ms).
+- Telegram test alert delivered; Sentry test error delivered.
+- CI is green on every commit up to `30e8280`.
+
+---
+
+## 10. History (commits on `auto-ongoing`, oldest first)
+
+- **Backend phase B1–B9:**
+  - B1: foundation.
+  - B2: auth, users, invites.
+  - B3: profile, answers, resumes, River.
+  - B4: search profiles, controls.
+  - B5: companies and crawling.
+  - B6: LLM matching.
+  - B7: applier, dry run.
+  - B8: history, Telegram, extension.
+  - B9: hardening and Docker.
+  - Then a switch from R2 to B2 and fixes from the first live run.
+- **Web phase F1–F9:**
+  - F1: foundation.
+  - F2: login.
+  - F3: onboarding.
+  - F4: dashboard.
+  - F5: matches.
+  - F6: queue and questions.
+  - F7: history.
+  - F8: resumes, profile, search, companies, settings, admin.
+  - F9: ⌘K palette, accessibility, e2e and performance budget.
+  - CI fixes: moto S3, swag pinned at v1.16.6.
+- `236c3f7`: setup no longer starts applying; Start works only inside active hours.
+- `543f520`: Apply by hand list; company apply modes AUTO/MANUAL.
+- `8219895`: Workday plus 68 verified companies. `b317222`: Amazon, Eightfold, Oracle. `afd2f3d`: Keka plus
+  52 companies (186 total).
+- `9055e67`: wider `external_id`. `9cf4bfe`: the by-hand list fills with the switch off; BOT_DONE; dropped the
+  job-board setting.
+- `2e4b3ab`: **job categories** for all kinds of work, business skills and a reader prompt for any job.
+- `630c462`: **Google-only sign-in**; dev login removed; `AUTH_ADMINEMAILS`.
+- `30e8280`: **polish pass**:
+  - Setup guidance, the `user` queue, a faster dashboard.
+  - Company monograms, date-only posting dates, readable resume names.
+  - Dropdowns for voluntary questions (gender and similar); tab fades; Pause shown only while running.
+
+---
+
+## 11. Current state (2026-11-03)
+
+- **Rename and deploy setup are built** (this commit): VighnaX branding, `/privacy` `/terms` `/bot` public pages,
+  `SERVERTRUSTEDPROXIES`, `compose.yaml` + `deploy/` (Caddyfile, web.Dockerfile, deploy.sh, env.prod.example),
+  `docs/deploy.md` (the runbook: read it for every deploy question), CI builds and tests the web image.
+- **Server is ready, app not launched yet:** Azure VM `vighnax-vm` (resource group `vighnax-rg`, **Malaysia West**,
+  Ubuntu 24.04 x64, 2 vCPU/4 GB, 64 GB Standard SSD, Docker + 4 GB swap installed), public IP **172.197.177.39**
+  (Standard SKU = static). The subscription only allows indonesiacentral, malaysiawest, eastasia, uaenorth,
+  koreacentral. SSH: `ssh -i ~/.ssh/vighnax-vm_key.pem azureuser@172.197.177.39` (key generated by Azure).
+- **DuckDNS** `vighnax.duckdns.org` → 172.197.177.39 (verified).
+- **Google OAuth**: consent screen stays in **Testing** (publishing needs home page + privacy URL, which exist
+  only after launch). The owner's Gmail is a test user; the prod origin and redirect URI were to be added on
+  the Clients page. After launch: fill Branding (home, /privacy, /terms, authorized domain) and Publish.
+- **Neon**: `vighnax_prod` to be created by the owner (Neon is AWS Singapore, ap-southeast-1).
+- Local DB `autoapply_test`: only the owner (ADMIN), no resume. Worker and local servers stopped.
+- **B2 orphan test files** still to be deleted by the owner in the Backblaze console:
+  `resumes/{61ZMVW7NVLGU,FBNV915GJQOQ,X3Z5RLU1B4MO,69LW6NPWGYFI}/`, `resumes/N4E643RY1IEP/664YYYOY2SWP/`,
+  `screenshots/{X3Z5RLU1B4MO,69LW6NPWGYFI}/`.
+- The repo is **private**: the VM clones with a read-only GitHub deploy key (docs/deploy.md step 4).
+
+## 12. Production setup
+
+Everything is in **`docs/deploy.md`**. In short: `compose.yaml` runs `caddy` (ports 80/443, HTTPS for
+`SITE_DOMAIN`, default `vighnax.duckdns.org`; serves `web/dist`; proxies `/api` and `/health`; Swagger not routed;
+no source maps), `appserver` and `worker` (`shm_size: 1gb` for Chrome) on network `172.28.0.0/24`, which is what
+`SERVERTRUSTEDPROXIES` trusts. Settings: `deploy/.env` on the VM (git- and docker-ignored), from
+`deploy/env.prod.example`: `ENV=prod`, `DB_DBNAME=vighnax_prod`, `DB_DBSSLMODE=require`, prod Google redirect,
+`AUTH_WEBBASEURL=https://vighnax.duckdns.org`, `AUTH_COOKIESECURE=true`, a **new** `CRYPTO_KEYS`,
+`SENTRY_ENVIRONMENT=prod`, **`APPLY_SUBMITENABLED=false`**. Deploys come from `main` via `deploy/deploy.sh`
+(pull, build, up, prune); migrations run when the appserver starts; seed once with
+`docker compose run --rm appserver seed companies` / `seed salary-bands`. Docker isn't installed on the owner's
+Mac, so images are only built in CI and on the VM.
+
+## 13. What's next (in order, unless the owner says otherwise)
+
+1. CI green on `auto-ongoing`, then fast-forward `main` to it (prod deploys from `main`).
+2. With the owner, on the VM: deploy key + clone to `~/vighnax`, fill `deploy/.env`, `./deploy/deploy.sh`,
+   generate prod `CRYPTO_KEYS`, seed, then check sign-in (admin), resume upload, matches, a dry run, Telegram.
+3. Then: Google Branding + Publish; restrict SSH (port 22) in the Azure NSG to the owner's IP.
+4. **Later ideas, not requested yet:**
+   - A form handler for Keka (Keka companies are MANUAL for now); Ashby or Workday form handlers.
+   - Pre-filling NDA-style "full name" questions.
+   - Adzuna or Jooble as an optional job source. The owner does **not** want LinkedIn or Naukri alerts.
+   - A self-service "delete my account" (the privacy page says the admin deletes on request within 30 days).
+   - **Real submission**: only when the owner decides. It needs `SupportsSubmit()` work per handler, plus the
+     env switch.
+   - A UI hint when a user picks Live mode but the server's main switch is off (`submitEnabled` is in the
+     controls response).

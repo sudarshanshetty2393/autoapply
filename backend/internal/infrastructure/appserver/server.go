@@ -16,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin/binding"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/errorreport"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
@@ -49,9 +50,9 @@ func StartServer() {
 	validatorEngine := customvalidator.NewCustomValidator()
 	binding.Validator = validatorEngine
 
-	// No reverse proxy yet: use the TCP peer address as the client IP.
-	// When Caddy is added (Phase 4), trust its address here.
-	if err := r.SetTrustedProxies(nil); err != nil {
+	// Behind Caddy the client IP comes from X-Forwarded-For, trusted only from SERVERTRUSTEDPROXIES;
+	// with none set the TCP peer address is the client IP.
+	if err := r.SetTrustedProxies(common.SplitList(c.ServerTrustedProxies)); err != nil {
 		logger.GetLogger().Errorf("failed to set trusted proxies: %v", err)
 		return
 	}
