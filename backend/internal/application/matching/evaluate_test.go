@@ -11,6 +11,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/ctcsourceenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/skipstageenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/unknownsalaryenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 )
 
 var now = time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
@@ -237,7 +238,14 @@ func TestJobCategoryMustBeOneTheSearchAsksFor(t *testing.T) {
 		{"BACKEND", []string{"FULL_STACK"}, true}, // full stack sits next to backend and frontend
 		{"FULL_STACK", []string{"FRONTEND"}, true},
 		{"MOBILE", []string{"FULL_STACK"}, false},
-		{"OTHER", []string{"FINANCE"}, true}, // not placed: the title and score decide
+		{"OTHER", []string{"FINANCE"}, true},     // not placed: the title and score decide
+		{"HARDWARE", []string{"EMBEDDED"}, true}, // related pairs pass both ways
+		{"EMBEDDED", []string{"HARDWARE"}, true},
+		{"SOLUTIONS", []string{"SALES"}, true},
+		{"MARKETING", []string{"CONTENT"}, true},
+		{"MANUFACTURING", []string{"MECHANICAL"}, true},
+		{"CIVIL", []string{"MECHANICAL"}, false},
+		{"HEALTHCARE", []string{"PHARMA"}, false},
 	} {
 		cand, p := candidate(), profile()
 		cand.Analysis.RoleCategory, p.JobCategories = c.job, c.wanted
@@ -245,6 +253,52 @@ func TestJobCategoryMustBeOneTheSearchAsksFor(t *testing.T) {
 		out := eval(cand, p, user())
 		if c.passes == (out.Stage == skipstageenum.CATEGORY) {
 			t.Errorf("%s job for %v: stage %s %q", c.job, c.wanted, out.Stage, out.Reason)
+		}
+	}
+}
+
+func TestCategorySkipReasonNamesBothSides(t *testing.T) {
+	cand, p := candidate(), profile()
+	cand.Analysis.RoleCategory, p.JobCategories = "CIVIL", pq.StringArray{"BACKEND", "FIELD_SERVICE"}
+
+	out := eval(cand, p, user())
+	if want := "this is a civil & construction job; your categories are backend, field service & technician"; out.Reason != want {
+		t.Errorf("reason = %q, want %q", out.Reason, want)
+	}
+}
+
+func TestEveryCategoryHasASkipReasonName(t *testing.T) {
+	for _, c := range llm.RoleCategories {
+		if _, ok := categoryLabels[c]; !ok && c != llm.RoleOther {
+			t.Errorf("category %s has no name for skip reasons", c)
+		}
+	}
+}
+
+func TestRelatedCategoriesScoreAsAdjacent(t *testing.T) {
+	for _, c := range []struct {
+		resume map[string]bool
+		job    string
+		want   float64
+	}{
+		{map[string]bool{"EMBEDDED": true}, "EMBEDDED", 1},
+		{map[string]bool{"EMBEDDED": true}, "HARDWARE", adjacentRole},
+		{map[string]bool{"SALES": true}, "SOLUTIONS", adjacentRole},
+		{map[string]bool{"BACKEND": true}, "FULL_STACK", adjacentRole},
+		{map[string]bool{"FULL_STACK": true}, "FRONTEND", adjacentRole},
+		{map[string]bool{"CIVIL": true}, "MECHANICAL", 0},
+	} {
+		if got := roleScore(c.resume, c.job); got != c.want {
+			t.Errorf("resume %v, job %s: role score %v, want %v", c.resume, c.job, got, c.want)
+		}
+	}
+}
+
+func TestResumeTagsNameNewCategories(t *testing.T) {
+	got := TagCategories([]string{"Embedded Firmware", "Civil Site Engineer", "Content Writer"})
+	for _, c := range []string{"EMBEDDED", "CIVIL", "CONTENT"} {
+		if !got[c] {
+			t.Errorf("tags should name %s, got %v", c, got)
 		}
 	}
 }

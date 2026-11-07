@@ -17,8 +17,9 @@ import { toast } from '@/ui/toaster'
 
 import { type Draft, toDraft, toRequest, validateDraft } from './draft'
 import { CategoryPicker } from './category-picker'
-import { APPLY_MODES, FRESHNESS, LOCATION_SUGGESTIONS, titleSuggestions, UNKNOWN_SALARY, WORK_MODES } from './options'
+import { APPLY_MODES, FRESHNESS, LOCATION_SUGGESTIONS, UNKNOWN_SALARY, WORK_MODES } from './options'
 import { type SearchProfile, useUpdateSearchProfile } from './queries'
+import { TargetRolesInput } from './target-roles-input'
 import { rebalance, total, WEIGHTS } from './weights'
 
 /** The whole search profile as one form, with a save bar that appears once something changes. */
@@ -82,11 +83,12 @@ export function SearchEditor({ profile }: { profile: SearchProfile }) {
           <CategoryPicker value={d.jobCategories} onChange={(v) => set('jobCategories', v)} />
         </Field>
         <Field id="sp-roles" label="Job titles to look for" error={errors.targetRoles} className="sm:col-span-2">
-          <ChipInput
+          <TargetRolesInput
             id="sp-roles"
             value={d.targetRoles}
             onChange={(v) => set('targetRoles', v)}
-            suggestions={titleSuggestions(d.jobCategories)}
+            categories={d.jobCategories}
+            skipWords={d.excludedTitleWords}
             invalid={!!errors.targetRoles}
           />
         </Field>

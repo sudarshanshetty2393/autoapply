@@ -146,7 +146,7 @@ func (e *Eightfold) FetchJobsKnowing(ctx context.Context, company entity.Company
 		switch {
 		case known[p.id]:
 			record.KeepStoredDetails = true
-		case fetched < e.maxNew:
+		case fetched < e.maxNew && e.fetcher.HasTimeForDetails(ctx):
 			fetched++
 			text, err := e.description(ctx, base, domain, p.id, pcsx)
 			if err != nil {

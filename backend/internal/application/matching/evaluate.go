@@ -9,6 +9,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/ctcsourceenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobcategoryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/skipstageenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/unknownsalaryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
@@ -266,14 +267,30 @@ func (e Evaluator) checkCtc(c *Candidate, p entity.SearchProfile, u *UserData) (
 	}
 }
 
+// categoryLabels name every category in skip reasons, the way the search page names them.
 var categoryLabels = map[string]string{
-	llm.RoleFullStack: "full stack", llm.RoleData: "data engineering", llm.RoleDevOps: "DevOps", llm.RoleML: "ML / AI",
-	llm.RoleQA: "QA", llm.RoleProduct: "product management", llm.RoleAnalytics: "analytics", llm.RoleSupport: "customer support",
-	llm.RoleHR: "HR", llm.RoleFinance: "finance",
+	llm.RoleBackend: "backend", llm.RoleFrontend: "frontend", llm.RoleFullStack: "full stack", llm.RoleMobile: "mobile",
+	llm.RoleDevOps: "DevOps & cloud", llm.RoleQA: "QA & testing", llm.RoleSecurity: "cybersecurity",
+	llm.RoleEmbedded: "embedded & IoT", llm.RoleGameDev: "game development", llm.RoleITSupport: "IT support & admin",
+	llm.RoleNetworking: "networking & telecom", llm.RoleERPCRM: "ERP & CRM",
+	llm.RoleData: "data engineering", llm.RoleML: "ML & AI", llm.RoleAnalytics: "data & business analysis",
+	llm.RoleHardware: "electronics & chip design", llm.RoleElectrical: "electrical & power",
+	llm.RoleMechanical: "mechanical & automotive", llm.RoleCivil: "civil & construction",
+	llm.RoleChemical: "chemical & process", llm.RoleMfg: "manufacturing & quality",
+	llm.RoleField:   "field service & technician",
+	llm.RoleProduct: "product management", llm.RoleSales: "sales & business development",
+	llm.RoleSolutions: "solutions & pre-sales", llm.RoleMarketing: "marketing",
+	llm.RoleSupport: "customer success & support", llm.RoleOperations: "operations & projects",
+	llm.RoleFinance: "finance & accounting", llm.RoleBanking: "banking & insurance", llm.RoleHR: "HR & recruiting",
+	llm.RoleLegal: "legal & compliance", llm.RoleConsulting: "consulting & strategy", llm.RoleAdmin: "admin & office",
+	llm.RoleDesign: "design", llm.RoleContent: "writing & content", llm.RoleMedia: "media & production",
+	llm.RoleHealthcare: "healthcare", llm.RolePharma: "pharma & life sciences", llm.RoleScience: "research & science",
+	llm.RoleEducation: "education & training", llm.RoleHospitality: "hospitality & travel", llm.RoleRetail: "retail & stores",
 }
 
 // checkCategory skips a job whose category isn't one the search asks for. A job the reader couldn't place
-// (OTHER) is let through for the title and score to decide; full stack sits next to backend and frontend.
+// (OTHER) is let through for the title and score to decide; a related category (jobcategoryenum.Related, e.g.
+// full stack next to backend) counts as asked for.
 func checkCategory(jobCategory string, wanted []string) string {
 	if jobCategory == "" || jobCategory == llm.RoleOther || len(wanted) == 0 || acceptsCategory(wanted, jobCategory) {
 		return ""
@@ -284,18 +301,12 @@ func checkCategory(jobCategory string, wanted []string) string {
 
 func acceptsCategory(wanted []string, jobCategory string) bool {
 	for _, w := range wanted {
-		if w == jobCategory || adjacentCategories(w, jobCategory) {
+		if w == jobCategory || jobcategoryenum.AreRelated(w, jobCategory) {
 			return true
 		}
 	}
 
 	return false
-}
-
-func adjacentCategories(a string, b string) bool {
-	isPart := func(c string) bool { return c == llm.RoleBackend || c == llm.RoleFrontend }
-
-	return (a == llm.RoleFullStack && isPart(b)) || (b == llm.RoleFullStack && isPart(a))
 }
 
 func categoryName(c string) string {

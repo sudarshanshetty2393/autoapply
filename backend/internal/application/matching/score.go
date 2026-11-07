@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobcategoryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/skills"
 )
@@ -40,6 +41,30 @@ var tagCategories = []struct {
 	{llm.RoleFinance, []string{"finance", "accounting", "accountant", "accounts", "audit", "tax", "fp&a"}},
 	{llm.RoleHR, []string{"hr", "human resources", "recruiter", "recruiting", "recruitment", "talent acquisition", "payroll", "people"}},
 	{llm.RoleLegal, []string{"legal", "counsel", "lawyer", "compliance"}},
+	{llm.RoleEmbedded, []string{"embedded", "firmware", "iot"}},
+	{llm.RoleGameDev, []string{"game", "games", "gaming", "unity", "unreal"}},
+	{llm.RoleITSupport, []string{"it support", "system administrator", "system admin", "sysadmin", "helpdesk", "desktop support", "dba"}},
+	{llm.RoleNetworking, []string{"network", "networking", "telecom"}},
+	{llm.RoleERPCRM, []string{"sap", "salesforce", "servicenow", "erp", "crm"}},
+	{llm.RoleHardware, []string{"vlsi", "hardware", "electronics", "chip design", "pcb"}},
+	{llm.RoleElectrical, []string{"electrical", "power systems", "instrumentation"}},
+	{llm.RoleMechanical, []string{"mechanical", "automotive", "cad", "hvac"}},
+	{llm.RoleCivil, []string{"civil", "construction", "structural"}},
+	{llm.RoleChemical, []string{"chemical", "process engineering"}},
+	{llm.RoleMfg, []string{"manufacturing", "production", "quality control"}},
+	{llm.RoleField, []string{"field service", "service engineer", "technician"}},
+	{llm.RoleSolutions, []string{"solutions", "pre-sales", "presales", "sales engineer"}},
+	{llm.RoleBanking, []string{"banking", "credit", "insurance", "risk", "investment"}},
+	{llm.RoleConsulting, []string{"consulting", "consultant", "strategy"}},
+	{llm.RoleAdmin, []string{"admin", "administration", "office", "executive assistant", "data entry"}},
+	{llm.RoleContent, []string{"writing", "writer", "content writing", "copywriting", "editor"}},
+	{llm.RoleMedia, []string{"video", "animation", "photography", "media production"}},
+	{llm.RoleHealthcare, []string{"healthcare", "nurse", "nursing", "doctor", "medical"}},
+	{llm.RolePharma, []string{"pharma", "clinical research", "biotech", "life sciences"}},
+	{llm.RoleScience, []string{"research", "scientist", "lab"}},
+	{llm.RoleEducation, []string{"teaching", "teacher", "education", "trainer", "tutor"}},
+	{llm.RoleHospitality, []string{"hospitality", "hotel", "travel", "chef"}},
+	{llm.RoleRetail, []string{"retail", "store", "merchandising"}},
 }
 
 // Weights are the four score weights (sum 100) from the search profile.
@@ -146,13 +171,22 @@ func roleScore(categories map[string]bool, jobRole string) float64 {
 		return neutralScore
 	case categories[jobRole]:
 		return 1
-	case jobRole == llm.RoleFullStack && (categories[llm.RoleBackend] || categories[llm.RoleFrontend]):
-		return adjacentRole
-	case (jobRole == llm.RoleBackend || jobRole == llm.RoleFrontend) && categories[llm.RoleFullStack]:
+	case relatedToAny(categories, jobRole):
 		return adjacentRole
 	default:
 		return 0
 	}
+}
+
+// relatedToAny reports whether jobRole is related (jobcategoryenum.Related) to one of the categories.
+func relatedToAny(categories map[string]bool, jobRole string) bool {
+	for c := range categories {
+		if jobcategoryenum.AreRelated(c, jobRole) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func coverage(required []string, have map[string]bool) (float64, int, int, []string) {

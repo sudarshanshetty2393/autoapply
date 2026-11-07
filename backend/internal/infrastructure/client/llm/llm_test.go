@@ -189,6 +189,98 @@ func TestKeywordAnalyzeRealJD(t *testing.T) {
 	}
 }
 
+func TestKeywordAnalyzePlacesEveryCategory(t *testing.T) {
+	samples := map[string]string{
+		"Backend Engineer":                RoleBackend,
+		"Frontend Developer":              RoleFrontend,
+		"MERN Stack Developer":            RoleFullStack,
+		"Flutter Developer":               RoleMobile,
+		"DevOps Engineer":                 RoleDevOps,
+		"SDET II":                         RoleQA,
+		"SOC Analyst":                     RoleSecurity,
+		"Firmware Engineer":               RoleEmbedded,
+		"Unity Developer":                 RoleGameDev,
+		"Linux System Administrator":      RoleITSupport,
+		"Network Engineer":                RoleNetworking,
+		"SAP FICO Consultant":             RoleERPCRM,
+		"ETL Developer":                   RoleData,
+		"Machine Learning Engineer":       RoleML,
+		"Power BI Developer":              RoleAnalytics,
+		"Design Verification Engineer":    RoleHardware,
+		"Electrical Design Engineer":      RoleElectrical,
+		"Mechanical Design Engineer":      RoleMechanical,
+		"Site Engineer - Civil":           RoleCivil,
+		"Process Engineer, Chemical":      RoleChemical,
+		"Production Supervisor":           RoleMfg,
+		"Field Service Engineer 2":        RoleField,
+		"Associate Product Manager":       RoleProduct,
+		"Inside Sales Representative":     RoleSales,
+		"Sales Engineer":                  RoleSolutions,
+		"SEO Specialist":                  RoleMarketing,
+		"Customer Service Representative": RoleSupport,
+		"Procurement Executive":           RoleOperations,
+		"Chartered Accountant":            RoleFinance,
+		"Credit Analyst":                  RoleBanking,
+		"HR Generalist":                   RoleHR,
+		"Company Secretary":               RoleLegal,
+		"Management Consultant":           RoleConsulting,
+		"Executive Assistant to CEO":      RoleAdmin,
+		"Graphic Designer":                RoleDesign,
+		"Technical Writer":                RoleContent,
+		"Video Editor":                    RoleMedia,
+		"Staff Nurse":                     RoleHealthcare,
+		"Pharmacovigilance Associate":     RolePharma,
+		"Research Scientist":              RoleScience,
+		"Assistant Professor":             RoleEducation,
+		"Front Office Executive - Hotel":  RoleHospitality,
+		"Visual Merchandiser":             RoleRetail,
+	}
+
+	placed := map[string]bool{}
+	for title, want := range samples {
+		if got := KeywordAnalyze(title, "", 10).RoleCategory; got != want {
+			t.Errorf("%q = %s, want %s", title, got, want)
+		}
+		placed[want] = true
+	}
+
+	for _, c := range RoleCategories {
+		if c != RoleOther && !placed[c] {
+			t.Errorf("no sample title for category %s", c)
+		}
+	}
+}
+
+func TestKeywordAnalyzeOverlappingTitles(t *testing.T) {
+	for title, want := range map[string]string{
+		// a domain word in a software title doesn't make it a business job: judged by its skills (Go, Postgres)
+		"Software Engineer, Insurance Platform":   RoleBackend,
+		"Python Developer - Travel":               RoleBackend,
+		"Software Engineer, Video Infrastructure": RoleDevOps,
+		// specific before broad
+		"Salesforce Developer":                 RoleERPCRM,
+		"Solutions Architect, Cloud":           RoleSolutions,
+		"Instructional Designer":               RoleEducation,
+		"Motion Graphics Designer":             RoleMedia,
+		"Content Editor":                       RoleContent,
+		"Content Marketing Manager":            RoleMarketing,
+		"Physical Design Engineer":             RoleHardware,
+		"Silicon Firmware & Embedded Engineer": RoleEmbedded,
+		"Network Security Engineer":            RoleSecurity,
+		"Database Administrator":               RoleITSupport,
+		"Technical Support Engineer":           RoleSupport,
+		"Lab Technician":                       RoleHealthcare,
+		"Pharmacist":                           RoleHealthcare,
+		"Data Scientist":                       RoleML,
+		"Strategy Analyst":                     RoleConsulting,
+		"Graduate Engineer Trainee":            RoleBackend,
+	} {
+		if got := KeywordAnalyze(title, "We use Go and PostgreSQL.", 10).RoleCategory; got != want {
+			t.Errorf("%q = %s, want %s", title, got, want)
+		}
+	}
+}
+
 func TestParseExperience(t *testing.T) {
 	cases := map[string][2]int{
 		"1-3 years of experience":        {1, 3},

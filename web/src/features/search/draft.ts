@@ -100,3 +100,20 @@ export const toRequest = (d: Draft): SearchProfileRequest => ({
   autoApplyMinScore: d.autoApplyMinScore,
   weights: d.weights,
 })
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Titles the search can never match because they contain one of its skip words, checked the way the server does
+ * (whole word, any case): "Product Manager" with the skip word "Manager".
+ */
+export function blockedTitles(targetRoles: string[], skipWords: string[]): { title: string; word: string }[] {
+  const out: { title: string; word: string }[] = []
+  for (const title of targetRoles) {
+    const word = skipWords.find(
+      (w) => w.trim() && new RegExp(`(^|[^a-z0-9])${escapeRegExp(w.trim())}($|[^a-z0-9])`, 'i').test(title),
+    )
+    if (word) out.push({ title, word: word.trim() })
+  }
+  return out
+}

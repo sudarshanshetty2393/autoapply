@@ -2,11 +2,13 @@ package source
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 )
@@ -181,6 +183,56 @@ func TestKekaFixture(t *testing.T) {
 	}
 	if records[0].SalaryMax != nil {
 		t.Error("a salary range with no amounts should give no salary")
+	}
+}
+
+func TestKekaTenantThatLeftIsNotFound(t *testing.T) {
+	// a Keka tenant that left redirects its API to a "tenant not found" page that starts with a byte order mark
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			http.NotFound(w, r)
+		case "/careers/Content/TenantNotFound.html":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("\xef\xbb\xbf<!DOCTYPE html>\r\n<html><body>Not found</body></html>"))
+		default:
+			http.Redirect(w, r, "/careers/Content/TenantNotFound.html", http.StatusFound)
+		}
+	}))
+	defer srv.Close()
+
+	k := NewKeka(testFetcher())
+	k.baseURLFn = func(string) string { return srv.URL }
+
+	if _, err := k.FetchJobs(context.Background(), company("dhan")); !errors.Is(err, ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestEightfoldStopsReadingPagesNearTheDeadline(t *testing.T) {
+	srv := newRouteServer(t, map[string]string{
+		"/api/pcsx/search":           "eightfold_search.json",
+		"/api/pcsx/position_details": "eightfold_position.json",
+	})
+
+	f := testFetcher()
+	f.cfg.DetailReserve = time.Hour
+	e := NewEightfold(f, 10, "India")
+	e.baseURLFn = func(string) string { return srv.URL }
+	token := "careers.qualcomm.com/qualcomm.com"
+
+	// less than DetailReserve is left: the list is read, new jobs wait for the next crawl, stored ones are kept
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+
+	records, err := e.FetchJobsKnowing(ctx, entity.Company{BoardToken: &token}, map[string]bool{"446718572200": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(records) != 1 || !records[0].KeepStoredDetails || srv.hits["/api/pcsx/position_details"] != 0 {
+		t.Fatalf("records = %+v, detail reads = %d; want only the stored job and no page reads",
+			records, srv.hits["/api/pcsx/position_details"])
 	}
 }
 

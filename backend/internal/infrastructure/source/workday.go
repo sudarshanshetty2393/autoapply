@@ -141,7 +141,7 @@ func (w *Workday) FetchJobsKnowing(ctx context.Context, company entity.Company, 
 			switch {
 			case known[j.ExternalPath]:
 				record.KeepStoredDetails = true
-			case fetched < w.maxNew:
+			case fetched < w.maxNew && w.fetcher.HasTimeForDetails(ctx):
 				fetched++
 				if err := w.addDetails(ctx, api, j.ExternalPath, &record); err != nil {
 					return nil, err

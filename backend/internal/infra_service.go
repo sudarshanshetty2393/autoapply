@@ -306,6 +306,9 @@ func newSourceRegistry(c config.CrawlConfig) *source.Registry {
 		BusyRetries:       c.BusyRetries,
 		BusyWait:          time.Duration(c.BusyWaitSeconds) * time.Second,
 		BusyMaxWait:       time.Duration(c.BusyMaxWaitSeconds) * time.Second,
+		BusyMinRate:       c.BusyMinRatePerSecond,
+		BusyRecover:       time.Duration(c.BusyRecoverMinutes) * time.Minute,
+		DetailReserve:     time.Duration(c.DetailReserveSeconds) * time.Second,
 	})
 
 	return source.NewRegistry(fetcher, source.Settings{MaxDetailsPerCrawl: c.MaxDetailsPerCrawl, Country: c.OwnSiteCountry})

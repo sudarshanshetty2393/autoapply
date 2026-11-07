@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { toDraft, toRequest, validateDraft } from './draft'
-import { titleSuggestions } from './options'
+import { blockedTitles, toDraft, toRequest, validateDraft } from './draft'
+import { CATEGORY_GROUPS, categoryLabel, JOB_CATEGORIES, titleSuggestions } from './options'
 import type { SearchProfile } from './queries'
 
 const profile: SearchProfile = {
@@ -61,13 +61,42 @@ describe('search draft', () => {
 })
 
 describe('titleSuggestions', () => {
-  it('takes titles from each chosen category in turn', () => {
-    expect(titleSuggestions(['BACKEND', 'FINANCE']).slice(0, 4)).toEqual([
-      'Software Engineer',
-      'Accountant',
-      'Backend Engineer',
-      'Financial Analyst',
+  it('puts the chosen categories first, one title from each in turn, then every other title', () => {
+    const list = titleSuggestions(['BACKEND', 'FINANCE'])
+    expect(list.slice(0, 4)).toEqual(['Software Engineer', 'Accountant', 'Backend Engineer', 'Financial Analyst'])
+    expect(list).toContain('Civil Engineer')
+    expect(list.indexOf('Civil Engineer')).toBeGreaterThan(list.indexOf('Auditor'))
+    expect(new Set(list).size).toBe(list.length)
+  })
+
+  it('suggests every title when no category is chosen', () => {
+    const all = JOB_CATEGORIES.flatMap((c) => c.titles)
+    expect(titleSuggestions([])).toHaveLength(new Set(all).size)
+  })
+})
+
+describe('JOB_CATEGORIES', () => {
+  it('has 43 categories in 7 groups, each with titles and a unique value', () => {
+    expect(JOB_CATEGORIES).toHaveLength(43)
+    expect(new Set(JOB_CATEGORIES.map((c) => c.value)).size).toBe(43)
+    expect(CATEGORY_GROUPS).toHaveLength(7)
+    for (const c of JOB_CATEGORIES) {
+      expect(CATEGORY_GROUPS).toContain(c.group)
+      expect(c.titles.length).toBeGreaterThanOrEqual(4)
+    }
+    expect(categoryLabel('FIELD_SERVICE')).toBe('Field service & technicians')
+    expect(categoryLabel('SOME_NEW_ONE')).toBe('some new one')
+  })
+})
+
+describe('blockedTitles', () => {
+  it('finds titles a skip word blocks, as whole words in any case', () => {
+    expect(blockedTitles(['Product Manager', 'QA Engineer', 'Software Engineer'], ['manager', 'QA'])).toEqual([
+      { title: 'Product Manager', word: 'manager' },
+      { title: 'QA Engineer', word: 'QA' },
     ])
-    expect(titleSuggestions([])).toEqual([])
+    // a skip word inside a longer word doesn't block (Lead/Leader, Senior/Seniority)
+    expect(blockedTitles(['Team Leader', 'Seniority Analyst'], ['Lead', 'Senior'])).toEqual([])
+    expect(blockedTitles(['Accountant'], [])).toEqual([])
   })
 })

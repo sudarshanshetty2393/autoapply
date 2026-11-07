@@ -17,16 +17,10 @@ import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
 import { toast } from '@/ui/toaster'
 
-import {
-  APPLY_MODES,
-  FRESHNESS,
-  LOCATION_SUGGESTIONS,
-  titleSuggestions,
-  UNKNOWN_SALARY,
-  WORK_MODES,
-} from '@/features/search/options'
+import { APPLY_MODES, FRESHNESS, LOCATION_SUGGESTIONS, UNKNOWN_SALARY, WORK_MODES } from '@/features/search/options'
 
 import { CategoryPicker } from '@/features/search/category-picker'
+import { TargetRolesInput } from '@/features/search/target-roles-input'
 
 import { StepActions } from './step-actions'
 
@@ -146,11 +140,12 @@ function SearchForm({ profile, onDone, onBack }: { profile: SearchProfile; onDon
           <CategoryPicker value={d.jobCategories} onChange={(v) => set('jobCategories', v)} />
         </Field>
         <Field id="targetRoles" label="Job titles to look for" error={errors.targetRoles}>
-          <ChipInput
+          <TargetRolesInput
             id="targetRoles"
             value={d.targetRoles}
             onChange={(v) => set('targetRoles', v)}
-            suggestions={titleSuggestions(d.jobCategories)}
+            categories={d.jobCategories}
+            skipWords={d.excludedTitleWords}
             invalid={!!errors.targetRoles}
           />
         </Field>

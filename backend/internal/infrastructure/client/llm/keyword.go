@@ -13,26 +13,79 @@ const (
 )
 
 var (
-	// titleRoles are checked in order, engineering first; a title none of them names is judged by its skills.
+	// titleRoles are checked in order: specific kinds of work before the broad ones they overlap (ERP and solutions
+	// before backend and sales, hardware and mechanical before design, banking and consulting before analysts).
+	// A title none of them names, or one stopped by the software entry (role ""), is judged by its skills.
 	titleRoles = []struct {
 		role    string
 		pattern *regexp.Regexp
 	}{
-		{RoleFullStack, regexp.MustCompile(`(?i)full[\s-]?stack`)},
+		{RoleFullStack, regexp.MustCompile(`(?i)full[\s-]?stack|\b(mern|mean) stack`)},
+		{RoleERPCRM, regexp.MustCompile(`(?i)\b(sap|abap|salesforce|servicenow|netsuite|dynamics 365|oracle (apps|ebs|fusion|erp)|` +
+			`workday (consultant|analyst|integration)|erp)\b`)},
+		{RoleSolutions, regexp.MustCompile(`(?i)\b(solutions? (engineer|architect|consultant)|sales engineer|pre-?sales|` +
+			`implementation (consultant|engineer|specialist)|technical consultant|customer engineer|technical account manager|` +
+			`forward deployed)\b`)},
+		{RoleGameDev, regexp.MustCompile(`(?i)\b(game|games|gameplay|unity|unreal)\b`)},
+		{RoleEmbedded, regexp.MustCompile(`(?i)\b(embedded|firmware|iot|bsp|kernel|device drivers?|autosar)\b`)},
+		{RoleHardware, regexp.MustCompile(`(?i)\b(vlsi|asic|fpga|rtl|physical design|design verification|dft|analog design|` +
+			`pcb|hardware (engineer|design)|silicon|chip design|electronics engineer)\b`)},
 		{RoleMobile, regexp.MustCompile(`(?i)\b(android|ios|mobile|flutter|react native)\b`)},
-		{RoleFrontend, regexp.MustCompile(`(?i)\b(front[\s-]?end|ui engineer|web engineer)\b`)},
+		{RoleFrontend, regexp.MustCompile(`(?i)\b(front[\s-]?end|ui engineer|ui developer|web engineer|web developer|` +
+			`react developer|angular developer|javascript developer)\b`)},
 		{RoleML, regexp.MustCompile(`(?i)\b(machine learning|ml|ai engineer|data scientist|applied scientist)\b`)},
-		{RoleData, regexp.MustCompile(`(?i)\b(data engineer|analytics engineer|data platform|big data)\b`)},
-		{RoleDevOps, regexp.MustCompile(`(?i)\b(devops|sre|site reliability|platform engineer|infrastructure|cloud engineer)\b`)},
+		{RoleData, regexp.MustCompile(`(?i)\b(data engineer|analytics engineer|data platform|big data|etl|sql developer)\b`)},
 		{RoleSecurity, regexp.MustCompile(`(?i)\b(security|appsec|infosec|penetration|soc analyst|cyber)\b`)},
+		{RoleNetworking, regexp.MustCompile(`(?i)\b(network (engineer|administrator|architect)|networking|telecom|rf engineer|` +
+			`noc|voip|ccna|ran)\b`)},
+		{RoleDevOps, regexp.MustCompile(`(?i)\b(devops|sre|site reliability|platform engineer|infrastructure|cloud engineer)\b`)},
+		{RoleITSupport, regexp.MustCompile(`(?i)\b(it support|desktop support|systems? administrator|sysadmin|help ?desk|` +
+			`service desk|database administrator|dba|it administrator|(linux|windows) administrator|it technician)\b`)},
 		{RoleQA, regexp.MustCompile(`(?i)\b(qa|sdet|quality assurance|quality engineer|test engineer|automation engineer)\b`)},
 		{RoleBackend, regexp.MustCompile(`(?i)\b(back[\s-]?end|server[\s-]side|api engineer|distributed systems)\b`)},
+		// a software title not placed above is judged by its skills, so a domain word in it ("Software Engineer,
+		// Insurance", "Python Developer - Travel") doesn't make it a business job
+		{"", regexp.MustCompile(`(?i)\b(software|programmers?|sde|member of technical staff)\b|` +
+			`\b(java|python|golang|node\.?js|php|ruby|scala|kotlin|rust)\s+developer\b|\.net developer`)},
+		{RoleElectrical, regexp.MustCompile(`(?i)\b(electrical|power systems|instrumentation|substation|switchgear|solar|plc|` +
+			`scada|control systems)\b`)},
+		{RoleMechanical, regexp.MustCompile(`(?i)\b(mechanical|automotive engineer|hvac|cad engineer|aerospace|piping|` +
+			`thermal engineer|cae)\b`)},
+		{RoleCivil, regexp.MustCompile(`(?i)\b(civil|construction|structural|site engineer|quantity surveyor|surveyor|bim)\b`)},
+		{RoleChemical, regexp.MustCompile(`(?i)\b(chemical engineer|process engineer|petroleum|environmental engineer|ehs|hse|` +
+			`safety (officer|engineer))\b`)},
+		{RoleMfg, regexp.MustCompile(`(?i)\b(production (engineer|supervisor)|manufacturing|plant engineer|industrial engineer|` +
+			`quality control|qc inspector|six sigma)\b`)},
+		{RolePharma, regexp.MustCompile(`(?i)\b(clinical (research|data|trial)|pharmacovigilance|drug safety|regulatory affairs|` +
+			`medical (writer|representative)|biotech\w*|microbiolog\w*|pharma|pharmaceutical)\b`)},
+		{RoleHealthcare, regexp.MustCompile(`(?i)\b(nurse|nursing|doctor|physician|medical officer|physiotherapist|pharmacist|` +
+			`dentist|dietitian|medical cod(er|ing)|lab technician|radiographer|surgeon|mbbs|healthcare)\b`)},
+		{RoleScience, regexp.MustCompile(`(?i)\b(scientist|research (associate|assistant)|chemist|physicist|biologist)\b`)},
+		{RoleField, regexp.MustCompile(`(?i)\b(field service|field engineer|service engineer|installation|technician|electrician|` +
+			`maintenance engineer)\b`)},
 		{RoleProduct, regexp.MustCompile(`(?i)\b(product manager|product owner|product lead|head of product|apm|product management)\b`)},
+		{RoleEducation, regexp.MustCompile(`(?i)\b(teacher|tutor|lecturer|professor|faculty|trainer|instructional design\w*|` +
+			`academic|teaching|educator|curriculum)\b`)},
+		{RoleMedia, regexp.MustCompile(`(?i)\b(video|motion graphics|animator|animation|photographer|photography|3d artist|vfx|` +
+			`sound engineer)\b`)},
+		{RoleContent, regexp.MustCompile(`(?i)\b(content (writer|editor|strategist)|copywriter|technical writer|writer|journalist|` +
+			`proofreader|editor)\b`)},
 		{RoleDesign, regexp.MustCompile(`(?i)\b(designer|ux|ui/ux|user research|design lead|creative)\b`)},
-		{RoleAnalytics, regexp.MustCompile(`(?i)\b(analyst|analytics|business intelligence|bi developer|insights)\b`)},
-		{RoleSales, regexp.MustCompile(`(?i)\b(sales|account executive|business development|bdr|sdr|account manager|pre-?sales|inside sales)\b`)},
+		{RoleBanking, regexp.MustCompile(`(?i)\b(credit|underwrit\w*|loans?|investment bank\w*|wealth|insurance|kyc|aml|` +
+			`risk analyst|equity research|claims)\b`)},
+		{RoleConsulting, regexp.MustCompile(`(?i)\b((management|strategy|business|associate|functional|process) consultant|` +
+			`consulting|strategy analyst)\b`)},
+		{RoleAnalytics, regexp.MustCompile(`(?i)\b(analyst|analytics|business intelligence|bi developer|insights|mis)\b`)},
+		{RoleSales, regexp.MustCompile(`(?i)\b(sales|account executive|business development|bdr|sdr|account manager|inside sales)\b`)},
 		{RoleMarketing, regexp.MustCompile(`(?i)\b(marketing|seo|sem|content|growth|brand|social media|communications|pr manager)\b`)},
-		{RoleSupport, regexp.MustCompile(`(?i)\b(customer success|customer support|customer experience|support|helpdesk|service desk)\b`)},
+		{RoleHospitality, regexp.MustCompile(`(?i)\b(hotel|chef|cook|travel|tourism|guest relations|front office|restaurant|` +
+			`food and beverage|f&b|cabin crew|event manager|housekeeping|hospitality)\b`)},
+		{RoleRetail, regexp.MustCompile(`(?i)\b(store manager|retail|merchandiser|merchandising|cashier|category manager|` +
+			`floor manager|showroom)\b`)},
+		{RoleAdmin, regexp.MustCompile(`(?i)\b(administrative|admin executive|office (administrator|manager)|executive assistant|` +
+			`personal assistant|receptionist|front desk|data entry|back office|facilities)\b`)},
+		{RoleSupport, regexp.MustCompile(`(?i)\b(customer success|customer support|customer experience|customer service|support|` +
+			`call cent(er|re))\b`)},
 		{RoleFinance, regexp.MustCompile(`(?i)\b(finance|financial|accountant|accounting|accounts|audit|auditor|tax|treasury|` +
 			`controller|fp&a|payable|receivable)\b`)},
 		{RoleHR, regexp.MustCompile(`(?i)\b(hr|hrbp|human resources|recruiter|recruiting|recruitment|talent acquisition|` +
@@ -135,6 +188,9 @@ func splitSkills(jd string, maxSkills int) ([]string, []string) {
 func roleFromTitle(title string, found []string, dict *skills.Dictionary) string {
 	for _, r := range titleRoles {
 		if r.pattern.MatchString(title) {
+			if r.role == "" {
+				break
+			}
 			return r.role
 		}
 	}

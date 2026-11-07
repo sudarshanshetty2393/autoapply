@@ -100,8 +100,11 @@ Go service following Clean Architecture, laid out like the cognito service.
   `application/company` diffs each crawl into new/changed/unchanged/closed jobs and notifies matching.
 - `application/matching` runs cheap filters first (dedup, freshness, title, location, experience, company, CTC),
   then LLM analysis (cached per `jd_hash`, `analyze_jd` on the `llm` queue), then job category, skills and score.
-- Job categories (`jobcategoryenum`, engineering and business kinds of work) are the analysis's `roleCategory`; each
-  search picks some from `jobcategoryenum.Selectable`. OTHER passes; full stack sits next to backend/frontend.
+- Job categories (`jobcategoryenum`, 43 kinds of work in 7 groups) are the analysis's `roleCategory`; each search
+  picks some from `jobcategoryenum.Selectable`, which the web picker (`web/src/features/search/options.ts`) must
+  mirror (a test checks). OTHER passes; `jobcategoryenum.Related` pairs (full stack with backend/frontend, …) pass
+  both ways at a lower role score. A new category also needs: the reader prompt, a `titleRoles` pattern, resume
+  tag words, a skip-reason label, and its titles in the web options.
   A resume with no category-naming role tags scores the role part against the search's categories.
   `pkg/skills/skills.json` covers business skills too (check new aliases against JD boilerplate before adding).
 - `client/llm.Router` tries providers in `LLM_ANALYZEPROVIDERS` order and falls back to the keyword analyzer when

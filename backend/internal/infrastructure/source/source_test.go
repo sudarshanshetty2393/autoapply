@@ -2,6 +2,7 @@ package source
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -210,6 +211,71 @@ func TestRobotsAndCrawlDelay(t *testing.T) {
 	}
 }
 
+func TestBusySlowdownHasAFloorAndRecovers(t *testing.T) {
+	f := NewFetcher(FetcherConfig{
+		UserAgent: "test", Timeout: 5 * time.Second, HostRatePerSecond: 100, HostBurst: 10, MaxBodyBytes: 1 << 20,
+		BusyMinRate: 10, BusyRecover: time.Hour,
+	})
+	host := "busy.example"
+
+	for range 20 {
+		f.halveRate(host)
+	}
+	if got := f.limiter(host).Limit(); float64(got) != 10 {
+		t.Errorf("busy answers should stop slowing at BusyMinRate 10, got %v", got)
+	}
+
+	// an hour without a busy answer: back to the normal rate and burst
+	f.paces[host].slowedAt = time.Now().Add(-2 * time.Hour)
+	if l := f.limiter(host); float64(l.Limit()) != 100 || l.Burst() != 10 {
+		t.Errorf("after BusyRecover the rate should be 100 with burst 10, got %v and %d", l.Limit(), l.Burst())
+	}
+
+	// a Crawl-delay host recovers to its Crawl-delay rate, not HostRatePerSecond
+	slow := "delay.example"
+	f.slowDown(slow, 2*time.Second)
+	f.halveRate(slow)
+	f.paces[slow].slowedAt = time.Now().Add(-2 * time.Hour)
+	if l := f.limiter(slow); float64(l.Limit()) != 0.5 || l.Burst() != 1 {
+		t.Errorf("a Crawl-delay 2s host should recover to 0.5/s with burst 1, got %v and %d", l.Limit(), l.Burst())
+	}
+}
+
+func TestDecodeJSONSkipsAByteOrderMark(t *testing.T) {
+	var out map[string]int
+	if err := decodeJSON("https://x.example/api", []byte("\xef\xbb\xbf{\"jobs\": 3}"), &out); err != nil || out["jobs"] != 3 {
+		t.Errorf("err = %v, out = %v; want jobs 3", err, out)
+	}
+
+	if err := decodeJSON("https://x.example/api", []byte("\xef\xbb\xbf  <!DOCTYPE html><html></html>"), &out); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a web page instead of data: err = %v, want ErrNotFound", err)
+	}
+
+	if err := decodeJSON("https://x.example/api", []byte("{oops"), &out); err == nil || errors.Is(err, ErrNotFound) {
+		t.Errorf("broken JSON: err = %v, want a decoding error", err)
+	}
+}
+
+func TestHasTimeForDetails(t *testing.T) {
+	f := NewFetcher(FetcherConfig{DetailReserve: time.Minute})
+
+	if !f.HasTimeForDetails(context.Background()) {
+		t.Error("no deadline: there is time")
+	}
+
+	short, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if f.HasTimeForDetails(short) {
+		t.Error("30s left with a 1m reserve: no time")
+	}
+
+	long, cancelLong := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancelLong()
+	if !f.HasTimeForDetails(long) {
+		t.Error("5m left with a 1m reserve: there is time")
+	}
+}
+
 func TestTextHelpers(t *testing.T) {
 	jd := HTMLToText("&lt;p&gt;We need&amp;nbsp;Go.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;3-5 years of backend experience&lt;/li&gt;&lt;/ul&gt;")
 	if !strings.Contains(jd, "We need Go.") || !strings.Contains(jd, "• 3-5 years") {
@@ -270,7 +336,7 @@ func TestBusySiteIsAskedAgainAfterRetryAfter(t *testing.T) {
 
 	f := NewFetcher(FetcherConfig{
 		UserAgent: "test", Timeout: 5 * time.Second, HostRatePerSecond: 100, HostBurst: 10, MaxBodyBytes: 1 << 20,
-		RespectRobots: true, BusyRetries: 2, BusyWait: time.Minute, BusyMaxWait: time.Minute,
+		RespectRobots: true, BusyRetries: 2, BusyWait: time.Minute, BusyMaxWait: time.Minute, BusyRecover: time.Hour,
 	})
 
 	var out map[string]bool

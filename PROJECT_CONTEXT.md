@@ -138,9 +138,9 @@ Repo: `github.com/sudarshanshetty2393/autoapply` (Go module path is the same plu
       errorreport/          Sentry; httperror/ logger/ storage/ (DB connection)
     common/                 context helpers, Parallel (concurrent queries)
     testutil/               db (rolled-back tx), container (testcontainers), pdf
-  migrations/               21 gormigrate migrations, latest 20261013100003_search_profile_job_categories
+  migrations/               22 gormigrate migrations, latest 20261107100001_reread_jobs_for_new_categories
   pkg/                      crypto customvalidator handlers loggerlib pdftext skills (skills.json, 416 skills)
-  seed/companies.csv        186 companies; salary_bands.csv: 80 bands
+  seed/companies.csv        205 companies; salary_bands.csv: 80 bands
   docs/                     swagger (generated; swag v1.16.6 pinned)
 /web
   CLAUDE.md, README.md
@@ -175,13 +175,19 @@ Repo: `github.com/sudarshanshetty2393/autoapply` (Go module path is the same plu
   than `CRAWL_INTERVALHOURS`.
 - Readers live in `infrastructure/source`. Each has a per-host rate limit and checks robots.txt.
   Workday, Eightfold and Oracle are *incremental*: their lists have no descriptions, so only new jobs' pages
-  are read, up to `CRAWL_MAXDETAILSPERCRAWL` per crawl.
+  are read, up to `CRAWL_MAXDETAILSPERCRAWL` per crawl, and they stop reading pages
+  `CRAWL_DETAILRESERVESECONDS` before the crawl's timeout so what was read is saved.
 - Own careers sites (Amazon, Eightfold, Oracle) list jobs worldwide, so only `CRAWL_OWNSITECOUNTRY=India` jobs
   are read. Keka: one request per company under `/careers`.
-- Sites answering 429 or 503 are retried after Retry-After and slowed down.
+- Sites answering 429 or 503 are retried after Retry-After and slowed down: each busy answer halves the host's
+  rate, never below `CRAWL_BUSYMINRATEPERSECOND`, and the host is back to normal after
+  `CRAWL_BUSYRECOVERMINUTES` without one. (Before 2026-11-07 the slowdown had no floor and never recovered, which
+  stalled Qualcomm after a few days of uptime.)
+- A JSON reply that is a web page (a Keka tenant that left redirects to "TenantNotFound.html", with a BOM) is
+  "board not found"; a leading UTF-8 BOM is stripped before decoding. Dhan left Keka and was dropped from the seed.
 - `application/company` sorts each crawl into new, changed, unchanged and closed jobs, and triggers matching.
-- Seed: **186 companies**: Greenhouse 63, Keka 52, Workday 30, Ashby 26, Lever 10, Eightfold 3, Amazon 1,
-  Oracle HCM 1. Companies can also be added by careers URL; `detect_company` finds the job board.
+- Seed: **205 companies**: Greenhouse 73, Keka 58, Workday 30, Ashby 29, Lever 10, Eightfold 3, Amazon 1,
+  Oracle HCM 1. Re-running `seed companies` only adds boards not listed yet. Companies can also be added by careers URL; `detect_company` finds the job board.
 
 ### Matching
 - Pipeline: dedup → freshness → title (target titles and skip words) → location → experience → company →
@@ -190,11 +196,25 @@ Repo: `github.com/sudarshanshetty2393/autoapply` (Go module path is the same plu
 - Skip stages: `DEDUP FRESHNESS TITLE LOCATION EXPERIENCE COMPANY CTC CATEGORY SKILLS SCORE`. Skips are kept
   in `skipped_jobs` and shown to the user with the reason.
 - **Job categories** (`jobcategoryenum`):
-  - 9 engineering categories: BACKEND FRONTEND FULL_STACK MOBILE DATA DEVOPS ML QA SECURITY.
-  - 10 business categories: PRODUCT ANALYTICS DESIGN SALES MARKETING SUPPORT OPERATIONS FINANCE HR LEGAL.
+  - **43 categories in 7 groups** (2026-11-07; the owner approved the list):
+    - Software & IT: BACKEND FRONTEND FULL_STACK MOBILE DEVOPS QA SECURITY EMBEDDED GAME_DEV IT_SUPPORT
+      NETWORKING ERP_CRM.
+    - Data & AI: DATA ML ANALYTICS.
+    - Core engineering: HARDWARE ELECTRICAL MECHANICAL CIVIL CHEMICAL MANUFACTURING FIELD_SERVICE.
+    - Business: PRODUCT SALES SOLUTIONS MARKETING SUPPORT OPERATIONS FINANCE BANKING HR LEGAL CONSULTING ADMIN.
+    - Creative & media: DESIGN CONTENT MEDIA. Healthcare & science: HEALTHCARE PHARMA SCIENCE.
+      Education & services: EDUCATION HOSPITALITY RETAIL.
   - OTHER is only ever a reading result, and it passes the filter.
   - Each search must pick categories from `Selectable`; the UI offers a fixed list, by the owner's choice.
-  - FULL_STACK is treated as next to BACKEND and FRONTEND.
+    `web/src/features/search/options.ts` (`JOB_CATEGORIES`, 351 suggested titles) must list the same values in
+    the same order: `jobcategoryenum` has a test that reads it.
+  - `jobcategoryenum.Related` pairs pass the filter both ways and score 0.6 for the role part: FULL_STACK with
+    BACKEND and FRONTEND, EMBEDDED–HARDWARE, NETWORKING–IT_SUPPORT, SOLUTIONS–SALES, CONTENT–MARKETING,
+    MEDIA–DESIGN, PHARMA–SCIENCE, MECHANICAL–MANUFACTURING.
+  - The keyword reader's `titleRoles` go specific to broad; a software title not placed by an engineering pattern
+    is judged by its skills, so "Software Engineer, Insurance" isn't a banking job.
+  - The search page has a **Browse titles** dialog and warns when a target title contains one of the search's
+    skip words (it could never match).
 - **Skip words** (Senior, Manager, Intern…) are user-editable per search, and stay as they are by the owner's
   choice: no automatic exemption.
 - **Score** = role (30) + must-have skills (40) + nice-to-have skills (15) + embedding similarity (15). The
@@ -389,6 +409,9 @@ Afterwards, delete the `%@example.test` users and invites from the DB and stop e
   job-board setting.
 - `2e4b3ab`: **job categories** for all kinds of work, business skills and a reader prompt for any job.
 - `630c462`: **Google-only sign-in**; dev login removed; `AUTH_ADMINEMAILS`.
+- `3fa1a1f`: **VighnaX** rename, public privacy/terms/bot pages, production deploy setup.
+- Next commit (2026-11-07): crawler busy-slowdown floor and recovery, deadline-aware page reading, BOM and Keka
+  "tenant not found"; **43 job categories** with a title browser and skip-word warning; 20 verified companies.
 - `30e8280`: **polish pass**:
   - Setup guidance, the `user` queue, a faster dashboard.
   - Company monograms, date-only posting dates, readable resume names.
@@ -396,7 +419,14 @@ Afterwards, delete the `%@example.test` users and invites from the DB and stop e
 
 ---
 
-## 11. Current state (2026-11-03)
+## 11. Current state (2026-11-07)
+
+- **Production is live** at https://vighnax.duckdns.org (since 2026-11-03): Let's Encrypt certificate, Neon
+  `vighnax_prod`, Google OAuth **published**, the owner signed in as admin, Telegram linked, companies and salary
+  bands seeded. Dry run on, `APPLY_SUBMITENABLED=false`. The owner's search: REVIEW_FIRST, experience 0–1,
+  min 16 LPA, active hours 00:00–10:00 IST (their choice so far).
+- The owner pasted the Neon password into chat once; they were advised to reset it and update both `.env` files.
+- Older notes from the deploy day follow.
 
 - **Rename and deploy setup are built** (this commit): VighnaX branding, `/privacy` `/terms` `/bot` public pages,
   `SERVERTRUSTEDPROXIES`, `compose.yaml` + `deploy/` (Caddyfile, web.Dockerfile, deploy.sh, env.prod.example),
@@ -431,10 +461,12 @@ Mac, so images are only built in CI and on the VM.
 
 ## 13. What's next (in order, unless the owner says otherwise)
 
-1. CI green on `auto-ongoing`, then fast-forward `main` to it (prod deploys from `main`).
-2. With the owner, on the VM: deploy key + clone to `~/vighnax`, fill `deploy/.env`, `./deploy/deploy.sh`,
-   generate prod `CRYPTO_KEYS`, seed, then check sign-in (admin), resume upload, matches, a dry run, Telegram.
-3. Then: Google Branding + Publish; restrict SSH (port 22) in the Azure NSG to the owner's IP.
+1. After each change: CI green on `auto-ongoing`, fast-forward `main`, then the owner runs `./deploy/deploy.sh`
+   on the VM (and `seed companies` when the seed grew).
+2. Restrict SSH (port 22) in the Azure NSG to the owner's IP; reset the Neon password.
+3. More Indian companies that hire freshers: most use their own sites, Darwinbox, SmartRecruiters or Workday,
+   so few are on Greenhouse/Lever/Ashby/Keka. Each candidate is probed on the board APIs and checked for India
+   jobs before it is added.
 4. **Later ideas, not requested yet:**
    - A form handler for Keka (Keka companies are MANUAL for now); Ashby or Workday form handlers.
    - Pre-filling NDA-style "full name" questions.

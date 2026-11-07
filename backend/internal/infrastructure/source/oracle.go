@@ -126,7 +126,7 @@ func (o *Oracle) FetchJobsKnowing(ctx context.Context, company entity.Company, k
 			switch {
 			case known[j.Id]:
 				record.KeepStoredDetails = true
-			case fetched < o.maxNew:
+			case fetched < o.maxNew && o.fetcher.HasTimeForDetails(ctx):
 				fetched++
 				if err := o.addDetails(ctx, base, site, &record); err != nil {
 					return nil, err

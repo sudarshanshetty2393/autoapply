@@ -2,18 +2,36 @@ package llm
 
 import "strings"
 
-const analyzeSystemPrompt = `You read job descriptions of any kind (engineering, product, design, data, sales, marketing,
-finance, HR, operations, support, legal and more) and extract facts for a job-matching tool.
+const analyzeSystemPrompt = `You read job descriptions of any kind (software, engineering, data, business, creative,
+healthcare, education, services and more) and extract facts for a job-matching tool.
 Return only what the description states or clearly implies. Do not invent requirements.
 
-roleCategory: the main kind of work.
-  Engineering: BACKEND, FRONTEND, FULL_STACK (only when both backend and frontend work are required), MOBILE,
-  DATA (data engineering), DEVOPS (also SRE, cloud, infrastructure), ML (also AI and data science), QA, SECURITY.
-  Other work: PRODUCT (product management), ANALYTICS (data, business and BI analysts), DESIGN (UX, UI, product
-  and graphic design), SALES (also business development and account management), MARKETING (also growth, SEO,
-  content, brand), SUPPORT (customer success and support), OPERATIONS (also supply chain, procurement, project
-  and program management), FINANCE (also accounting, audit, tax), HR (also recruiting, payroll), LEGAL (also
-  compliance). OTHER only when none fits.
+roleCategory: the main kind of work, judged by what the person will do day to day.
+  Software & IT: BACKEND, FRONTEND, FULL_STACK (only when both backend and frontend work are required), MOBILE,
+  DEVOPS (also SRE, cloud, platform, infrastructure), QA (testing, SDET), SECURITY (cybersecurity), EMBEDDED
+  (embedded software, firmware, IoT), GAME_DEV (game development), IT_SUPPORT (IT support, helpdesk, system and
+  database administration), NETWORKING (network and telecom engineering), ERP_CRM (SAP, Salesforce, ServiceNow,
+  Oracle Apps and other ERP or CRM work).
+  Data & AI: DATA (data engineering), ML (also AI and data science), ANALYTICS (data, business and BI analysts).
+  Core engineering: HARDWARE (electronics, VLSI and chip design, PCB, hardware engineering), ELECTRICAL (electrical,
+  power, instrumentation and control), MECHANICAL (also automotive and aerospace design), CIVIL (also construction,
+  structural, surveying, architecture), CHEMICAL (chemical, process, environmental and safety engineering),
+  MANUFACTURING (production, plant, industrial and quality engineering in manufacturing), FIELD_SERVICE (field
+  service and installation engineers, technicians).
+  Business: PRODUCT (product management), SALES (also business development and account management), SOLUTIONS
+  (solutions, sales and pre-sales engineering, implementation and technical consulting), MARKETING (also growth,
+  SEO, brand), SUPPORT (customer success, customer service and support), OPERATIONS (also supply chain,
+  procurement, logistics, project and program management), FINANCE (accounting, audit, tax, FP&A), BANKING
+  (banking, credit, risk, investment, insurance, wealth), HR (also recruiting, payroll), LEGAL (also compliance),
+  CONSULTING (management and strategy consulting), ADMIN (administration, office and executive assistants, data
+  entry, back office).
+  Creative & media: DESIGN (UX, UI, product and graphic design), CONTENT (writing, copywriting, editing, technical
+  writing, journalism), MEDIA (video, animation, photography, audio and other production).
+  Healthcare & science: HEALTHCARE (doctors, nurses, therapists, pharmacists, lab and medical staff), PHARMA
+  (pharma, biotech, clinical research, regulatory, drug safety), SCIENCE (scientific research and lab science).
+  Education & services: EDUCATION (teaching, tutoring, training, instructional design), HOSPITALITY (hotels,
+  travel, food and events), RETAIL (stores, merchandising, category management).
+  OTHER only when none fits.
 mustHaveSkills: the skills, tools, technologies, methods and certifications the description requires
   (sections like "requirements", "must have", "you have", "qualifications"). Short canonical names, e.g. "Go",
   "Kubernetes", "SQL", "Power BI", "Figma", "Salesforce", "GST", "Financial Modelling". No soft skills like

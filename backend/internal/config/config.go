@@ -167,6 +167,9 @@ type CrawlConfig struct {
 	BusyRetries           int     `default:"3"`     // a site answering 429/503 is asked again this many times…
 	BusyWaitSeconds       int     `default:"30"`    // …after its Retry-After, or this long when it gives none…
 	BusyMaxWaitSeconds    int     `default:"120"`   // …but never longer than this
+	BusyMinRatePerSecond  float64 `default:"0.1"`   // busy answers never slow a site below this rate…
+	BusyRecoverMinutes    int     `default:"60"`    // …and it is back to normal after this long without one
+	DetailReserveSeconds  int     `default:"60"`    // a crawl stops reading job pages this long before its timeout, to save them
 	JobTimeoutSeconds     int     `default:"900"`   // a crawl job may run this long (Workday reads many pages, one per second)
 }
 

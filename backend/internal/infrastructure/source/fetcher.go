@@ -40,6 +40,13 @@ type FetcherConfig struct {
 	BusyRetries int
 	BusyWait    time.Duration
 	BusyMaxWait time.Duration
+	// BusyMinRate: busy answers never slow a host below this many requests per second; BusyRecover: a host with
+	// no busy answer for this long goes back to its normal rate.
+	BusyMinRate float64
+	BusyRecover time.Duration
+	// DetailReserve: a crawl stops reading job pages when less than this is left before its deadline, so it can
+	// save what it read; the rest come in on the next crawl.
+	DetailReserve time.Duration
 }
 
 // Fetcher makes polite HTTP requests: one rate limiter per host (slowed further by
@@ -48,9 +55,17 @@ type Fetcher struct {
 	client *http.Client
 	cfg    FetcherConfig
 
-	mu       sync.Mutex
-	limiters map[string]*rate.Limiter
-	robots   map[string]robotsEntry
+	mu     sync.Mutex
+	paces  map[string]*hostPace
+	robots map[string]robotsEntry
+}
+
+// hostPace is one host's rate limiter and the normal rate it returns to after busy answers slowed it.
+type hostPace struct {
+	limiter  *rate.Limiter
+	rate     rate.Limit // normal rate: HostRatePerSecond, lowered by a robots.txt Crawl-delay
+	burst    int
+	slowedAt time.Time // last busy answer; zero when the host runs at its normal rate
 }
 
 type robotsEntry struct {
@@ -60,10 +75,10 @@ type robotsEntry struct {
 
 func NewFetcher(cfg FetcherConfig) *Fetcher {
 	return &Fetcher{
-		client:   &http.Client{Timeout: cfg.Timeout},
-		cfg:      cfg,
-		limiters: map[string]*rate.Limiter{},
-		robots:   map[string]robotsEntry{},
+		client: &http.Client{Timeout: cfg.Timeout},
+		cfg:    cfg,
+		paces:  map[string]*hostPace{},
+		robots: map[string]robotsEntry{},
 	}
 }
 
@@ -74,11 +89,7 @@ func (f *Fetcher) GetJSON(ctx context.Context, rawURL string, out any) error {
 		return err
 	}
 
-	if err := json.Unmarshal(body, out); err != nil {
-		return fmt.Errorf("decoding %s: %w", rawURL, err)
-	}
-
-	return nil
+	return decodeJSON(rawURL, body, out)
 }
 
 // GetPage fetches an HTML page and returns its body and the final URL after redirects.
@@ -99,11 +110,33 @@ func (f *Fetcher) PostJSON(ctx context.Context, rawURL string, in any, out any) 
 		return err
 	}
 
+	return decodeJSON(rawURL, body, out)
+}
+
+// utf8BOM: some sites start their replies with a byte order mark, which the JSON decoder rejects.
+var utf8BOM = []byte("\xef\xbb\xbf")
+
+// decodeJSON decodes a job-board reply. A web page where data was expected means the board is gone, e.g. a Keka
+// tenant that left answers with its "tenant not found" page.
+func decodeJSON(rawURL string, body []byte, out any) error {
+	body = bytes.TrimPrefix(body, utf8BOM)
+
+	if trimmed := bytes.TrimSpace(body); len(trimmed) > 0 && trimmed[0] == '<' {
+		return fmt.Errorf("%w: %s answered with a web page, not job data", ErrNotFound, rawURL)
+	}
+
 	if err := json.Unmarshal(body, out); err != nil {
 		return fmt.Errorf("decoding %s: %w", rawURL, err)
 	}
 
 	return nil
+}
+
+// HasTimeForDetails reports whether ctx leaves more than DetailReserve before its deadline; incremental boards
+// read no more job pages once it is false.
+func (f *Fetcher) HasTimeForDetails(ctx context.Context) bool {
+	deadline, ok := ctx.Deadline()
+	return !ok || time.Until(deadline) > f.cfg.DetailReserve
 }
 
 func (f *Fetcher) get(ctx context.Context, rawURL string, accept string) ([]byte, string, error) {
@@ -144,7 +177,7 @@ func (f *Fetcher) do(ctx context.Context, method string, rawURL string, accept s
 	}
 }
 
-// busySlowdown: each busy answer halves the host's request rate.
+// busySlowdown: each busy answer halves the host's request rate, down to BusyMinRate.
 const busySlowdown = 0.5
 
 // busyError: the site said it is busy or we are too fast (429, 503).
@@ -168,11 +201,15 @@ func (f *Fetcher) busyWait(retryAfter string) time.Duration {
 	return min(max(wait, 0), f.cfg.BusyMaxWait)
 }
 
-// halveRate halves the host's request rate for the rest of this process.
+// halveRate halves the host's request rate, never below BusyMinRate; it recovers after BusyRecover without a busy answer.
 func (f *Fetcher) halveRate(host string) {
-	l := f.limiter(host)
-	l.SetLimit(l.Limit() * busySlowdown)
-	l.SetBurst(1)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	p := f.pace(host)
+	p.limiter.SetLimit(min(max(p.limiter.Limit()*busySlowdown, rate.Limit(f.cfg.BusyMinRate)), p.rate))
+	p.limiter.SetBurst(1)
+	p.slowedAt = time.Now()
 }
 
 func (f *Fetcher) send(
@@ -231,13 +268,30 @@ func (f *Fetcher) limiter(host string) *rate.Limiter {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	l, ok := f.limiters[host]
-	if !ok {
-		l = rate.NewLimiter(rate.Limit(f.cfg.HostRatePerSecond), f.cfg.HostBurst)
-		f.limiters[host] = l
+	p := f.pace(host)
+
+	if !p.slowedAt.IsZero() && time.Since(p.slowedAt) > f.cfg.BusyRecover {
+		p.limiter.SetLimit(p.rate)
+		p.limiter.SetBurst(p.burst)
+		p.slowedAt = time.Time{}
 	}
 
-	return l
+	return p.limiter
+}
+
+// pace returns the host's pace, creating it at the normal rate; f.mu must be held.
+func (f *Fetcher) pace(host string) *hostPace {
+	p, ok := f.paces[host]
+	if !ok {
+		p = &hostPace{
+			limiter: rate.NewLimiter(rate.Limit(f.cfg.HostRatePerSecond), f.cfg.HostBurst),
+			rate:    rate.Limit(f.cfg.HostRatePerSecond),
+			burst:   f.cfg.HostBurst,
+		}
+		f.paces[host] = p
+	}
+
+	return p
 }
 
 // allowedByRobots checks (and caches) the host's robots.txt for our user agent.
@@ -296,13 +350,20 @@ func (f *Fetcher) fetchRobots(ctx context.Context, u *url.URL) (*robotstxt.Group
 	return data.FindGroup(f.cfg.UserAgent), nil
 }
 
-// slowDown lowers the host's rate to honour a Crawl-delay.
+// slowDown lowers the host's normal rate to honour a Crawl-delay.
 func (f *Fetcher) slowDown(host string, delay time.Duration) {
-	limiter := f.limiter(host)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	p := f.pace(host)
 	maxRate := rate.Every(delay)
 
-	if limiter.Limit() > maxRate {
-		limiter.SetLimit(maxRate)
-		limiter.SetBurst(1)
+	if p.rate > maxRate {
+		p.rate, p.burst = maxRate, 1
+	}
+
+	if p.limiter.Limit() > maxRate {
+		p.limiter.SetLimit(maxRate)
+		p.limiter.SetBurst(1)
 	}
 }
