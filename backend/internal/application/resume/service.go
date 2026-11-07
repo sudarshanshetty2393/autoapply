@@ -31,6 +31,8 @@ type ResumeService interface {
 	DeleteResume(ctx context.Context, userId string, resumeId string) httperror.AppError
 	GetFile(ctx context.Context, userId string, resumeId string, versionSelector string) (FileResult, httperror.AppError)
 	ExtractText(ctx context.Context, versionId string, finalAttempt bool) httperror.AppError
+	UpdateFocus(ctx context.Context, userId string, resumeId string, req UpdateFocusRequest) (ResumeResponse, httperror.AppError)
+	DescribeMissing(ctx context.Context) (int, httperror.AppError)
 }
 
 type resumeService struct {
@@ -41,7 +43,7 @@ type resumeService struct {
 	fileStorage storage.FileStorage
 	jobQueue    queue.JobQueue
 	extractor   pdftext.Extractor
-	embedder    Embedder
+	embedder    ResumeAI
 	listener    ChangeListener
 	settings    Settings
 	now         func() time.Time
@@ -55,7 +57,7 @@ func NewResumeService(
 	fileStorage storage.FileStorage,
 	jobQueue queue.JobQueue,
 	extractor pdftext.Extractor,
-	embedder Embedder,
+	embedder ResumeAI,
 	listener ChangeListener,
 	settings Settings,
 ) ResumeService {
@@ -254,6 +256,26 @@ func toVersionResponse(v entity.ResumeVersion) VersionResponse {
 		ConfirmedAt:      v.ConfirmedAt,
 		CreatedAt:        v.CreatedAt,
 		ViewURL:          fmt.Sprintf("/api/v1/resumes/%s/versions/%s/view", v.ResumeId, v.ID),
+		Focus:            toFocusResponse(v),
+	}
+}
+
+func toFocusResponse(v entity.ResumeVersion) *FocusResponse {
+	if v.FocusAt == nil {
+		return nil
+	}
+
+	role, summary := "", ""
+	if v.FocusRole != nil {
+		role = *v.FocusRole
+	}
+	if v.FocusSummary != nil {
+		summary = *v.FocusSummary
+	}
+
+	return &FocusResponse{
+		Role: role, MainStack: nonNil(v.FocusStack), Domains: nonNil(v.FocusDomains), Summary: summary,
+		Edited: v.FocusEdited, ReadAt: v.FocusAt,
 	}
 }
 

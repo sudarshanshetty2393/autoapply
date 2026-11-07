@@ -11,6 +11,7 @@ import { Switch } from '@/ui/switch'
 import { toast } from '@/ui/toaster'
 
 import { fileSize, timeLeft } from './options'
+import { FocusSummary } from './focus-editor'
 import { isExtracting, type Resume, useUpdateResume } from './queries'
 
 /** Locked: a bar that empties as the lock runs out. Editable or draft: one line saying so. */
@@ -144,10 +145,26 @@ export function ResumeCard({
         </div>
       ) : null}
 
+      {confirmed ? <FocusSummary resume={r} /> : null}
+
       <dl className="grid grid-cols-2 gap-3 text-[13px]">
         <div>
           <dt className="text-xs text-faint">Skills</dt>
-          <dd>{r.skillsConfirmedAt ? `${r.skills.length} confirmed` : 'Not picked yet'}</dd>
+          <dd>
+            {r.skillsConfirmedAt ? (
+              `${r.skills.length} confirmed`
+            ) : confirmed && v?.suggestedSkills.length ? (
+              <button
+                type="button"
+                onClick={onOpen}
+                className="relative z-10 text-left text-amber underline-offset-2 hover:underline"
+              >
+                Not confirmed: review {v.suggestedSkills.length}
+              </button>
+            ) : (
+              'Not picked yet'
+            )}
+          </dd>
         </div>
         <div className="min-w-0">
           <dt className="text-xs text-faint">File</dt>

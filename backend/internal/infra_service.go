@@ -105,6 +105,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			MaxRoleTags:        c.Resume.MaxRoleTags,
 			MaxSkills:          c.Resume.MaxSkills,
 			ExtractMaxAttempts: c.Resume.ExtractMaxAttempts,
+			DescribeBatch:      c.Resume.DescribeBatch,
 			Location:           location,
 		},
 		MaxAnswerLength: c.Resume.MaxAnswerLength,
@@ -181,7 +182,7 @@ func newLLMRouter(c *config.Config) *llm.Router {
 	}
 
 	return llm.NewRouter(pick(c.LLM.AnalyzeProviders), pick(c.LLM.MapFieldProviders), gemini, c.Match.MaxSuggestedSkills,
-		time.Duration(c.LLM.RateLimitSnoozeSec)*time.Second)
+		time.Duration(c.LLM.RateLimitSnoozeSec)*time.Second).WithResumeChars(c.LLM.MaxResumeChars)
 }
 
 func newSearchSettings(c config.SearchConfig) searchprofile.Settings {
@@ -284,6 +285,9 @@ func newMatchingSettings(c *config.Config) matching.Settings {
 		AnalyzeMaxAttempts: c.LLM.AnalyzeMaxAttempts,
 		DefaultCompanyCap:  c.Controls.DefaultPerCompanyMonthlyLimit,
 		RematchDebounce:    time.Duration(c.Match.RematchDebounceSec) * time.Second,
+		FocusPoints:        c.Match.FocusPoints,
+		PickMargin:         c.Match.ResumePickMargin,
+		PickMax:            c.Match.ResumePickMax,
 	}
 }
 

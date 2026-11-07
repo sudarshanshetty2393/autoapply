@@ -14,6 +14,7 @@ import (
 // LoadWorkers registers one River worker per job kind, like appserver.LoadRoutes does for HTTP.
 func LoadWorkers(workers *river.Workers, s internal.Services) {
 	river.AddWorker(workers, &ExtractResumeTextWorker{resumeService: s.ResumeService})
+	river.AddWorker(workers, &DescribeResumesWorker{resumeService: s.ResumeService})
 	river.AddWorker(workers, &CrawlDueCompaniesWorker{companyService: s.CompanyService})
 	river.AddWorker(workers, &CrawlCompanyWorker{companyService: s.CompanyService, timeout: s.CrawlJobTimeout})
 	river.AddWorker(workers, &DetectCompanyWorker{companyService: s.CompanyService})
@@ -27,6 +28,17 @@ func LoadWorkers(workers *river.Workers, s internal.Services) {
 	river.AddWorker(workers, &NotifyWorker{notificationService: s.NotificationService})
 	river.AddWorker(workers, &DailySummaryWorker{notificationService: s.NotificationService})
 	river.AddWorker(workers, &CleanupWorker{maintenanceService: s.MaintenanceService})
+}
+
+// DescribeResumesWorker has the AI read resumes it hasn't read yet.
+type DescribeResumesWorker struct {
+	river.WorkerDefaults[queue.DescribeResumesArgs]
+	resumeService resume.ResumeService
+}
+
+func (w *DescribeResumesWorker) Work(ctx context.Context, _ *river.Job[queue.DescribeResumesArgs]) error {
+	_, err := w.resumeService.DescribeMissing(ctx)
+	return asError(err)
 }
 
 // ExtractResumeTextWorker reads text out of a confirmed resume version.

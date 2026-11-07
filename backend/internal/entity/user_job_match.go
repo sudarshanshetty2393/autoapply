@@ -7,6 +7,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/ctcsourceenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumepickenum"
 )
 
 // UserJobMatch is one job that passed a user's filters, with the chosen resume version.
@@ -29,6 +30,8 @@ type UserJobMatch struct {
 	CtcEstimateLpa  *float64
 	CtcSource       ctcsourceenum.CtcSource
 	StatusReason    *string
+	ResumePick      resumepickenum.ResumePick
+	ResumeReason    *string
 }
 
 // SkippedJob records why a job was not matched for a user's search profile.

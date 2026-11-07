@@ -8,7 +8,7 @@ export const Route = createFileRoute('/privacy')({
 
 function Privacy() {
   return (
-    <LegalPage title="Privacy policy" updated="3 November 2026">
+    <LegalPage title="Privacy policy" updated="7 November 2026">
       <p>
         VighnaX is an invite-only job search assistant. It finds openings that fit you, fills application forms for you
         to review and keeps a record of what was sent. This page says what it stores, why, and who else sees it.
@@ -56,8 +56,9 @@ function Privacy() {
           </li>
           <li>
             <strong>AI providers</strong> (Google Gemini, Groq, Anthropic) read job descriptions and form field labels;
-            Google Gemini also reads resume text to compare it with jobs. They process it for us and don't keep it to
-            train their models under their API terms.
+            Google Gemini also reads resume text to compare it with jobs. Each resume's text, with your name, email,
+            phone number and links removed, is read once to describe what work it is aimed at, so the right resume is
+            picked for each job. They process it for us and don't keep it to train their models under their API terms.
           </li>
           <li>
             <strong>Infrastructure:</strong> Microsoft Azure (the server), Neon (the database), Backblaze B2 (resume

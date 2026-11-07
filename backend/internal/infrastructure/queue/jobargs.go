@@ -13,6 +13,13 @@ type ExtractResumeTextArgs struct {
 
 func (ExtractResumeTextArgs) Kind() string { return KindExtractResumeText }
 
+const KindDescribeResumes = "describe_resumes"
+
+// DescribeResumesArgs has the AI read resumes it hasn't read yet (periodic catch-up).
+type DescribeResumesArgs struct{}
+
+func (DescribeResumesArgs) Kind() string { return KindDescribeResumes }
+
 const (
 	KindCrawlDueCompanies = "crawl_due_companies"
 	KindCrawlCompany      = "crawl_company"

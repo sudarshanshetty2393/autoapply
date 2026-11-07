@@ -2,6 +2,7 @@ package resume
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os/exec"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/extractionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumestateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/versionstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage/storagetest"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
@@ -397,5 +399,82 @@ func TestExtractRetriesThenFails(t *testing.T) {
 	detail, _ := e.svc.GetResume(ctx, e.user.ID, r.Id)
 	if detail.CurrentVersion.ExtractionStatus != extractionstatusenum.FAILED {
 		t.Errorf("status = %s", detail.CurrentVersion.ExtractionStatus)
+	}
+}
+
+// fakeAI reads every resume as a Java backend resume, or fails; it records the text it was sent.
+type fakeAI struct {
+	fail bool
+	sent []string
+}
+
+func (f *fakeAI) CanEmbed() bool                                   { return false }
+func (f *fakeAI) Embed(context.Context, string) ([]float32, error) { return nil, nil }
+func (f *fakeAI) HasLLM() bool                                     { return true }
+func (f *fakeAI) DescribeResume(_ context.Context, text string) (llm.ResumeFocus, error) {
+	f.sent = append(f.sent, text)
+	if f.fail {
+		return llm.ResumeFocus{}, errors.New("rate limited")
+	}
+	return llm.ResumeFocus{Role: "Java backend developer", MainStack: []string{"Java", "Spring Boot"}, Summary: "Java services."}, nil
+}
+
+func TestResumeFocusIsReadCaughtUpAndCorrected(t *testing.T) {
+	if _, err := exec.LookPath("pdftotext"); err != nil {
+		t.Skip("pdftotext not installed")
+	}
+
+	e := newEnv(t)
+	ctx := context.Background()
+	ai := &fakeAI{fail: true}
+	e.svc.embedder = ai
+	e.svc.settings.DescribeBatch = 10
+
+	name := "Asha Rao"
+	e.user.Name = &name
+	if _, err := e.repo.UserRepository.Save(ctx, e.user, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	r := e.upload(t, "Java", "Asha Rao, asha.rao@example.test, +91 98765 43210", "Java and Spring Boot backend engineer.")
+	confirmed, _ := e.svc.ConfirmResume(ctx, e.user.ID, r.Id)
+
+	// the AI is busy during extraction: the resume is still extracted, its focus waits
+	if err := e.svc.ExtractText(ctx, confirmed.CurrentVersion.Id, false); err != nil {
+		t.Fatal(err)
+	}
+	detail, _ := e.svc.GetResume(ctx, e.user.ID, r.Id)
+	if detail.CurrentVersion.ExtractionStatus != extractionstatusenum.DONE || detail.CurrentVersion.Focus != nil {
+		t.Fatalf("version after a failed read = %+v", detail.CurrentVersion)
+	}
+
+	for _, leak := range []string{"Asha", "Rao", "asha.rao@", "98765"} {
+		if strings.Contains(ai.sent[0], leak) {
+			t.Errorf("%q was sent to the AI: %s", leak, ai.sent[0])
+		}
+	}
+
+	// the catch-up reads it once the AI answers
+	ai.fail = false
+	if n, err := e.svc.DescribeMissing(ctx); err != nil || n != 1 {
+		t.Fatalf("described %d, err %v", n, err)
+	}
+	detail, _ = e.svc.GetResume(ctx, e.user.ID, r.Id)
+	if f := detail.CurrentVersion.Focus; f == nil || f.Role != "Java backend developer" || strings.Join(f.MainStack, ",") != "Java,Spring Boot" {
+		t.Fatalf("focus = %+v", detail.CurrentVersion.Focus)
+	}
+	if n, _ := e.svc.DescribeMissing(ctx); n != 0 {
+		t.Errorf("a described resume was read again (%d)", n)
+	}
+
+	// the user's correction sticks
+	got, err := e.svc.UpdateFocus(ctx, e.user.ID, r.Id, UpdateFocusRequest{Role: "Java and Kafka developer", MainStack: []string{"java", "kafka", "Java"}})
+	if err != nil || got.CurrentVersion.Focus.Role != "Java and Kafka developer" || strings.Join(got.CurrentVersion.Focus.MainStack, ",") != "Java,Kafka" ||
+		!got.CurrentVersion.Focus.Edited {
+		t.Fatalf("corrected focus = %+v, %v", got.CurrentVersion.Focus, err)
+	}
+
+	if _, err := e.svc.UpdateFocus(ctx, e.other.ID, r.Id, UpdateFocusRequest{Role: "x y", MainStack: []string{"Go"}}); err == nil {
+		t.Error("another user changed this resume's focus")
 	}
 }

@@ -117,6 +117,8 @@ type LLM interface {
 	Configured() bool
 	AnalyzeJD(ctx context.Context, jd string) (JDAnalysis, error)
 	MapField(ctx context.Context, label string, keys []string) (string, error)
+	// Structured asks for one JSON object matching schema and decodes it into out.
+	Structured(ctx context.Context, system string, user string, schema map[string]any, out any) error
 }
 
 // Embedder turns text into a vector for similarity scoring.

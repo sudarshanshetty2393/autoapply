@@ -7,6 +7,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumepickenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
@@ -114,6 +115,8 @@ func (s *matchingService) ApproveMatch(
 		}
 
 		match.ResumeId, match.ResumeVersionId = usable[idx].ID, *usable[idx].CurrentVersionId
+		reason := usable[idx].Name + ": chosen by you"
+		match.ResumePick, match.ResumeReason = resumepickenum.USER, &reason
 	}
 
 	match.Status = matchstatusenum.QUEUED
@@ -263,7 +266,10 @@ func toMatchResponse(r repository.MatchRow) MatchResponse {
 		Job: MatchJob{
 			Id: r.JobId, Title: r.JobTitle, Company: r.CompanyName, Locations: r.JobLocations, WorkMode: r.JobWorkMode, ApplyURL: r.ApplyURL,
 		},
-		Resume:       MatchResume{Id: r.ResumeId, Name: r.ResumeName, VersionId: r.ResumeVersionId, VersionNo: r.VersionNo},
+		Resume: MatchResume{
+			Id: r.ResumeId, Name: r.ResumeName, VersionId: r.ResumeVersionId, VersionNo: r.VersionNo,
+			Pick: r.ResumePick, Reason: r.ResumeReason,
+		},
 		StatusReason: r.StatusReason, CreatedAt: r.CreatedAt,
 	}
 }

@@ -58,12 +58,15 @@ type matchingService struct {
 
 func NewMatchingService(repo repository.Repository, jobQueue queue.JobQueue, analyzer Analyzer, settings Settings) MatchingService {
 	return &matchingService{
-		repo:      repo,
-		jobQueue:  jobQueue,
-		analyzer:  analyzer,
-		evaluator: Evaluator{TieMargin: settings.TieMargin, SimilarityFloor: settings.SimilarityFloor, UsdToInr: settings.UsdToInr},
-		settings:  settings,
-		now:       time.Now,
+		repo:     repo,
+		jobQueue: jobQueue,
+		analyzer: analyzer,
+		evaluator: Evaluator{
+			TieMargin: settings.TieMargin, SimilarityFloor: settings.SimilarityFloor, UsdToInr: settings.UsdToInr,
+			FocusPoints: settings.FocusPoints, PickMargin: settings.PickMargin, PickMax: settings.PickMax,
+		},
+		settings: settings,
+		now:      time.Now,
 	}
 }
 

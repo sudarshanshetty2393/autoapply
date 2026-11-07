@@ -72,6 +72,10 @@ func (c *Claude) MapField(ctx context.Context, label string, keys []string) (str
 	return out.Key, nil
 }
 
+func (c *Claude) Structured(ctx context.Context, system string, user string, schema map[string]any, out any) error {
+	return c.structured(ctx, system, user, schema, out)
+}
+
 func (c *Claude) structured(ctx context.Context, system string, user string, schema map[string]any, out any) error {
 	if !c.Configured() {
 		return ErrNotConfigured

@@ -41,6 +41,14 @@ func LoadPeriodicJobs(c *config.Config) []*river.PeriodicJob {
 			},
 			&river.PeriodicJobOpts{ID: queue.KindDailySummary, RunOnStart: true},
 		),
+		// on start too, so resumes uploaded before the AI read them are read right after a deploy
+		river.NewPeriodicJob(
+			river.PeriodicInterval(time.Duration(c.Resume.DescribeMinutes)*time.Minute),
+			func() (river.JobArgs, *river.InsertOpts) {
+				return queue.DescribeResumesArgs{}, &river.InsertOpts{MaxAttempts: 1}
+			},
+			&river.PeriodicJobOpts{ID: queue.KindDescribeResumes, RunOnStart: true},
+		),
 		river.NewPeriodicJob(
 			river.PeriodicInterval(time.Duration(c.Cleanup.IntervalHours)*time.Hour),
 			func() (river.JobArgs, *river.InsertOpts) {

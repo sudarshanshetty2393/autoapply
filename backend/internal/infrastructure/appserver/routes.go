@@ -250,6 +250,7 @@ func registerResumeRoutes(user *gin.RouterGroup, s resume.ResumeService, setting
 	user.POST("/resumes/:id/file", wrapHandler(ctrl.ReplaceFile))
 	user.POST("/resumes/:id/confirm", wrapHandler(ctrl.ConfirmResume))
 	user.POST("/resumes/:id/skills", wrapHandler(ctrl.ConfirmSkills))
+	user.POST("/resumes/:id/focus", wrapHandler(ctrl.UpdateFocus))
 	user.GET("/resumes/:id/view", wrapHandler(ctrl.ViewResume))
 	user.GET("/resumes/:id/versions/:versionId/view", wrapHandler(ctrl.ViewVersion))
 }

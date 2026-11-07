@@ -118,6 +118,15 @@ export function useConfirmSkills() {
   })
 }
 
+export function useUpdateFocus() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: ({ id, role, mainStack }: { id: string; role: string; mainStack: string[] }) =>
+      unwrap(api.POST('/api/v1/resumes/{id}/focus', { params: { path: { id } }, body: { role, mainStack } })),
+    onSuccess: invalidate,
+  })
+}
+
 export const skillSearchQuery = (q: string) =>
   queryOptions({
     queryKey: ['skills', q],

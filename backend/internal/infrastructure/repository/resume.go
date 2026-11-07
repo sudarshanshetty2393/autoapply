@@ -173,7 +173,8 @@ func (u resumeRepository) HardDelete(ctx context.Context, id string, db *gorm.DB
 	return nil
 }
 
-// GetUsableByUserId returns resumes matching can use: confirmed, active, with confirmed skills.
+// GetUsableByUserId returns resumes matching can use: confirmed, active, with skills (confirmed ones, or ones read
+// from the current file until the user confirms).
 func (u resumeRepository) GetUsableByUserId(ctx context.Context, userId string, db *gorm.DB) ([]entity.Resume, httperror.AppError) {
 	tx := u.DB
 	if db != nil {
@@ -183,7 +184,9 @@ func (u resumeRepository) GetUsableByUserId(ctx context.Context, userId string, 
 	var resumes []entity.Resume
 
 	err := tx.WithContext(ctx).
-		Where("user_id = ? AND state = ? AND is_active = true AND cardinality(skills) > 0", userId, resumestateenum.CONFIRMED).
+		Where("user_id = ? AND state = ? AND is_active = true", userId, resumestateenum.CONFIRMED).
+		Where("cardinality(skills) > 0 OR EXISTS (SELECT 1 FROM resume_versions v WHERE v.id = resumes.current_version_id" +
+			" AND v.deleted_at IS NULL AND cardinality(v.suggested_skills) > 0)").
 		Order("is_default desc, created_at asc").Find(&resumes).Error
 	if err != nil {
 		logger.GetLogger().ErrorCtx(ctx, "getting usable resumes for user %s failed: %v", userId, err)

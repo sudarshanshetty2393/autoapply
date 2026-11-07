@@ -8,6 +8,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/extractionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumestateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/versionstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 )
 
@@ -20,13 +21,17 @@ type Settings struct {
 	MaxRoleTags        int
 	MaxSkills          int
 	ExtractMaxAttempts int
+	DescribeBatch      int
 	Location           *time.Location
 }
 
-// Embedder turns resume text into a vector for similarity scoring (optional).
-type Embedder interface {
+// ResumeAI turns resume text into a vector for similarity scoring and reads what the resume is aimed at
+// (both optional: without a provider the resume is still usable).
+type ResumeAI interface {
 	CanEmbed() bool
 	Embed(ctx context.Context, text string) ([]float32, error)
+	HasLLM() bool
+	DescribeResume(ctx context.Context, text string) (llm.ResumeFocus, error)
 }
 
 // ChangeListener hears that a user's usable resumes changed, so matching reruns.
@@ -53,6 +58,22 @@ type UpdateResumeRequest struct {
 	IsDefault *bool     `json:"isDefault,omitempty" extensions:"x-nullable"`
 }
 
+// UpdateFocusRequest corrects the AI's reading of a resume: the role it targets and its main stack.
+type UpdateFocusRequest struct {
+	Role      string   `json:"role" validate:"required,min=2,max=80"`
+	MainStack []string `json:"mainStack" validate:"required,min=1,max=10,dive,min=1,max=40"`
+}
+
+// FocusResponse is what the AI read the resume as (Edited: the user corrected it).
+type FocusResponse struct {
+	Role      string     `json:"role"`
+	MainStack []string   `json:"mainStack"`
+	Domains   []string   `json:"domains"`
+	Summary   string     `json:"summary"`
+	Edited    bool       `json:"edited"`
+	ReadAt    *time.Time `json:"readAt" extensions:"x-nullable"`
+}
+
 type ConfirmSkillsRequest struct {
 	Skills []string `json:"skills" validate:"required,min=1"`
 }
@@ -71,6 +92,7 @@ type VersionResponse struct {
 	ConfirmedAt      *time.Time                            `json:"confirmedAt" extensions:"x-nullable"`
 	CreatedAt        time.Time                             `json:"createdAt"`
 	ViewURL          string                                `json:"viewUrl"`
+	Focus            *FocusResponse                        `json:"focus" extensions:"x-nullable"`
 }
 
 type ResumeResponse struct {

@@ -95,6 +95,8 @@ type ResumeConfig struct {
 	ExtractTimeoutSeconds int    `default:"30"`
 	ExtractMaxAttempts    int    `default:"3"`
 	PdftotextPath         string `default:"pdftotext"`
+	DescribeMinutes       int    `default:"60"` // how often resumes not yet read by the AI are read (catch-up after failures)
+	DescribeBatch         int    `default:"10"` // resumes read per run
 }
 
 // WorkerConfig tunes the River job worker (the "worker" command).
@@ -180,6 +182,7 @@ type LLMConfig struct {
 	MapFieldProviders     string  `default:"claude,gemini,groq"`
 	RequestTimeoutSeconds int     `default:"60"`
 	MaxJdChars            int     `default:"12000"`
+	MaxResumeChars        int     `default:"12000"` // resume text sent when the AI reads a resume (contact details removed)
 	MaxRetries            int     `default:"2"`
 	Workers               int     `default:"2"` // parallel analysis jobs (River "llm" queue)
 	AnalyzeMaxAttempts    int     `default:"5"`
@@ -215,6 +218,9 @@ type MatchConfig struct {
 	UsdToInr            float64 `default:"85"`
 	MaxSuggestedSkills  int     `default:"25"`
 	SalaryBandsFile     string  `default:"seed/salary_bands.csv"`
+	FocusPoints         float64 `default:"15"` // most points a resume's focus (role, main stack) adds when picking a resume
+	ResumePickMargin    float64 `default:"10"` // resumes this close are a close call: the AI picks among them
+	ResumePickMax       int     `default:"4"`  // at most this many resumes are offered to the AI
 }
 
 // BrowserConfig sizes the headless Chrome pool used to fill application forms.

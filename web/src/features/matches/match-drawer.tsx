@@ -128,7 +128,11 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
 
       <section className="grid grid-cols-2 gap-3">
         <Fact label="Salary" value={formatLpa(m.ctcEstimateLpa)} hint={CTC_SOURCE[m.ctcSource] ?? ''} />
-        <Fact label="Resume" value={m.resume.name} hint={`Version ${m.resume.versionNo}`} />
+        <Fact
+          label="Resume"
+          value={m.resume.name}
+          hint={`${RESUME_PICK[m.resume.pick] ?? ''} · version ${m.resume.versionNo}`}
+        />
         {m.analysis ? (
           <>
             <Fact
@@ -146,6 +150,7 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
             />
           </>
         ) : null}
+        <ResumeWhy name={m.resume.name} reason={m.resume.reason} />
       </section>
 
       <section className="flex flex-col gap-2.5">
@@ -182,6 +187,20 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
   )
 }
 
+const RESUME_PICK: Record<string, string> = { SCORE: 'Best fit', AI: 'Picked by AI', USER: 'Your choice' }
+
+/** Why this resume: the pick's reason without the resume name it starts with. */
+function ResumeWhy({ name, reason }: { name: string; reason: string | null }) {
+  if (!reason) return null
+  const text = reason.startsWith(`${name}: `) ? reason.slice(name.length + 2) : reason
+  return (
+    <p className="col-span-2 rounded-xl border border-line bg-surface px-3.5 py-3 text-[13px] text-muted">
+      <span className="font-medium text-fg">Why {name}: </span>
+      {text}
+    </p>
+  )
+}
+
 function Fact({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="flex flex-col gap-0.5 rounded-xl border border-line bg-surface px-3.5 py-3">
@@ -197,7 +216,10 @@ function Actions({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
   const reject = useReject()
   const dryRun = useDryRunNow()
   const resumes = useQuery({ ...resumesQuery, enabled: m.status === 'REVIEW' })
-  const usable = (resumes.data?.resumes ?? []).filter((r) => r.state === 'CONFIRMED' && r.isActive && r.skills.length)
+  // a resume is usable with confirmed skills, or with the skills read from it until they are confirmed
+  const usable = (resumes.data?.resumes ?? []).filter(
+    (r) => r.state === 'CONFIRMED' && r.isActive && (r.skills.length || r.currentVersion?.suggestedSkills.length),
+  )
   const [resumeId, setResumeId] = useState(m.resume.id)
   const reviewing = m.status === 'REVIEW'
   const canDryRun = !['APPLYING', 'APPLIED'].includes(m.status)

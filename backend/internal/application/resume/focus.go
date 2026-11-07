@@ -1,0 +1,128 @@
+package resume
+
+import (
+	"context"
+	"strings"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumestateenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/skills"
+)
+
+// readFocus asks the AI what the resume is aimed at (role, main stack) and stores it on the version. Contact
+// details and the user's name are removed first. A failure leaves FocusAt empty; DescribeMissing tries again.
+func (s *resumeService) readFocus(ctx context.Context, version *entity.ResumeVersion) {
+	if s.embedder == nil || !s.embedder.HasLLM() || version.ExtractedText == nil || version.FocusEdited {
+		return
+	}
+
+	names := []string{}
+	if user, err := s.userRepo.GetById(ctx, version.UserId, nil); err == nil && user != nil && user.Name != nil {
+		names = append(names, *user.Name)
+	}
+
+	focus, err := s.embedder.DescribeResume(ctx, llm.RedactContacts(*version.ExtractedText, names...))
+	if err != nil {
+		logger.GetLogger().WarnCtx(ctx, "reading resume version %s failed, will try again later: %v", version.ID, err)
+		return
+	}
+
+	now := s.now()
+	version.FocusRole, version.FocusSummary = &focus.Role, &focus.Summary
+	version.FocusStack, version.FocusDomains = focus.MainStack, focus.Domains
+	version.FocusAt = &now
+
+	logger.GetLogger().InfoCtx(ctx, "resume version %s reads as %q (%s), by %s",
+		version.ID, focus.Role, strings.Join(focus.MainStack, ", "), focus.Provider)
+}
+
+// DescribeMissing reads resumes the AI hasn't read yet (new deploys, earlier failures), a batch at a time, and
+// re-runs matching for their owners.
+func (s *resumeService) DescribeMissing(ctx context.Context) (int, httperror.AppError) {
+	if s.embedder == nil || !s.embedder.HasLLM() {
+		return 0, nil
+	}
+
+	versions, err := s.versionRepo.GetUndescribed(ctx, s.settings.DescribeBatch, nil)
+	if err != nil {
+		return 0, err
+	}
+
+	described := 0
+	changed := map[string]bool{}
+	for i := range versions {
+		v := &versions[i]
+		s.readFocus(ctx, v)
+		if v.FocusAt == nil {
+			continue
+		}
+		if _, err := s.versionRepo.Save(ctx, *v, nil); err != nil {
+			return described, err
+		}
+		described++
+		changed[v.UserId] = true
+	}
+
+	for userId := range changed {
+		s.notifyChanged(ctx, userId)
+	}
+
+	if described > 0 {
+		logger.GetLogger().InfoCtx(ctx, "read %d resumes for matching", described)
+	}
+
+	return described, nil
+}
+
+// UpdateFocus stores the user's correction of what the resume is aimed at; the AI won't overwrite it.
+func (s *resumeService) UpdateFocus(
+	ctx context.Context, userId string, resumeId string, req UpdateFocusRequest,
+) (ResumeResponse, httperror.AppError) {
+	resume, err := s.getResume(ctx, userId, resumeId)
+	if err != nil {
+		return ResumeResponse{}, err
+	}
+
+	if resume.State != resumestateenum.CONFIRMED || resume.CurrentVersionId == nil {
+		return ResumeResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgConfirmFirst)
+	}
+
+	version, err := s.versionRepo.GetById(ctx, *resume.CurrentVersionId, nil)
+	if err != nil {
+		return ResumeResponse{}, err
+	}
+	if version == nil {
+		return ResumeResponse{}, httperror.NewHTTPError(httperror.NOT_FOUND, MsgResumeNotFound)
+	}
+
+	dict := skills.Default()
+	stack := []string{}
+	seen := map[string]bool{}
+	for _, sk := range req.MainStack {
+		name := dict.Normalize(sk)
+		if name == "" || seen[strings.ToLower(name)] {
+			continue
+		}
+		seen[strings.ToLower(name)] = true
+		stack = append(stack, name)
+	}
+
+	role := strings.TrimSpace(req.Role)
+	now := s.now()
+	version.FocusRole, version.FocusStack, version.FocusEdited = &role, stack, true
+	if version.FocusAt == nil {
+		version.FocusAt = &now
+	}
+
+	if _, err := s.versionRepo.Save(ctx, *version, nil); err != nil {
+		return ResumeResponse{}, err
+	}
+
+	logger.GetLogger().InfoCtx(ctx, "user %s corrected the focus of resume %s to %q", userId, resumeId, role)
+	s.notifyChanged(ctx, userId)
+
+	return s.reload(ctx, userId, resume.ID)
+}

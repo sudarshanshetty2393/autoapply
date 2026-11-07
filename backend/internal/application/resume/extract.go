@@ -57,6 +57,7 @@ func (s *resumeService) ExtractText(ctx context.Context, versionId string, final
 	version.ExtractionError = nil
 	version.ExtractedAt = &now
 	version.Embedding = s.embed(ctx, version.ID, text)
+	s.readFocus(ctx, version)
 
 	if _, err := s.versionRepo.Save(ctx, *version, nil); err != nil {
 		return err

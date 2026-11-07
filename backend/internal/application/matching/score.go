@@ -243,3 +243,68 @@ func scaleSimilarity(cos float64, floor float64) float64 {
 
 	return math.Min(1, math.Max(0, (cos-floor)/(1-floor)))
 }
+
+const (
+	focusTitleWeight = 2
+	focusMustTop     = 5
+	focusStackTop    = 6
+	focusLeadTop     = 3
+	focusTailWeight  = 0.6
+)
+
+// FocusFit is how well a resume's focus (the AI's reading: main stack, most important first) fits the job's main
+// stack, 0-1: skills named in the job title count double, then the first must-have skills; a skill near the top of
+// the resume's stack counts fully, one further down partly. It returns the shared skills too. No focus gives 0.
+func FocusFit(title string, analysis entity.JDAnalysis, stack []string) (float64, []string) {
+	if len(stack) == 0 {
+		return 0, nil
+	}
+
+	resumeWeight := map[string]float64{}
+	for i, s := range stack {
+		if i == focusStackTop {
+			break
+		}
+		w := 1.0
+		if i >= focusLeadTop {
+			w = focusTailWeight
+		}
+		resumeWeight[strings.ToLower(s)] = w
+	}
+
+	jobWeight := map[string]float64{}
+	var order []string
+	add := func(skill string, w float64) {
+		key := strings.ToLower(skill)
+		if _, ok := jobWeight[key]; !ok {
+			order = append(order, skill)
+		}
+		jobWeight[key] = max(jobWeight[key], w)
+	}
+	for _, s := range skills.Default().Suggest(title, focusMustTop) {
+		add(s, focusTitleWeight)
+	}
+	for i, s := range analysis.MustHaveSkills {
+		if i == focusMustTop {
+			break
+		}
+		add(s, 1)
+	}
+
+	var got, total float64
+	var shared []string
+	for _, s := range order {
+		w := jobWeight[strings.ToLower(s)]
+		total += w
+		if rw, ok := resumeWeight[strings.ToLower(s)]; ok {
+			got += w * rw
+			shared = append(shared, s)
+		}
+	}
+
+	if total == 0 {
+		return 0, nil
+	}
+
+	return min(got/total, 1), shared
+}

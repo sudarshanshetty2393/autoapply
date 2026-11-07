@@ -29,4 +29,12 @@ type ResumeVersion struct {
 	ExtractedAt      *time.Time
 	ConfirmedAt      *time.Time
 	Embedding        *pgvector.Vector `gorm:"type:vector"`
+
+	// the AI's reading of the whole resume (FocusAt nil: not read yet); the user may correct role and stack
+	FocusRole    *string
+	FocusStack   pq.StringArray `gorm:"type:text[]"`
+	FocusDomains pq.StringArray `gorm:"type:text[]"`
+	FocusSummary *string
+	FocusAt      *time.Time
+	FocusEdited  bool
 }

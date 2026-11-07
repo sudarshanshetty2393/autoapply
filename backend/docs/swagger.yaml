@@ -1985,6 +1985,13 @@ definitions:
         type: string
       name:
         type: string
+      pick:
+        $ref: '#/definitions/resumepickenum.ResumePick'
+      reason:
+        description: 'Why this resume, e.g. "resumeJava: Java backend developer; its
+          main stack has Java, Spring Boot"'
+        type: string
+        x-nullable: true
       versionId:
         type: string
       versionNo:
@@ -1992,6 +1999,8 @@ definitions:
     required:
     - id
     - name
+    - pick
+    - reason
     - versionId
     - versionNo
     type: object
@@ -2527,6 +2536,33 @@ definitions:
     required:
     - skills
     type: object
+  resume.FocusResponse:
+    properties:
+      domains:
+        items:
+          type: string
+        type: array
+      edited:
+        type: boolean
+      mainStack:
+        items:
+          type: string
+        type: array
+      readAt:
+        type: string
+        x-nullable: true
+      role:
+        type: string
+      summary:
+        type: string
+    required:
+    - domains
+    - edited
+    - mainStack
+    - readAt
+    - role
+    - summary
+    type: object
   resume.MessageResponse:
     properties:
       message:
@@ -2674,6 +2710,22 @@ definitions:
     - state
     - viewUrl
     type: object
+  resume.UpdateFocusRequest:
+    properties:
+      mainStack:
+        items:
+          type: string
+        maxItems: 10
+        minItems: 1
+        type: array
+      role:
+        maxLength: 80
+        minLength: 2
+        type: string
+    required:
+    - mainStack
+    - role
+    type: object
   resume.UpdateResumeRequest:
     properties:
       isActive:
@@ -2708,6 +2760,10 @@ definitions:
         $ref: '#/definitions/extractionstatusenum.ExtractionStatus'
       fileName:
         type: string
+      focus:
+        allOf:
+        - $ref: '#/definitions/resume.FocusResponse'
+        x-nullable: true
       id:
         type: string
       sha256:
@@ -2731,6 +2787,7 @@ definitions:
     - extractionError
     - extractionStatus
     - fileName
+    - focus
     - id
     - sha256
     - sizeBytes
@@ -2739,6 +2796,16 @@ definitions:
     - versionNo
     - viewUrl
     type: object
+  resumepickenum.ResumePick:
+    enum:
+    - SCORE
+    - AI
+    - USER
+    type: string
+    x-enum-varnames:
+    - SCORE
+    - AI
+    - USER
   resumestateenum.ResumeState:
     enum:
     - DRAFT
@@ -4843,6 +4910,35 @@ paths:
             additionalProperties: true
             type: object
       summary: Replace the file
+      tags:
+      - Resumes
+  /api/v1/resumes/{id}/focus:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Sets the role the resume targets and its main stack, most important first.
+        Matching uses them to pick the right resume for each job; the AI won't overwrite a correction.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Role and main stack
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/resume.UpdateFocusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Resume
+          schema:
+            $ref: '#/definitions/resume.ResumeResponse'
+      summary: Correct what a resume is aimed at
       tags:
       - Resumes
   /api/v1/resumes/{id}/skills:

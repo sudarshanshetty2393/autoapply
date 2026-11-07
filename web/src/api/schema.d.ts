@@ -3515,6 +3515,54 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/resumes/{id}/focus': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Correct what a resume is aimed at
+     * @description Sets the role the resume targets and its main stack, most important first.
+     *     Matching uses them to pick the right resume for each job; the AI won't overwrite a correction.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      /** @description Role and main stack */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['resume.UpdateFocusRequest']
+        }
+      }
+      responses: {
+        /** @description Resume */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['resume.ResumeResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/resumes/{id}/skills': {
     parameters: {
       query?: never
@@ -4754,6 +4802,9 @@ export interface components {
     'matching.MatchResume': {
       id: string
       name: string
+      pick: components['schemas']['resumepickenum.ResumePick']
+      /** @description Why this resume, e.g. "resumeJava: Java backend developer; its main stack has Java, Spring Boot" */
+      reason: string | null
       versionId: string
       versionNo: number
     }
@@ -4920,6 +4971,14 @@ export interface components {
     'resume.ConfirmSkillsRequest': {
       skills: string[]
     }
+    'resume.FocusResponse': {
+      domains: string[]
+      edited: boolean
+      mainStack: string[]
+      readAt: string | null
+      role: string
+      summary: string
+    }
     'resume.MessageResponse': {
       message: string
     }
@@ -4963,6 +5022,10 @@ export interface components {
       state: components['schemas']['resumestateenum.ResumeState']
       viewUrl: string
     }
+    'resume.UpdateFocusRequest': {
+      mainStack: string[]
+      role: string
+    }
     'resume.UpdateResumeRequest': {
       isActive?: boolean | null
       isDefault?: boolean | null
@@ -4976,6 +5039,7 @@ export interface components {
       extractionError: string | null
       extractionStatus: components['schemas']['extractionstatusenum.ExtractionStatus']
       fileName: string
+      focus: components['schemas']['resume.FocusResponse'] | null
       id: string
       sha256: string
       sizeBytes: number
@@ -4984,6 +5048,8 @@ export interface components {
       versionNo: number
       viewUrl: string
     }
+    /** @enum {string} */
+    'resumepickenum.ResumePick': 'SCORE' | 'AI' | 'USER'
     /** @enum {string} */
     'resumestateenum.ResumeState': 'DRAFT' | 'CONFIRMED'
     /** @enum {string} */

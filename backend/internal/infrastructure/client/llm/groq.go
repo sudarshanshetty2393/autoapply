@@ -61,6 +61,11 @@ func (g *Groq) MapField(ctx context.Context, label string, keys []string) (strin
 	return out.Key, nil
 }
 
+func (g *Groq) Structured(ctx context.Context, system string, user string, schema map[string]any, out any) error {
+	raw, _ := json.Marshal(schema)
+	return g.chat(ctx, system+"\n\nReply with one JSON object matching this JSON schema:\n"+string(raw), user, out)
+}
+
 func (g *Groq) chat(ctx context.Context, system string, user string, out any) error {
 	if !g.Configured() {
 		return ErrNotConfigured

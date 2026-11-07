@@ -10,6 +10,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/ctcsourceenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobcategoryenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumepickenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/skipstageenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/unknownsalaryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
@@ -52,6 +53,29 @@ type UsableResume struct {
 	Resume    entity.Resume
 	VersionId string
 	Embedding []float32
+	// Skills used for scoring: the confirmed ones, or the ones read from the resume until the user confirms
+	Skills []string
+	// the AI's reading of the whole resume (empty until it has read it)
+	FocusRole    string
+	FocusStack   []string
+	FocusSummary string
+}
+
+func (r *UsableResume) scoringSkills() []string {
+	if len(r.Skills) > 0 {
+		return r.Skills
+	}
+
+	return r.Resume.Skills
+}
+
+// ResumeChoice is one resume scored for a job: Rank is its score plus its focus fit, used to pick the resume.
+type ResumeChoice struct {
+	Resume *UsableResume
+	Score  ScoreResult
+	Fit    float64
+	Shared []string
+	Rank   float64
 }
 
 // UserData is everything about one user that matching needs, loaded once per batch.
@@ -74,12 +98,26 @@ type Outcome struct {
 	Ctc           CtcResult
 	Score         ScoreResult
 	Resume        *UsableResume
+	// ResumeReason says why Resume was picked; Close are the resumes within the pick margin (a close call the AI
+	// may decide), best first; Choices are all scored resumes
+	ResumeReason string
+	ResumePick   resumepickenum.ResumePick
+	Close        []ResumeChoice
+	Choices      []ResumeChoice
+}
+
+// useChoice makes ch the match's resume.
+func (o *Outcome) useChoice(ch ResumeChoice, pick resumepickenum.ResumePick, reason string) {
+	o.Resume, o.Score, o.ResumePick, o.ResumeReason = ch.Resume, ch.Score, pick, reason
 }
 
 type Evaluator struct {
 	TieMargin       float64
 	SimilarityFloor float64
 	UsdToInr        float64
+	FocusPoints     float64
+	PickMargin      float64
+	PickMax         int
 }
 
 // Evaluate runs the filter pipeline in the order of requirements §4.3. Stages that
@@ -358,11 +396,12 @@ func (e Evaluator) checkSkills(c *Candidate, p entity.SearchProfile) string {
 	return ""
 }
 
-// pickResume scores every usable resume and keeps the best; within TieMargin points
-// the default resume (or one tagged for the job's role) wins (requirements §5 step 3).
+// pickResume scores every usable resume and ranks them by score plus focus fit (the resume aimed at the job's
+// main stack gets up to FocusPoints more); within TieMargin the default resume (or one tagged for the job's role)
+// wins. Resumes within PickMargin of the best are a close call, returned in Close for the AI to decide.
 func (e Evaluator) pickResume(c *Candidate, p entity.SearchProfile, u *UserData, tier int, ctc CtcResult) Outcome {
 	if len(u.Resumes) == 0 {
-		return Outcome{Stage: skipstageenum.SCORE, Reason: "no confirmed, active resume with confirmed skills"}
+		return Outcome{Stage: skipstageenum.SCORE, Reason: "no confirmed, active resume with skills"}
 	}
 
 	w := Weights{
@@ -370,47 +409,76 @@ func (e Evaluator) pickResume(c *Candidate, p entity.SearchProfile, u *UserData,
 		NiceToHave: float64(p.WeightNiceToHave), Similarity: float64(p.WeightSimilarity),
 	}
 
-	type scored struct {
-		resume *UsableResume
-		score  ScoreResult
-	}
-
-	results := make([]scored, 0, len(u.Resumes))
+	choices := make([]ResumeChoice, 0, len(u.Resumes))
 	for i := range u.Resumes {
 		r := &u.Resumes[i]
-		results = append(results, scored{r, ScoreResume(ResumeCategories(r.Resume.RoleTags, p.JobCategories), r.Resume.Skills, r.Embedding,
-			*c.Analysis, c.JdEmbedding, w, e.SimilarityFloor)})
+		score := ScoreResume(ResumeCategories(r.Resume.RoleTags, p.JobCategories), r.scoringSkills(), r.Embedding,
+			*c.Analysis, c.JdEmbedding, w, e.SimilarityFloor)
+		fit, shared := FocusFit(c.Job.Title, *c.Analysis, r.FocusStack)
+		choices = append(choices, ResumeChoice{Resume: r, Score: score, Fit: fit, Shared: shared, Rank: score.Total + e.FocusPoints*fit})
 	}
 
-	slices.SortStableFunc(results, func(a, b scored) int {
+	slices.SortStableFunc(choices, func(a, b ResumeChoice) int {
 		switch {
-		case a.score.Total > b.score.Total:
+		case a.Rank > b.Rank:
 			return -1
-		case a.score.Total < b.score.Total:
+		case a.Rank < b.Rank:
 			return 1
 		default:
 			return 0
 		}
 	})
 
-	best := results[0]
-	for _, r := range results[1:] {
-		if best.score.Total-r.score.Total > e.TieMargin {
+	best := 0
+	for i := 1; i < len(choices); i++ {
+		if choices[0].Rank-choices[i].Rank > e.TieMargin {
 			break
 		}
-		if preferOnTie(r.resume, best.resume, c.Analysis.RoleCategory) {
-			best = r
+		if preferOnTie(choices[i].Resume, choices[best].Resume, c.Analysis.RoleCategory) {
+			best = i
 		}
 	}
+	if best != 0 {
+		choices[0], choices[best] = choices[best], choices[0]
+	}
 
-	if best.score.Total < float64(p.MinMatchScore) {
+	top := choices[0]
+	if top.Score.Total < float64(p.MinMatchScore) {
 		return Outcome{
 			Stage:  skipstageenum.SCORE,
-			Reason: fmt.Sprintf("best score %.1f is below your minimum %d (%s)", best.score.Total, p.MinMatchScore, best.resume.Resume.Name),
+			Reason: fmt.Sprintf("best score %.1f is below your minimum %d (%s)", top.Score.Total, p.MinMatchScore, top.Resume.Resume.Name),
 		}
 	}
 
-	return Outcome{Passed: true, Tier: tier, Ctc: ctc, Score: best.score, Resume: best.resume}
+	var close []ResumeChoice
+	for _, ch := range choices {
+		if top.Rank-ch.Rank <= e.PickMargin && ch.Score.Total >= float64(p.MinMatchScore) && len(close) < max(e.PickMax, 1) {
+			close = append(close, ch)
+		}
+	}
+	if len(close) < 2 { //nolint:mnd // a close call needs two resumes
+		close = nil
+	}
+
+	return Outcome{
+		Passed: true, Tier: tier, Ctc: ctc, Score: top.Score, Resume: top.Resume,
+		ResumeReason: choiceReason(top, len(choices)), ResumePick: resumepickenum.SCORE, Close: close, Choices: choices,
+	}
+}
+
+// choiceReason explains a score-based pick: the focus it shares with the job, or that it scored best.
+func choiceReason(ch ResumeChoice, resumes int) string {
+	name := ch.Resume.Resume.Name
+	switch {
+	case len(ch.Shared) > 0 && ch.Resume.FocusRole != "":
+		return fmt.Sprintf("%s: %s; its main stack has %s", name, ch.Resume.FocusRole, strings.Join(ch.Shared, ", "))
+	case len(ch.Shared) > 0:
+		return fmt.Sprintf("%s: its main stack has %s", name, strings.Join(ch.Shared, ", "))
+	case resumes > 1:
+		return fmt.Sprintf("%s: the best score of your %d resumes", name, resumes)
+	default:
+		return fmt.Sprintf("%s: your only usable resume", name)
+	}
 }
 
 // preferOnTie: a default resume tagged for the job's role beats any other, then a default one.

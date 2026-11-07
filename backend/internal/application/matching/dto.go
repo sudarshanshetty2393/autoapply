@@ -6,6 +6,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/ctcsourceenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumepickenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 )
 
@@ -21,6 +22,9 @@ type Settings struct {
 	AnalyzeMaxAttempts int
 	DefaultCompanyCap  int
 	RematchDebounce    time.Duration
+	FocusPoints        float64
+	PickMargin         float64
+	PickMax            int
 }
 
 // Analyzer is the LLM router (or a test double).
@@ -28,6 +32,7 @@ type Analyzer interface {
 	HasLLM() bool
 	CanEmbed() bool
 	AnalyzeJD(ctx context.Context, title string, jd string) (llm.JDAnalysis, error)
+	PickResume(ctx context.Context, job string, options []llm.ResumeOption) (int, string, error)
 	Embed(ctx context.Context, text string) ([]float32, error)
 }
 
@@ -69,10 +74,13 @@ type MatchJob struct {
 }
 
 type MatchResume struct {
-	Id        string `json:"id"`
-	Name      string `json:"name"`
-	VersionId string `json:"versionId"`
-	VersionNo int    `json:"versionNo"`
+	Id        string                    `json:"id"`
+	Name      string                    `json:"name"`
+	VersionId string                    `json:"versionId"`
+	VersionNo int                       `json:"versionNo"`
+	Pick      resumepickenum.ResumePick `json:"pick"`
+	// Why this resume, e.g. "resumeJava: Java backend developer; its main stack has Java, Spring Boot"
+	Reason *string `json:"reason" extensions:"x-nullable"`
 }
 
 type MatchResponse struct {

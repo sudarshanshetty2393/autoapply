@@ -22,6 +22,8 @@ type Router struct {
 	embedder    Embedder
 	maxSkills   int
 	snoozeAfter time.Duration
+
+	maxResumeChars int
 }
 
 func NewRouter(analyzers []LLM, mappers []LLM, embedder Embedder, maxSkills int, snoozeAfter time.Duration) *Router {

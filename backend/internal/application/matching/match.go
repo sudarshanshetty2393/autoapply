@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/riverqueue/river"
@@ -13,6 +14,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumepickenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
@@ -132,20 +134,44 @@ func (s *matchingService) matchForUser(
 	now := s.now()
 	created, removed := 0, 0
 
+	// decide first, outside the transaction: a close call between resumes may ask the AI, which must not hold
+	// the database open
+	type decision struct {
+		c             *Candidate
+		prior         entity.UserJobMatch
+		hasPrior      bool
+		best          *Outcome
+		bestProfile   entity.SearchProfile
+		wantsAnalysis bool
+	}
+
+	var (
+		decisions []decision
+		skips     []entity.SkippedJob
+	)
+	for _, c := range candidates {
+		prior, hasPrior := existing[c.Job.ID]
+		if hasPrior && slices.Contains(matchstatusenum.Locked, prior.Status) {
+			continue
+		}
+
+		best, bestProfile, jobSkips, wantsAnalysis := s.bestOutcome(c, profiles, user, now, userId)
+		skips = append(skips, jobSkips...)
+		if wantsAnalysis {
+			needAnalysis[c.Job.ID] = true
+		}
+		if best != nil {
+			s.settleResume(ctx, c, best, prior, hasPrior)
+		}
+
+		decisions = append(decisions, decision{
+			c: c, prior: prior, hasPrior: hasPrior, best: best, bestProfile: bestProfile, wantsAnalysis: wantsAnalysis,
+		})
+	}
+
 	return s.repo.Transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
-		var skips []entity.SkippedJob
-
-		for _, c := range candidates {
-			prior, hasPrior := existing[c.Job.ID]
-			if hasPrior && slices.Contains(matchstatusenum.Locked, prior.Status) {
-				continue
-			}
-
-			best, bestProfile, jobSkips, wantsAnalysis := s.bestOutcome(c, profiles, user, now, userId)
-			skips = append(skips, jobSkips...)
-			if wantsAnalysis {
-				needAnalysis[c.Job.ID] = true
-			}
+		for _, d := range decisions {
+			c, prior, hasPrior, best, bestProfile, wantsAnalysis := d.c, d.prior, d.hasPrior, d.best, d.bestProfile, d.wantsAnalysis
 
 			switch {
 			case best != nil:
@@ -232,6 +258,11 @@ func (s *matchingService) saveMatch(
 	match.Score = out.Score.Total
 	match.MissingSkills = out.Score.Missing
 	match.Reason = out.Score.Reason(out.Resume.Resume.Name)
+	match.ResumePick = out.ResumePick
+	if match.ResumePick == "" {
+		match.ResumePick = resumepickenum.SCORE
+	}
+	match.ResumeReason = &out.ResumeReason
 	match.Tier = out.Tier
 	match.DedupHash = c.Job.DedupHash
 	match.JobPostedAt = c.Job.PostedAt
@@ -294,18 +325,17 @@ func (s *matchingService) loadUser(
 		return nil, err
 	}
 
-	embeddings := map[string][]float32{}
+	versionById := map[string]entity.ResumeVersion{}
 	for _, v := range versions {
-		if v.Embedding != nil {
-			embeddings[v.ID] = v.Embedding.Slice()
-		}
+		versionById[v.ID] = v
 	}
 
 	user := &UserData{UserId: userId, PerCompanyLimit: s.settings.DefaultCompanyCap}
 	for _, r := range resumes {
-		if r.CurrentVersionId != nil {
-			user.Resumes = append(user.Resumes, UsableResume{Resume: r, VersionId: *r.CurrentVersionId, Embedding: embeddings[*r.CurrentVersionId]})
+		if r.CurrentVersionId == nil {
+			continue
 		}
+		user.Resumes = append(user.Resumes, usableResume(r, versionById[*r.CurrentVersionId]))
 	}
 
 	if user.SeenDedup, err = s.repo.UserJobMatchRepository.GetDedupHashes(ctx, userId, jobIds, nil); err != nil {
@@ -376,4 +406,96 @@ func (s *matchingService) queueAnalyses(
 	}
 
 	return nil
+}
+
+// usableResume is a resume as matching uses it: confirmed skills (or the ones read from it until the user
+// confirms), its embedding and the AI's reading of it.
+func usableResume(r entity.Resume, v entity.ResumeVersion) UsableResume {
+	u := UsableResume{Resume: r, VersionId: v.ID, Skills: r.Skills, FocusStack: v.FocusStack}
+	if u.VersionId == "" && r.CurrentVersionId != nil {
+		u.VersionId = *r.CurrentVersionId
+	}
+	if r.SkillsConfirmedAt == nil || len(r.Skills) == 0 {
+		u.Skills = v.SuggestedSkills
+	}
+	if v.Embedding != nil {
+		u.Embedding = v.Embedding.Slice()
+	}
+	if v.FocusRole != nil {
+		u.FocusRole = *v.FocusRole
+	}
+	if v.FocusSummary != nil {
+		u.FocusSummary = *v.FocusSummary
+	}
+
+	return u
+}
+
+// settleResume decides a close call between resumes. The user's own choice stays while that resume is usable;
+// an earlier AI pick is kept while it is still a close-call option; otherwise the AI picks from the resumes'
+// focus and says why. Without the AI (or when it fails) the score's pick stands.
+func (s *matchingService) settleResume(ctx context.Context, c *Candidate, out *Outcome, prior entity.UserJobMatch, hasPrior bool) {
+	if hasPrior && prior.ResumePick == resumepickenum.USER {
+		if ch, ok := findChoice(out.Choices, prior.ResumeId); ok {
+			out.useChoice(ch, resumepickenum.USER, valueOr(prior.ResumeReason, ch.Resume.Resume.Name+": chosen by you"))
+			return
+		}
+	}
+
+	if len(out.Close) < 2 { //nolint:mnd // a close call needs two resumes
+		return
+	}
+
+	if hasPrior && prior.ResumePick == resumepickenum.AI && prior.ResumeReason != nil {
+		if ch, ok := findChoice(out.Close, prior.ResumeId); ok {
+			out.useChoice(ch, resumepickenum.AI, *prior.ResumeReason)
+			return
+		}
+	}
+
+	if !s.analyzer.HasLLM() {
+		return
+	}
+
+	options := make([]llm.ResumeOption, 0, len(out.Close))
+	for _, ch := range out.Close {
+		options = append(options, llm.ResumeOption{
+			Name: ch.Resume.Resume.Name, Role: ch.Resume.FocusRole, MainStack: ch.Resume.FocusStack, Summary: ch.Resume.FocusSummary,
+		})
+	}
+
+	idx, reason, err := s.analyzer.PickResume(ctx, jobBrief(c), options)
+	if err != nil {
+		logger.GetLogger().WarnCtx(ctx, "resume pick for job %s fell back to the score: %v", c.Job.ID, err)
+		return
+	}
+
+	ch := out.Close[idx]
+	out.useChoice(ch, resumepickenum.AI, ch.Resume.Resume.Name+": "+reason)
+}
+
+// jobBrief is what the AI sees of a job when picking a resume: its title and the analysis, not the full text.
+func jobBrief(c *Candidate) string {
+	a := c.Analysis
+	return fmt.Sprintf("Job title: %s\nCompany: %s\nKind of work: %s, seniority %s\nMain requirements: %s\nNice to have: %s\nDomain: %s",
+		c.Job.Title, c.Company.Name, a.RoleCategory, a.Seniority,
+		strings.Join(a.MustHaveSkills, ", "), strings.Join(a.NiceToHaveSkills, ", "), a.Domain)
+}
+
+func findChoice(choices []ResumeChoice, resumeId string) (ResumeChoice, bool) {
+	for _, ch := range choices {
+		if ch.Resume.Resume.ID == resumeId {
+			return ch, true
+		}
+	}
+
+	return ResumeChoice{}, false
+}
+
+func valueOr(v *string, fallback string) string {
+	if v == nil || *v == "" {
+		return fallback
+	}
+
+	return *v
 }

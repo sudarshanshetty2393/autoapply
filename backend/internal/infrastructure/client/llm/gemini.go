@@ -73,6 +73,10 @@ func (g *Gemini) MapField(ctx context.Context, label string, keys []string) (str
 	return out.Key, nil
 }
 
+func (g *Gemini) Structured(ctx context.Context, system string, user string, schema map[string]any, out any) error {
+	return g.generate(ctx, system, user, toOpenAPISchema(schema), out)
+}
+
 func (g *Gemini) generate(ctx context.Context, system string, user string, schema map[string]any, out any) error {
 	if !g.Configured() {
 		return ErrNotConfigured

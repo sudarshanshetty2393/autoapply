@@ -138,7 +138,7 @@ Repo: `github.com/sudarshanshetty2393/autoapply` (Go module path is the same plu
       errorreport/          Sentry; httperror/ logger/ storage/ (DB connection)
     common/                 context helpers, Parallel (concurrent queries)
     testutil/               db (rolled-back tx), container (testcontainers), pdf
-  migrations/               22 gormigrate migrations, latest 20261107100001_reread_jobs_for_new_categories
+  migrations/               24 gormigrate migrations, latest 20261107100003_resume_focus
   pkg/                      crypto customvalidator handlers loggerlib pdftext skills (skills.json, 416 skills)
   seed/companies.csv        205 companies; salary_bands.csv: 80 bands
   docs/                     swagger (generated; swag v1.16.6 pinned)
@@ -220,7 +220,18 @@ Repo: `github.com/sudarshanshetty2393/autoapply` (Go module path is the same plu
 - **Score** = role (30) + must-have skills (40) + nice-to-have skills (15) + embedding similarity (15). The
   weights are per search, with defaults from env.
   - `ResumeCategories` falls back to the search's categories when the resume's tags name none.
-  - The highest-scoring resume wins; a tie within `MATCH_TIEMARGINPOINTS` goes to the default resume.
+  - **Picking the resume** (2026-11-07): each resume is ranked by its score plus up to `MATCH_FOCUSPOINTS` for
+    its *focus fit* (the job title's skills and first must-haves against the resume's AI-read main stack). A tie
+    within `MATCH_TIEMARGINPOINTS` goes to the default resume. Resumes within `MATCH_RESUMEPICKMARGIN` are a close
+    call: the AI picks among the best `MATCH_RESUMEPICKMAX` from their focus (not the resumes), with a reason.
+    The pick is decided before the matching transaction; an earlier AI pick is kept while still a close-call
+    option, and a resume the user chose (`resume_pick=USER`) stays. Matches show "Why <resume>".
+  - **Resume focus**: after text extraction the AI reads each resume once (contact details and the user's name
+    removed by `llm.RedactContacts`) into `resume_versions.focus_*` (role, main stack, domains, summary). The
+    periodic `describe_resumes` job (`RESUME_DESCRIBEMINUTES`, on start too) catches up. Users can correct role
+    and stack (`POST /resumes/:id/focus`); a correction is never overwritten.
+  - A resume is usable with confirmed skills **or** with suggested skills from its current file until confirmed
+    (before 2026-11-07 unconfirmed resumes were ignored, so one resume won every job).
 - Match statuses: `REVIEW QUEUED APPLYING APPLIED DRY_RUN NEEDS_INPUT BLOCKED FAILED EXPIRED REJECTED CANCELLED`.
   Locked statuses are never changed by re-matching.
 - The search's apply mode decides what happens to a match: FULL_AUTO, REVIEW_FIRST (the default) or
@@ -410,7 +421,10 @@ Afterwards, delete the `%@example.test` users and invites from the DB and stop e
 - `2e4b3ab`: **job categories** for all kinds of work, business skills and a reader prompt for any job.
 - `630c462`: **Google-only sign-in**; dev login removed; `AUTH_ADMINEMAILS`.
 - `3fa1a1f`: **VighnaX** rename, public privacy/terms/bot pages, production deploy setup.
-- Next commit (2026-11-07): crawler busy-slowdown floor and recovery, deadline-aware page reading, BOM and Keka
+- `7eacc91`: University in the profile; long school dropdowns are searched by typing (college, university,
+  saved answer, "Other"); fixed-list institution fields fall back to "Other".
+- Next commit: **resume picker** (resume focus, focus fit, AI close-call pick with reason, unconfirmed skills).
+- `b79c1f0` (2026-11-07): crawler busy-slowdown floor and recovery, deadline-aware page reading, BOM and Keka
   "tenant not found"; **43 job categories** with a title browser and skip-word warning; 20 verified companies.
 - `30e8280`: **polish pass**:
   - Setup guidance, the `user` queue, a faster dashboard.

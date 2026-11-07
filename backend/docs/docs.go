@@ -2641,6 +2641,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/resumes/{id}/focus": {
+            "post": {
+                "description": "Sets the role the resume targets and its main stack, most important first.\nMatching uses them to pick the right resume for each job; the AI won't overwrite a correction.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resumes"
+                ],
+                "summary": "Correct what a resume is aimed at",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Role and main stack",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/resume.UpdateFocusRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Resume",
+                        "schema": {
+                            "$ref": "#/definitions/resume.ResumeResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/resumes/{id}/skills": {
             "post": {
                 "description": "Saves the skills you accept for this resume (normalized with the dictionary). Only these are used for matching.",
@@ -5867,6 +5908,8 @@ const docTemplate = `{
             "required": [
                 "id",
                 "name",
+                "pick",
+                "reason",
                 "versionId",
                 "versionNo"
             ],
@@ -5876,6 +5919,14 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "pick": {
+                    "$ref": "#/definitions/resumepickenum.ResumePick"
+                },
+                "reason": {
+                    "description": "Why this resume, e.g. \"resumeJava: Java backend developer; its main stack has Java, Spring Boot\"",
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "versionId": {
                     "type": "string"
@@ -6628,6 +6679,44 @@ const docTemplate = `{
                 }
             }
         },
+        "resume.FocusResponse": {
+            "type": "object",
+            "required": [
+                "domains",
+                "edited",
+                "mainStack",
+                "readAt",
+                "role",
+                "summary"
+            ],
+            "properties": {
+                "domains": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "edited": {
+                    "type": "boolean"
+                },
+                "mainStack": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "readAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "role": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                }
+            }
+        },
         "resume.MessageResponse": {
             "type": "object",
             "required": [
@@ -6840,6 +6929,28 @@ const docTemplate = `{
                 }
             }
         },
+        "resume.UpdateFocusRequest": {
+            "type": "object",
+            "required": [
+                "mainStack",
+                "role"
+            ],
+            "properties": {
+                "mainStack": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "role": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "minLength": 2
+                }
+            }
+        },
         "resume.UpdateResumeRequest": {
             "type": "object",
             "properties": {
@@ -6873,6 +6984,7 @@ const docTemplate = `{
                 "extractionError",
                 "extractionStatus",
                 "fileName",
+                "focus",
                 "id",
                 "sha256",
                 "sizeBytes",
@@ -6903,6 +7015,14 @@ const docTemplate = `{
                 "fileName": {
                     "type": "string"
                 },
+                "focus": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/resume.FocusResponse"
+                        }
+                    ],
+                    "x-nullable": true
+                },
                 "id": {
                     "type": "string"
                 },
@@ -6928,6 +7048,19 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "resumepickenum.ResumePick": {
+            "type": "string",
+            "enum": [
+                "SCORE",
+                "AI",
+                "USER"
+            ],
+            "x-enum-varnames": [
+                "SCORE",
+                "AI",
+                "USER"
+            ]
         },
         "resumestateenum.ResumeState": {
             "type": "string",

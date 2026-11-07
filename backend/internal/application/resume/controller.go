@@ -238,6 +238,38 @@ func (rc *ResumeController) ConfirmSkills(c *gin.Context) httperror.AppError {
 	return nil
 }
 
+// @Summary Correct what a resume is aimed at
+// @Description Sets the role the resume targets and its main stack, most important first.
+// @Description Matching uses them to pick the right resume for each job; the AI won't overwrite a correction.
+// @Tags Resumes
+// @Accept json
+// @Produce json
+// @Param id path string true "Resume id"
+// @Param request body UpdateFocusRequest true "Role and main stack"
+// @Success 200 {object} ResumeResponse "Resume"
+// @Router /api/v1/resumes/{id}/focus [post]
+func (rc *ResumeController) UpdateFocus(c *gin.Context) httperror.AppError {
+	ctx := c.Request.Context()
+
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	var req UpdateFocusRequest
+	if bindErr := c.ShouldBindJSON(&req); bindErr != nil {
+		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(bindErr, &req))
+	}
+
+	resp, err := rc.resumeService.UpdateFocus(ctx, userId, c.Param("id"), req)
+	if err != nil {
+		return err
+	}
+	c.JSON(http.StatusOK, resp)
+
+	return nil
+}
+
 // @Summary Delete a resume
 // @Description Drafts are removed with their files. Confirmed resumes are soft-deleted after the lock; files stay for history.
 // @Tags Resumes
