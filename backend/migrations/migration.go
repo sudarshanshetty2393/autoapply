@@ -79,5 +79,6 @@ func getMigrations() []*gormigrate.Migration {
 		Migration20261013100002_drop_search_profile_sources(),
 		Migration20261013100003_search_profile_job_categories(),
 		Migration20261107100001_reread_jobs_for_new_categories(),
+		Migration20261107100002_profile_university(),
 	}
 }

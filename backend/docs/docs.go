@@ -6233,7 +6233,8 @@ const docTemplate = `{
                 "degree",
                 "graduationYear",
                 "tenthScore",
-                "twelfthScore"
+                "twelfthScore",
+                "university"
             ],
             "properties": {
                 "branch": {
@@ -6270,6 +6271,11 @@ const docTemplate = `{
                 "twelfthScore": {
                     "type": "string",
                     "maxLength": 16,
+                    "x-nullable": true
+                },
+                "university": {
+                    "type": "string",
+                    "maxLength": 150,
                     "x-nullable": true
                 }
             }

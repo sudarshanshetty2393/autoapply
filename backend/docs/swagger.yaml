@@ -2277,6 +2277,10 @@ definitions:
         maxLength: 16
         type: string
         x-nullable: true
+      university:
+        maxLength: 150
+        type: string
+        x-nullable: true
     required:
     - branch
     - cgpa
@@ -2285,6 +2289,7 @@ definitions:
     - graduationYear
     - tenthScore
     - twelfthScore
+    - university
     type: object
   profile.EmploymentSection:
     properties:

@@ -83,10 +83,26 @@ func (m *mapper) valueFor(ctx context.Context, f applier.Field) (applier.Value, 
 		func() (string, string) { return basedInAnswer(m.profile, f.Label), SourceProfile },
 		func() (string, string) { return m.fromSkillYears(f.Label) },
 		func() (string, string) { return m.fromAnswerBank(f.Label) },
-		func() (string, string) { return m.fromAI(ctx, f) },
+	}
+	ai := func() (string, string) { return m.fromAI(ctx, f) }
+
+	// a college or university field also tries the other institution, then "Other"
+	institution := institutionAnswers(m.profile, f.Key)
+	if institution == nil {
+		institution = institutionAnswers(m.profile, keyForLabel(f.Label))
+	}
+	var last []func() (string, string)
+	if institution != nil && (institution[0] != "" || institution[1] != "") {
+		other := institution[1]
+		tries = append(tries, func() (string, string) { return other, SourceProfile })
+		last = append(last, func() (string, string) { return answerOther, SourceProfile })
 	}
 
-	for _, try := range tries {
+	if f.Kind == applier.KindCombobox && len(f.Options) == 0 {
+		return searchValue(tries, ai, last)
+	}
+
+	for _, try := range append(append(tries, ai), last...) {
 		raw, source := try()
 		if raw == "" {
 			continue
@@ -97,6 +113,40 @@ func (m *mapper) valueFor(ctx context.Context, f applier.Field) (applier.Value, 
 	}
 
 	return applier.Value{}, false
+}
+
+// searchValue answers a dropdown whose options only show as you type (a long school list, a city picker): the
+// first answer is typed, and the others are tried in order when it finds no option. The AI is asked only when
+// nothing else answers.
+func searchValue(tries []func() (string, string), ai func() (string, string), last []func() (string, string)) (applier.Value, bool) {
+	var (
+		value applier.Value
+		seen  = map[string]bool{}
+	)
+
+	add := func(list []func() (string, string)) {
+		for _, try := range list {
+			raw, source := try()
+			raw = strings.TrimSpace(raw)
+			if raw == "" || seen[applier.NormalizeText(raw)] {
+				continue
+			}
+			seen[applier.NormalizeText(raw)] = true
+			if value.Text == "" {
+				value.Text, value.Source = raw, source
+			} else {
+				value.Alternates = append(value.Alternates, raw)
+			}
+		}
+	}
+
+	add(tries)
+	if value.Text == "" {
+		add([]func() (string, string){ai})
+	}
+	add(last)
+
+	return value, value.Text != ""
 }
 
 func (m *mapper) fromProfile(key string, f applier.Field) (string, string) {

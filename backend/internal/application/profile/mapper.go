@@ -41,7 +41,7 @@ func applyRequest(p *entity.Profile, req ProfileRequest) {
 	}
 
 	if s := req.Education; s != nil {
-		p.Degree, p.Branch, p.College, p.GraduationYear = s.Degree, s.Branch, s.College, s.GraduationYear
+		p.Degree, p.Branch, p.College, p.University, p.GraduationYear = s.Degree, s.Branch, s.College, s.University, s.GraduationYear
 		p.Cgpa, p.TenthScore, p.TwelfthScore = s.Cgpa, s.TenthScore, s.TwelfthScore
 	}
 
@@ -75,7 +75,7 @@ func toResponse(p entity.Profile) ProfileResponse {
 			CanJoinImmediately: p.CanJoinImmediately, LastWorkingDay: p.LastWorkingDay,
 		},
 		Education: EducationSection{
-			Degree: p.Degree, Branch: p.Branch, College: p.College, GraduationYear: p.GraduationYear,
+			Degree: p.Degree, Branch: p.Branch, College: p.College, University: p.University, GraduationYear: p.GraduationYear,
 			Cgpa: p.Cgpa, TenthScore: p.TenthScore, TwelfthScore: p.TwelfthScore,
 		},
 		Diversity: DiversitySection{

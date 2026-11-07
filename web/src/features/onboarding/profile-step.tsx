@@ -36,6 +36,8 @@ const schema = z.object({
   currentCtc: optionalNumber(1000, 'Current CTC'),
   expectedCtc: optionalNumber(1000, 'Expected CTC'),
   noticeDays: optionalNumber(365, 'Notice period'),
+  college: z.string().trim().max(150, 'Keep it under 150 characters'),
+  university: z.string().trim().max(150, 'Keep it under 150 characters'),
 })
 
 type FormValues = z.input<typeof schema>
@@ -59,6 +61,8 @@ function defaults(p: Profile | undefined, me: Me): FormValues {
     currentCtc: p?.compensation.currentCtcLpa != null ? String(p.compensation.currentCtcLpa) : '',
     expectedCtc: p?.compensation.expectedCtcLpa != null ? String(p.compensation.expectedCtcLpa) : '',
     noticeDays: p?.compensation.noticePeriodDays != null ? String(p.compensation.noticePeriodDays) : '',
+    college: p?.education.college ?? '',
+    university: p?.education.university ?? '',
   }
 }
 
@@ -105,6 +109,7 @@ export function ProfileStep({ me, onDone }: { me: Me; onDone: () => void }) {
           expectedCtcLpa: num(v.expectedCtc),
           noticePeriodDays: num(v.noticeDays),
         },
+        education: { ...p.education, college: text(v.college), university: text(v.university) },
       },
       {
         onSuccess: () => {
@@ -182,6 +187,29 @@ export function ProfileStep({ me, onDone }: { me: Me; onDone: () => void }) {
           </Field>
           <Field id="noticeDays" label="Notice period (days)" error={e.noticeDays?.message}>
             <Input id="noticeDays" inputMode="numeric" placeholder="30" {...register('noticeDays')} />
+          </Field>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-5">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-lg font-semibold">Education</h2>
+          <p className="text-sm text-muted">
+            Forms ask for your college and often your university too. Degree, branch and scores are on the Profile page.
+          </p>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id="college" label="College" optional error={e.college?.message}>
+            <Input id="college" placeholder="B.M.S. Institute of Technology" {...register('college')} />
+          </Field>
+          <Field
+            id="university"
+            label="University"
+            optional
+            hint="The one your college is affiliated to, if any."
+            error={e.university?.message}
+          >
+            <Input id="university" placeholder="Visvesvaraya Technological University" {...register('university')} />
           </Field>
         </div>
       </section>

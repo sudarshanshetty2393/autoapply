@@ -6716,7 +6716,8 @@
                     "degree",
                     "graduationYear",
                     "tenthScore",
-                    "twelfthScore"
+                    "twelfthScore",
+                    "university"
                 ],
                 "properties": {
                     "branch": {
@@ -6753,6 +6754,11 @@
                     "twelfthScore": {
                         "type": "string",
                         "maxLength": 16,
+                        "nullable": true
+                    },
+                    "university": {
+                        "type": "string",
+                        "maxLength": 150,
                         "nullable": true
                     }
                 }

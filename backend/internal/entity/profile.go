@@ -45,6 +45,7 @@ type Profile struct {
 	Degree         *string
 	Branch         *string
 	College        *string
+	University     *string
 	GraduationYear *int
 	Cgpa           *string
 	TenthScore     *string

@@ -85,6 +85,7 @@ type EducationSection struct {
 	Degree         *string `json:"degree" validate:"omitempty,max=80" extensions:"x-nullable"`
 	Branch         *string `json:"branch" validate:"omitempty,max=80" extensions:"x-nullable"`
 	College        *string `json:"college" validate:"omitempty,max=150" extensions:"x-nullable"`
+	University     *string `json:"university" validate:"omitempty,max=150" extensions:"x-nullable"`
 	GraduationYear *int    `json:"graduationYear" validate:"omitempty,gte=1970,lte=2100" extensions:"x-nullable"`
 	Cgpa           *string `json:"cgpa" validate:"omitempty,max=16" extensions:"x-nullable"`
 	TenthScore     *string `json:"tenthScore" validate:"omitempty,max=16" extensions:"x-nullable"`

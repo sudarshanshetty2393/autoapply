@@ -4852,6 +4852,7 @@ export interface components {
       graduationYear: number | null
       tenthScore: string | null
       twelfthScore: string | null
+      university: string | null
     }
     'profile.EmploymentSection': {
       currentCompany: string | null

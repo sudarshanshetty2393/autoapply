@@ -31,6 +31,10 @@ func TestKeyForLabel(t *testing.T) {
 		"If yes, please describe:":              "",
 		"Why do you want to join us?":           "",
 		"Name Pronunciation":                    "",
+		"University":                            keyUniversity,
+		"Name of the University":                keyUniversity,
+		"School":                                keyCollege,
+		"College Name":                          keyCollege,
 	}
 
 	for label, want := range cases {
@@ -92,6 +96,48 @@ func TestMapperResolve(t *testing.T) {
 	m.answers = append(m.answers, entity.Answer{Key: "consent", Question: "I agree to the privacy policy", Value: "Yes"})
 	if v, ok := m.valueFor(context.Background(), fields[4]); !ok || v.Choices[0] != "I agree" {
 		t.Fatalf("consent checkbox = %+v, %t", v, ok)
+	}
+}
+
+func TestCollegeAndUniversityFields(t *testing.T) {
+	ctx := context.Background()
+	m := liveMapper("Rubrik")
+	college, university := "B.M.S. Institute of Technology and Management", "Visvesvaraya Technological University"
+	m.profile.College, m.profile.University = &college, &university
+
+	// a fixed list without either: "Other"
+	uni := applier.Field{
+		Ref: "u", Label: "University", Kind: applier.KindSelect, Required: true,
+		Options: []string{"IIT", "NIT", "BITS", "NSUT", "DTU", "Other"},
+	}
+	if v, ok := m.valueFor(ctx, uni); !ok || v.Text != "Other" {
+		t.Errorf("university select = %+v, %t; want Other", v, ok)
+	}
+
+	// a list that has the university: picked
+	uni.Options = []string{"Anna University", "Visvesvaraya Technological University", "Other"}
+	if v, ok := m.valueFor(ctx, uni); !ok || v.Text != university {
+		t.Errorf("university select = %+v, %t; want %s", v, ok, university)
+	}
+
+	// a searched dropdown (options cut off): the college is typed, then the university, then "Other"
+	school := applier.Field{Ref: "s", Label: "School", Kind: applier.KindCombobox, Required: true}
+	v, ok := m.valueFor(ctx, school)
+	if !ok || v.Text != college || strings.Join(v.Alternates, "|") != university+"|Other" {
+		t.Errorf("school search = %+v, %t", v, ok)
+	}
+
+	// only a college saved: a University text box gets the college
+	m.profile.University = nil
+	if v, ok := m.valueFor(ctx, applier.Field{Ref: "t", Label: "University", Kind: applier.KindText}); !ok || v.Text != college {
+		t.Errorf("university text = %+v, %t; want the college", v, ok)
+	}
+
+	// neither saved: no "Other" guess, the user is asked
+	m.profile.College = nil
+	m.fieldAI = nil
+	if v, ok := m.valueFor(ctx, school); ok {
+		t.Errorf("school with nothing saved = %+v; want a question", v)
 	}
 }
 

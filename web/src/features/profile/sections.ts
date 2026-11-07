@@ -133,7 +133,15 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'degree', label: 'Degree', kind: 'text', placeholder: 'B.Tech' },
       { key: 'branch', label: 'Branch', kind: 'text', placeholder: 'Computer Science' },
-      { key: 'college', label: 'College', kind: 'text', wide: true },
+      { key: 'college', label: 'College', kind: 'text', wide: true, placeholder: 'B.M.S. Institute of Technology' },
+      {
+        key: 'university',
+        label: 'University',
+        kind: 'text',
+        wide: true,
+        hint: 'The university your college is affiliated to, if any.',
+        placeholder: 'Visvesvaraya Technological University',
+      },
       { key: 'graduationYear', label: 'Graduation year', kind: 'number', min: 1960, max: 2040 },
       { key: 'cgpa', label: 'CGPA', kind: 'text' },
       { key: 'tenthScore', label: '10th score', kind: 'text' },

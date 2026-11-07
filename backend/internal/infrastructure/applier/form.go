@@ -144,6 +144,10 @@ func (e engine) fillForm(ctx context.Context, page *rod.Page, in ApplyInput, spe
 		fields[i].Key = spec.keyOf(fields[i])
 		if fields[i].Kind == KindCombobox {
 			fields[i].Options = e.comboOptions(ctx, page, fields[i])
+			// a list cut off at MaxOptions (thousands of schools) is searched by typing instead
+			if len(fields[i].Options) >= e.settings.MaxOptions {
+				fields[i].Options = nil
+			}
 		}
 	}
 
@@ -180,7 +184,7 @@ func (e engine) fillForm(ctx context.Context, page *rod.Page, in ApplyInput, spe
 			continue
 		}
 
-		if err := e.fill(ctx, page, f, v); err != nil {
+		if err := e.fill(ctx, page, f, &v); err != nil {
 			result.Notes = append(result.Notes, fmt.Sprintf("could not fill %q: %v", f.Label, err))
 			if f.Required {
 				result.Missing = append(result.Missing, f)
@@ -200,7 +204,8 @@ func (e engine) fillForm(ctx context.Context, page *rod.Page, in ApplyInput, spe
 	return nil
 }
 
-func (e engine) fill(ctx context.Context, page *rod.Page, f Field, v Value) error {
+// fill puts v into the field; for a searched dropdown answered by an alternate, v.Text becomes that alternate.
+func (e engine) fill(ctx context.Context, page *rod.Page, f Field, v *Value) error {
 	el, err := e.act(page).Element(refSelector(f.Ref))
 	if err != nil {
 		return err
@@ -225,7 +230,14 @@ func (e engine) fill(ctx context.Context, page *rod.Page, f Field, v Value) erro
 		}
 		return expectTrue(e.act(page), tickJS, f.Ref, choices)
 	case KindCombobox:
-		return e.pickCombobox(ctx, page, el, f, v.Text)
+		var err error
+		for _, text := range append([]string{v.Text}, v.Alternates...) {
+			if err = e.pickCombobox(ctx, page, el, f, text); err == nil {
+				v.Text = text
+				return nil
+			}
+		}
+		return err
 	default:
 		return fmt.Errorf("cannot fill a %s field", f.Kind)
 	}

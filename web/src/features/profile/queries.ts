@@ -40,6 +40,7 @@ export const EMPTY_PROFILE: Omit<Profile, 'updatedAt'> = {
     degree: null,
     branch: null,
     college: null,
+    university: null,
     graduationYear: null,
     cgpa: null,
     tenthScore: null,

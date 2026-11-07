@@ -43,6 +43,7 @@ const (
 	keyDegree         = "degree"
 	keyBranch         = "branch"
 	keyCollege        = "college"
+	keyUniversity     = "university"
 	keyGraduationYear = "graduation_year"
 	keyCgpa           = "cgpa"
 	keyTenth          = "tenth_score"
@@ -57,6 +58,7 @@ const (
 	rupeesPerLakh  = 100000
 	answerYes      = "Yes"
 	answerNo       = "No"
+	answerOther    = "Other"
 	preferNotToSay = "PREFER_NOT_TO_SAY"
 )
 
@@ -96,7 +98,9 @@ var labelRules = []labelRule{
 	{regexp.MustCompile(`work permit`), keyWorkPermit},
 	{regexp.MustCompile(`highest (degree|qualification|education)|^degree|^qualification`), keyDegree},
 	{regexp.MustCompile(`^(branch|major|specialization|field of study|discipline)`), keyBranch},
-	{regexp.MustCompile(`^(college|university|school|institute|institution)( name)?$`), keyCollege},
+	{regexp.MustCompile(`^(university|universities)( name)?$|^name of (the )?university$`), keyUniversity},
+	{regexp.MustCompile(`^(college|school|institute|institution)( name)?$|` +
+		`^name of (the )?(college|school|institute|institution)$`), keyCollege},
 	{regexp.MustCompile(`graduation year|year of graduation|passing year|year of passing`), keyGraduationYear},
 	{regexp.MustCompile(`\bc?gpa\b`), keyCgpa},
 	{regexp.MustCompile(`\b(10th|tenth|ssc)\b`), keyTenth},
@@ -295,7 +299,9 @@ func educationValue(p entity.Profile, key string) (string, bool) {
 	case keyBranch:
 		v = str(p.Branch)
 	case keyCollege:
-		v = str(p.College)
+		v = firstSet(p.College, p.University)
+	case keyUniversity:
+		v = firstSet(p.University, p.College)
 	case keyGraduationYear:
 		v = intStr(p.GraduationYear)
 	case keyCgpa:
@@ -309,12 +315,40 @@ func educationValue(p entity.Profile, key string) (string, bool) {
 	return v, v != ""
 }
 
+// firstSet is the first value that is set, or "".
+func firstSet(values ...*string) string {
+	for _, v := range values {
+		if s := str(v); s != "" {
+			return s
+		}
+	}
+
+	return ""
+}
+
+// institutionAnswers are the answers to try, in order, for a college or university field: the one it names,
+// the other one, then "Other" (school lists rarely have every Indian college).
+func institutionAnswers(p entity.Profile, key string) []string {
+	var answers []string
+
+	switch key {
+	case keyCollege:
+		answers = []string{str(p.College), str(p.University)}
+	case keyUniversity:
+		answers = []string{str(p.University), str(p.College)}
+	default:
+		return nil
+	}
+
+	return append(answers, answerOther)
+}
+
 // profileKeys lists every key profileValue understands (offered to the LLM mapper).
 var profileKeys = []string{
 	keyFullName, keyFirstName, keyLastName, keyEmail, keyPhone, keyCity, keyAddress, keyLinkedin, keyGithub, keyPortfolio,
 	keyLeetcode, keyCompany, keyTitle, keyTotalExp, keyRelevantExp, keyCurrentCtc, keyExpectedCtc, keyNoticeDays, keyJoinNow,
 	keyLastWorkingDay, keyRelocate, keySponsorship, keyCitizenship, keyWorkPermit, keyDegree, keyBranch, keyCollege,
-	keyGraduationYear, keyCgpa, keyTenth, keyTwelfth, keyBirthDate, keyGender,
+	keyUniversity, keyGraduationYear, keyCgpa, keyTenth, keyTwelfth, keyBirthDate, keyGender,
 }
 
 func splitName(full string) (string, string) {

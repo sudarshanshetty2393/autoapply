@@ -60,6 +60,8 @@ type Value struct {
 	Text    string
 	Choices []string
 	Source  string
+	// Alternates are more answers for a dropdown searched by typing, tried in order when Text finds no option.
+	Alternates []string
 }
 
 // Resolution maps field refs to values; Missing are required fields without an answer.
