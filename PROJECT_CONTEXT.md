@@ -94,7 +94,7 @@ Access is **invite-only**. Admins invite users; emails in `AUTH_ADMINEMAILS` are
 | Backend | Go 1.26, Gin 1.12, GORM 1.31 + gormigrate, River 0.48 (Postgres job queue), go-rod 0.116 (headless Chrome) |
 | Database | PostgreSQL on **Neon** (serverless). Test DB `autoapply_test`; prod DB to be created (`vighnax_prod` planned) |
 | Files | **Backblaze B2** through its S3 API (bucket `autoapply-files`, region `us-east-005`): resumes and screenshots. Moved from Cloudflare R2 on 2026-10-03 |
-| LLM | Gemini (`gemini-3.8-flash`, embeddings `gemini-embedding-001`), Groq (`openai/gpt-oss-120b`), Anthropic (`claude-haiku-4-5`; the key is valid but **the account has no credit**). Keyword analyzer when no key works |
+| LLM | Tried in order (`LLM_ANALYZEPROVIDERS`): **DeepSeek** (`deepseek-chat`, OpenAI-compatible; key added 2026-11-08), Gemini (`gemini-3.8-flash`, embeddings `gemini-embedding-001`; free quota runs out), Groq `openai/gpt-oss-120b` (200K tokens/day), then Groq fallbacks `llama-3.3-70b-versatile` (100K) and `llama-3.1-8b-instant` (500K, rougher) on the same key, Anthropic (`claude-haiku-4-5`; **no credit**). A rate-limited provider is skipped for the wait it names (max `LLM_MAXCOOLDOWNMINUTES`). Keyword analyzer when no key works |
 | PDF | `pdftotext` (poppler) for resume text |
 | Alerts | Telegram bot **@autoapply_sudarshan_bot**, made from a friend's account because the owner's own account can't create bots. Polling, not webhooks |
 | Errors | Sentry (Go-Gin project, free plan) |
@@ -434,8 +434,9 @@ Afterwards, delete the `%@example.test` users and invites from the DB and stop e
 - `7eacc91`: University in the profile; long school dropdowns are searched by typing (college, university,
   saved answer, "Other"); fixed-list institution fields fall back to "Other".
 - `e15fcab`: **resume picker** (resume focus, focus fit, AI close-call pick with reason, unconfirmed skills).
-- Next commit: **real submission** for Greenhouse and Lever (submit step, "Submit for real" on one job, Unsure =
+- `65038f6`: **real submission** for Greenhouse and Lever (submit step, "Submit for real" on one job, Unsure =
   never retried, auto-pause after refusals), behind `APPLY_SUBMITENABLED`.
+- `e84a247`: DeepSeek + Groq fallback models, provider cooldowns, "Already applied" on Submit for real.
 - `b79c1f0` (2026-11-07): crawler busy-slowdown floor and recovery, deadline-aware page reading, BOM and Keka
   "tenant not found"; **43 job categories** with a title browser and skip-word warning; 20 verified companies.
 - `30e8280`: **polish pass**:

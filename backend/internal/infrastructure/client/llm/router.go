@@ -32,6 +32,18 @@ func NewRouter(analyzers []LLM, mappers []LLM, embedder Embedder, maxSkills int,
 	return &Router{analyzers: analyzers, mappers: mappers, embedder: embedder, maxSkills: maxSkills, snoozeAfter: snoozeAfter}
 }
 
+// AnalyzerNames lists the analysis providers that have a key, in the order they are tried.
+func (r *Router) AnalyzerNames() []string {
+	names := []string{}
+	for _, p := range r.analyzers {
+		if p.Configured() {
+			names = append(names, p.Name())
+		}
+	}
+
+	return names
+}
+
 // HasLLM reports whether any analysis provider has a key.
 func (r *Router) HasLLM() bool {
 	return slices.ContainsFunc(r.analyzers, func(p LLM) bool { return p.Configured() })

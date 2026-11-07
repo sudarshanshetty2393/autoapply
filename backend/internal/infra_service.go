@@ -27,6 +27,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/telegram"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/source"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/crypto"
@@ -166,10 +167,6 @@ func newLLMRouter(c *config.Config) *llm.Router {
 			APIKey: c.LLM.GroqAPIKey, BaseURL: c.LLM.GroqBaseURL, Model: c.LLM.GroqModel, RPM: c.LLM.GroqRPM,
 			Timeout: timeout, MaxJdChars: c.LLM.MaxJdChars, Temperature: c.LLM.Temperature,
 		}),
-		"groqfallback": llm.NewGroq(llm.GroqConfig{
-			Name: "groqfallback", APIKey: c.LLM.GroqAPIKey, BaseURL: c.LLM.GroqBaseURL, Model: c.LLM.GroqFallbackModel,
-			RPM: c.LLM.GroqFallbackRPM, Timeout: timeout, MaxJdChars: c.LLM.MaxJdChars, Temperature: c.LLM.Temperature,
-		}),
 		"deepseek": llm.NewGroq(llm.GroqConfig{
 			Name: "deepseek", APIKey: c.LLM.DeepSeekAPIKey, BaseURL: c.LLM.DeepSeekBaseURL, Model: c.LLM.DeepSeekModel,
 			RPM: c.LLM.DeepSeekRPM, Timeout: timeout, MaxJdChars: c.LLM.MaxJdChars, Temperature: c.LLM.Temperature,
@@ -180,19 +177,34 @@ func newLLMRouter(c *config.Config) *llm.Router {
 		}),
 	}
 
+	// each Groq fallback model is its own provider (own daily limit, own cooldown)
+	fallbacks := []llm.LLM{}
+	for _, model := range common.SplitList(c.LLM.GroqFallbackModels) {
+		fallbacks = append(fallbacks, llm.NewGroq(llm.GroqConfig{
+			Name: "groq:" + model, APIKey: c.LLM.GroqAPIKey, BaseURL: c.LLM.GroqBaseURL, Model: model,
+			RPM: c.LLM.GroqFallbackRPM, Timeout: timeout, MaxJdChars: c.LLM.MaxJdChars, Temperature: c.LLM.Temperature,
+		}))
+	}
+
 	pick := func(order string) []llm.LLM {
 		list := []llm.LLM{}
 		for _, name := range common.SplitList(order) {
-			if p, ok := providers[strings.ToLower(name)]; ok {
+			if strings.EqualFold(name, "groqfallback") {
+				list = append(list, fallbacks...)
+			} else if p, ok := providers[strings.ToLower(name)]; ok {
 				list = append(list, p)
 			}
 		}
 		return list
 	}
 
-	return llm.NewRouter(pick(c.LLM.AnalyzeProviders), pick(c.LLM.MapFieldProviders), gemini, c.Match.MaxSuggestedSkills,
+	router := llm.NewRouter(pick(c.LLM.AnalyzeProviders), pick(c.LLM.MapFieldProviders), gemini, c.Match.MaxSuggestedSkills,
 		time.Duration(c.LLM.RateLimitSnoozeSec)*time.Second).WithResumeChars(c.LLM.MaxResumeChars).
 		WithMaxCooldown(time.Duration(c.LLM.MaxCooldownMinutes) * time.Minute)
+
+	logger.GetLogger().Infof("AI providers in order: %s", strings.Join(router.AnalyzerNames(), ", "))
+
+	return router
 }
 
 func newSearchSettings(c config.SearchConfig) searchprofile.Settings {

@@ -201,9 +201,10 @@ type LLMConfig struct {
 	GroqBaseURL string `default:"https://api.groq.com/openai/v1"`
 	GroqModel   string `default:"openai/gpt-oss-120b"`
 	GroqRPM     int    `default:"30"`
-	// a second Groq model with its own daily token limit, same key ("groqfallback" in the provider lists)
-	GroqFallbackModel string `default:"llama-3.3-70b-versatile"`
-	GroqFallbackRPM   int    `default:"30"`
+	// more Groq models, each with its own daily token limit, same key; "groqfallback" in the provider lists
+	// stands for all of them, tried in this order
+	GroqFallbackModels string `default:"llama-3.3-70b-versatile,llama-3.1-8b-instant"`
+	GroqFallbackRPM    int    `default:"30"`
 
 	// DeepSeek's OpenAI-compatible API ("deepseek" in the provider lists)
 	DeepSeekAPIKey  string `default:""`
