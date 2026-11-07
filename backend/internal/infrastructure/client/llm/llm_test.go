@@ -99,7 +99,7 @@ func TestRouterFallbackAndNormalize(t *testing.T) {
 
 	onlyLimited := NewRouter([]LLM{gemini}, nil, nil, 25, 90*time.Second)
 	_, err = onlyLimited.AnalyzeJD(context.Background(), "x", "jd")
-	if wait, ok := IsRateLimited(err); !ok || wait != 90*time.Second {
+	if wait, ok := IsRateLimited(err); !ok || wait < 89*time.Second || wait > 90*time.Second {
 		t.Errorf("rate limited err = %v (%v %v)", err, wait, ok)
 	}
 }

@@ -5622,6 +5622,7 @@
                     "matchId",
                     "matchReason",
                     "matchScore",
+                    "matchStatus",
                     "origin",
                     "resume",
                     "source",
@@ -5692,6 +5693,11 @@
                     },
                     "matchScore": {
                         "type": "number",
+                        "nullable": true
+                    },
+                    "matchStatus": {
+                        "description": "MatchStatus is the match's status now, e.g. APPLIED after the job was applied to by hand",
+                        "type": "string",
                         "nullable": true
                     },
                     "origin": {

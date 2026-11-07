@@ -174,10 +174,21 @@ func (s *historyService) detail(ctx context.Context, userId string, id string) (
 		answers = []entity.FilledAnswer{}
 	}
 
+	var matchStatus *string
+	if a.MatchId != nil {
+		if m, err := s.repo.UserJobMatchRepository.GetById(ctx, userId, *a.MatchId, nil); err != nil {
+			return ApplicationDetailResponse{}, err
+		} else if m != nil {
+			status := string(m.Status)
+			matchStatus = &status
+		}
+	}
+
 	return ApplicationDetailResponse{
 		ApplicationResponse: toResponse(*a, resumeName, versionNo),
-		JobId:               a.JobId, MatchId: a.MatchId, MatchReason: a.MatchReason, Tier: a.Tier, JdSnapshot: a.JdSnapshot,
-		Answers: answers, ConfirmationText: a.ConfirmationText,
+		JobId:               a.JobId, MatchId: a.MatchId, MatchStatus: matchStatus, MatchReason: a.MatchReason, Tier: a.Tier,
+		JdSnapshot: a.JdSnapshot,
+		Answers:    answers, ConfirmationText: a.ConfirmationText,
 		HasScreenshotBefore: a.ScreenshotBeforeKey != nil, HasScreenshotAfter: a.ScreenshotAfterKey != nil,
 		Timeline: timeline,
 	}, nil

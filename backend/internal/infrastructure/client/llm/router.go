@@ -24,6 +24,8 @@ type Router struct {
 	snoozeAfter time.Duration
 
 	maxResumeChars int
+	maxCooldown    time.Duration
+	cool           cooldowns
 }
 
 func NewRouter(analyzers []LLM, mappers []LLM, embedder Embedder, maxSkills int, snoozeAfter time.Duration) *Router {
@@ -58,6 +60,10 @@ func (r *Router) AnalyzeJD(ctx context.Context, title string, jd string) (JDAnal
 		if !p.Configured() {
 			continue
 		}
+		if r.cooling(p) {
+			limited = true
+			continue
+		}
 
 		analysis, err := p.AnalyzeJD(ctx, input)
 		if err == nil {
@@ -71,14 +77,13 @@ func (r *Router) AnalyzeJD(ctx context.Context, title string, jd string) (JDAnal
 		logger.GetLogger().WarnCtx(ctx, "jd analysis with %s failed: %v", p.Name(), err)
 		lastErr = err
 
-		var se *statusError
-		if errors.As(err, &se) && se.rateLimited() {
+		if r.coolDown(p, err) {
 			limited = true
 		}
 	}
 
 	if limited {
-		return JDAnalysis{}, &RateLimitedError{RetryAfter: r.snoozeAfter, Provider: "all providers"}
+		return JDAnalysis{}, &RateLimitedError{RetryAfter: r.soonestFree(r.analyzers), Provider: "all providers"}
 	}
 
 	return JDAnalysis{}, lastErr
@@ -89,12 +94,13 @@ func (r *Router) MapField(ctx context.Context, label string, keys []string) (str
 	var lastErr error
 
 	for _, p := range r.mappers {
-		if !p.Configured() {
+		if !p.Configured() || r.cooling(p) {
 			continue
 		}
 
 		key, err := p.MapField(ctx, label, keys)
 		if err != nil {
+			r.coolDown(p, err)
 			lastErr = err
 			continue
 		}

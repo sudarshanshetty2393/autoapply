@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -402,6 +403,13 @@ func TestExtractRetriesThenFails(t *testing.T) {
 	}
 }
 
+type recordingListener struct{ users []string }
+
+func (l *recordingListener) ResumeChanged(_ context.Context, userId string) httperror.AppError {
+	l.users = append(l.users, userId)
+	return nil
+}
+
 // fakeAI reads every resume as a Java backend resume, or fails; it records the text it was sent.
 type fakeAI struct {
 	fail bool
@@ -429,6 +437,8 @@ func TestResumeFocusIsReadCaughtUpAndCorrected(t *testing.T) {
 	ai := &fakeAI{fail: true}
 	e.svc.embedder = ai
 	e.svc.settings.DescribeBatch = 10
+	heard := &recordingListener{}
+	e.svc.listener = heard
 
 	name := "Asha Rao"
 	e.user.Name = &name
@@ -465,6 +475,9 @@ func TestResumeFocusIsReadCaughtUpAndCorrected(t *testing.T) {
 	}
 	if n, _ := e.svc.DescribeMissing(ctx); n != 0 {
 		t.Errorf("a described resume was read again (%d)", n)
+	}
+	if !slices.Contains(heard.users, e.user.ID) {
+		t.Errorf("reading a resume should re-run matching for its owner, heard %v", heard.users)
 	}
 
 	// the user's correction sticks

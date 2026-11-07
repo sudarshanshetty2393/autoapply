@@ -23,6 +23,17 @@ export function SubmitForReal({ a }: { a: ApplicationDetail }) {
 
   if (!controls.data) return null
 
+  // the job was applied to since this dry run (by hand, or by the bot): nothing left to submit
+  if (a.matchStatus === 'APPLIED')
+    return (
+      <Button variant="secondary" disabled title="You already applied to this job">
+        <Send /> Already applied
+      </Button>
+    )
+
+  // the match moved on since this dry run (it was re-run, rejected or expired); submit from its latest dry run
+  if (a.matchStatus && a.matchStatus !== 'DRY_RUN') return null
+
   if (!serverOn)
     return (
       <Button variant="secondary" disabled title="Real submission is switched off on this server">

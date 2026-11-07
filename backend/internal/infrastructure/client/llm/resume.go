@@ -2,7 +2,6 @@ package llm
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -199,6 +198,10 @@ func (r *Router) structured(ctx context.Context, what string, system string, use
 		if !p.Configured() {
 			continue
 		}
+		if r.cooling(p) {
+			limited = true
+			continue
+		}
 
 		err := p.Structured(ctx, system, user, schema, out)
 		if err == nil {
@@ -208,14 +211,13 @@ func (r *Router) structured(ctx context.Context, what string, system string, use
 		logger.GetLogger().WarnCtx(ctx, "%s with %s failed: %v", what, p.Name(), err)
 		lastErr = err
 
-		var se *statusError
-		if errors.As(err, &se) && se.rateLimited() {
+		if r.coolDown(p, err) {
 			limited = true
 		}
 	}
 
 	if limited {
-		return "", &RateLimitedError{RetryAfter: r.snoozeAfter, Provider: "all providers"}
+		return "", &RateLimitedError{RetryAfter: r.soonestFree(r.analyzers), Provider: "all providers"}
 	}
 
 	return "", lastErr

@@ -4693,6 +4693,8 @@ export interface components {
       matchId: string | null
       matchReason: string | null
       matchScore: number | null
+      /** @description MatchStatus is the match's status now, e.g. APPLIED after the job was applied to by hand */
+      matchStatus: string | null
       origin: components['schemas']['applicationoriginenum.ApplicationOrigin']
       resume: components['schemas']['history.ResumeRef']
       source: string

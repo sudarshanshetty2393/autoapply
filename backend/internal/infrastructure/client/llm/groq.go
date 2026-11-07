@@ -11,6 +11,8 @@ import (
 )
 
 type GroqConfig struct {
+	// Name is the provider's name in logs and provider lists ("groq" when empty)
+	Name        string
 	APIKey      string
 	BaseURL     string
 	Model       string
@@ -20,7 +22,8 @@ type GroqConfig struct {
 	Temperature float64
 }
 
-// Groq uses its OpenAI-compatible chat API in JSON mode; the reply is validated by the router.
+// Groq uses an OpenAI-compatible chat API in JSON mode; the reply is validated by the router. The same client
+// serves a second Groq model and DeepSeek, which speak the same API.
 type Groq struct {
 	cfg     GroqConfig
 	client  *http.Client
@@ -31,7 +34,13 @@ func NewGroq(cfg GroqConfig) *Groq {
 	return &Groq{cfg: cfg, client: &http.Client{Timeout: cfg.Timeout}, limiter: perMinute(cfg.RPM)}
 }
 
-func (g *Groq) Name() string     { return "groq" }
+func (g *Groq) Name() string {
+	if g.cfg.Name != "" {
+		return g.cfg.Name
+	}
+	return "groq"
+}
+
 func (g *Groq) Configured() bool { return g.cfg.APIKey != "" }
 
 func (g *Groq) AnalyzeJD(ctx context.Context, jd string) (JDAnalysis, error) {
@@ -99,11 +108,11 @@ func (g *Groq) chat(ctx context.Context, system string, user string, out any) er
 	}
 
 	if len(resp.Choices) == 0 {
-		return fmt.Errorf("%w: groq returned no choices", ErrInvalidOutput)
+		return fmt.Errorf("%w: %s returned no choices", ErrInvalidOutput, g.Name())
 	}
 
 	if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), out); err != nil {
-		return fmt.Errorf("%w: groq: %v", ErrInvalidOutput, err)
+		return fmt.Errorf("%w: %s: %v", ErrInvalidOutput, g.Name(), err)
 	}
 
 	return nil

@@ -5130,6 +5130,7 @@ const docTemplate = `{
                 "matchId",
                 "matchReason",
                 "matchScore",
+                "matchStatus",
                 "origin",
                 "resume",
                 "source",
@@ -5200,6 +5201,11 @@ const docTemplate = `{
                 },
                 "matchScore": {
                     "type": "number",
+                    "x-nullable": true
+                },
+                "matchStatus": {
+                    "description": "MatchStatus is the match's status now, e.g. APPLIED after the job was applied to by hand",
+                    "type": "string",
                     "x-nullable": true
                 },
                 "origin": {

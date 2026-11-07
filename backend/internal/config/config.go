@@ -178,8 +178,8 @@ type CrawlConfig struct {
 // LLMConfig: providers for JD analysis, embeddings and form-label mapping. Without any
 // key the built-in keyword analyzer is used and similarity scoring is skipped.
 type LLMConfig struct {
-	AnalyzeProviders      string  `default:"gemini,groq,claude"` // tried in this order
-	MapFieldProviders     string  `default:"claude,gemini,groq"`
+	AnalyzeProviders      string  `default:"deepseek,gemini,groq,groqfallback,claude"` // tried in this order
+	MapFieldProviders     string  `default:"claude,deepseek,gemini,groq,groqfallback"`
 	RequestTimeoutSeconds int     `default:"60"`
 	MaxJdChars            int     `default:"12000"`
 	MaxResumeChars        int     `default:"12000"` // resume text sent when the AI reads a resume (contact details removed)
@@ -187,6 +187,7 @@ type LLMConfig struct {
 	Workers               int     `default:"2"` // parallel analysis jobs (River "llm" queue)
 	AnalyzeMaxAttempts    int     `default:"5"`
 	RateLimitSnoozeSec    int     `default:"60"`
+	MaxCooldownMinutes    int     `default:"60"` // a provider that says "try again in …" is skipped that long, at most this
 	Temperature           float64 `default:"0"`
 
 	GeminiAPIKey         string `default:""`
@@ -200,6 +201,15 @@ type LLMConfig struct {
 	GroqBaseURL string `default:"https://api.groq.com/openai/v1"`
 	GroqModel   string `default:"openai/gpt-oss-120b"`
 	GroqRPM     int    `default:"30"`
+	// a second Groq model with its own daily token limit, same key ("groqfallback" in the provider lists)
+	GroqFallbackModel string `default:"llama-3.3-70b-versatile"`
+	GroqFallbackRPM   int    `default:"30"`
+
+	// DeepSeek's OpenAI-compatible API ("deepseek" in the provider lists)
+	DeepSeekAPIKey  string `default:""`
+	DeepSeekBaseURL string `default:"https://api.deepseek.com"`
+	DeepSeekModel   string `default:"deepseek-chat"`
+	DeepSeekRPM     int    `default:"60"`
 
 	AnthropicAPIKey string `default:""`
 	AnthropicModel  string `default:"claude-haiku-4-5"`

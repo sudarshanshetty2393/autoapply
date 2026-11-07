@@ -98,8 +98,10 @@ type EventResponse struct {
 
 type ApplicationDetailResponse struct {
 	ApplicationResponse
-	JobId               string                `json:"jobId"`
-	MatchId             *string               `json:"matchId" extensions:"x-nullable"`
+	JobId   string  `json:"jobId"`
+	MatchId *string `json:"matchId" extensions:"x-nullable"`
+	// MatchStatus is the match's status now, e.g. APPLIED after the job was applied to by hand
+	MatchStatus         *string               `json:"matchStatus" extensions:"x-nullable"`
 	MatchReason         *string               `json:"matchReason" extensions:"x-nullable"`
 	Tier                int                   `json:"tier"`
 	JdSnapshot          string                `json:"jdSnapshot"`

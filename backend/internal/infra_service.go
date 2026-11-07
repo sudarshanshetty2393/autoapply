@@ -166,6 +166,14 @@ func newLLMRouter(c *config.Config) *llm.Router {
 			APIKey: c.LLM.GroqAPIKey, BaseURL: c.LLM.GroqBaseURL, Model: c.LLM.GroqModel, RPM: c.LLM.GroqRPM,
 			Timeout: timeout, MaxJdChars: c.LLM.MaxJdChars, Temperature: c.LLM.Temperature,
 		}),
+		"groqfallback": llm.NewGroq(llm.GroqConfig{
+			Name: "groqfallback", APIKey: c.LLM.GroqAPIKey, BaseURL: c.LLM.GroqBaseURL, Model: c.LLM.GroqFallbackModel,
+			RPM: c.LLM.GroqFallbackRPM, Timeout: timeout, MaxJdChars: c.LLM.MaxJdChars, Temperature: c.LLM.Temperature,
+		}),
+		"deepseek": llm.NewGroq(llm.GroqConfig{
+			Name: "deepseek", APIKey: c.LLM.DeepSeekAPIKey, BaseURL: c.LLM.DeepSeekBaseURL, Model: c.LLM.DeepSeekModel,
+			RPM: c.LLM.DeepSeekRPM, Timeout: timeout, MaxJdChars: c.LLM.MaxJdChars, Temperature: c.LLM.Temperature,
+		}),
 		"claude": llm.NewClaude(llm.ClaudeConfig{
 			APIKey: c.LLM.AnthropicAPIKey, Model: c.LLM.AnthropicModel, RPM: c.LLM.AnthropicRPM,
 			Timeout: timeout, MaxRetries: c.LLM.MaxRetries, MaxJdChars: c.LLM.MaxJdChars,
@@ -183,7 +191,8 @@ func newLLMRouter(c *config.Config) *llm.Router {
 	}
 
 	return llm.NewRouter(pick(c.LLM.AnalyzeProviders), pick(c.LLM.MapFieldProviders), gemini, c.Match.MaxSuggestedSkills,
-		time.Duration(c.LLM.RateLimitSnoozeSec)*time.Second).WithResumeChars(c.LLM.MaxResumeChars)
+		time.Duration(c.LLM.RateLimitSnoozeSec)*time.Second).WithResumeChars(c.LLM.MaxResumeChars).
+		WithMaxCooldown(time.Duration(c.LLM.MaxCooldownMinutes) * time.Minute)
 }
 
 func newSearchSettings(c config.SearchConfig) searchprofile.Settings {
