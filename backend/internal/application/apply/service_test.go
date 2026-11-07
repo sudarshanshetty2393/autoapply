@@ -35,15 +35,16 @@ import (
 
 // fakeApplier returns a fixed result and records what it was asked.
 type fakeApplier struct {
-	result  applier.ApplyResult
-	err     error
-	calls   int
-	submits []bool
-	labels  []string
+	result    applier.ApplyResult
+	err       error
+	calls     int
+	submits   []bool
+	labels    []string
+	canSubmit bool
 }
 
 func (f *fakeApplier) ATS() atsenum.ATS     { return atsenum.GREENHOUSE }
-func (f *fakeApplier) SupportsSubmit() bool { return false }
+func (f *fakeApplier) SupportsSubmit() bool { return f.canSubmit }
 func (f *fakeApplier) CanApply(job entity.Job, _ entity.Company) bool {
 	return job.ATS == atsenum.GREENHOUSE
 }
@@ -77,6 +78,12 @@ func (fakePool) Close()                                             {}
 type fakeControls struct {
 	repo    repository.UserControlsRepository
 	allowed bool
+	paused  string
+}
+
+func (c *fakeControls) PauseWithReason(_ context.Context, _ string, reason string) httperror.AppError {
+	c.paused = reason
+	return nil
 }
 
 func (c *fakeControls) CanRun(context.Context, string) (control.CanRunResult, httperror.AppError) {

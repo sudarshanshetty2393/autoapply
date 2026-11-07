@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/notificationkindenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/notificationstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/applier"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/telegram"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
@@ -38,6 +40,8 @@ type NotificationService interface {
 	AttemptFinished(ctx context.Context, attempt entity.ApplyAttempt, item *entity.ManualApplyItem) httperror.AppError
 	// CompanySwitchedToManual tells users with waiting jobs that a company now needs applying by hand (apply.Notifier).
 	CompanySwitchedToManual(ctx context.Context, userIds []string, company entity.Company) httperror.AppError
+	// LiveApplyingPaused tells the user that live applying paused itself and why (apply.Notifier).
+	LiveApplyingPaused(ctx context.Context, userId string, reason string) httperror.AppError
 	// Send delivers one queued notification (notify job). retryAfter > 0 means Telegram asked us to wait.
 	Send(ctx context.Context, notificationId string, final bool) (time.Duration, httperror.AppError)
 	// SendDailySummaries queues today's summary for users whose summary hour has come.
@@ -266,6 +270,8 @@ func (s *notificationService) AttemptFinished(
 		format := textApplied
 		if attempt.IsDryRun {
 			format = textDryRunDone
+		} else if slices.Contains(attempt.Notes, applier.NoteUnsure) {
+			format = textAppliedUnsure
 		}
 		return s.queue(ctx, attempt.UserId, notificationkindenum.APPLIED, fmt.Sprintf(format, title, company), nil)
 	case attempt.Status == attemptstatusenum.FAILED && settings.OnFailure:
@@ -277,6 +283,16 @@ func (s *notificationService) AttemptFinished(
 	}
 
 	return nil
+}
+
+// LiveApplyingPaused tells the user that live applying paused itself and why.
+func (s *notificationService) LiveApplyingPaused(ctx context.Context, userId string, reason string) httperror.AppError {
+	settings, err := s.repo.NotificationSettingsRepository.GetByUserId(ctx, userId, nil)
+	if err != nil || settings == nil || settings.TelegramChatId == nil || !settings.OnFailure {
+		return err
+	}
+
+	return s.queue(ctx, userId, notificationkindenum.FAILED, fmt.Sprintf(textLivePaused, reason), nil)
 }
 
 // CompanySwitchedToManual tells each user who had jobs waiting at the company that it now needs applying by hand.

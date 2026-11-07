@@ -23,6 +23,7 @@ type ControlService interface {
 	Pause(ctx context.Context, userId string, req PauseRequest) (ControlsResponse, httperror.AppError)
 	Stop(ctx context.Context, userId string) (ControlsResponse, httperror.AppError)
 	StopWithReason(ctx context.Context, userId string, reason string) httperror.AppError
+	PauseWithReason(ctx context.Context, userId string, reason string) httperror.AppError
 	CanRun(ctx context.Context, userId string) (CanRunResult, httperror.AppError)
 	CheckSetup(ctx context.Context, userId string) (string, httperror.AppError)
 	GetOrCreate(ctx context.Context, userId string) (entity.UserControls, httperror.AppError)
@@ -155,6 +156,22 @@ func (s *controlService) Pause(ctx context.Context, userId string, req PauseRequ
 	}
 
 	return s.toResponse(ctx, saved)
+}
+
+// PauseWithReason pauses applying until the user starts it again (the queue is kept), with the reason shown.
+func (s *controlService) PauseWithReason(ctx context.Context, userId string, reason string) httperror.AppError {
+	controls, err := s.GetOrCreate(ctx, userId)
+	if err != nil {
+		return err
+	}
+
+	controls.State = controlstateenum.PAUSED
+	controls.PauseUntil = nil
+	controls.StateReason = &reason
+
+	_, err = s.controlsRepo.Save(ctx, controls, nil)
+
+	return err
 }
 
 // Stop switches applying off and cancels every queued application (requirements §3).
@@ -359,6 +376,7 @@ func (s *controlService) toResponse(ctx context.Context, c entity.UserControls) 
 		InActiveHours:          inActiveHours(c, s.now()),
 		Usage:                  usage,
 		CanRun:                 canRun,
+		SubmitEnabled:          s.settings.SubmitEnabled,
 	}, nil
 }
 

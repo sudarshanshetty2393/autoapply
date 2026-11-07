@@ -79,7 +79,7 @@ type ApplyInput struct {
 	FormURL    string
 	ResumePath string
 	Resolver   Resolver
-	// Submit is true only when every submit lock is open. Phase 1 handlers refuse it.
+	// Submit is true only when every submit lock is open; handlers without submit support refuse it.
 	Submit bool
 }
 
@@ -93,6 +93,12 @@ const (
 	OutcomeLogin      Outcome = "LOGIN_REQUIRED"
 	OutcomeNeedsInput Outcome = "NEEDS_INPUT"
 	OutcomeClosed     Outcome = "CLOSED"
+	// after Submit: the form showed errors, so nothing was sent
+	OutcomeRefused Outcome = "REFUSED"
+	// after Submit: the site sent a code to the candidate's email before it accepts the application
+	OutcomeEmailCode Outcome = "EMAIL_CODE"
+	// after Submit: no confirmation and no error within the wait; treated as sent and never retried
+	OutcomeUnsure Outcome = "UNSURE"
 )
 
 type FilledField struct {
@@ -130,6 +136,8 @@ type Settings struct {
 	OptionWait        time.Duration
 	ScreenshotQuality int
 	MaxOptions        int
+	// SubmitWait is how long to watch the page after Submit for a confirmation or an error
+	SubmitWait time.Duration
 }
 
 // Registry finds the handler for a job.

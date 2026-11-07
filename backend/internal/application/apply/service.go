@@ -26,6 +26,7 @@ type ApplyService interface {
 
 	ListUpcoming(ctx context.Context, userId string) (UpcomingResponse, httperror.AppError)
 	QueueDryRun(ctx context.Context, userId string, matchId string) (DryRunResponse, httperror.AppError)
+	QueueSubmit(ctx context.Context, userId string, matchId string) (DryRunResponse, httperror.AppError)
 
 	// TidyManualList expires, wakes and archives Manual apply items (every scheduler pass).
 	TidyManualList(ctx context.Context) httperror.AppError
@@ -50,6 +51,9 @@ type AttemptRequest struct {
 	MatchId string
 	Manual  bool
 	Final   bool // last River attempt: a page error now marks the application FAILED
+	// SubmitNow submits this one job for real (the user's "Submit for real" on a complete dry run), even with
+	// dry run on; the server's APPLY_SUBMITENABLED and the handler's submit support still have to allow it
+	SubmitNow bool
 }
 
 type applyService struct {

@@ -5,6 +5,7 @@ import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
 import { controlsQuery } from '@/features/controls/queries'
+import { SubmitForReal } from '@/features/history/submit-for-real'
 import { type ApplicationDetail, applicationQuery, screenshotUrl, useChangeStatus } from '@/features/history/queries'
 import { APP_STATUS, APP_STATUSES, ORIGIN_LABEL, SOURCE_LABEL } from '@/features/history/status'
 import { cn } from '@/lib/cn'
@@ -71,11 +72,14 @@ function Detail({ a }: { a: ApplicationDetail }) {
             {a.locations ? ` · ${a.locations}` : ''} · {formatDate(a.appliedAt)}
           </p>
         </div>
-        <Button asChild variant="secondary">
-          <a href={a.applyUrl} target="_blank" rel="noreferrer">
-            Job posting <ExternalLink />
-          </a>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {a.isDryRun && a.matchId ? <SubmitForReal a={a} /> : null}
+          <Button asChild variant="secondary">
+            <a href={a.applyUrl} target="_blank" rel="noreferrer">
+              Job posting <ExternalLink />
+            </a>
+          </Button>
+        </div>
       </header>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">

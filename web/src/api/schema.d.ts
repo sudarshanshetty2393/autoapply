@@ -1004,6 +1004,60 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/apply/submit/{matchId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Submit one job for real
+     * @description After a dry run that filled the whole form, the worker fills it again and submits it, even with dry run on.
+     *     Needs APPLY_SUBMITENABLED=true on the server and a form the bot can submit (Greenhouse, Lever).
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Match id */
+          matchId: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Queued */
+        202: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['apply.DryRunResponse']
+          }
+        }
+        /** @description Switched off, no complete dry run, running or already applied */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/auth/callback': {
     parameters: {
       query?: never
@@ -4504,6 +4558,8 @@ export interface components {
       perCompanyMonthlyLimit: number
       state: components['schemas']['controlstateenum.ControlState']
       stateReason: string | null
+      /** @description SubmitEnabled is the server's main switch: while false nothing is submitted for anyone */
+      submitEnabled: boolean
       timezone: string
       usage: components['schemas']['control.UsageResponse']
     }
@@ -4732,7 +4788,14 @@ export interface components {
     'jobstatusenum.JobStatus': 'OPEN' | 'CLOSED'
     /** @enum {string} */
     'manualreasonenum.ManualReason':
-      'MANUAL_COMPANY' | 'NO_HANDLER' | 'CAPTCHA' | 'LOGIN_REQUIRED' | 'NEEDS_INPUT' | 'INTERRUPTED'
+      | 'MANUAL_COMPANY'
+      | 'NO_HANDLER'
+      | 'CAPTCHA'
+      | 'LOGIN_REQUIRED'
+      | 'NEEDS_INPUT'
+      | 'INTERRUPTED'
+      | 'SUBMIT_REFUSED'
+      | 'EMAIL_CODE'
     /** @enum {string} */
     'manualstatusenum.ManualStatus':
       'PENDING' | 'REQUEUED' | 'APPLIED' | 'SKIPPED' | 'SNOOZED' | 'EXPIRED' | 'ARCHIVED' | 'BOT_DONE'

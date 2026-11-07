@@ -68,6 +68,11 @@ function DryRunCard({ c }: { c: Controls }) {
               ? 'The bot fills every form and takes a screenshot, but never presses submit. Check the dry runs in History before going live.'
               : 'Every application that passes your filters is submitted to the company.'}
           </p>
+          {!c.submitEnabled ? (
+            <p className="text-[13px] text-amber">
+              Real submission is switched off on this server, so nothing is sent, whatever this setting says.
+            </p>
+          ) : null}
         </div>
         {c.dryRun ? (
           <Button variant="secondary" onClick={() => setConfirmLive(true)}>

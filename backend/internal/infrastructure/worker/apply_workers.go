@@ -35,7 +35,7 @@ func (w *ApplyJobWorker) Work(ctx context.Context, job *river.Job[queue.ApplyJob
 	}))
 }
 
-// ApplyNowWorker runs a dry run the user asked for.
+// ApplyNowWorker runs a dry run the user asked for, or submits one job for real when they asked for that.
 type ApplyNowWorker struct {
 	river.WorkerDefaults[queue.ApplyNowArgs]
 	applyService apply.ApplyService
@@ -46,6 +46,6 @@ func (w *ApplyNowWorker) Timeout(*river.Job[queue.ApplyNowArgs]) time.Duration {
 
 func (w *ApplyNowWorker) Work(ctx context.Context, job *river.Job[queue.ApplyNowArgs]) error {
 	return asError(w.applyService.RunAttempt(ctx, apply.AttemptRequest{
-		UserId: job.Args.UserId, MatchId: job.Args.MatchId, Manual: true, Final: true,
+		UserId: job.Args.UserId, MatchId: job.Args.MatchId, Manual: true, Final: true, SubmitNow: job.Args.Submit,
 	}))
 }

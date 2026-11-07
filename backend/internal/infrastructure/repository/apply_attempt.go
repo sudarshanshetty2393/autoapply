@@ -23,6 +23,8 @@ type ApplyAttemptRepository interface {
 	CountByStatusSince(ctx context.Context, userId string, status attemptstatusenum.AttemptStatus, since time.Time, db *gorm.DB) (
 		int64, httperror.AppError)
 	CountDoneByCompanySince(ctx context.Context, userId string, since time.Time, db *gorm.DB) (map[string]int, httperror.AppError)
+	LastLive(ctx context.Context, userId string, limit int, db *gorm.DB) ([]entity.ApplyAttempt, httperror.AppError)
+	LatestForMatch(ctx context.Context, userId string, matchId string, db *gorm.DB) (*entity.ApplyAttempt, httperror.AppError)
 }
 
 type applyAttemptRepository struct {
@@ -207,4 +209,52 @@ func (u applyAttemptRepository) CountDoneByCompanySince(
 	}
 
 	return result, nil
+}
+
+// LastLive returns the user's latest finished real submissions (not dry runs), newest first.
+func (u applyAttemptRepository) LastLive(
+	ctx context.Context, userId string, limit int, db *gorm.DB,
+) ([]entity.ApplyAttempt, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var attempts []entity.ApplyAttempt
+
+	err := tx.WithContext(ctx).
+		Where("user_id = ? AND NOT is_dry_run AND status IN ? AND finished_at IS NOT NULL", userId,
+			[]attemptstatusenum.AttemptStatus{attemptstatusenum.DONE, attemptstatusenum.BLOCKED}).
+		Order("finished_at DESC").Limit(limit).Find(&attempts).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting live attempts of user %s failed: %v", userId, err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting attempts failed")
+	}
+
+	return attempts, nil
+}
+
+// LatestForMatch returns the match's most recent attempt, or nil.
+func (u applyAttemptRepository) LatestForMatch(
+	ctx context.Context, userId string, matchId string, db *gorm.DB,
+) (*entity.ApplyAttempt, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var attempts []entity.ApplyAttempt
+
+	err := tx.WithContext(ctx).Where("user_id = ? AND match_id = ?", userId, matchId).
+		Order("created_at DESC").Limit(1).Find(&attempts).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting the latest attempt of match %s failed: %v", matchId, err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting attempts failed")
+	}
+
+	if len(attempts) == 0 {
+		return nil, nil
+	}
+
+	return &attempts[0], nil
 }

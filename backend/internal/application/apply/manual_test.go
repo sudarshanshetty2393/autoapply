@@ -25,6 +25,12 @@ import (
 type fakeNotifier struct {
 	switched []string
 	told     [][]string
+	paused   []string
+}
+
+func (n *fakeNotifier) LiveApplyingPaused(_ context.Context, userId string, reason string) httperror.AppError {
+	n.paused = append(n.paused, userId+": "+reason)
+	return nil
 }
 
 func (n *fakeNotifier) AttemptFinished(context.Context, entity.ApplyAttempt, *entity.ManualApplyItem) httperror.AppError {

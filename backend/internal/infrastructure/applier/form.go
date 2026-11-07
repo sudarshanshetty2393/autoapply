@@ -20,6 +20,8 @@ var (
 	scanJS string
 	//go:embed page.js
 	pageJS string
+	//go:embed submit.js
+	submitJS string
 )
 
 const (
@@ -31,6 +33,15 @@ const (
 
 	NoteDryRun           = "dry run: form filled, not submitted"
 	NoteInvisibleCaptcha = "the form has an invisible CAPTCHA that may challenge a real submit"
+	NoteSubmitted        = "submitted: the site confirmed the application"
+	NoteUnsure           = "submitted, but the site showed no confirmation; check your email before applying again"
+	NoteRefused          = "not sent: the form showed errors"
+	NoteEmailCode        = "not sent: the site wants a code from your email first"
+	NoteChallenge        = "not sent: a CAPTCHA challenge appeared on Submit"
+
+	submitPoll       = time.Second
+	refusedPolls     = 3 // field errors must stay this many polls before the form counts as refused
+	submitStartLimit = 10 * time.Second
 )
 
 // ErrSubmitNotSupported is returned if a handler without submit support is asked to submit.
@@ -41,6 +52,18 @@ type formSpec struct {
 	root      string
 	keyOf     func(f Field) string
 	afterFill func(ctx context.Context, page *rod.Page, f Field)
+	// submit is the CSS selector of the form's Submit button ("" = the handler can't submit)
+	submit string
+}
+
+// afterSubmit is what submit.js reads after the click.
+type afterSubmit struct {
+	Confirmed bool     `json:"confirmed"`
+	Errors    []string `json:"errors"`
+	Captcha   bool     `json:"captcha"`
+	Code      bool     `json:"code"`
+	FormGone  bool     `json:"formGone"`
+	URL       string   `json:"url"`
 }
 
 type pageState struct {
@@ -56,12 +79,13 @@ type engine struct {
 	settings Settings
 }
 
-// run opens the form, fills every answerable field and reports what blocks submitting.
-// It never clicks Submit.
+// run opens the form, fills every answerable field and reports what blocks submitting. It clicks Submit only
+// when in.Submit is set (every lock open) and the form is complete; after the click it never returns an error,
+// so a submitted application is never retried.
 func (e engine) run(ctx context.Context, page *rod.Page, in ApplyInput, spec formSpec) (ApplyResult, error) {
 	result := ApplyResult{}
 
-	if in.Submit {
+	if in.Submit && spec.submit == "" {
 		return result, ErrSubmitNotSupported
 	}
 
@@ -92,7 +116,8 @@ func (e engine) run(ctx context.Context, page *rod.Page, in ApplyInput, spec for
 		result.Notes = append(result.Notes, NoteInvisibleCaptcha)
 	}
 
-	if err := e.fillForm(ctx, page, in, spec, &result); err != nil {
+	fields, err := e.fillForm(ctx, page, in, spec, &result)
+	if err != nil {
 		return result, err
 	}
 
@@ -103,12 +128,94 @@ func (e engine) run(ctx context.Context, page *rod.Page, in ApplyInput, spec for
 		result.Outcome = OutcomeNeedsInput
 	case state.Captcha == captchaVisible:
 		result.Outcome = OutcomeCaptcha
+	case in.Submit:
+		e.submit(ctx, page, spec, fields, &result)
 	default:
 		result.Outcome = OutcomeFilled
 		result.Notes = append(result.Notes, NoteDryRun)
 	}
 
 	return result, nil
+}
+
+// submit checks the form one last time, clicks Submit and reads what the site answers. Every way it can end is
+// an outcome, never an error: once clicked, the application may have been sent.
+func (e engine) submit(ctx context.Context, page *rod.Page, spec formSpec, fields []Field, result *ApplyResult) {
+	// a required field that lost its value (some forms reset fields after reading the resume) stops the submit
+	if empty := e.stillEmpty(page, fields, nil); len(empty) > 0 {
+		result.Missing = append(result.Missing, empty...)
+		result.Outcome = OutcomeNeedsInput
+		return
+	}
+
+	button, err := e.act(page).Timeout(submitStartLimit).Element(spec.submit)
+	if err != nil {
+		result.Outcome = OutcomeRefused
+		result.Notes = append(result.Notes, NoteRefused+": the Submit button was not found")
+		return
+	}
+	_ = button.ScrollIntoView()
+
+	if err := button.Click(proto.InputMouseButtonLeft, 1); err != nil {
+		result.Outcome = OutcomeRefused
+		result.Notes = append(result.Notes, NoteRefused+": the Submit button could not be clicked ("+err.Error()+")")
+		return
+	}
+
+	e.readSubmit(ctx, page, spec, result)
+	result.Screenshot = e.screenshot(page)
+}
+
+// readSubmit watches the page for SubmitWait: a confirmation wins at once; an email-code step or a CAPTCHA
+// challenge stops at once; field errors count once they stay for a few polls. Nothing clear is "unsure".
+func (e engine) readSubmit(ctx context.Context, page *rod.Page, spec formSpec, result *ApplyResult) {
+	deadline := time.Now().Add(e.settings.SubmitWait)
+	errorPolls := 0
+	var last afterSubmit
+
+	for time.Now().Before(deadline) {
+		if sleep(ctx, submitPoll) != nil {
+			break
+		}
+
+		var now afterSubmit
+		// the page may be navigating: a failed read just waits for the next poll
+		if evalJSON(e.act(page), &now, submitJS, spec.root) != nil {
+			continue
+		}
+		last = now
+
+		switch {
+		case now.Confirmed:
+			result.Outcome, result.FinalURL = OutcomeSubmitted, now.URL
+			result.Confirmation = NoteSubmitted
+			result.Notes = append(result.Notes, NoteSubmitted)
+			return
+		case now.Code:
+			result.Outcome = OutcomeEmailCode
+			result.Notes = append(result.Notes, NoteEmailCode)
+			return
+		case now.Captcha:
+			result.Outcome = OutcomeCaptcha
+			result.Notes = append(result.Notes, NoteChallenge)
+			return
+		case len(now.Errors) > 0 && !now.FormGone:
+			errorPolls++
+			if errorPolls >= refusedPolls {
+				result.Outcome = OutcomeRefused
+				result.Notes = append(result.Notes, NoteRefused+": "+strings.Join(now.Errors, "; "))
+				return
+			}
+		default:
+			errorPolls = 0
+		}
+	}
+
+	result.Outcome = OutcomeUnsure
+	result.Notes = append(result.Notes, NoteUnsure)
+	if last.URL != "" {
+		result.FinalURL = last.URL
+	}
 }
 
 func (e engine) open(ctx context.Context, page *rod.Page, url string, root string) (pageState, error) {
@@ -134,10 +241,10 @@ func (e engine) open(ctx context.Context, page *rod.Page, url string, root strin
 	return state, nil
 }
 
-func (e engine) fillForm(ctx context.Context, page *rod.Page, in ApplyInput, spec formSpec, result *ApplyResult) error {
+func (e engine) fillForm(ctx context.Context, page *rod.Page, in ApplyInput, spec formSpec, result *ApplyResult) ([]Field, error) {
 	var fields []Field
 	if err := evalJSON(e.act(page), &fields, scanJS, spec.root, e.settings.MaxOptions); err != nil {
-		return fmt.Errorf("reading form fields: %w", err)
+		return nil, fmt.Errorf("reading form fields: %w", err)
 	}
 
 	for i := range fields {
@@ -171,7 +278,7 @@ func (e engine) fillForm(ctx context.Context, page *rod.Page, in ApplyInput, spe
 			Label: f.Label, Value: filepath.Base(in.ResumePath), Source: sourceResume, Required: f.Required,
 		})
 		if err := sleep(ctx, e.settings.Settle); err != nil {
-			return err
+			return nil, err
 		}
 	}
 
@@ -201,7 +308,7 @@ func (e engine) fillForm(ctx context.Context, page *rod.Page, in ApplyInput, spe
 
 	result.Missing = append(result.Missing, e.stillEmpty(page, fields, result.Missing)...)
 
-	return nil
+	return fields, nil
 }
 
 // fill puts v into the field; for a searched dropdown answered by an alternate, v.Text becomes that alternate.

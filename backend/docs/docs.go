@@ -806,6 +806,42 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/apply/submit/{matchId}": {
+            "post": {
+                "description": "After a dry run that filled the whole form, the worker fills it again and submits it, even with dry run on.\nNeeds APPLY_SUBMITENABLED=true on the server and a form the bot can submit (Greenhouse, Lever).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Apply"
+                ],
+                "summary": "Submit one job for real",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "matchId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Queued",
+                        "schema": {
+                            "$ref": "#/definitions/apply.DryRunResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Switched off, no complete dry run, running or already applied",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/auth/callback": {
             "get": {
                 "description": "Google redirects here after sign-in. Sets the aa_session cookie and redirects.",
@@ -4544,6 +4580,7 @@ const docTemplate = `{
                 "perCompanyMonthlyLimit",
                 "state",
                 "stateReason",
+                "submitEnabled",
                 "timezone",
                 "usage"
             ],
@@ -4590,6 +4627,10 @@ const docTemplate = `{
                 "stateReason": {
                     "type": "string",
                     "x-nullable": true
+                },
+                "submitEnabled": {
+                    "description": "SubmitEnabled is the server's main switch: while false nothing is submitted for anyone",
+                    "type": "boolean"
                 },
                 "timezone": {
                     "type": "string"
@@ -5567,13 +5608,17 @@ const docTemplate = `{
                 "CAPTCHA",
                 "LOGIN_REQUIRED",
                 "NEEDS_INPUT",
-                "INTERRUPTED"
+                "INTERRUPTED",
+                "SUBMIT_REFUSED",
+                "EMAIL_CODE"
             ],
             "x-enum-comments": {
+                "EMAIL_CODE": "on Submit the site asked for a code from the candidate's email",
                 "INTERRUPTED": "the worker stopped mid-form",
                 "MANUAL_COMPANY": "the company (or the user's override) is set to apply by hand",
                 "NEEDS_INPUT": "a required question has no saved answer",
-                "NO_HANDLER": "the bot has no form handler for this job board yet"
+                "NO_HANDLER": "the bot has no form handler for this job board yet",
+                "SUBMIT_REFUSED": "on Submit the form showed errors; nothing was sent"
             },
             "x-enum-descriptions": [
                 "the company (or the user's override) is set to apply by hand",
@@ -5581,7 +5626,9 @@ const docTemplate = `{
                 "",
                 "",
                 "a required question has no saved answer",
-                "the worker stopped mid-form"
+                "the worker stopped mid-form",
+                "on Submit the form showed errors; nothing was sent",
+                "on Submit the site asked for a code from the candidate's email"
             ],
             "x-enum-varnames": [
                 "MANUAL_COMPANY",
@@ -5589,7 +5636,9 @@ const docTemplate = `{
                 "CAPTCHA",
                 "LOGIN_REQUIRED",
                 "NEEDS_INPUT",
-                "INTERRUPTED"
+                "INTERRUPTED",
+                "SUBMIT_REFUSED",
+                "EMAIL_CODE"
             ]
         },
         "manualstatusenum.ManualStatus": {

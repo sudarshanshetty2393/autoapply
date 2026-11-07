@@ -62,6 +62,16 @@ export function useDryRunNow() {
   })
 }
 
+/** Submits one job for real after a complete dry run (POST /apply/submit/:matchId). */
+export function useSubmitNow() {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: (matchId: string) =>
+      unwrap(api.POST('/api/v1/apply/submit/{matchId}', { params: { path: { matchId } } })),
+    onSettled: refresh,
+  })
+}
+
 export const jobQuery = (id: string) =>
   queryOptions({
     queryKey: ['jobs', id],

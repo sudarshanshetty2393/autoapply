@@ -318,17 +318,27 @@ All run on start too.
 
 ## 6. The submit locks (the most important safety rule)
 
-A form is submitted only if **all three** of these are open:
-1. **`APPLY_SUBMITENABLED`** in the server env. This is the main switch for the whole server, and it is
-   **`false`** everywhere.
-2. **The user's Dry run setting** (`user_controls.dry_run`, under Settings → Applying). It defaults to on
-   (`CONTROLS_DEFAULTDRYRUN=true`). Once the main switch is on, each user picks Dry run or Live mode.
-3. **The form handler's `SupportsSubmit()`**. It is **false for every handler** (Greenhouse, Lever), because
-   no submit step has been written.
+A form is submitted only if **all** of these allow it:
+1. **`APPLY_SUBMITENABLED`** in the server env: the main switch for the whole server. **`false` by default**;
+   the owner switches it on in `deploy/.env` when they decide to (then `docker compose up -d`).
+2. **The form handler's `SupportsSubmit()`**: **true for Greenhouse and Lever** since 2026-11-07 (they have a
+   Submit button selector). Every other board has no handler, so its jobs stay on Apply by hand.
+3. **Either** the user's **Dry run off** (Settings → Applying; default on), which lets the queue submit, **or**
+   the user's **"Submit for real"** on one job in History (`POST /apply/submit/:matchId`), allowed only after a dry
+   run of that job that filled the whole form (latest attempt DONE and a dry run). Dry run stays on for the rest.
 
-Nothing has ever been submitted. Real submission is a future decision for the owner.
-
----
+How a submit works (`applier/form.go`, `submit.js`):
+- Only a complete form is submitted: no missing answer, no visible CAPTCHA; required fields are re-checked just
+  before the click.
+- After the click the page is watched for `APPLY_SUBMITWAITSECONDS`: a confirmation (text or URL) → **Applied**;
+  an email-code step → Apply by hand (`EMAIL_CODE`); a CAPTCHA challenge → Apply by hand (`CAPTCHA`); field errors
+  that stay → **not sent**, Apply by hand (`SUBMIT_REFUSED`); nothing clear → **Unsure**, recorded as applied and
+  **never retried** (a DONE live attempt blocks any new attempt for that job).
+- After the click the engine never returns an error, so River never retries a possibly-sent application.
+- `APPLY_LIVEFAILURESTOP` refused or unsure submissions in a row pause live applying (`PauseWithReason`) and send a
+  Telegram alert.
+- Practice-form browser tests (`TEST_BROWSER=1`, `applier/submit_browser_test.go`) cover every outcome; nothing
+  in the tests reaches a real company.
 
 ## 7. Configuration
 
@@ -423,7 +433,9 @@ Afterwards, delete the `%@example.test` users and invites from the DB and stop e
 - `3fa1a1f`: **VighnaX** rename, public privacy/terms/bot pages, production deploy setup.
 - `7eacc91`: University in the profile; long school dropdowns are searched by typing (college, university,
   saved answer, "Other"); fixed-list institution fields fall back to "Other".
-- Next commit: **resume picker** (resume focus, focus fit, AI close-call pick with reason, unconfirmed skills).
+- `e15fcab`: **resume picker** (resume focus, focus fit, AI close-call pick with reason, unconfirmed skills).
+- Next commit: **real submission** for Greenhouse and Lever (submit step, "Submit for real" on one job, Unsure =
+  never retried, auto-pause after refusals), behind `APPLY_SUBMITENABLED`.
 - `b79c1f0` (2026-11-07): crawler busy-slowdown floor and recovery, deadline-aware page reading, BOM and Keka
   "tenant not found"; **43 job categories** with a title browser and skip-word warning; 20 verified companies.
 - `30e8280`: **polish pass**:

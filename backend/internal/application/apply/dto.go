@@ -32,6 +32,7 @@ type Settings struct {
 	BlocksBeforeManual   int           // login walls or CAPTCHAs in a row before a company switches to MANUAL
 	ManualArchiveAfter   time.Duration // pending Manual apply items older than this are archived
 	ManualSnoozeDays     int
+	LiveFailureStop      int // refused or unsure submissions in a row before live applying pauses
 }
 
 // FieldAI maps an unusual form label to one of the given keys (the LLM router).
@@ -45,6 +46,7 @@ type Controls interface {
 	CanRun(ctx context.Context, userId string) (control.CanRunResult, httperror.AppError)
 	CheckSetup(ctx context.Context, userId string) (string, httperror.AppError)
 	GetOrCreate(ctx context.Context, userId string) (entity.UserControls, httperror.AppError)
+	PauseWithReason(ctx context.Context, userId string, reason string) httperror.AppError
 }
 
 // Recorder writes the application history record inside the caller's transaction.
@@ -56,6 +58,7 @@ type Recorder interface {
 type Notifier interface {
 	AttemptFinished(ctx context.Context, attempt entity.ApplyAttempt, item *entity.ManualApplyItem) httperror.AppError
 	CompanySwitchedToManual(ctx context.Context, userIds []string, company entity.Company) httperror.AppError
+	LiveApplyingPaused(ctx context.Context, userId string, reason string) httperror.AppError
 }
 
 type UpcomingItem struct {

@@ -3,8 +3,10 @@ import {
   CircleAlert,
   KeyRound,
   type LucideIcon,
+  MailCheck,
   MessageCircleQuestion,
   ShieldAlert,
+  TriangleAlert,
   Wrench,
 } from 'lucide-react'
 
@@ -39,6 +41,16 @@ export const REASONS: Record<string, { label: string; icon: LucideIcon; what: st
     label: 'Interrupted',
     icon: CircleAlert,
     what: 'The worker stopped mid-form. Check the job page before applying.',
+  },
+  SUBMIT_REFUSED: {
+    label: 'Form refused',
+    icon: TriangleAlert,
+    what: 'On Submit the form showed errors, so nothing was sent. Open it, fix the fields and submit yourself.',
+  },
+  EMAIL_CODE: {
+    label: 'Email code',
+    icon: MailCheck,
+    what: 'On Submit the site sent a code to your email. Open the job and finish applying with the code.',
   },
 }
 

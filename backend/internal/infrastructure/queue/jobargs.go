@@ -121,6 +121,8 @@ func (ApplyJobArgs) Kind() string { return KindApplyJob }
 type ApplyNowArgs struct {
 	UserId  string `json:"userId"`
 	MatchId string `json:"matchId"`
+	// Submit: the user's "Submit for real" on this one job (POST /apply/submit/:matchId)
+	Submit bool `json:"submit,omitempty"`
 }
 
 func (ApplyNowArgs) Kind() string { return KindApplyNow }

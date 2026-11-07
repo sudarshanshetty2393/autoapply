@@ -258,6 +258,8 @@ type ApplyConfig struct {
 	BlocksBeforeManual   int     `default:"3"`   // login walls or CAPTCHAs in a row before a company switches to MANUAL
 	ManualArchiveDays    int     `default:"14"`  // Manual apply items still pending after this many days are archived
 	ManualSnoozeDays     int     `default:"1"`   // a snoozed item comes back after this many days, at the start of active hours
+	SubmitWaitSeconds    int     `default:"30"`  // after Submit, how long to watch for a confirmation or an error
+	LiveFailureStop      int     `default:"3"`   // refused or unsure submissions in a row before live applying pauses itself
 }
 
 // TelegramConfig is the bot that sends alerts. Empty BotToken turns Telegram off.

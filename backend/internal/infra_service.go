@@ -146,6 +146,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			MaxDailyLimit:                 c.Controls.MaxDailyLimit,
 			MaxPerHourLimit:               c.Controls.MaxPerHourLimit,
 			MaxPerCompanyMonthlyLimit:     c.Controls.MaxPerCompanyMonthlyLimit,
+			SubmitEnabled:                 c.Apply.SubmitEnabled,
 		},
 	}, nil
 }
@@ -219,6 +220,7 @@ func newApplierRegistry(c *config.Config) *applier.Registry {
 		OptionWait:        time.Duration(c.Browser.OptionWaitMs) * time.Millisecond,
 		ScreenshotQuality: c.Browser.ScreenshotQuality,
 		MaxOptions:        c.Browser.MaxOptions,
+		SubmitWait:        time.Duration(c.Apply.SubmitWaitSeconds) * time.Second,
 	})
 }
 
@@ -238,6 +240,7 @@ func newApplySettings(c *config.Config) apply.Settings {
 		MaxNewAnswers:        c.Extension.MaxNewAnswers,
 		BlocksBeforeManual:   c.Apply.BlocksBeforeManual,
 		ManualArchiveAfter:   time.Duration(c.Apply.ManualArchiveDays) * 24 * time.Hour,
+		LiveFailureStop:      c.Apply.LiveFailureStop,
 		ManualSnoozeDays:     c.Apply.ManualSnoozeDays,
 	}
 }

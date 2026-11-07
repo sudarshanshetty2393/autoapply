@@ -48,6 +48,21 @@ func (ac *ApplyController) DryRun(c *gin.Context) httperror.AppError {
 	})
 }
 
+// @Summary Submit one job for real
+// @Description After a dry run that filled the whole form, the worker fills it again and submits it, even with dry run on.
+// @Description Needs APPLY_SUBMITENABLED=true on the server and a form the bot can submit (Greenhouse, Lever).
+// @Tags Apply
+// @Produce json
+// @Param matchId path string true "Match id"
+// @Success 202 {object} DryRunResponse "Queued"
+// @Failure 409 {object} map[string]interface{} "Switched off, no complete dry run, running or already applied"
+// @Router /api/v1/apply/submit/{matchId} [post]
+func (ac *ApplyController) SubmitNow(c *gin.Context) httperror.AppError {
+	return ac.respond(c, http.StatusAccepted, func(userId string) (any, httperror.AppError) {
+		return ac.applyService.QueueSubmit(c.Request.Context(), userId, c.Param("matchId"))
+	})
+}
+
 // @Summary Manual apply list
 // @Description Jobs the bot can't submit: companies set to apply by hand, job boards without a form handler, and
 // @Description forms that hit a CAPTCHA, a login wall or an unanswered required question. Highest priority first

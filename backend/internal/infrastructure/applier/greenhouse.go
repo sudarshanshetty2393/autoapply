@@ -43,7 +43,7 @@ func NewGreenhouse(settings Settings) *Greenhouse {
 
 func (g *Greenhouse) ATS() atsenum.ATS { return atsenum.GREENHOUSE }
 
-func (g *Greenhouse) SupportsSubmit() bool { return false }
+func (g *Greenhouse) SupportsSubmit() bool { return true }
 
 func (g *Greenhouse) CanApply(job entity.Job, company entity.Company) bool {
 	return job.ATS == atsenum.GREENHOUSE && company.BoardToken != nil && *company.BoardToken != "" && job.ExternalId != ""
@@ -55,7 +55,8 @@ func (g *Greenhouse) FormURL(job entity.Job, company entity.Company) string {
 
 func (g *Greenhouse) Apply(ctx context.Context, page *rod.Page, in ApplyInput) (ApplyResult, error) {
 	return g.engine.run(ctx, page, in, formSpec{
-		root:  "#application-form",
-		keyOf: func(f Field) string { return greenhouseKeys[f.ElementId] },
+		root:   "#application-form",
+		keyOf:  func(f Field) string { return greenhouseKeys[f.ElementId] },
+		submit: `#application-form button[type="submit"], #application-form input[type="submit"]`,
 	})
 }

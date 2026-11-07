@@ -43,7 +43,7 @@ func NewLever(settings Settings) *Lever {
 
 func (l *Lever) ATS() atsenum.ATS { return atsenum.LEVER }
 
-func (l *Lever) SupportsSubmit() bool { return false }
+func (l *Lever) SupportsSubmit() bool { return true }
 
 func (l *Lever) CanApply(job entity.Job, company entity.Company) bool {
 	return job.ATS == atsenum.LEVER && company.BoardToken != nil && *company.BoardToken != "" && job.ExternalId != ""
@@ -58,6 +58,7 @@ func (l *Lever) Apply(ctx context.Context, page *rod.Page, in ApplyInput) (Apply
 		root:      "#application-form, form[action*=apply]",
 		keyOf:     func(f Field) string { return leverKeys[f.Name] },
 		afterFill: l.pickLocation,
+		submit:    `#btn-submit, #application-form button[type="submit"], form[action*=apply] button[type="submit"]`,
 	})
 }
 

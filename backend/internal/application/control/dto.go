@@ -22,6 +22,7 @@ type Settings struct {
 	MaxDailyLimit                 int
 	MaxPerHourLimit               int
 	MaxPerCompanyMonthlyLimit     int
+	SubmitEnabled                 bool // the server's main submit switch (APPLY_SUBMITENABLED)
 }
 
 // UsageCounter counts submitted (or dry-run) applications for the limits.
@@ -62,6 +63,8 @@ type ControlsResponse struct {
 	InActiveHours          bool                          `json:"inActiveHours"` // Start is refused outside them
 	Usage                  UsageResponse                 `json:"usage"`
 	CanRun                 CanRunResult                  `json:"canRun"`
+	// SubmitEnabled is the server's main switch: while false nothing is submitted for anyone
+	SubmitEnabled bool `json:"submitEnabled"`
 }
 
 // UpdateControlsRequest changes settings; send only what changes. autoStopAfterTotal 0 turns it off.

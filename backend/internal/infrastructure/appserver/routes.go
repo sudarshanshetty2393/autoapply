@@ -117,6 +117,7 @@ func registerApplyRoutes(user *gin.RouterGroup, s apply.ApplyService) {
 
 	user.GET("/apply/queue", wrapHandler(ctrl.ListUpcoming))
 	user.POST("/apply/dry-run/:matchId", wrapHandler(ctrl.DryRun))
+	user.POST("/apply/submit/:matchId", wrapHandler(ctrl.SubmitNow))
 	user.GET("/manual-apply", wrapHandler(ctrl.ListManual))
 	user.GET("/manual-apply/:id", wrapHandler(ctrl.GetManualItem))
 	user.GET("/manual-apply/:id/details", wrapHandler(ctrl.GetManualDetails))

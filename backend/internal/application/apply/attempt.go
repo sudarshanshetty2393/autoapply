@@ -61,7 +61,11 @@ func (s *applyService) RunAttempt(ctx context.Context, req AttemptRequest) httpe
 		return err
 	}
 
-	submit := !controls.DryRun && !req.Manual && s.settings.SubmitEnabled && run.handler.SupportsSubmit()
+	submit := s.settings.SubmitEnabled && run.handler.SupportsSubmit() && ((!controls.DryRun && !req.Manual) || req.SubmitNow)
+	if req.SubmitNow && !submit {
+		logger.GetLogger().InfoCtx(ctx, "submit for real of match %s skipped: submission is off or not supported", run.match.ID)
+		return nil
+	}
 
 	started, err := s.start(ctx, run, !submit)
 	if err != nil || !started {
@@ -74,7 +78,15 @@ func (s *applyService) RunAttempt(ctx context.Context, req AttemptRequest) httpe
 
 	result, runErr := s.fill(ctx, run, submit)
 
-	return s.finish(ctx, run, result, runErr)
+	if err := s.finish(ctx, run, result, runErr); err != nil {
+		return err
+	}
+
+	if submit && runErr == nil {
+		s.pauseAfterLiveFailures(ctx, req.UserId)
+	}
+
+	return nil
 }
 
 // prepare loads the match and checks it may be applied for now.
@@ -324,32 +336,10 @@ func (s *applyService) finish(ctx context.Context, run *attemptRun, result appli
 		return s.fail(ctx, run, attempt, runErr)
 	}
 
-	var (
-		item   *entity.ManualApplyItem
-		status matchstatusenum.MatchStatus
-		reason *string
-		park   *parkInput
-	)
+	var item *entity.ManualApplyItem
 
-	switch result.Outcome {
-	case applier.OutcomeFilled:
-		attempt.Status, attempt.IsDryRun, status = attemptstatusenum.DONE, true, matchstatusenum.DRY_RUN
-		reason = strPtr(reasonDryRun)
-	case applier.OutcomeSubmitted:
-		attempt.Status, attempt.IsDryRun, status = attemptstatusenum.DONE, false, matchstatusenum.APPLIED
-	case applier.OutcomeClosed:
-		attempt.Status, status, reason = attemptstatusenum.EXPIRED, matchstatusenum.EXPIRED, strPtr(reasonClosed)
-	case applier.OutcomeCaptcha, applier.OutcomeLogin:
-		queueReason, detail := manualreasonenum.CAPTCHA, detailCaptcha
-		if result.Outcome == applier.OutcomeLogin {
-			queueReason, detail = manualreasonenum.LOGIN_REQUIRED, detailLogin
-		}
-		attempt.Status, status, reason = attemptstatusenum.BLOCKED, matchstatusenum.BLOCKED, strPtr(detail)
-		park = &parkInput{reason: queueReason, detail: detail}
-	case applier.OutcomeNeedsInput:
-		attempt.Status, status, reason = attemptstatusenum.NEEDS_INPUT, matchstatusenum.NEEDS_INPUT, strPtr(detailNeedsInput)
-		park = &parkInput{reason: manualreasonenum.NEEDS_INPUT, detail: detailNeedsInput, missing: result.Missing}
-	default:
+	status, reason, park, known := outcomeOf(&attempt, result)
+	if !known {
 		return s.fail(ctx, run, attempt, fmt.Errorf("form handler returned unknown outcome %q", result.Outcome))
 	}
 
@@ -401,7 +391,7 @@ func (s *applyService) record(ctx context.Context, tx *gorm.DB, run *attemptRun,
 	}
 
 	origin := applicationoriginenum.AUTO
-	if run.req.Manual {
+	if run.req.Manual && !run.req.SubmitNow {
 		origin = applicationoriginenum.TEST
 	}
 
@@ -485,4 +475,102 @@ func toAnswers(filled []applier.FilledField) entity.FilledAnswers {
 
 func strPtr(s string) *string {
 	return &s
+}
+
+// refusalOf is what the form said when it refused the submit, from the engine's note.
+func refusalOf(notes []string) string {
+	for _, n := range notes {
+		if strings.HasPrefix(n, applier.NoteRefused) {
+			return strings.TrimPrefix(strings.TrimPrefix(n, applier.NoteRefused), ": ")
+		}
+	}
+
+	return "no message"
+}
+
+// pauseAfterLiveFailures pauses live applying when the last LiveFailureStop real submissions were all refused or
+// unclear, and tells the user why.
+func (s *applyService) pauseAfterLiveFailures(ctx context.Context, userId string) {
+	limit := s.settings.LiveFailureStop
+	if limit <= 0 {
+		return
+	}
+
+	recent, err := s.repo.ApplyAttemptRepository.LastLive(ctx, userId, limit, nil)
+	if err != nil || len(recent) < limit {
+		return
+	}
+
+	for _, a := range recent {
+		if !liveFailure(a) {
+			return
+		}
+	}
+
+	reason := fmt.Sprintf(reasonLivePaused, limit)
+	if err := s.controls.PauseWithReason(ctx, userId, reason); err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "pausing user %s after live failures failed: %s", userId, err.Message)
+		return
+	}
+
+	logger.GetLogger().WarnCtx(ctx, "paused live applying for user %s: %s", userId, reason)
+
+	if s.notifier != nil {
+		if err := s.notifier.LiveApplyingPaused(ctx, userId, reason); err != nil {
+			logger.GetLogger().ErrorCtx(ctx, "telling user %s about the pause failed: %s", userId, err.Message)
+		}
+	}
+}
+
+// liveFailure: a real submission the form refused, or one that ended without a confirmation.
+func liveFailure(a entity.ApplyAttempt) bool {
+	for _, n := range a.Notes {
+		if strings.HasPrefix(n, applier.NoteRefused) || n == applier.NoteUnsure {
+			return true
+		}
+	}
+
+	return false
+}
+
+// outcomeOf turns how the form ended into the attempt's status (set on attempt), the match's new status and
+// reason, and the Manual apply item to open, if any. known is false for an outcome the engine doesn't define.
+func outcomeOf(attempt *entity.ApplyAttempt, result applier.ApplyResult) (
+	status matchstatusenum.MatchStatus, reason *string, park *parkInput, known bool,
+) {
+	switch result.Outcome {
+	case applier.OutcomeFilled:
+		attempt.Status, attempt.IsDryRun, status = attemptstatusenum.DONE, true, matchstatusenum.DRY_RUN
+		reason = strPtr(reasonDryRun)
+	case applier.OutcomeSubmitted:
+		attempt.Status, attempt.IsDryRun, status = attemptstatusenum.DONE, false, matchstatusenum.APPLIED
+		reason = strPtr(reasonSubmitted)
+	case applier.OutcomeUnsure:
+		// treated as sent: a DONE live attempt is never filled again
+		attempt.Status, attempt.IsDryRun, status = attemptstatusenum.DONE, false, matchstatusenum.APPLIED
+		reason = strPtr(reasonUnsure)
+	case applier.OutcomeRefused:
+		detail := fmt.Sprintf(detailRefused, refusalOf(result.Notes))
+		attempt.Status, status, reason = attemptstatusenum.BLOCKED, matchstatusenum.BLOCKED, strPtr(detail)
+		park = &parkInput{reason: manualreasonenum.SUBMIT_REFUSED, detail: detail}
+	case applier.OutcomeEmailCode:
+		attempt.Status, status, reason = attemptstatusenum.BLOCKED, matchstatusenum.BLOCKED, strPtr(detailEmailCode)
+		park = &parkInput{reason: manualreasonenum.EMAIL_CODE, detail: detailEmailCode}
+	case applier.OutcomeClosed:
+		attempt.Status, status, reason = attemptstatusenum.EXPIRED, matchstatusenum.EXPIRED, strPtr(reasonClosed)
+	case applier.OutcomeCaptcha, applier.OutcomeLogin:
+		queueReason, detail := manualreasonenum.CAPTCHA, detailCaptcha
+		if result.Outcome == applier.OutcomeLogin {
+			queueReason, detail = manualreasonenum.LOGIN_REQUIRED, detailLogin
+		}
+		attempt.Status, status, reason = attemptstatusenum.BLOCKED, matchstatusenum.BLOCKED, strPtr(detail)
+		park = &parkInput{reason: queueReason, detail: detail}
+	case applier.OutcomeNeedsInput:
+		attempt.Status, status, reason = attemptstatusenum.NEEDS_INPUT, matchstatusenum.NEEDS_INPUT, strPtr(detailNeedsInput)
+		park = &parkInput{reason: manualreasonenum.NEEDS_INPUT, detail: detailNeedsInput, missing: result.Missing}
+	default:
+		return "", nil, nil, false
+	}
+
+	return status, reason, park, true
 }

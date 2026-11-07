@@ -81,6 +81,10 @@ It pulls `main`, rebuilds, restarts with a few seconds of downtime, and the apps
 
 - `APPLY_SUBMITENABLED=false` is the main submit switch: while it is false nothing is submitted for anyone,
   whatever a user's dry-run setting says. `deploy.sh` warns if it is ever true.
+- **Turning real submission on** (Greenhouse and Lever forms only): set `APPLY_SUBMITENABLED=true` in
+  `deploy/.env`, run `docker compose up -d`. Then try one job first: open a complete dry run in History and press
+  **Submit for real**. Users' Dry run setting decides whether their queue submits by itself. To stop everything at
+  once, set it back to `false` and run `docker compose up -d`.
 - Only one worker may poll a Telegram bot: don't run a local worker with the prod bot token.
 - `deploy/.env` holds every secret. It is git-ignored and kept out of images (`.dockerignore`). Back it up in a
   password manager.
