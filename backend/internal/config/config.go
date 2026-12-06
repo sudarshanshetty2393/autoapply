@@ -330,7 +330,9 @@ type CleanupConfig struct {
 	IntervalHours        int `default:"24"`
 	SessionKeepDays      int `default:"7"` // expired or revoked sessions are deleted after this
 	NotificationKeepDays int `default:"90"`
-	TokenKeepDays        int `default:"30"` // expired or revoked extension tokens
+	TokenKeepDays        int `default:"30"`   // expired or revoked extension tokens
+	ClosedJobKeepDays    int `default:"14"`   // closed jobs nothing points to are deleted after this
+	JobDeleteBatch       int `default:"1000"` // closed jobs deleted per statement, so the table is never locked long
 }
 
 type DashboardConfig struct {

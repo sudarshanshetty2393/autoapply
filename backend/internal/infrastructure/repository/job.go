@@ -26,6 +26,7 @@ type JobRepository interface {
 	TouchSeen(ctx context.Context, ids []string, now time.Time, db *gorm.DB) httperror.AppError
 	CloseByIds(ctx context.Context, ids []string, now time.Time, db *gorm.DB) httperror.AppError
 	CountOpenByCompanyId(ctx context.Context, companyId string, db *gorm.DB) (int64, httperror.AppError)
+	DeleteClosedUnused(ctx context.Context, closedBefore time.Time, limit int, db *gorm.DB) (int64, httperror.AppError)
 }
 
 type jobRepository struct {
@@ -211,4 +212,28 @@ func (u jobRepository) updateIds(
 	}
 
 	return nil
+}
+
+// DeleteClosedUnused deletes up to limit jobs closed before the cutoff that no match, application, Apply-by-hand
+// item or attempt points to (skip records cascade). It returns how many were deleted.
+func (u jobRepository) DeleteClosedUnused(ctx context.Context, closedBefore time.Time, limit int, db *gorm.DB) (int64, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	res := tx.WithContext(ctx).Exec(`DELETE FROM jobs WHERE id IN (
+		SELECT j.id FROM jobs j
+		WHERE j.status = ? AND j.closed_at < ?
+		  AND NOT EXISTS (SELECT 1 FROM user_job_matches m WHERE m.job_id = j.id)
+		  AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.job_id = j.id)
+		  AND NOT EXISTS (SELECT 1 FROM manual_apply_items i WHERE i.job_id = j.id)
+		  AND NOT EXISTS (SELECT 1 FROM apply_attempts t WHERE t.job_id = j.id)
+		LIMIT ?)`, jobstatusenum.CLOSED, closedBefore, limit)
+	if res.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "deleting closed jobs failed: %v", res.Error)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "deleting closed jobs failed")
+	}
+
+	return res.RowsAffected, nil
 }

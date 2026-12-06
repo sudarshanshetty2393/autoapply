@@ -320,6 +320,8 @@ func newCleanupSettings(c *config.Config) maintenance.Settings {
 		SessionKeep:      time.Duration(c.Cleanup.SessionKeepDays) * 24 * time.Hour,
 		NotificationKeep: time.Duration(c.Cleanup.NotificationKeepDays) * 24 * time.Hour,
 		TokenKeep:        time.Duration(c.Cleanup.TokenKeepDays) * 24 * time.Hour,
+		ClosedJobKeep:    time.Duration(c.Cleanup.ClosedJobKeepDays) * 24 * time.Hour,
+		JobDeleteBatch:   c.Cleanup.JobDeleteBatch,
 	}
 }
 

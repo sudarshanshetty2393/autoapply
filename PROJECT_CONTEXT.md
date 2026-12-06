@@ -274,7 +274,10 @@ Repo: `github.com/sudarshanshetty2393/autoapply` (Go module path is the same plu
 - `X-Request-ID` on every request, included in all `*Ctx` logs.
 - Rate limits per IP and per user, answering 429 with Retry-After.
 - Sentry gets 5xx errors, panics and final job failures.
-- The `cleanup` periodic job removes ended sessions, old alerts and ended tokens.
+- The `cleanup` periodic job removes ended sessions, old alerts and ended tokens, and (2026-12-06) **closed jobs
+  `CLEANUP_CLOSEDJOBKEEPDAYS` after closing** that no match, application, Apply-by-hand item or attempt points to
+  (batches of `CLEANUP_JOBDELETEBATCH`; skip records cascade), plus job readings no job uses. Neon's free plan caps
+  storage at **1 GB per project**; jobs were ~400 MB of it, half of that closed jobs.
 
 ### River queues (worker)
 | Queue | Size (env) | Work |
@@ -436,6 +439,7 @@ Afterwards, delete the `%@example.test` users and invites from the DB and stop e
 - `e15fcab`: **resume picker** (resume focus, focus fit, AI close-call pick with reason, unconfirmed skills).
 - `65038f6`: **real submission** for Greenhouse and Lever (submit step, "Submit for real" on one job, Unsure =
   never retried, auto-pause after refusals), behind `APPLY_SUBMITENABLED`.
+- `2a2f9bc`: every Groq model takes its turn. Next: daily cleanup of old closed jobs + indexes.
 - `e84a247`: DeepSeek + Groq fallback models, provider cooldowns, "Already applied" on Submit for real.
 - `b79c1f0` (2026-11-07): crawler busy-slowdown floor and recovery, deadline-aware page reading, BOM and Keka
   "tenant not found"; **43 job categories** with a title browser and skip-word warning; 20 verified companies.

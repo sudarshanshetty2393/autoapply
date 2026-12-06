@@ -15,6 +15,8 @@ type Settings struct {
 	SessionKeep      time.Duration
 	NotificationKeep time.Duration
 	TokenKeep        time.Duration
+	ClosedJobKeep    time.Duration
+	JobDeleteBatch   int
 }
 
 // Result counts what one cleanup run removed.
@@ -24,6 +26,8 @@ type Result struct {
 	Tokens        int64
 	LinkCodes     int64
 	QueueItems    int64
+	Jobs          int64
+	Analyses      int64
 }
 
 type MaintenanceService interface {
@@ -72,9 +76,35 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 		return result, err
 	}
 
+	if result.Jobs, err = s.deleteClosedJobs(ctx, now.Add(-s.settings.ClosedJobKeep)); err != nil {
+		return result, err
+	}
+
+	if result.Analyses, err = s.repo.JDAnalysisRepository.DeleteUnused(ctx, nil); err != nil {
+		return result, err
+	}
+
 	logger.GetLogger().InfoCtx(ctx, "cleanup: %d sessions, %d notifications, %d extension tokens, %d link codes removed; "+
-		"%d queue items expired",
-		result.Sessions, result.Notifications, result.Tokens, result.LinkCodes, result.QueueItems)
+		"%d queue items expired; %d closed jobs and %d unused job readings deleted",
+		result.Sessions, result.Notifications, result.Tokens, result.LinkCodes, result.QueueItems, result.Jobs, result.Analyses)
 
 	return result, nil
+}
+
+// deleteClosedJobs removes jobs closed before the cutoff that nothing of a user points to, a batch at a time so
+// each statement stays short. Their skip records go with them; applications keep their own copy of the job.
+func (s *maintenanceService) deleteClosedJobs(ctx context.Context, closedBefore time.Time) (int64, httperror.AppError) {
+	batch := max(s.settings.JobDeleteBatch, 1)
+	var total int64
+
+	for {
+		n, err := s.repo.JobRepository.DeleteClosedUnused(ctx, closedBefore, batch, nil)
+		if err != nil {
+			return total, err
+		}
+		total += n
+		if n < int64(batch) {
+			return total, nil
+		}
+	}
 }

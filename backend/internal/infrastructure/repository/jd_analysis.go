@@ -16,6 +16,7 @@ type JDAnalysisRepository interface {
 	Upsert(ctx context.Context, analysis entity.JDAnalysis, db *gorm.DB) httperror.AppError
 	GetByHash(ctx context.Context, jdHash string, db *gorm.DB) (*entity.JDAnalysis, httperror.AppError)
 	GetByHashes(ctx context.Context, jdHashes []string, withEmbedding bool, db *gorm.DB) (map[string]entity.JDAnalysis, httperror.AppError)
+	DeleteUnused(ctx context.Context, db *gorm.DB) (int64, httperror.AppError)
 }
 
 type jdAnalysisRepository struct {
@@ -100,4 +101,20 @@ func (u jdAnalysisRepository) GetByHashes(
 	}
 
 	return result, nil
+}
+
+// DeleteUnused removes job readings that no job (open or closed) has the description of any more.
+func (u jdAnalysisRepository) DeleteUnused(ctx context.Context, db *gorm.DB) (int64, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	res := tx.WithContext(ctx).Exec(`DELETE FROM jd_analyses a WHERE NOT EXISTS (SELECT 1 FROM jobs j WHERE j.jd_hash = a.jd_hash)`)
+	if res.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "deleting unused job readings failed: %v", res.Error)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "deleting job readings failed")
+	}
+
+	return res.RowsAffected, nil
 }
