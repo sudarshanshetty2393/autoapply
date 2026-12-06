@@ -49,8 +49,9 @@ func TestRedactContacts(t *testing.T) {
 
 func TestDescribeResumeCleansTheReading(t *testing.T) {
 	f := &fakeLLM{reply: `{"role": " Java backend developer ", "mainStack": ["java", "Spring Boot", "java", "kafka"],
+		"skills": ["golang", "Docker", "k8s", "Kafka", "Hibernate"],
 		"domains": ["fintech", " "], "summary": "Backend services in Java."}`}
-	r := NewRouter([]LLM{f}, nil, nil, 25, time.Minute).WithResumeChars(50)
+	r := NewRouter([]LLM{f}, nil, nil, 25, time.Minute).WithResumeChars(50).WithResumeSkills(6)
 
 	focus, err := r.DescribeResume(context.Background(), strings.Repeat("x", 200))
 	if err != nil {
@@ -61,11 +62,15 @@ func TestDescribeResumeCleansTheReading(t *testing.T) {
 		strings.Join(focus.Domains, ",") != "fintech" || focus.Provider != "fake" {
 		t.Errorf("focus = %+v", focus)
 	}
+	// every skill: the main stack first, names cleaned like the job reader's, no repeats, capped at 6
+	if got := strings.Join(focus.Skills, ","); got != "Java,Spring Boot,Kafka,Go,Docker,Kubernetes" {
+		t.Errorf("skills = %s", got)
+	}
 	if len(f.sent) != 50 {
 		t.Errorf("sent %d characters, want the 50-character cap", len(f.sent))
 	}
 
-	if _, err := NewRouter([]LLM{&fakeLLM{reply: `{"role": "", "mainStack": [], "domains": [], "summary": ""}`}}, nil, nil, 25, time.Minute).
+	if _, err := NewRouter([]LLM{&fakeLLM{reply: `{"role": "", "mainStack": [], "skills": [], "domains": [], "summary": ""}`}}, nil, nil, 25, time.Minute).
 		DescribeResume(context.Background(), "text"); !errors.Is(err, ErrInvalidOutput) {
 		t.Errorf("an empty reading should be invalid, got %v", err)
 	}
@@ -93,5 +98,16 @@ func TestPickResume(t *testing.T) {
 
 	if _, _, err := NewRouter(nil, nil, nil, 25, time.Minute).PickResume(context.Background(), "job", options); !errors.Is(err, ErrNotConfigured) {
 		t.Errorf("no provider: err = %v", err)
+	}
+}
+
+func TestJobAndResumeReadersShareSkillNaming(t *testing.T) {
+	for name, prompt := range map[string]string{"job": analyzeSystemPrompt, "resume": describeResumeSystemPrompt} {
+		if !strings.Contains(prompt, skillNamingRules) {
+			t.Errorf("the %s reader should use the shared skill naming rules", name)
+		}
+	}
+	if !strings.Contains(describeResumeSystemPrompt, "experience bullets, projects") {
+		t.Error("the resume reader should look for skills beyond the skills section")
 	}
 }

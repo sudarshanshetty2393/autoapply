@@ -200,6 +200,7 @@ func newLLMRouter(c *config.Config) *llm.Router {
 
 	router := llm.NewRouter(pick(c.LLM.AnalyzeProviders), pick(c.LLM.MapFieldProviders), gemini, c.Match.MaxSuggestedSkills,
 		time.Duration(c.LLM.RateLimitSnoozeSec)*time.Second).WithResumeChars(c.LLM.MaxResumeChars).
+		WithResumeSkills(c.Resume.MaxSkills).
 		WithMaxCooldown(time.Duration(c.LLM.MaxCooldownMinutes) * time.Minute)
 
 	logger.GetLogger().Infof("AI providers in order: %s", strings.Join(router.AnalyzerNames(), ", "))

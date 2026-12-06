@@ -230,6 +230,11 @@ Repo: `github.com/sudarshanshetty2393/autoapply` (Go module path is the same plu
     removed by `llm.RedactContacts`) into `resume_versions.focus_*` (role, main stack, domains, summary). The
     periodic `describe_resumes` job (`RESUME_DESCRIBEMINUTES`, on start too) catches up. Users can correct role
     and stack (`POST /resumes/:id/focus`); a correction is never overwritten.
+  - **Resume skills** (2026-12-06): the same AI call that reads the focus extracts every skill the resume shows
+    (up to `RESUME_MAXSKILLS`), and they replace the dictionary's suggestions (the dictionary is only the fallback
+    until the AI has read it). The job and resume readers share `skillNamingRules` (one skill per item, canonical
+    names, domains and soft skills left out), so matching compares like with like. A user-corrected role/stack is
+    kept on re-read; only skills refresh. Confirmed skills still override suggestions.
   - A resume is usable with confirmed skills **or** with suggested skills from its current file until confirmed
     (before 2026-11-07 unconfirmed resumes were ignored, so one resume won every job).
 - Match statuses: `REVIEW QUEUED APPLYING APPLIED DRY_RUN NEEDS_INPUT BLOCKED FAILED EXPIRED REJECTED CANCELLED`.
@@ -439,7 +444,8 @@ Afterwards, delete the `%@example.test` users and invites from the DB and stop e
 - `e15fcab`: **resume picker** (resume focus, focus fit, AI close-call pick with reason, unconfirmed skills).
 - `65038f6`: **real submission** for Greenhouse and Lever (submit step, "Submit for real" on one job, Unsure =
   never retried, auto-pause after refusals), behind `APPLY_SUBMITENABLED`.
-- `2a2f9bc`: every Groq model takes its turn. Next: daily cleanup of old closed jobs + indexes.
+- `2a2f9bc`: every Groq model takes its turn. `ab382b7`: daily cleanup of old closed jobs + indexes.
+- Next: AI resume-skill extraction with naming rules shared with the job reader; resumes re-read once.
 - `e84a247`: DeepSeek + Groq fallback models, provider cooldowns, "Already applied" on Submit for real.
 - `b79c1f0` (2026-11-07): crawler busy-slowdown floor and recovery, deadline-aware page reading, BOM and Keka
   "tenant not found"; **43 job categories** with a title browser and skip-word warning; 20 verified companies.

@@ -32,14 +32,30 @@ roleCategory: the main kind of work, judged by what the person will do day to da
   Education & services: EDUCATION (teaching, tutoring, training, instructional design), HOSPITALITY (hotels,
   travel, food and events), RETAIL (stores, merchandising, category management).
   OTHER only when none fits.
-mustHaveSkills: the skills, tools, technologies, methods and certifications the description requires
-  (sections like "requirements", "must have", "you have", "qualifications"). Short canonical names, e.g. "Go",
-  "Kubernetes", "SQL", "Power BI", "Figma", "Salesforce", "GST", "Financial Modelling". No soft skills like
-  "communication" or "teamwork".
-niceToHaveSkills: ones described as a plus, preferred or bonus.
+mustHaveSkills: every skill the description requires: in requirement sections ("requirements", "must have", "you
+  have", "qualifications", "what we're looking for") and skills the responsibilities clearly depend on. Read the
+  whole description, including lists like "Java/Spring/Hibernate" and "experience with X or Y" (list both).
+niceToHaveSkills: skills described as a plus, preferred, bonus or "good to have". A skill is in one list only.
+` + skillNamingRules + `
 seniority: from the title and the experience asked for.
 domain: the business domain in one or two words (e.g. "payments", "e-commerce", "developer tools"), or "" if unclear.
 experienceMinYears / experienceMaxYears: years of experience asked for, or null when not stated.`
+
+// skillNamingRules are shared by the job and resume readers, so both sides name a skill the same way and
+// matching compares like with like.
+const skillNamingRules = `Skill names (every skill list):
+- One skill per item: split "Java/Spring Boot", "AWS (EC2, S3)" or "React and Redux" into separate items; for
+  cloud services list the platform and each named service ("AWS", "AWS Lambda").
+- Short canonical names as commonly written: "Go" (not Golang), "JavaScript", "TypeScript", "Node.js", "React",
+  "Next.js", "Spring Boot", "PostgreSQL", "MySQL", "MongoDB", "Redis", "Kafka", "Docker", "Kubernetes", "AWS",
+  "GCP", "Azure", "REST APIs", "gRPC", "GraphQL", "CI/CD", "Microservices", "Machine Learning", "Power BI", "Excel",
+  "Tally", "GST", "Salesforce", "Figma", "AutoCAD", "SAP FICO". Use the same name every time.
+- Include languages, frameworks, libraries, databases, cloud services, tools, platforms, protocols, methods and
+  practices (e.g. "System Design", "TDD", "Agile"), certifications, licences, and the hard skills of non-tech work
+  (e.g. "Bank Reconciliation", "Financial Modelling", "Recruiting", "SEO", "Patient Care").
+- Leave out soft skills (communication, teamwork, ownership), job titles, company or product names that aren't
+  tools, degrees, and years of experience. A business domain (fintech, payments, e-commerce, KYC) is not a skill
+  unless the work itself is that skill (KYC for a compliance analyst).`
 
 const mapFieldSystemPrompt = `You map a job application form field to the key that answers it.
 Pick the single key from the list whose meaning matches the field label.

@@ -23,9 +23,10 @@ type Router struct {
 	maxSkills   int
 	snoozeAfter time.Duration
 
-	maxResumeChars int
-	maxCooldown    time.Duration
-	cool           cooldowns
+	maxResumeChars  int
+	maxResumeSkills int
+	maxCooldown     time.Duration
+	cool            cooldowns
 }
 
 func NewRouter(analyzers []LLM, mappers []LLM, embedder Embedder, maxSkills int, snoozeAfter time.Duration) *Router {

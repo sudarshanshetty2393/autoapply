@@ -52,7 +52,8 @@ func (s *resumeService) ExtractText(ctx context.Context, versionId string, final
 
 	now := s.now()
 	version.ExtractedText = &text
-	version.SuggestedSkills = skills.Default().Suggest(text, MaxSuggestions)
+	// the dictionary's suggestions until the AI reads the resume (readFocus replaces them)
+	version.SuggestedSkills = skills.Default().Suggest(text, s.settings.MaxSkills)
 	version.ExtractionStatus = extractionstatusenum.DONE
 	version.ExtractionError = nil
 	version.ExtractedAt = &now

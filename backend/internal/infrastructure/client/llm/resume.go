@@ -10,15 +10,16 @@ import (
 )
 
 const (
-	maxFocusRole      = 80
-	maxFocusStack     = 10
-	maxFocusDomains   = 5
-	maxFocusDomain    = 40
-	maxFocusSummary   = 300
-	maxPickReason     = 200
-	defaultResumeChar = 12000
-	minNameWord       = 3
-	redacted          = "[removed]"
+	maxFocusRole        = 80
+	maxFocusStack       = 10
+	maxFocusDomains     = 5
+	maxFocusDomain      = 40
+	maxFocusSummary     = 300
+	maxPickReason       = 200
+	defaultResumeChar   = 12000
+	defaultResumeSkills = 50
+	minNameWord         = 3
+	redacted            = "[removed]"
 )
 
 // ResumeFocus is the AI's reading of a whole resume: what work it is aimed at and its main tools, most
@@ -26,9 +27,11 @@ const (
 type ResumeFocus struct {
 	Role      string   `json:"role"`
 	MainStack []string `json:"mainStack"`
-	Domains   []string `json:"domains"`
-	Summary   string   `json:"summary"`
-	Provider  string   `json:"-"`
+	// Skills are every skill the resume shows, most important first, named like the job reader names them
+	Skills   []string `json:"skills"`
+	Domains  []string `json:"domains"`
+	Summary  string   `json:"summary"`
+	Provider string   `json:"-"`
 }
 
 // ResumeOption is one resume offered to PickResume, described by its focus (never the resume itself).
@@ -39,14 +42,18 @@ type ResumeOption struct {
 	Summary   string
 }
 
-const describeResumeSystemPrompt = `You read a candidate's resume and describe what work it is aimed at, for a tool that
-picks the best of several resumes for each job. Contact details have been removed.
+const describeResumeSystemPrompt = `You read a candidate's resume for a job-matching tool: it matches the resume's
+skills against job requirements and picks the best of several resumes for each job. Contact details have been
+removed. Return only what the resume states or clearly shows. Do not invent skills.
 role: the job the resume targets, in a few words, e.g. "Java backend developer", "Full stack developer (React, Node)",
   "Data analyst". Judge by the experience and projects, not only the headline.
-mainStack: the languages, frameworks, tools and methods the resume is strongest in, most important first (what the
-  experience and projects lean on most), at most 10. Short canonical names, e.g. "Java", "Spring Boot", "Go", "Kafka".
+mainStack: the skills the resume is strongest in, most important first (what the experience and projects lean on
+  most), at most 10.
+skills: every skill the resume shows anywhere: skills sections, experience bullets, projects, certifications and
+  education. Most important first. Include a skill used in a project even if it isn't in the skills section.
 domains: business domains the experience is in, e.g. "fintech", "e-commerce"; empty if unclear.
-summary: two short sentences on what makes this resume different, e.g. its strongest experience.`
+summary: two short sentences on what makes this resume different, e.g. its strongest experience.
+` + skillNamingRules
 
 const pickResumeSystemPrompt = `You choose which of a candidate's resumes fits a job best. Each resume is described by
 the role it targets, its main stack (most important first) and a summary. Prefer the resume whose role and main
@@ -59,9 +66,10 @@ func describeResumeSchema() map[string]any {
 	return map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"role": map[string]any{"type": "string"}, "mainStack": list, "domains": list, "summary": map[string]any{"type": "string"},
+			"role": map[string]any{"type": "string"}, "mainStack": list, "skills": list, "domains": list,
+			"summary": map[string]any{"type": "string"},
 		},
-		"required":             []string{"role", "mainStack", "domains", "summary"},
+		"required":             []string{"role", "mainStack", "skills", "domains", "summary"},
 		"additionalProperties": false,
 	}
 }
@@ -114,6 +122,20 @@ func RedactContacts(text string, names ...string) string {
 	return text
 }
 
+// WithResumeSkills caps how many skills are kept from a resume (RESUME_MAXSKILLS).
+func (r *Router) WithResumeSkills(n int) *Router {
+	r.maxResumeSkills = n
+	return r
+}
+
+func (r *Router) resumeSkillLimit() int {
+	if r.maxResumeSkills > 0 {
+		return r.maxResumeSkills
+	}
+
+	return defaultResumeSkills
+}
+
 // WithResumeChars caps how much resume text is sent when describing a resume (LLM_MAXRESUMECHARS).
 func (r *Router) WithResumeChars(n int) *Router {
 	r.maxResumeChars = n
@@ -142,6 +164,7 @@ func (r *Router) DescribeResume(ctx context.Context, text string) (ResumeFocus, 
 	focus.Provider = provider
 	focus.Role = clip(strings.TrimSpace(focus.Role), maxFocusRole)
 	focus.MainStack = cleanSkills(focus.MainStack, nil, maxFocusStack)
+	focus.Skills = cleanSkills(append(append([]string{}, focus.MainStack...), focus.Skills...), nil, r.resumeSkillLimit())
 	focus.Summary = clip(strings.TrimSpace(focus.Summary), maxFocusSummary)
 
 	domains := []string{}

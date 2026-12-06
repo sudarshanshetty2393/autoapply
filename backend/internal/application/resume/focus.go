@@ -12,10 +12,12 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/skills"
 )
 
-// readFocus asks the AI what the resume is aimed at (role, main stack) and stores it on the version. Contact
-// details and the user's name are removed first. A failure leaves FocusAt empty; DescribeMissing tries again.
+// readFocus asks the AI what the resume is aimed at (role, main stack) and for every skill it shows, and stores
+// them on the version: the AI's skills replace the dictionary's suggestions. A role and stack the user corrected
+// are kept; only the skills are refreshed. Contact details and the user's name are removed first. A failure
+// leaves FocusAt empty and the dictionary's suggestions in place; DescribeMissing tries again.
 func (s *resumeService) readFocus(ctx context.Context, version *entity.ResumeVersion) {
-	if s.embedder == nil || !s.embedder.HasLLM() || version.ExtractedText == nil || version.FocusEdited {
+	if s.embedder == nil || !s.embedder.HasLLM() || version.ExtractedText == nil {
 		return
 	}
 
@@ -31,12 +33,17 @@ func (s *resumeService) readFocus(ctx context.Context, version *entity.ResumeVer
 	}
 
 	now := s.now()
-	version.FocusRole, version.FocusSummary = &focus.Role, &focus.Summary
-	version.FocusStack, version.FocusDomains = focus.MainStack, focus.Domains
+	if !version.FocusEdited {
+		version.FocusRole, version.FocusStack = &focus.Role, focus.MainStack
+	}
+	version.FocusSummary, version.FocusDomains = &focus.Summary, focus.Domains
+	if len(focus.Skills) > 0 {
+		version.SuggestedSkills = focus.Skills
+	}
 	version.FocusAt = &now
 
-	logger.GetLogger().InfoCtx(ctx, "resume version %s reads as %q (%s), by %s",
-		version.ID, focus.Role, strings.Join(focus.MainStack, ", "), focus.Provider)
+	logger.GetLogger().InfoCtx(ctx, "resume version %s reads as %q (%s), %d skills, by %s",
+		version.ID, focus.Role, strings.Join(focus.MainStack, ", "), len(focus.Skills), focus.Provider)
 }
 
 // DescribeMissing reads resumes the AI hasn't read yet (new deploys, earlier failures), a batch at a time, and

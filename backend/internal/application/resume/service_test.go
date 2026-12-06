@@ -424,7 +424,10 @@ func (f *fakeAI) DescribeResume(_ context.Context, text string) (llm.ResumeFocus
 	if f.fail {
 		return llm.ResumeFocus{}, errors.New("rate limited")
 	}
-	return llm.ResumeFocus{Role: "Java backend developer", MainStack: []string{"Java", "Spring Boot"}, Summary: "Java services."}, nil
+	return llm.ResumeFocus{
+		Role: "Java backend developer", MainStack: []string{"Java", "Spring Boot"}, Summary: "Java services.",
+		Skills: []string{"Java", "Spring Boot", "Hibernate", "Docker"},
+	}, nil
 }
 
 func TestResumeFocusIsReadCaughtUpAndCorrected(t *testing.T) {
@@ -473,6 +476,9 @@ func TestResumeFocusIsReadCaughtUpAndCorrected(t *testing.T) {
 	if f := detail.CurrentVersion.Focus; f == nil || f.Role != "Java backend developer" || strings.Join(f.MainStack, ",") != "Java,Spring Boot" {
 		t.Fatalf("focus = %+v", detail.CurrentVersion.Focus)
 	}
+	if got := strings.Join(detail.CurrentVersion.SuggestedSkills, ","); got != "Java,Spring Boot,Hibernate,Docker" {
+		t.Errorf("the AI's skills should replace the dictionary's, got %s", got)
+	}
 	if n, _ := e.svc.DescribeMissing(ctx); n != 0 {
 		t.Errorf("a described resume was read again (%d)", n)
 	}
@@ -489,5 +495,25 @@ func TestResumeFocusIsReadCaughtUpAndCorrected(t *testing.T) {
 
 	if _, err := e.svc.UpdateFocus(ctx, e.other.ID, r.Id, UpdateFocusRequest{Role: "x y", MainStack: []string{"Go"}}); err == nil {
 		t.Error("another user changed this resume's focus")
+	}
+
+	// a re-read keeps the user's correction and refreshes only the skills
+	v, verr := e.repo.ResumeVersionRepository.GetById(ctx, got.CurrentVersion.Id, nil)
+	if verr != nil || v == nil {
+		t.Fatalf("version: %v", verr)
+	}
+	v.FocusAt, v.SuggestedSkills = nil, []string{"stale"}
+	if _, serr := e.repo.ResumeVersionRepository.Save(ctx, *v, nil); serr != nil {
+		t.Fatal(serr.Message)
+	}
+	if n, _ := e.svc.DescribeMissing(ctx); n != 1 {
+		t.Fatalf("re-read %d resumes, want 1", n)
+	}
+	reread, _ := e.svc.GetResume(ctx, e.user.ID, r.Id)
+	if f := reread.CurrentVersion.Focus; f.Role != "Java and Kafka developer" || strings.Join(f.MainStack, ",") != "Java,Kafka" || !f.Edited {
+		t.Errorf("the user's correction should survive a re-read, got %+v", f)
+	}
+	if got := strings.Join(reread.CurrentVersion.SuggestedSkills, ","); got != "Java,Spring Boot,Hibernate,Docker" {
+		t.Errorf("a re-read should refresh the skills, got %s", got)
 	}
 }

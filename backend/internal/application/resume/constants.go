@@ -13,7 +13,6 @@ const (
 	MaxRoleTagLength  = 30
 	MaxSkillLength    = 40
 	MaxFileNameLength = 100
-	MaxSuggestions    = 30
 	BytesPerMB        = 1 << 20
 
 	MsgResumeNotFound    = "resume not found"
