@@ -190,6 +190,9 @@ jobs:
       STORAGE_SECRETACCESSKEY: test
       STORAGE_BUCKET: autoapply
       APPLY_SUBMITENABLED: "false"
+      # every test signs in from the same address; the production per-IP limit made sign-ins fail with 429
+      RATELIMIT_PERIPPERMINUTE: "6000"
+      RATELIMIT_BURST: "600"
       E2E_ADMIN_EMAIL: e2e-admin@example.test
 
     steps:
