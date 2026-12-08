@@ -234,7 +234,7 @@ func (r *Router) structured(ctx context.Context, what string, system string, use
 		logger.GetLogger().WarnCtx(ctx, "%s with %s failed: %v", what, p.Name(), err)
 		lastErr = err
 
-		if r.coolDown(p, err) {
+		if r.coolDown(ctx, p, err) {
 			limited = true
 		}
 	}

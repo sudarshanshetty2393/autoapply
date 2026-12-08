@@ -178,17 +178,18 @@ type CrawlConfig struct {
 // LLMConfig: providers for JD analysis, embeddings and form-label mapping. Without any
 // key the built-in keyword analyzer is used and similarity scoring is skipped.
 type LLMConfig struct {
-	AnalyzeProviders      string  `default:"deepseek,gemini,groq,groqfallback,claude"` // tried in this order
-	MapFieldProviders     string  `default:"claude,deepseek,gemini,groq,groqfallback"`
-	RequestTimeoutSeconds int     `default:"60"`
-	MaxJdChars            int     `default:"12000"`
-	MaxResumeChars        int     `default:"12000"` // resume text sent when the AI reads a resume (contact details removed)
-	MaxRetries            int     `default:"2"`
-	Workers               int     `default:"2"` // parallel analysis jobs (River "llm" queue)
-	AnalyzeMaxAttempts    int     `default:"5"`
-	RateLimitSnoozeSec    int     `default:"60"`
-	MaxCooldownMinutes    int     `default:"60"` // a provider that says "try again in …" is skipped that long, at most this
-	Temperature           float64 `default:"0"`
+	AnalyzeProviders       string  `default:"deepseek,gemini,groq,groqfallback,claude"` // tried in this order
+	MapFieldProviders      string  `default:"claude,deepseek,gemini,groq,groqfallback"`
+	RequestTimeoutSeconds  int     `default:"60"`
+	MaxJdChars             int     `default:"12000"`
+	MaxResumeChars         int     `default:"12000"` // resume text sent when the AI reads a resume (contact details removed)
+	MaxRetries             int     `default:"2"`
+	Workers                int     `default:"2"` // parallel analysis jobs (River "llm" queue)
+	AnalyzeMaxAttempts     int     `default:"5"`
+	RateLimitSnoozeSec     int     `default:"60"`
+	MaxCooldownMinutes     int     `default:"60"` // a provider that says "try again in …" is skipped that long, at most this
+	TimeoutCooldownMinutes int     `default:"10"` // a provider that didn't answer within the request timeout is skipped this long
+	Temperature            float64 `default:"0"`
 
 	GeminiAPIKey         string `default:""`
 	GeminiBaseURL        string `default:"https://generativelanguage.googleapis.com/v1beta"`

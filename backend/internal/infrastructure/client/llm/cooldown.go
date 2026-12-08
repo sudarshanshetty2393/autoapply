@@ -1,7 +1,9 @@
 package llm
 
 import (
+	"context"
 	"errors"
+	"net"
 	"regexp"
 	"sync"
 	"time"
@@ -26,6 +28,12 @@ func (r *Router) WithMaxCooldown(d time.Duration) *Router {
 	return r
 }
 
+// WithTimeoutCooldown sets how long a provider that didn't answer in time is skipped (LLM_TIMEOUTCOOLDOWNMINUTES).
+func (r *Router) WithTimeoutCooldown(d time.Duration) *Router {
+	r.timeoutCooldown = d
+	return r
+}
+
 // cooling reports whether the provider is still being skipped after a rate limit.
 func (r *Router) cooling(p LLM) bool {
 	r.cool.mu.Lock()
@@ -35,8 +43,19 @@ func (r *Router) cooling(p LLM) bool {
 }
 
 // coolDown skips a provider that answered with a rate limit: for its Retry-After, or the wait its message names,
-// or LLM_RATELIMITSNOOZESEC; never longer than the max cooldown. It reports whether err was a rate limit.
-func (r *Router) coolDown(p LLM, err error) bool {
+// or LLM_RATELIMITSNOOZESEC; never longer than the max cooldown. A provider that didn't answer in time is skipped
+// for LLM_TIMEOUTCOOLDOWNMINUTES, so the next calls don't each wait out the timeout too (a timeout of ctx itself is
+// the caller's, not the provider's). It reports whether the provider is now cooling down.
+func (r *Router) coolDown(ctx context.Context, p LLM, err error) bool {
+	if timedOut(ctx, err) {
+		if r.timeoutCooldown <= 0 {
+			return false
+		}
+		r.skip(p, r.timeoutCooldown)
+		logger.GetLogger().WarnCtx(ctx, "%s didn't answer in time; skipping it for %s", p.Name(), r.timeoutCooldown)
+		return true
+	}
+
 	var se *statusError
 	if !errors.As(err, &se) || !se.rateLimited() {
 		return false
@@ -57,19 +76,34 @@ func (r *Router) coolDown(p LLM, err error) bool {
 		wait = r.maxCooldown
 	}
 
-	r.cool.mu.Lock()
-	if r.cool.until == nil {
-		r.cool.until = map[string]time.Time{}
-	}
-	r.cool.until[p.Name()] = time.Now().Add(wait)
-	r.cool.mu.Unlock()
-
-	logger.GetLogger().Warnf("%s is rate limited; skipping it for %s", p.Name(), wait.Round(time.Second))
+	r.skip(p, wait)
+	logger.GetLogger().WarnCtx(ctx, "%s is rate limited; skipping it for %s", p.Name(), wait.Round(time.Second))
 
 	return true
 }
 
-// soonestFree is how long until the first rate-limited provider is free again (snoozeAfter when none is cooling
+func (r *Router) skip(p LLM, wait time.Duration) {
+	r.cool.mu.Lock()
+	defer r.cool.mu.Unlock()
+
+	if r.cool.until == nil {
+		r.cool.until = map[string]time.Time{}
+	}
+	r.cool.until[p.Name()] = time.Now().Add(wait)
+}
+
+// timedOut reports whether err is the provider's request timing out while ctx itself still had time.
+func timedOut(ctx context.Context, err error) bool {
+	if err == nil || ctx.Err() != nil {
+		return false
+	}
+
+	var ne net.Error
+
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout())
+}
+
+// soonestFree is how long until the first cooling provider is free again (snoozeAfter when none is cooling
 // down). Providers failing for other reasons don't count: waiting won't fix them.
 func (r *Router) soonestFree(providers []LLM) time.Duration {
 	r.cool.mu.Lock()

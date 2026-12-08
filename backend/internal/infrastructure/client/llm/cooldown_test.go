@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -86,5 +87,46 @@ func TestCooldownIsCapped(t *testing.T) {
 	r.cool.mu.Unlock()
 	if left > time.Hour {
 		t.Errorf("cooldown %s should be capped at 1h", left)
+	}
+}
+
+// timeoutErr is what an http.Client gives when the provider doesn't answer within its Timeout.
+type timeoutErr struct{}
+
+func (timeoutErr) Error() string   { return "Client.Timeout exceeded while awaiting headers" }
+func (timeoutErr) Timeout() bool   { return true }
+func (timeoutErr) Temporary() bool { return true }
+
+func TestProviderThatTimesOutIsSkipped(t *testing.T) {
+	gemini := &countingLLM{name: "gemini", err: fmt.Errorf("gemini: Post: %w", timeoutErr{})}
+	groq := &countingLLM{name: "groq"}
+	r := NewRouter([]LLM{gemini, groq}, nil, nil, 25, time.Minute).WithTimeoutCooldown(10 * time.Minute)
+
+	for range 3 {
+		_, _ = r.DescribeResume(context.Background(), "resume")
+	}
+	if gemini.calls != 1 || groq.calls != 3 {
+		t.Errorf("gemini asked %d times (want 1, then skipped), groq %d", gemini.calls, groq.calls)
+	}
+
+	r.cool.mu.Lock()
+	left := time.Until(r.cool.until["gemini"])
+	r.cool.mu.Unlock()
+	if left < 9*time.Minute || left > 10*time.Minute {
+		t.Errorf("gemini skipped for %s, want about 10m", left)
+	}
+}
+
+func TestCallerTimeoutDoesNotBlameTheProvider(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	r := NewRouter(nil, nil, nil, 25, time.Minute).WithTimeoutCooldown(10 * time.Minute)
+	gemini := &countingLLM{name: "gemini"}
+	if r.coolDown(ctx, gemini, fmt.Errorf("gemini: %w", context.DeadlineExceeded)) || r.cooling(gemini) {
+		t.Error("a request cut short by the caller's own deadline should not skip the provider")
+	}
+	if r.coolDown(context.Background(), gemini, errors.New("gemini: status 400")) {
+		t.Error("an ordinary error should not skip the provider")
 	}
 }

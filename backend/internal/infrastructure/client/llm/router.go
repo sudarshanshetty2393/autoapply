@@ -26,6 +26,7 @@ type Router struct {
 	maxResumeChars  int
 	maxResumeSkills int
 	maxCooldown     time.Duration
+	timeoutCooldown time.Duration
 	cool            cooldowns
 }
 
@@ -90,7 +91,7 @@ func (r *Router) AnalyzeJD(ctx context.Context, title string, jd string) (JDAnal
 		logger.GetLogger().WarnCtx(ctx, "jd analysis with %s failed: %v", p.Name(), err)
 		lastErr = err
 
-		if r.coolDown(p, err) {
+		if r.coolDown(ctx, p, err) {
 			limited = true
 		}
 	}
@@ -113,7 +114,7 @@ func (r *Router) MapField(ctx context.Context, label string, keys []string) (str
 
 		key, err := p.MapField(ctx, label, keys)
 		if err != nil {
-			r.coolDown(p, err)
+			r.coolDown(ctx, p, err)
 			lastErr = err
 			continue
 		}
