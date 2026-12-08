@@ -1778,6 +1778,49 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/extension/lookup': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Queue item for a page (extension)
+     * @description The open item whose job page is the given page (an application page matches its job page), and the
+     *     other open items on the same site.
+     */
+    get: {
+      parameters: {
+        query: {
+          /** @description Address of the page the extension is on */
+          url: string
+        }
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Item */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['apply.LookupResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/extension/queue': {
     parameters: {
       query?: never
@@ -1911,6 +1954,65 @@ export interface paths {
     }
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/extension/queue/{id}/resolve': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Answers for the fields on a form step (extension)
+     * @description The extension sends the fields it scanned on the current step (labels, kinds, options, what they hold);
+     *     each comes back filled, to check, needing the user, or left to the user (terms and consent boxes).
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Queue item id */
+          id: string
+        }
+        cookie?: never
+      }
+      /** @description Fields on the step */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['apply.ResolveFieldsRequest']
+        }
+      }
+      responses: {
+        /** @description Answers */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['apply.ResolveFieldsResponse']
+          }
+        }
+        /** @description Item already closed */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
     delete?: never
     options?: never
     head?: never
@@ -4318,6 +4420,19 @@ export interface components {
     'apply.ExtensionCompleteRequest': {
       answers?: components['schemas']['apply.ExtensionAnswer'][]
     }
+    'apply.ExtensionField': {
+      inputType: string
+      /** @enum {string} */
+      kind: 'text' | 'textarea' | 'select' | 'combobox' | 'multiselect' | 'radio' | 'checkbox' | 'file' | 'date'
+      /** @description Label is the question as shown; Section the group it sits in ("Education 1", "Work Experience 2") */
+      label: string
+      options: string[]
+      ref: string
+      required: boolean
+      section: string
+      /** @description Value is what the field holds already (filled by the site, or from the resume Workday read) */
+      value: string
+    }
     'apply.FillAnswer': {
       key: string
       question: string
@@ -4332,6 +4447,10 @@ export interface components {
       }
       resumeName: string
       resumeUrl: string
+    }
+    'apply.LookupResponse': {
+      item: components['schemas']['apply.ManualItemResponse'] | null
+      sameSite: components['schemas']['apply.ManualItemResponse'][]
     }
     'apply.ManualDetailsResponse': {
       applyUrl: string
@@ -4394,6 +4513,24 @@ export interface components {
       options: string[]
       status: components['schemas']['questionstatusenum.QuestionStatus']
       updatedAt: string
+    }
+    'apply.ResolveFieldsRequest': {
+      fields: components['schemas']['apply.ExtensionField'][]
+      step: string
+    }
+    'apply.ResolveFieldsResponse': {
+      fields: components['schemas']['apply.ResolvedField'][]
+      resumeName: string
+      resumeUrl: string
+    }
+    'apply.ResolvedField': {
+      alternates?: string[]
+      choices?: string[]
+      note?: string
+      ref: string
+      source?: string
+      status: string
+      text?: string
     }
     'apply.UpcomingItem': {
       applyUrl: string

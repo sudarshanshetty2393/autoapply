@@ -30,3 +30,7 @@ type NewTokenResponse struct {
 type MessageResponse struct {
 	Message string `json:"message"`
 }
+
+type LookupRequest struct {
+	URL string `form:"url" validate:"required,max=2000"`
+}

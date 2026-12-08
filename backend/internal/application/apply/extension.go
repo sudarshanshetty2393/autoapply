@@ -3,6 +3,9 @@ package apply
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 
 	"gorm.io/gorm"
@@ -216,4 +219,87 @@ func ProfileFields(p entity.Profile) map[string]string {
 	}
 
 	return fields
+}
+
+// LookupResponse is the open list item for the page the extension is on, if any, and the other open items on the
+// same site so the user can pick one.
+type LookupResponse struct {
+	Item     *ManualItemResponse  `json:"item" extensions:"x-nullable"`
+	SameSite []ManualItemResponse `json:"sameSite"`
+}
+
+// localeSegment is a language path segment like "en-US" that sites put in front of the same page.
+var localeSegment = regexp.MustCompile(`^[a-z]{2}(-[a-z]{2})?$`)
+
+// LookupItem finds the open list item whose job page is the page at rawURL: an application page
+// (".../job/Title_R123/apply/applyManually") matches its job page (".../en-US/job/Title_R123").
+func (s *applyService) LookupItem(ctx context.Context, userId string, rawURL string) (LookupResponse, httperror.AppError) {
+	host, path, ok := jobPageKey(rawURL)
+	if !ok {
+		return LookupResponse{}, httperror.NewHTTPError(httperror.BAD_REQUEST, MsgBadPageURL)
+	}
+
+	waiting := make([]string, 0, len(manualstatusenum.Waiting))
+	for _, st := range manualstatusenum.Waiting {
+		waiting = append(waiting, string(st))
+	}
+
+	list, err := s.ListManual(ctx, userId, ListManualRequest{Status: strings.Join(waiting, ","), PageSize: s.settings.MaxListItems})
+	if err != nil {
+		return LookupResponse{}, err
+	}
+
+	resp := LookupResponse{SameSite: []ManualItemResponse{}}
+	for i := range list.Items {
+		item := list.Items[i]
+		itemHost, itemPath, ok := jobPageKey(item.Job.ApplyURL)
+		if !ok || itemHost != host {
+			continue
+		}
+		if resp.Item == nil && sameJobPage(path, itemPath) {
+			resp.Item = &item
+			continue
+		}
+		resp.SameSite = append(resp.SameSite, item)
+	}
+
+	return resp, nil
+}
+
+// jobPageKey is a page's host and its path without the language segment and anything from "/apply" on.
+func jobPageKey(rawURL string) (string, []string, bool) {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
+		return "", nil, false
+	}
+
+	segments := []string{}
+	for _, seg := range strings.Split(strings.ToLower(u.EscapedPath()), "/") {
+		if seg == "" {
+			continue
+		}
+		if seg == "apply" {
+			break
+		}
+		segments = append(segments, seg)
+	}
+	if len(segments) > 0 && localeSegment.MatchString(segments[0]) {
+		segments = segments[1:]
+	}
+
+	return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www."), segments, true
+}
+
+// sameJobPage: the same path, or the same last segment when it carries a job id ("Title_R123").
+func sameJobPage(a []string, b []string) bool {
+	if len(a) == 0 || len(b) == 0 {
+		return false
+	}
+	if slices.Equal(a, b) {
+		return true
+	}
+
+	last := a[len(a)-1]
+
+	return strings.Contains(last, "_") && last == b[len(b)-1]
 }

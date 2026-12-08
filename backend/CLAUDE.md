@@ -142,6 +142,9 @@ Go service following Clean Architecture, laid out like the cognito service.
 - `application/notification` stores each alert in `notifications` and sends it from a `notify` job; the worker polls
   Telegram (`PollTelegram`) for `/start <code>` and `/stop`. Empty `TELEGRAM_BOTTOKEN` turns Telegram off.
 - Extension tokens (`aaext_...`, SHA-256 hash stored) work only on `/api/v1/extension/*` via `ExtensionAuthMiddleware`.
+- The extension (`/extension`, Workday assisted filling) asks `POST /extension/queue/:id/resolve` for each step's fields
+  (`apply/extension_fields.go`: the bot's mapper via `buildMapper`, plus multi-step rules) and `GET /extension/lookup`
+  for the item of an application page. Terms/consent checkboxes always come back YOURS; it never submits.
 
 ### Hardening (B9)
 - Every request gets an `X-Request-ID` (kept from the caller when safe) that appears in all `*Ctx` log lines.

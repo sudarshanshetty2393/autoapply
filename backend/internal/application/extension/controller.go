@@ -149,6 +149,49 @@ func (ec *ExtensionController) Complete(c *gin.Context) httperror.AppError {
 	})
 }
 
+// @Summary Answers for the fields on a form step (extension)
+// @Description The extension sends the fields it scanned on the current step (labels, kinds, options, what they hold);
+// @Description each comes back filled, to check, needing the user, or left to the user (terms and consent boxes).
+// @Tags Extension
+// @Accept json
+// @Produce json
+// @Security ExtensionToken
+// @Param id path string true "Queue item id"
+// @Param request body apply.ResolveFieldsRequest true "Fields on the step"
+// @Success 200 {object} apply.ResolveFieldsResponse "Answers"
+// @Failure 409 {object} map[string]interface{} "Item already closed"
+// @Router /api/v1/extension/queue/{id}/resolve [post]
+func (ec *ExtensionController) Resolve(c *gin.Context) httperror.AppError {
+	var req apply.ResolveFieldsRequest
+	if bindErr := c.ShouldBindJSON(&req); bindErr != nil {
+		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(bindErr, &req))
+	}
+
+	return ec.respond(c, func(userId string) (any, httperror.AppError) {
+		return ec.applyService.ResolveFields(c.Request.Context(), userId, c.Param("id"), req)
+	})
+}
+
+// @Summary Queue item for a page (extension)
+// @Description The open item whose job page is the given page (an application page matches its job page), and the
+// @Description other open items on the same site.
+// @Tags Extension
+// @Produce json
+// @Security ExtensionToken
+// @Param url query string true "Address of the page the extension is on"
+// @Success 200 {object} apply.LookupResponse "Item"
+// @Router /api/v1/extension/lookup [get]
+func (ec *ExtensionController) Lookup(c *gin.Context) httperror.AppError {
+	var req LookupRequest
+	if bindErr := c.ShouldBindQuery(&req); bindErr != nil {
+		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(bindErr, &req))
+	}
+
+	return ec.respond(c, func(userId string) (any, httperror.AppError) {
+		return ec.applyService.LookupItem(c.Request.Context(), userId, req.URL)
+	})
+}
+
 func (ec *ExtensionController) respond(c *gin.Context, call func(userId string) (any, httperror.AppError)) httperror.AppError {
 	userId, err := common.ExtractUserIdFromCtx(c.Request.Context())
 	if err != nil {

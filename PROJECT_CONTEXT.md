@@ -99,7 +99,8 @@ Access is **invite-only**. Admins invite users; emails in `AUTH_ADMINEMAILS` are
 | Alerts | Telegram bot (polling, not webhooks) |
 | Errors | Sentry (Go-Gin project, free plan) |
 | Web | React 19, Vite 8, TypeScript 6, Tailwind CSS v4, Radix (shadcn-style), TanStack Router + Query, Vitest 5, Playwright 1.63 |
-| CI | GitHub Actions `.github/workflows/ci.yml`: `backend`, `web` and `e2e` jobs |
+| CI | GitHub Actions `.github/workflows/ci.yml`: `backend`, `web`, `extension`, `e2e` and `docker` jobs |
+| Browser extension | `extension/`: Chrome/Edge Manifest V3, TypeScript, esbuild, Vitest + jsdom; served as `/downloads/vighnax-extension.zip` |
 | Deploy target | **Microsoft Azure VM** (Ubuntu 24.04, x86, at least 2 vCPU / 4 GB; switched from Oracle on 2026-11-03) with Docker, Caddy and `vighnax.duckdns.org`. **Not set up yet** |
 
 Repo: `github.com/sudarshanshetty2393/autoapply` (Go module path is the same plus `/backend`).
@@ -113,6 +114,7 @@ Repo: `github.com/sudarshanshetty2393/autoapply` (Go module path is the same plu
 /.github/workflows/ci.yml   backend (lint, swagger check, build, migrate up/down/up, tests, testcontainers),
                             web (api types, typecheck, lint, unit, build, perf budget),
                             e2e (Postgres + moto S3 + API + worker + mock Google + Playwright)
+/extension                  Chrome/Edge extension that fills Workday applications (README.md: build, install, trials)
 /docs/requirements.md       original requirements (actually a PDF saved with an .md name)
 /backend
   CLAUDE.md                 backend conventions: read it, it is accurate
@@ -274,6 +276,14 @@ Repo: `github.com/sudarshanshetty2393/autoapply` (Go module path is the same plu
   `daily_summary` is periodic. **Only one poller per bot token**: don't run a local worker against the prod
   bot.
 - Extension tokens (`aaext_…`, hash stored) work on `/api/v1/extension/*` only.
+- **Workday assisted filling** (the extension, `extension/README.md`): the user signs in to each company's Workday
+  site; on each step the panel scans the fields, `POST extension/queue/:id/resolve` answers them (the bot's field
+  mapper plus multi-step rules: source of application, phone type, former employee, country phone code with the
+  local number, first work/education entry, resume skills, self-identify date), the extension fills them and marks
+  each filled / check / needs you / yours. It never submits, never ticks terms or consent boxes, never touches
+  sign-in. After the user's own Submit and Workday's confirmation it calls `complete` (history origin EXTENSION,
+  typed answers to the answer bank, company name generalized). `GET extension/lookup?url=` finds the item for an
+  application page (`.../job/X_R1/apply/...` matches `.../en-US/job/X_R1`).
 
 ### Hardening
 - `X-Request-ID` on every request, included in all `*Ctx` logs.
@@ -308,7 +318,7 @@ All run on start too.
   `questions` (+ `answer`)
 - `applications` (+ `export.csv`, `stats`, `:id`, `screenshots/:which`, `status`)
 - `notifications/settings|telegram/link|telegram/test`
-- `extension/tokens`, `extension/queue…`
+- `extension/tokens`, `extension/queue…` (+ `resolve`, `complete`, `resume`), `extension/lookup`
 - `dashboard`, `onboarding`
 
 ### Web app
@@ -445,7 +455,12 @@ Afterwards, delete the `%@example.test` users and invites from the DB and stop e
 - `65038f6`: **real submission** for Greenhouse and Lever (submit step, "Submit for real" on one job, Unsure =
   never retried, auto-pause after refusals), behind `APPLY_SUBMITENABLED`.
 - `2a2f9bc`: every Groq model takes its turn. `ab382b7`: daily cleanup of old closed jobs + indexes.
-- Next: AI resume-skill extraction with naming rules shared with the job reader; resumes re-read once.
+- AI resume-skill extraction with naming rules shared with the job reader; resumes re-read once. Gemini timeouts
+  cool down (`LLM_TIMEOUTCOOLDOWNMINUTES`); Claude schema fix and Haiku 5.5 first; target titles beat excluded words.
+- **Workday assisted filling**: the browser extension (`extension/`), `resolve` and `lookup` endpoints, install steps
+  in Settings → Extension, an "Extension" pill on Workday items. Tested end to end in real Chromium against a local
+  server (options → lookup → fill → review → submit → applied). Next: trials on real Workday sites (Barclays, Citi,
+  Mastercard) with the owner, then fix what they show.
 - `e84a247`: DeepSeek + Groq fallback models, provider cooldowns, "Already applied" on Submit for real.
 - `b79c1f0` (2026-11-07): crawler busy-slowdown floor and recovery, deadline-aware page reading, BOM and Keka
   "tenant not found"; **43 job categories** with a title browser and skip-word warning; 20 verified companies.

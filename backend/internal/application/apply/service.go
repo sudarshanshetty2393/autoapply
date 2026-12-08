@@ -40,6 +40,8 @@ type ApplyService interface {
 	CompleteFromExtension(ctx context.Context, userId string, id string, req ExtensionCompleteRequest) (ManualItemResponse, httperror.AppError)
 	FillData(ctx context.Context, userId string, id string) (FillDataResponse, httperror.AppError)
 	ResumeFile(ctx context.Context, userId string, id string) (ResumeDownload, httperror.AppError)
+	ResolveFields(ctx context.Context, userId string, id string, req ResolveFieldsRequest) (ResolveFieldsResponse, httperror.AppError)
+	LookupItem(ctx context.Context, userId string, rawURL string) (LookupResponse, httperror.AppError)
 
 	ListQuestions(ctx context.Context, userId string, req ListQuestionsRequest) ([]QuestionResponse, httperror.AppError)
 	AnswerQuestion(ctx context.Context, userId string, id string, req AnswerQuestionRequest) (AnswerQuestionResponse, httperror.AppError)

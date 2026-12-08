@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Check, Copy, KeyRound, Plus, Puzzle } from 'lucide-react'
+import { Check, Copy, Download, KeyRound, Plus, Puzzle } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
@@ -24,13 +24,14 @@ export function ExtensionSettings() {
     <Panel>
       <PanelHeader
         title="Browser extension"
-        description="The extension fills forms the bot can't (Workday and other job boards) from your own browser. Each browser gets its own key."
+        description="The extension fills Workday applications from your own browser: you sign in, check each step and submit. Each browser gets its own key."
         action={
           <Button variant="secondary" size="sm" onClick={() => setCreating(true)}>
             <Plus /> New key
           </Button>
         }
       />
+      <Install />
       <div className="p-5">
         {tokens.isPending ? (
           <Skeleton className="h-24" />
@@ -75,6 +76,41 @@ export function ExtensionSettings() {
       </div>
       <CreateDialog open={creating} onOpenChange={setCreating} />
     </Panel>
+  )
+}
+
+const EXTENSION_DOWNLOAD = '/downloads/vighnax-extension.zip'
+
+/** Install: the extension isn't in the Chrome Web Store, so it is loaded once from the downloaded folder. */
+function Install() {
+  return (
+    <section aria-labelledby="ext-install" className="flex flex-col gap-4 border-b border-line p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 id="ext-install" className="text-sm font-medium">
+          Install it in Chrome or Edge
+        </h3>
+        <Button asChild variant="primary" size="sm">
+          <a href={EXTENSION_DOWNLOAD} download>
+            <Download /> Download the extension
+          </a>
+        </Button>
+      </div>
+      <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm text-muted marker:text-faint">
+        <li>Unzip the download into a folder you will keep.</li>
+        <li>
+          Open{' '}
+          <code className="rounded bg-raised px-1.5 py-0.5 font-mono text-[13px] text-fg">chrome://extensions</code>{' '}
+          (Edge:{' '}
+          <code className="rounded bg-raised px-1.5 py-0.5 font-mono text-[13px] text-fg">edge://extensions</code>),
+          turn on Developer mode, click Load unpacked and choose the folder.
+        </li>
+        <li>Create a key below and paste it into the extension&apos;s settings page, which opens by itself.</li>
+        <li>In Manual apply, open a Workday job and click Fill this step in the VighnaX panel on each step.</li>
+      </ol>
+      <p className="text-[13px] text-faint">
+        It never submits, never ticks terms boxes and never sees your Workday password.
+      </p>
+    </section>
   )
 }
 

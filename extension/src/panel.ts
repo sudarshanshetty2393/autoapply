@@ -1,0 +1,343 @@
+// The VighnaX panel on Workday pages. It lives in a shadow root so the page's styles can't reach it, and builds
+// every element with textContent: nothing from the page or the server is ever parsed as HTML.
+
+import type { FieldReport, StepReport } from './workday/step'
+import type { ManualItem } from './types'
+
+export type View =
+  | { kind: 'loading' }
+  | { kind: 'noKey' }
+  | { kind: 'error'; message: string }
+  | { kind: 'notListed'; sameSite: ManualItem[] }
+  | { kind: 'signin'; item: ManualItem }
+  | { kind: 'start'; item: ManualItem; canAutofill: boolean }
+  | { kind: 'form'; item: ManualItem; step: string; busy: boolean; report?: StepReport }
+  | { kind: 'review'; item: ManualItem; report?: StepReport }
+  | { kind: 'submitted'; item: ManualItem; state: 'saving' | 'saved' | 'failed' | 'unknown'; message?: string }
+
+export interface PanelActions {
+  fill: () => void
+  pick: (item: ManualItem) => void
+  openOptions: () => void
+  markApplied: () => void
+  autofillWithResume: () => void
+  focusField: (ref: string) => void
+  retry: () => void
+}
+
+const STATUS_TEXT: Record<FieldReport['status'], string> = {
+  FILLED: 'Filled',
+  CHECK: 'Check',
+  NEEDS_YOU: 'Needs you',
+  FAILED: 'Needs you',
+  YOURS: 'Yours to tick',
+  KEPT: 'Kept',
+  SKIPPED: 'Skipped',
+}
+
+const STYLE = `
+:host { all: initial; }
+.panel { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; width: 340px; max-width: calc(100vw - 32px);
+  max-height: min(72vh, 640px); display: flex; flex-direction: column; background: #fff; color: #18202b;
+  border: 1px solid #d5dbe3; border-radius: 10px; box-shadow: 0 12px 32px rgba(16, 24, 40, .18);
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.panel.collapsed { width: auto; }
+header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #e6eaf0; }
+.brand { font-weight: 700; letter-spacing: .01em; color: #0b5e78; }
+.spacer { flex: 1; }
+.icon { border: 0; background: transparent; color: #5b6576; cursor: pointer; font: inherit; padding: 2px 6px; border-radius: 6px; }
+.icon:hover { background: #f0f3f7; }
+.body { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.collapsed .body, .collapsed .job { display: none; }
+.collapsed header { border-bottom: 0; }
+.job { padding: 10px 12px 0; display: flex; flex-direction: column; gap: 2px; }
+.job .title { font-weight: 600; }
+.muted { color: #5b6576; }
+p { margin: 0; }
+button.primary, button.secondary { font: 600 13px/1 system-ui, sans-serif; border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+button.primary { background: #0b6e8a; color: #fff; border: 1px solid #0b6e8a; }
+button.primary:disabled { opacity: .6; cursor: progress; }
+button.secondary { background: #fff; color: #0b6e8a; border: 1px solid #b9cdd6; }
+button:focus-visible { outline: 2px solid #0b6e8a; outline-offset: 2px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.counts { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font: 600 11px/1 system-ui, sans-serif; padding: 5px 8px; border-radius: 999px; }
+.chip.ok { background: #e3f3ea; color: #1f6d45; }
+.chip.check { background: #fbf0dc; color: #8a5300; }
+.chip.needs { background: #fde7e4; color: #a3271b; }
+.chip.yours { background: #e5eefc; color: #2457b0; }
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+li button { width: 100%; text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; border: 1px solid #e6eaf0;
+  background: #fafbfc; border-radius: 8px; padding: 7px 9px; cursor: pointer; font: inherit; color: inherit; }
+li button:hover { border-color: #b9cdd6; }
+li .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li .note { grid-column: 1 / -1; color: #5b6576; font-size: 12px; }
+.error { background: #fde7e4; color: #8f2318; border-radius: 8px; padding: 8px 10px; }
+.success { background: #e3f3ea; color: #1f6d45; border-radius: 8px; padding: 8px 10px; font-weight: 600; }
+.link { border: 0; background: transparent; color: #0b6e8a; cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
+`
+
+const OUTLINES = `
+[data-vighnax-status="check"] { outline: 2px solid #d18b00 !important; outline-offset: 4px; border-radius: 4px; }
+[data-vighnax-status="needs"] { outline: 2px solid #d33a2c !important; outline-offset: 4px; border-radius: 4px; }
+[data-vighnax-status="yours"] { outline: 2px dashed #2a6fdb !important; outline-offset: 4px; border-radius: 4px; }
+`
+
+export class Panel {
+  private readonly host: HTMLElement
+  private readonly root: ShadowRoot
+  private collapsed = false
+  private view: View = { kind: 'loading' }
+
+  /** mode is "closed" so the page's own scripts can't reach the panel's buttons; tests open it. */
+  constructor(
+    private readonly actions: PanelActions,
+    private readonly doc: Document = document,
+    mode: ShadowRootMode = 'closed',
+  ) {
+    this.host = doc.createElement('div')
+    this.host.setAttribute('data-vighnax-panel', '')
+    this.root = this.host.attachShadow({ mode })
+    const style = doc.createElement('style')
+    style.textContent = STYLE
+    this.root.append(style)
+    doc.documentElement.append(this.host)
+
+    if (!doc.getElementById('vighnax-outlines')) {
+      const outlines = doc.createElement('style')
+      outlines.id = 'vighnax-outlines'
+      outlines.textContent = OUTLINES
+      doc.head.append(outlines)
+    }
+  }
+
+  show(view: View): void {
+    this.view = view
+    this.render()
+  }
+
+  remove(): void {
+    this.host.remove()
+  }
+
+  private render(): void {
+    this.root.querySelector('.panel')?.remove()
+    const panel = this.el('section', { class: `panel${this.collapsed ? ' collapsed' : ''}`, 'aria-label': 'VighnaX' })
+
+    const header = this.el('header')
+    header.append(this.el('span', { class: 'brand' }, 'VighnaX'), this.el('span', { class: 'spacer' }))
+    const toggle = this.el(
+      'button',
+      { class: 'icon', 'aria-expanded': String(!this.collapsed) },
+      this.collapsed ? 'Open' : 'Hide',
+    )
+    toggle.addEventListener('click', () => {
+      this.collapsed = !this.collapsed
+      this.render()
+    })
+    header.append(toggle)
+    panel.append(header)
+
+    const item = 'item' in this.view ? this.view.item : null
+    if (item) {
+      const job = this.el('div', { class: 'job' })
+      job.append(
+        this.el('span', { class: 'title' }, item.job.title),
+        this.el('span', { class: 'muted' }, `${item.job.company} · resume: ${item.resume.name}`),
+      )
+      panel.append(job)
+    }
+
+    const body = this.el('div', { class: 'body' })
+    this.renderBody(body)
+    panel.append(body)
+    this.root.append(panel)
+  }
+
+  private renderBody(body: HTMLElement): void {
+    const v = this.view
+    switch (v.kind) {
+      case 'loading':
+        body.append(this.el('p', { class: 'muted' }, 'Looking this job up in VighnaX…'))
+        return
+      case 'noKey':
+        body.append(
+          this.el('p', {}, 'Connect the extension to VighnaX first: paste your extension key in the options.'),
+        )
+        body.append(this.button('Open options', 'primary', this.actions.openOptions))
+        return
+      case 'error':
+        body.append(this.el('p', { class: 'error', role: 'alert' }, v.message))
+        body.append(
+          this.row(
+            this.button('Try again', 'secondary', this.actions.retry),
+            this.button('Options', 'secondary', this.actions.openOptions),
+          ),
+        )
+        return
+      case 'notListed':
+        this.renderNotListed(body, v.sameSite)
+        return
+      case 'signin':
+        body.append(
+          this.el(
+            'p',
+            {},
+            'Sign in, or create your account for this company. Your browser can remember the password; VighnaX never sees it.',
+          ),
+        )
+        body.append(this.el('p', { class: 'muted' }, 'Once you are in, the form steps get a Fill button here.'))
+        return
+      case 'start':
+        body.append(
+          this.el(
+            'p',
+            {},
+            'Choose “Autofill with Resume”. Workday reads your work history from the resume, and VighnaX uploads the resume picked for this job.',
+          ),
+        )
+        if (v.canAutofill)
+          body.append(this.button('Use Autofill with Resume', 'primary', this.actions.autofillWithResume))
+        return
+      case 'form':
+        this.renderForm(body, v.step, v.busy, v.report)
+        return
+      case 'review':
+        body.append(
+          this.el(
+            'p',
+            {},
+            'Review the whole application. When everything is right, click Submit on the page yourself.',
+          ),
+        )
+        body.append(this.el('p', { class: 'muted' }, 'VighnaX marks the job applied once Workday confirms it.'))
+        body.append(this.button('Already submitted? Mark as applied', 'secondary', this.actions.markApplied))
+        return
+      case 'submitted':
+        this.renderSubmitted(body, v.state, v.message)
+        return
+    }
+  }
+
+  private renderNotListed(body: HTMLElement, sameSite: ManualItem[]): void {
+    body.append(this.el('p', {}, 'This job is not in your VighnaX manual list.'))
+    if (!sameSite.length) {
+      body.append(
+        this.el(
+          'p',
+          { class: 'muted' },
+          'Open Workday jobs from the Manual apply page in VighnaX, then come back here.',
+        ),
+      )
+      return
+    }
+    body.append(this.el('p', { class: 'muted' }, 'Your open jobs on this site:'))
+    const list = this.el('ul')
+    for (const item of sameSite.slice(0, 8)) {
+      const li = this.el('li')
+      const b = this.el('button', { type: 'button' })
+      b.append(this.el('span', { class: 'label' }, item.job.title), this.el('span', { class: 'muted' }, 'Use'))
+      b.addEventListener('click', () => this.actions.pick(item))
+      li.append(b)
+      list.append(li)
+    }
+    body.append(list)
+  }
+
+  private renderForm(body: HTMLElement, step: string, busy: boolean, report?: StepReport): void {
+    body.append(this.el('p', {}, step ? `Step: ${step}` : 'Application form'))
+    const fill = this.button(busy ? 'Filling…' : report ? 'Fill again' : 'Fill this step', 'primary', this.actions.fill)
+    fill.disabled = busy
+    body.append(fill)
+
+    if (!report) return
+    if (report.error) {
+      body.append(this.el('p', { class: 'error', role: 'alert' }, report.error))
+      return
+    }
+
+    const count = (statuses: FieldReport['status'][]) => report.fields.filter((f) => statuses.includes(f.status)).length
+    const counts = this.el('div', { class: 'counts', role: 'status' })
+    const filled = count(['FILLED', 'KEPT'])
+    const check = count(['CHECK'])
+    const needs = count(['NEEDS_YOU', 'FAILED'])
+    const yours = count(['YOURS'])
+    if (filled) counts.append(this.el('span', { class: 'chip ok' }, `${filled} filled`))
+    if (check) counts.append(this.el('span', { class: 'chip check' }, `${check} to check`))
+    if (needs) counts.append(this.el('span', { class: 'chip needs' }, `${needs} need you`))
+    if (yours) counts.append(this.el('span', { class: 'chip yours' }, `${yours} for you to tick`))
+    if (!report.fields.length) counts.append(this.el('span', { class: 'muted' }, 'No questions found on this step.'))
+    body.append(counts)
+
+    const attention = report.fields.filter((f) => ['NEEDS_YOU', 'FAILED', 'CHECK', 'YOURS'].includes(f.status))
+    if (attention.length) {
+      const list = this.el('ul')
+      for (const f of attention) {
+        const li = this.el('li')
+        const b = this.el('button', { type: 'button' })
+        b.append(
+          this.el('span', { class: 'label' }, (f.section ? `${f.section} · ` : '') + (f.label || 'Unnamed question')),
+        )
+        b.append(this.el('span', { class: `chip ${chipClass(f.status)}` }, STATUS_TEXT[f.status]))
+        if (f.note) b.append(this.el('span', { class: 'note' }, f.note))
+        b.addEventListener('click', () => this.actions.focusField(f.ref))
+        li.append(b)
+        list.append(li)
+      }
+      body.append(list)
+    }
+    body.append(
+      this.el(
+        'p',
+        { class: 'muted' },
+        needs ? 'Fill the questions marked in red, then click Next on the page.' : 'Check the page, then click Next.',
+      ),
+    )
+  }
+
+  private renderSubmitted(body: HTMLElement, state: 'saving' | 'saved' | 'failed' | 'unknown', message?: string): void {
+    switch (state) {
+      case 'saving':
+        body.append(this.el('p', { class: 'muted' }, 'Application submitted. Saving it in VighnaX…'))
+        return
+      case 'saved':
+        body.append(this.el('p', { class: 'success', role: 'status' }, 'Marked as applied in VighnaX.'))
+        body.append(this.el('p', { class: 'muted' }, 'Answers you typed are saved for the next application.'))
+        return
+      case 'failed':
+        body.append(this.el('p', { class: 'error', role: 'alert' }, message ?? 'Could not save it in VighnaX.'))
+        body.append(this.button('Mark as applied', 'primary', this.actions.markApplied))
+        return
+      case 'unknown':
+        body.append(this.el('p', {}, 'Looks like the application went through.'))
+        body.append(this.button('Mark as applied in VighnaX', 'primary', this.actions.markApplied))
+        return
+    }
+  }
+
+  private button(text: string, kind: 'primary' | 'secondary', onClick: () => void): HTMLButtonElement {
+    const b = this.el('button', { type: 'button', class: kind }, text) as HTMLButtonElement
+    b.addEventListener('click', onClick)
+    return b
+  }
+
+  private row(...children: HTMLElement[]): HTMLElement {
+    const r = this.el('div', { class: 'row' })
+    r.append(...children)
+    return r
+  }
+
+  private el(tag: string, attrs: Record<string, string> = {}, text?: string): HTMLElement {
+    const e = this.doc.createElement(tag)
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v)
+    if (text !== undefined) e.textContent = text
+    return e
+  }
+}
+
+function chipClass(status: FieldReport['status']): string {
+  if (status === 'CHECK') return 'check'
+  if (status === 'YOURS') return 'yours'
+  if (status === 'NEEDS_YOU' || status === 'FAILED') return 'needs'
+  return 'ok'
+}

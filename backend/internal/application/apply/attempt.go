@@ -275,8 +275,14 @@ func (s *applyService) resumeFile(ctx context.Context, versionId string) (string
 }
 
 func (s *applyService) newMapper(ctx context.Context, run *attemptRun) (*mapper, httperror.AppError) {
-	userId := run.match.UserId
+	return s.buildMapper(ctx, run.match.UserId, run.match.ResumeId, run.job.JdHash, run.company.Name)
+}
 
+// buildMapper loads what the field mapper answers from: the user's profile, answer bank and skill years, plus the
+// resume's role tags and the job's role category (which pick answer variants).
+func (s *applyService) buildMapper(
+	ctx context.Context, userId string, resumeId string, jdHash string, company string,
+) (*mapper, httperror.AppError) {
 	profile, err := s.repo.ProfileRepository.GetByUserId(ctx, userId, nil)
 	if err != nil {
 		return nil, err
@@ -301,19 +307,19 @@ func (s *applyService) newMapper(ctx context.Context, run *attemptRun) (*mapper,
 	}
 
 	var variants []string
-	if resume, err := s.repo.ResumeRepository.GetById(ctx, userId, run.match.ResumeId, nil); err != nil {
+	if resume, err := s.repo.ResumeRepository.GetById(ctx, userId, resumeId, nil); err != nil {
 		return nil, err
 	} else if resume != nil {
 		variants = append(variants, resume.RoleTags...)
 	}
-	if analysis, err := s.repo.JDAnalysisRepository.GetByHash(ctx, run.job.JdHash, nil); err != nil {
+	if analysis, err := s.repo.JDAnalysisRepository.GetByHash(ctx, jdHash, nil); err != nil {
 		return nil, err
 	} else if analysis != nil {
 		variants = append(variants, analysis.RoleCategory)
 	}
 
 	return &mapper{
-		profile: *profile, answers: answers, skillYears: skillYears, variants: variants, company: run.company.Name,
+		profile: *profile, answers: answers, skillYears: skillYears, variants: variants, company: company,
 		fieldAI: s.fieldAI, threshold: s.settings.AnswerMatchThreshold,
 	}, nil
 }

@@ -1323,6 +1323,40 @@
                 }
             }
         },
+        "/api/v1/extension/lookup": {
+            "get": {
+                "security": [
+                    {
+                        "ExtensionToken": []
+                    }
+                ],
+                "description": "The open item whose job page is the given page (an application page matches its job page), and the\nother open items on the same site.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Extension"
+                ],
+                "summary": "Queue item for a page (extension)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Address of the page the extension is on",
+                        "name": "url",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Item",
+                        "schema": {
+                            "$ref": "#/definitions/apply.LookupResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/extension/queue": {
             "get": {
                 "security": [
@@ -1429,6 +1463,59 @@
                         "description": "Fill data",
                         "schema": {
                             "$ref": "#/definitions/apply.FillDataResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/extension/queue/{id}/resolve": {
+            "post": {
+                "security": [
+                    {
+                        "ExtensionToken": []
+                    }
+                ],
+                "description": "The extension sends the fields it scanned on the current step (labels, kinds, options, what they hold);\neach comes back filled, to check, needing the user, or left to the user (terms and consent boxes).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Extension"
+                ],
+                "summary": "Answers for the fields on a form step (extension)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Queue item id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields on the step",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/apply.ResolveFieldsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Answers",
+                        "schema": {
+                            "$ref": "#/definitions/apply.ResolveFieldsResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Item already closed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
                         }
                     }
                 }
@@ -3632,6 +3719,67 @@
                 }
             }
         },
+        "apply.ExtensionField": {
+            "type": "object",
+            "required": [
+                "inputType",
+                "kind",
+                "label",
+                "options",
+                "ref",
+                "required",
+                "section",
+                "value"
+            ],
+            "properties": {
+                "inputType": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "text",
+                        "textarea",
+                        "select",
+                        "combobox",
+                        "multiselect",
+                        "radio",
+                        "checkbox",
+                        "file",
+                        "date"
+                    ]
+                },
+                "label": {
+                    "description": "Label is the question as shown; Section the group it sits in (\"Education 1\", \"Work Experience 2\")",
+                    "type": "string",
+                    "maxLength": 500
+                },
+                "options": {
+                    "type": "array",
+                    "maxItems": 300,
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "ref": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "section": {
+                    "type": "string",
+                    "maxLength": 120
+                },
+                "value": {
+                    "description": "Value is what the field holds already (filled by the site, or from the resume Workday read)",
+                    "type": "string",
+                    "maxLength": 2000
+                }
+            }
+        },
         "apply.FillAnswer": {
             "type": "object",
             "required": [
@@ -3685,6 +3833,29 @@
                 },
                 "resumeUrl": {
                     "type": "string"
+                }
+            }
+        },
+        "apply.LookupResponse": {
+            "type": "object",
+            "required": [
+                "item",
+                "sameSite"
+            ],
+            "properties": {
+                "item": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/apply.ManualItemResponse"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "sameSite": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apply.ManualItemResponse"
+                    }
                 }
             }
         },
@@ -3943,6 +4114,85 @@
                     "$ref": "#/definitions/questionstatusenum.QuestionStatus"
                 },
                 "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "apply.ResolveFieldsRequest": {
+            "type": "object",
+            "required": [
+                "fields",
+                "step"
+            ],
+            "properties": {
+                "fields": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/apply.ExtensionField"
+                    }
+                },
+                "step": {
+                    "type": "string",
+                    "maxLength": 120
+                }
+            }
+        },
+        "apply.ResolveFieldsResponse": {
+            "type": "object",
+            "required": [
+                "fields",
+                "resumeName",
+                "resumeUrl"
+            ],
+            "properties": {
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apply.ResolvedField"
+                    }
+                },
+                "resumeName": {
+                    "type": "string"
+                },
+                "resumeUrl": {
+                    "type": "string"
+                }
+            }
+        },
+        "apply.ResolvedField": {
+            "type": "object",
+            "required": [
+                "ref",
+                "status"
+            ],
+            "properties": {
+                "alternates": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "choices": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "note": {
+                    "type": "string"
+                },
+                "ref": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "text": {
                     "type": "string"
                 }
             }

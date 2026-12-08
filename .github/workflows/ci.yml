@@ -119,6 +119,35 @@ jobs:
       - name: Performance budget
         run: npm run budget
 
+  extension:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Format
+        run: npm run format:check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build and pack
+        run: node build.mjs --zip dist-zip/vighnax-extension.zip
+
   # A real browser against the real API and worker: a new user's whole setup, the command menu and
   # g-keys, and an accessibility check of every page in both themes. Throwaway Postgres and a local S3
   # (moto) and no seeded companies, so nothing leaves the runner.
@@ -262,3 +291,5 @@ jobs:
           curl -sf http://localhost:8088/bot | grep -q 'id="root"'
           test -z "$(docker exec web find /srv -name '*.map')"
           curl -sfI http://localhost:8088/ | grep -qi 'cache-control: no-cache'
+          curl -sf -o ext.zip http://localhost:8088/downloads/vighnax-extension.zip
+          unzip -l ext.zip | grep -q manifest.json

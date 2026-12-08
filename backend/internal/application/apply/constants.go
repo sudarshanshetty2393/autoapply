@@ -6,6 +6,7 @@ const (
 	MsgAlreadyApplied      = "you already applied to this job"
 	MsgItemNotFound        = "manual apply item not found"
 	MsgItemNotOpen         = "this item is already closed"
+	MsgBadPageURL          = "url must be the full address of a web page"
 	MsgQuestionNotFound    = "question not found"
 	MsgNoScreenshot        = "no screenshot for this item"
 	MsgInvalidManualStatus = "status must be PENDING, REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED, ARCHIVED or BOT_DONE " +

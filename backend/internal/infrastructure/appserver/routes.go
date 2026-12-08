@@ -110,6 +110,8 @@ func registerExtensionRoutes(ext *gin.RouterGroup, s extension.ExtensionService,
 	ext.GET("/queue/:id/fill-data", wrapHandler(ctrl.FillData))
 	ext.GET("/queue/:id/resume", wrapHandler(ctrl.Resume))
 	ext.POST("/queue/:id/complete", wrapHandler(ctrl.Complete))
+	ext.POST("/queue/:id/resolve", wrapHandler(ctrl.Resolve))
+	ext.GET("/lookup", wrapHandler(ctrl.Lookup))
 }
 
 func registerApplyRoutes(user *gin.RouterGroup, s apply.ApplyService) {

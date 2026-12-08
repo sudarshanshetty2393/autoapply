@@ -63,3 +63,12 @@ export const MANUAL_TABS = [
 ] as const
 
 export type ManualTab = (typeof MANUAL_TABS)[number]['value']
+
+/** isWorkday: Workday applications are filled with the VighnaX browser extension instead of the bot. */
+export function isWorkday(applyUrl: string): boolean {
+  try {
+    return /(^|\.)(myworkdayjobs|myworkdaysite)\.com$/i.test(new URL(applyUrl).hostname)
+  } catch {
+    return false
+  }
+}

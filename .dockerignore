@@ -10,6 +10,8 @@ docs
 **/testdata
 **/node_modules
 web/dist
+extension/dist
+extension/*.zip
 web/test-results
 web/playwright-report
 deploy/.env

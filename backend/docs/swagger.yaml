@@ -301,6 +301,56 @@ definitions:
           $ref: '#/definitions/apply.ExtensionAnswer'
         type: array
     type: object
+  apply.ExtensionField:
+    properties:
+      inputType:
+        maxLength: 40
+        type: string
+      kind:
+        enum:
+        - text
+        - textarea
+        - select
+        - combobox
+        - multiselect
+        - radio
+        - checkbox
+        - file
+        - date
+        type: string
+      label:
+        description: Label is the question as shown; Section the group it sits in
+          ("Education 1", "Work Experience 2")
+        maxLength: 500
+        type: string
+      options:
+        items:
+          type: string
+        maxItems: 300
+        type: array
+      ref:
+        maxLength: 100
+        type: string
+      required:
+        type: boolean
+      section:
+        maxLength: 120
+        type: string
+      value:
+        description: Value is what the field holds already (filled by the site, or
+          from the resume Workday read)
+        maxLength: 2000
+        type: string
+    required:
+    - inputType
+    - kind
+    - label
+    - options
+    - ref
+    - required
+    - section
+    - value
+    type: object
   apply.FillAnswer:
     properties:
       key:
@@ -339,6 +389,20 @@ definitions:
     - profile
     - resumeName
     - resumeUrl
+    type: object
+  apply.LookupResponse:
+    properties:
+      item:
+        allOf:
+        - $ref: '#/definitions/apply.ManualItemResponse'
+        x-nullable: true
+      sameSite:
+        items:
+          $ref: '#/definitions/apply.ManualItemResponse'
+        type: array
+    required:
+    - item
+    - sameSite
     type: object
   apply.ManualDetailsResponse:
     properties:
@@ -525,6 +589,60 @@ definitions:
     - options
     - status
     - updatedAt
+    type: object
+  apply.ResolveFieldsRequest:
+    properties:
+      fields:
+        items:
+          $ref: '#/definitions/apply.ExtensionField'
+        maxItems: 200
+        minItems: 1
+        type: array
+      step:
+        maxLength: 120
+        type: string
+    required:
+    - fields
+    - step
+    type: object
+  apply.ResolveFieldsResponse:
+    properties:
+      fields:
+        items:
+          $ref: '#/definitions/apply.ResolvedField'
+        type: array
+      resumeName:
+        type: string
+      resumeUrl:
+        type: string
+    required:
+    - fields
+    - resumeName
+    - resumeUrl
+    type: object
+  apply.ResolvedField:
+    properties:
+      alternates:
+        items:
+          type: string
+        type: array
+      choices:
+        items:
+          type: string
+        type: array
+      note:
+        type: string
+      ref:
+        type: string
+      source:
+        type: string
+      status:
+        type: string
+      text:
+        type: string
+    required:
+    - ref
+    - status
     type: object
   apply.UpcomingItem:
     properties:
@@ -4035,6 +4153,29 @@ paths:
       summary: Dashboard
       tags:
       - Dashboard
+  /api/v1/extension/lookup:
+    get:
+      description: |-
+        The open item whose job page is the given page (an application page matches its job page), and the
+        other open items on the same site.
+      parameters:
+      - description: Address of the page the extension is on
+        in: query
+        name: url
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Item
+          schema:
+            $ref: '#/definitions/apply.LookupResponse'
+      security:
+      - ExtensionToken: []
+      summary: Queue item for a page (extension)
+      tags:
+      - Extension
   /api/v1/extension/queue:
     get:
       description: Manual apply items still pending. Accepts the session cookie or
@@ -4105,6 +4246,42 @@ paths:
       security:
       - ExtensionToken: []
       summary: Fill data for a queue item (extension)
+      tags:
+      - Extension
+  /api/v1/extension/queue/{id}/resolve:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The extension sends the fields it scanned on the current step (labels, kinds, options, what they hold);
+        each comes back filled, to check, needing the user, or left to the user (terms and consent boxes).
+      parameters:
+      - description: Queue item id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields on the step
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/apply.ResolveFieldsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Answers
+          schema:
+            $ref: '#/definitions/apply.ResolveFieldsResponse'
+        "409":
+          description: Item already closed
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ExtensionToken: []
+      summary: Answers for the fields on a form step (extension)
       tags:
       - Extension
   /api/v1/extension/queue/{id}/resume:

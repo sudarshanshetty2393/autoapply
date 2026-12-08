@@ -1,7 +1,18 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { AlarmClock, Bot, Check, ChevronDown, Download, ExternalLink, Hand, Maximize2, Trash2 } from 'lucide-react'
+import {
+  AlarmClock,
+  Bot,
+  Check,
+  ChevronDown,
+  Download,
+  ExternalLink,
+  Hand,
+  Maximize2,
+  Puzzle,
+  Trash2,
+} from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
@@ -15,7 +26,7 @@ import {
   useSkip,
   useSnooze,
 } from '@/features/manual/queries'
-import { MANUAL_TABS, type ManualTab, REASONS } from '@/features/manual/reasons'
+import { isWorkday, MANUAL_TABS, type ManualTab, REASONS } from '@/features/manual/reasons'
 import { cn } from '@/lib/cn'
 import { formatLpa, formatWhen } from '@/lib/format'
 import { Button } from '@/ui/button'
@@ -171,6 +182,11 @@ function ItemRow({ item, onOpen }: { item: ManualItem; onOpen: () => void }) {
         </span>
       </div>
       <div className="hidden flex-col items-end gap-1 sm:flex">
+        {waiting && isWorkday(item.job.applyUrl) ? (
+          <Pill tone="accent">
+            <Puzzle className="size-3" aria-hidden /> Extension
+          </Pill>
+        ) : null}
         <Pill tone={waiting ? 'amber' : 'neutral'}>
           {item.status === 'BOT_DONE' ? (
             <>
@@ -221,6 +237,26 @@ function Details({ d, onClose }: { d: ManualDetails; onClose: () => void }) {
       <p className="rounded-xl border border-amber/30 bg-amber-soft/60 px-4 py-3 text-sm">
         {it.detail || REASONS[it.reason]?.what}
       </p>
+
+      {waiting && isWorkday(d.applyUrl) ? (
+        <section className="flex flex-col gap-2 rounded-xl border border-accent/35 bg-accent-soft/60 px-4 py-3 text-sm">
+          <p className="flex items-center gap-2 font-medium text-accent">
+            <Puzzle className="size-4" aria-hidden /> Fill it with the VighnaX extension
+          </p>
+          <p className="text-muted">
+            Open the application, sign in to {it.job.company}&apos;s Workday site, then click Fill this step in the
+            VighnaX panel on each step. You check every step and click Submit yourself; the job moves to History by
+            itself.
+          </p>
+          <Link
+            to="/settings"
+            search={{ tab: 'extension' }}
+            className="self-start text-accent underline underline-offset-2"
+          >
+            Set up the extension
+          </Link>
+        </section>
+      ) : null}
 
       {/* the two things needed first: the form and the resume */}
       <div className="grid gap-2 sm:grid-cols-2">
