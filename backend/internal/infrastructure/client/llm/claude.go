@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/anthropics/anthropic-sdk-go"
@@ -90,7 +91,7 @@ func (c *Claude) structured(ctx context.Context, system string, user string, sch
 		MaxTokens:    claudeMaxTokens,
 		System:       []anthropic.TextBlockParam{{Text: system}},
 		Messages:     []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock(user))},
-		OutputConfig: anthropic.OutputConfigParam{Format: anthropic.JSONOutputFormatParam{Schema: schema}},
+		OutputConfig: anthropic.OutputConfigParam{Format: anthropic.JSONOutputFormatParam{Schema: claudeSchema(schema)}},
 	})
 	if err != nil {
 		var apiErr *anthropic.Error
@@ -114,4 +115,38 @@ func (c *Claude) structured(ctx context.Context, system string, user string, sch
 	}
 
 	return fmt.Errorf("%w: claude returned no text", ErrInvalidOutput)
+}
+
+// claudeUnsupported are JSON-schema keywords Claude's structured output refuses (a 400); Normalize checks the
+// same limits on the answer, so dropping them loses nothing.
+var claudeUnsupported = []string{
+	"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "maxItems",
+}
+
+// claudeSchema is a copy of schema without the keywords Claude refuses.
+func claudeSchema(schema map[string]any) map[string]any {
+	out := make(map[string]any, len(schema))
+	for k, v := range schema {
+		if slices.Contains(claudeUnsupported, k) {
+			continue
+		}
+		out[k] = claudeSchemaValue(v)
+	}
+
+	return out
+}
+
+func claudeSchemaValue(v any) any {
+	switch t := v.(type) {
+	case map[string]any:
+		return claudeSchema(t)
+	case []any:
+		list := make([]any, len(t))
+		for i, item := range t {
+			list[i] = claudeSchemaValue(item)
+		}
+		return list
+	default:
+		return v
+	}
 }

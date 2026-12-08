@@ -140,6 +140,22 @@ func TestClaudeStructuredOutput(t *testing.T) {
 	}
 }
 
+func TestClaudeSchemaDropsKeywordsClaudeRefuses(t *testing.T) {
+	got := claudeSchema(analyzeSchema())
+	data, _ := json.Marshal(got)
+	for _, k := range claudeUnsupported {
+		if strings.Contains(string(data), `"`+k+`"`) {
+			t.Errorf("schema sent to Claude still has %q: %s", k, data)
+		}
+	}
+	if !strings.Contains(string(data), `"experienceMinYears"`) {
+		t.Errorf("properties must stay: %s", data)
+	}
+	if _, ok := analyzeSchema()["properties"].(map[string]any)["experienceMinYears"].(map[string]any)["maximum"]; !ok {
+		t.Error("the shared schema itself must keep its limits for the other providers")
+	}
+}
+
 func TestKeywordAnalyzeRealJD(t *testing.T) {
 	var postings []struct {
 		Text             string `json:"text"`

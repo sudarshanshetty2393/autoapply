@@ -214,7 +214,7 @@ type LLMConfig struct {
 	DeepSeekRPM     int    `default:"60"`
 
 	AnthropicAPIKey string `default:""`
-	AnthropicModel  string `default:"claude-haiku-4-5"`
+	AnthropicModel  string `default:"claude-haiku-5-5"`
 	AnthropicRPM    int    `default:"50"`
 }
 
