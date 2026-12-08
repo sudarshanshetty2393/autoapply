@@ -89,6 +89,9 @@ func TestEachStageRejects(t *testing.T) {
 			c.Job.PostedAt = ptr(now.Add(-12 * 24 * time.Hour))
 		}, skipstageenum.FRESHNESS, "posted 12 days ago (limit 7)"},
 		{"excluded word", func(c *Candidate, _ *entity.SearchProfile, _ *UserData) { c.Job.Title = "Senior Software Engineer" }, skipstageenum.TITLE, `title contains "Senior"`},
+		{"excluded word outside the matching role", func(c *Candidate, p *entity.SearchProfile, _ *UserData) {
+			c.Job.Title, p.TargetRoles, p.ExcludedTitleWords = "Staff Software Engineer", pq.StringArray{"Software Engineer", "Member of Technical Staff"}, pq.StringArray{"Staff"}
+		}, skipstageenum.TITLE, `title contains "Staff"`},
 		{"wrong role", func(c *Candidate, _ *entity.SearchProfile, _ *UserData) { c.Job.Title = "Account Executive" }, skipstageenum.TITLE, "does not match"},
 		{"wrong city", func(c *Candidate, _ *entity.SearchProfile, _ *UserData) { c.Job.Locations = pq.StringArray{"Mumbai"} }, skipstageenum.LOCATION, "Mumbai"},
 		{"remote abroad", func(c *Candidate, _ *entity.SearchProfile, _ *UserData) {
@@ -132,6 +135,12 @@ func TestEachStageRejects(t *testing.T) {
 
 func TestRulesThatPass(t *testing.T) {
 	c, p, u := candidate(), profile(), user()
+	c.Job.Title, p.TargetRoles, p.ExcludedTitleWords = "Member of Technical Staff", pq.StringArray{"Member of Technical Staff"}, pq.StringArray{"Staff"}
+	if out := eval(c, p, u); out.Stage == skipstageenum.TITLE {
+		t.Errorf("an excluded word inside the target role that matched should not exclude the title: %+v", out)
+	}
+
+	c, p, u = candidate(), profile(), user()
 	c.Job.Locations, c.Job.WorkMode = pq.StringArray{"Remote - India"}, ptr("REMOTE")
 	if out := eval(c, p, u); !out.Passed {
 		t.Errorf("remote India should pass: %+v", out)

@@ -184,16 +184,22 @@ func (e Evaluator) checkFreshness(c *Candidate, p entity.SearchProfile, _ *UserD
 }
 
 func (e Evaluator) checkTitle(c *Candidate, p entity.SearchProfile, _ *UserData, _ time.Time) (skipstageenum.SkipStage, string) {
+	matched := []string{}
+	for _, role := range p.TargetRoles {
+		if titleMatchesRole(c.Job.Title, role) {
+			matched = append(matched, role)
+		}
+	}
+
 	for _, w := range p.ExcludedTitleWords {
-		if hasWord(c.Job.Title, w) {
+		// a word the user asked for in a matching title doesn't exclude it ("Staff" in "Member of Technical Staff")
+		if hasWord(c.Job.Title, w) && !slices.ContainsFunc(matched, func(role string) bool { return hasWord(role, w) }) {
 			return skipstageenum.TITLE, fmt.Sprintf("title contains %q", w)
 		}
 	}
 
-	for _, role := range p.TargetRoles {
-		if titleMatchesRole(c.Job.Title, role) {
-			return "", ""
-		}
+	if len(matched) > 0 {
+		return "", ""
 	}
 
 	return skipstageenum.TITLE, "title does not match your target roles"
