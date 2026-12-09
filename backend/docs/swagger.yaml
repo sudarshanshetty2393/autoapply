@@ -396,12 +396,19 @@ definitions:
         allOf:
         - $ref: '#/definitions/apply.ManualItemResponse'
         x-nullable: true
+      open:
+        description: Open are the other open items, when none is on this site (Amazon
+          applies on a different site from its jobs)
+        items:
+          $ref: '#/definitions/apply.ManualItemResponse'
+        type: array
       sameSite:
         items:
           $ref: '#/definitions/apply.ManualItemResponse'
         type: array
     required:
     - item
+    - open
     - sameSite
     type: object
   apply.ManualDetailsResponse:

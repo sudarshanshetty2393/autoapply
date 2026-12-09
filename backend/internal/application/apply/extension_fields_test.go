@@ -212,6 +212,9 @@ func TestLookupFindsTheItemForAnApplicationPage(t *testing.T) {
 	if resp.Item != nil || len(resp.SameSite) != 0 {
 		t.Errorf("another site should match nothing: %+v", resp)
 	}
+	if len(resp.Open) != 2 {
+		t.Errorf("with nothing on this site, every open item is offered: %+v", resp.Open)
+	}
 
 	if _, err := f.svc.LookupItem(context.Background(), f.user.ID, "not a url"); err == nil || err.Code != httperror.BAD_REQUEST {
 		t.Errorf("bad url: %v", err)
@@ -228,6 +231,10 @@ func TestSameJobPage(t *testing.T) {
 		{"https://x.wd5.myworkdayjobs.com/Site/job/City/Title_R1", "https://x.wd5.myworkdayjobs.com/Site/job/City/Title_R2", false},
 		{"https://x.wd5.myworkdayjobs.com/Site", "https://x.wd5.myworkdayjobs.com/Site/job/City/Title_R2", false},
 		{"https://www.acme.com/careers/123", "https://acme.com/careers/123/apply", true},
+		{"https://acme.keka.com/careers/jobdetails/40075", "https://acme.keka.com/careers/applyjob/40075", true},
+		{"https://jobs.ashbyhq.com/acme/3763c791-a387-4078-9ca4-00cbfbf9b1a6/application", "https://jobs.ashbyhq.com/acme/3763c791-a387-4078-9ca4-00cbfbf9b1a6", true},
+		{"https://jobs.lever.co/acme/d0704c83-8c0f-4545-8a40-eb48bcfec299/apply", "https://jobs.lever.co/acme/d0704c83-8c0f-4545-8a40-eb48bcfec299", true},
+		{"https://acme.keka.com/careers/jobdetails/12", "https://acme.keka.com/careers/applyjob/12", false},
 	}
 
 	for _, tc := range cases {

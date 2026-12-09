@@ -3847,6 +3847,7 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "item",
+                "open",
                 "sameSite"
             ],
             "properties": {
@@ -3857,6 +3858,13 @@ const docTemplate = `{
                         }
                     ],
                     "x-nullable": true
+                },
+                "open": {
+                    "description": "Open are the other open items, when none is on this site (Amazon applies on a different site from its jobs)",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apply.ManualItemResponse"
+                    }
                 },
                 "sameSite": {
                     "type": "array",

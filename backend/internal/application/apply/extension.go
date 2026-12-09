@@ -226,7 +226,15 @@ func ProfileFields(p entity.Profile) map[string]string {
 type LookupResponse struct {
 	Item     *ManualItemResponse  `json:"item" extensions:"x-nullable"`
 	SameSite []ManualItemResponse `json:"sameSite"`
+	// Open are the other open items, when none is on this site (Amazon applies on a different site from its jobs)
+	Open []ManualItemResponse `json:"open"`
 }
+
+// maxOpenOffered caps the open items offered when the page matches nothing.
+const maxOpenOffered = 20
+
+// jobIdSegment is a path segment that is a job's id by itself (Keka "12345", Lever and Ashby UUIDs).
+var jobIdSegment = regexp.MustCompile(`^(\d{3,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
 
 // localeSegment is a language path segment like "en-US" that sites put in front of the same page.
 var localeSegment = regexp.MustCompile(`^[a-z]{2}(-[a-z]{2})?$`)
@@ -249,11 +257,14 @@ func (s *applyService) LookupItem(ctx context.Context, userId string, rawURL str
 		return LookupResponse{}, err
 	}
 
-	resp := LookupResponse{SameSite: []ManualItemResponse{}}
+	resp := LookupResponse{SameSite: []ManualItemResponse{}, Open: []ManualItemResponse{}}
 	for i := range list.Items {
 		item := list.Items[i]
 		itemHost, itemPath, ok := jobPageKey(item.Job.ApplyURL)
 		if !ok || itemHost != host {
+			if len(resp.Open) < maxOpenOffered {
+				resp.Open = append(resp.Open, item)
+			}
 			continue
 		}
 		if resp.Item == nil && sameJobPage(path, itemPath) {
@@ -263,10 +274,15 @@ func (s *applyService) LookupItem(ctx context.Context, userId string, rawURL str
 		resp.SameSite = append(resp.SameSite, item)
 	}
 
+	if resp.Item != nil || len(resp.SameSite) > 0 {
+		resp.Open = []ManualItemResponse{}
+	}
+
 	return resp, nil
 }
 
-// jobPageKey is a page's host and its path without the language segment and anything from "/apply" on.
+// jobPageKey is a page's host and its path without the language segment and anything from "/apply" (or Ashby's
+// "/application") on.
 func jobPageKey(rawURL string) (string, []string, bool) {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
@@ -278,7 +294,7 @@ func jobPageKey(rawURL string) (string, []string, bool) {
 		if seg == "" {
 			continue
 		}
-		if seg == "apply" {
+		if seg == "apply" || seg == "application" {
 			break
 		}
 		segments = append(segments, seg)
@@ -290,7 +306,8 @@ func jobPageKey(rawURL string) (string, []string, bool) {
 	return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www."), segments, true
 }
 
-// sameJobPage: the same path, or the same last segment when it carries a job id ("Title_R123").
+// sameJobPage: the same path, or the same last segment when it carries a job id: Workday's "Title_R123", or an id
+// alone like Keka's ".../jobdetails/123" and ".../applyjob/123".
 func sameJobPage(a []string, b []string) bool {
 	if len(a) == 0 || len(b) == 0 {
 		return false
@@ -301,5 +318,5 @@ func sameJobPage(a []string, b []string) bool {
 
 	last := a[len(a)-1]
 
-	return strings.Contains(last, "_") && last == b[len(b)-1]
+	return (strings.Contains(last, "_") || jobIdSegment.MatchString(last)) && last == b[len(b)-1]
 }

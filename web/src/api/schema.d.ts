@@ -4450,6 +4450,8 @@ export interface components {
     }
     'apply.LookupResponse': {
       item: components['schemas']['apply.ManualItemResponse'] | null
+      /** @description Open are the other open items, when none is on this site (Amazon applies on a different site from its jobs) */
+      open: components['schemas']['apply.ManualItemResponse'][]
       sameSite: components['schemas']['apply.ManualItemResponse'][]
     }
     'apply.ManualDetailsResponse': {
