@@ -2,10 +2,10 @@
 // questions that appeared because of an answer (a "Yes" that opens a follow-up).
 
 import { byRef, labelFor } from './dom'
-import { fillField } from './fill'
-import { scanStep, type Scanned } from './scan'
+import { type Scanned } from './scan'
 import { EMPTY_CHOICES, SEL } from './selectors'
-import { stepName } from './steps'
+import { workdaySite } from './site'
+import type { Site } from '../site'
 import type {
   FieldStatus,
   Reply,
@@ -43,13 +43,34 @@ export interface StepDeps {
   resume: () => Promise<ResumeFile | null>
 }
 
-export async function fillStep(deps: StepDeps, doc: Document = document): Promise<StepReport> {
-  const step = stepName(doc)
+export async function fillStep(
+  deps: StepDeps,
+  doc: Document = document,
+  site: Site = workdaySite,
+): Promise<StepReport> {
+  // while filling, nothing may send the form: a Yes/No <button> without a type is a submit button, and Enter in a
+  // search box submits some forms. Blocked in the capture phase, before the page's own handlers see it.
+  const block = (e: Event) => {
+    e.preventDefault()
+    e.stopImmediatePropagation()
+  }
+  doc.addEventListener('submit', block, true)
+  try {
+    return await fillAll(deps, doc, site)
+  } finally {
+    // a form submit fires right after the click that caused it; give it a moment before letting submits through
+    await new Promise((r) => setTimeout(r, 50))
+    doc.removeEventListener('submit', block, true)
+  }
+}
+
+async function fillAll(deps: StepDeps, doc: Document, site: Site): Promise<StepReport> {
+  const step = site.stepName(doc)
   const report: StepReport = { step, fields: [] }
   const done = new Set<string>()
 
   for (let pass = 0; pass < PASSES; pass++) {
-    const scanned = (await scanStep(doc)).filter((s) => !done.has(s.field.ref))
+    const scanned = (await site.scan(doc)).filter((s) => !done.has(s.field.ref))
     if (!scanned.length) break
 
     const reply = await deps.resolve(
@@ -65,7 +86,7 @@ export async function fillStep(deps: StepDeps, doc: Document = document): Promis
     for (const s of scanned) {
       done.add(s.field.ref)
       const answer = answers.get(s.field.ref)
-      report.fields.push(await fillOne(s, answer, deps, doc))
+      report.fields.push(await fillOne(s, answer, deps, doc, site))
     }
   }
 
@@ -77,6 +98,7 @@ async function fillOne(
   answer: ResolvedField | undefined,
   deps: StepDeps,
   doc: Document,
+  site: Site,
 ): Promise<FieldReport> {
   const { field, container } = s
   const base = {
@@ -99,7 +121,7 @@ async function fillOne(
 
   let result
   try {
-    result = await fillField(container, field, answer, deps.resume, doc)
+    result = await site.fill(container, field, answer, deps.resume, doc)
   } catch (err) {
     result = { ok: false, note: `Could not fill it: ${String(err)}` }
   }
@@ -133,9 +155,9 @@ export function clearMarks(doc: Document = document): void {
 }
 
 /** Steps and questions whose answers are private to the user: never kept for other forms. */
-const PRIVATE_STEP = /self.?identif|voluntary|disclosure/i
+const PRIVATE_STEP = /self.?identif|voluntary|disclosure|demographic|diversity|equal (employment )?opportunity|eeo/i
 const PRIVATE_LABEL =
-  /\b(ssn|social security|national id|aadhaa?r|pan( card| number)?|passport|tax|birth|address|postal|zip|pin ?code|gender|race|ethnic|veteran|disabilit|sexual|religio|marital|salary history|signature)\b/i
+  /\b(ssn|social security|national id|aadhaa?r|pan( card| number)?|passport|tax|birth|address|postal|zip|pin ?code|gender|race|ethnic|hispanic|latin[oax]|caste|tribe|veteran|disabilit|sexual|religio|marital|pronoun|salary history|signature|self.?identif|demographic)\b/i
 
 /**
  * typedAnswers reads what the user typed into questions VighnaX couldn't answer, so they are saved to the answer
@@ -148,16 +170,32 @@ export function typedAnswers(report: StepReport, doc: Document = document): Type
   for (const f of report.fields) {
     if ((f.status !== 'NEEDS_YOU' && f.status !== 'FAILED') || f.section || f.label.length < 4) continue
     if (!['text', 'textarea', 'select', 'radio'].includes(f.kind)) continue
-    if (PRIVATE_LABEL.test(f.label) || ['password', 'email', 'tel'].includes(f.inputType)) continue
+    if (PRIVATE_LABEL.test(f.label) || PRIVATE_STEP.test(f.label) || ['password', 'email', 'tel'].includes(f.inputType))
+      continue
     const container = byRef(doc, f.ref)
     if (!container) continue
-    const value = readTyped(container, f.kind)
+    const value = readTyped(container, f.kind, f.ref)
     if (value) out.push({ question: f.label.slice(0, 500), value: value.slice(0, 5000) })
   }
   return out
 }
 
-function readTyped(c: HTMLElement, kind: FieldReport['kind']): string {
+function readTyped(c: HTMLElement, kind: FieldReport['kind'], ref: string): string {
+  // on general forms the question's own controls carry its ref; read those, not the first input in the box
+  const own = [...c.ownerDocument.querySelectorAll<HTMLElement>('[data-vighnax-control]')].filter(
+    (el) => el.getAttribute('data-vighnax-control') === ref,
+  )
+  if (own.length) {
+    const el = own[0]!
+    if (kind === 'radio') {
+      const checked = own.find((o) => (o as HTMLInputElement).checked || o.getAttribute('aria-pressed') === 'true')
+      const text = checked ? (labelFor(checked as HTMLInputElement)?.textContent ?? checked.textContent ?? '') : ''
+      return text.replace(/\s+/g, ' ').trim()
+    }
+    if (el instanceof HTMLSelectElement) return el.value ? (el.selectedOptions[0]?.text ?? '').trim() : ''
+    return ((el as HTMLInputElement).value ?? '').trim()
+  }
+
   if (kind === 'radio') {
     const checked = c.querySelector<HTMLInputElement>('input[type="radio"]:checked')
     if (!checked) return ''

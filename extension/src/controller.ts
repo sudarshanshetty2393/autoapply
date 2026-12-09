@@ -3,15 +3,17 @@
 
 import { ask as askBackground, type Answer } from './messages'
 import { Panel, type PanelActions, type View } from './panel'
-import { SEL } from './workday/selectors'
 import { pageDetails } from './workday/details'
 import { clearMarks, fillStep, typedAnswers, type StepReport } from './workday/step'
-import { jobPageKey, nextButton, pageKind, sameJobPage, stepName, type PageKind } from './workday/steps'
-import { byRef, click, isVisible } from './workday/dom'
+import { jobPageKey, sameJobPage } from './workday/steps'
+import { byRef, click } from './workday/dom'
+import { isWorkdayHost, type Site } from './site'
+import { siteFor } from './sites'
 import type { ManualItem, Reply, Request, ResumeFile, TabState, TypedAnswer } from './types'
 
 const WATCH_MS = 700
 const SUBMIT_WINDOW_MS = 30 * 60 * 1000
+const FORM_SUBMIT_WINDOW_MS = 10 * 60 * 1000
 const MAX_ANSWERS = 50
 
 type Ask = typeof askBackground
@@ -23,15 +25,28 @@ export interface ControllerDeps {
   now: () => number
   /** tests only: an open panel, and clicks made by script count as the user's */
   testing?: boolean
+  /** how the page is read; picked from the address when not given */
+  site?: Site
 }
 
 /** submitPending: the user clicked Submit a short while ago and the confirmation hasn't been seen yet. */
-export function submitPending(state: TabState | null, now: number): boolean {
-  return !!state && !state.completed && !!state.submitClickedAt && now - state.submitClickedAt < SUBMIT_WINDOW_MS
+export function submitPending(state: TabState | null, now: number, url?: string): boolean {
+  if (!state || state.completed || !state.submitClickedAt) return false
+  let host = ''
+  try {
+    host = url ? new URL(url).hostname : ''
+  } catch {
+    // not a web page
+  }
+  // a confirmation counts only on the site where Submit was clicked, and quickly on one-page forms
+  if (url && state.submitHost && host !== state.submitHost) return false
+  const window = state.submitHost && !isWorkdayHost(state.submitHost) ? FORM_SUBMIT_WINDOW_MS : SUBMIT_WINDOW_MS
+  return now - state.submitClickedAt < window
 }
 
 export class Controller {
   private readonly panel: Panel
+  private readonly site: Site
   private item: ManualItem | null = null
   private state: TabState | null = null
   private report: StepReport | undefined
@@ -55,6 +70,7 @@ export class Controller {
       retry: () => void this.identify(),
       copyDetails: () => this.copyDetails(),
     }
+    this.site = deps.site ?? siteFor(deps.url())
     this.panel = new Panel(actions, deps.doc, deps.testing ? 'open' : 'closed')
   }
 
@@ -88,6 +104,15 @@ export class Controller {
     if (!found) return
 
     this.state = stored
+    // an application in an embedded frame can't be filled from this page: offer to open it on its own
+    const frame =
+      this.site.name === 'generic' && this.site.pageKind(this.deps.doc) !== 'form'
+        ? frameApplication(this.deps.doc)
+        : null
+    if (frame) {
+      this.blocked = { kind: 'frame', url: frame }
+      return this.render()
+    }
     if (found.item) {
       await this.use(found.item)
     } else if (stored && this.belongsHere(stored)) {
@@ -95,7 +120,7 @@ export class Controller {
     } else {
       // what this tab did before was for another job: it must not carry over to this one
       this.state = null
-      this.blocked = { kind: 'notListed', sameSite: found.sameSite }
+      this.blocked = { kind: 'notListed', sameSite: found.sameSite, open: found.open ?? [] }
     }
     this.render()
   }
@@ -106,13 +131,13 @@ export class Controller {
     return (
       sameJobPage(url, state.item.job.applyUrl) ||
       (!!state.pageKey && state.pageKey === jobPageKey(url)) ||
-      submitPending(state, this.deps.now())
+      submitPending(state, this.deps.now(), url)
     )
   }
 
   /** waitingForConfirmation keeps the panel running after Workday leaves the application pages. */
   waitingForConfirmation(): boolean {
-    return submitPending(this.state, this.deps.now())
+    return submitPending(this.state, this.deps.now(), this.deps.url())
   }
 
   private async use(item: ManualItem): Promise<void> {
@@ -132,8 +157,9 @@ export class Controller {
   }
 
   private watch(): void {
-    const kind = pageKind(this.deps.doc)
-    const signature = `${this.deps.url()}|${kind}|${kind === 'form' ? stepName(this.deps.doc) : ''}`
+    this.panel.ensureAttached()
+    const kind = this.site.pageKind(this.deps.doc)
+    const signature = `${this.deps.url()}|${kind}|${kind === 'form' ? this.site.stepName(this.deps.doc) : ''}`
     if (signature === this.signature) return
     this.signature = signature
     this.render()
@@ -144,8 +170,8 @@ export class Controller {
     const item = this.item
     if (!item) return
 
-    const kind = pageKind(this.deps.doc)
-    this.signature = `${this.deps.url()}|${kind}|${kind === 'form' ? stepName(this.deps.doc) : ''}`
+    const kind = this.site.pageKind(this.deps.doc)
+    this.signature = `${this.deps.url()}|${kind}|${kind === 'form' ? this.site.stepName(this.deps.doc) : ''}`
 
     switch (kind) {
       case 'signin':
@@ -158,12 +184,22 @@ export class Controller {
         return this.onSubmitted(item)
       case 'form':
       case 'other': {
-        const step = stepName(this.deps.doc)
+        const step = this.site.stepName(this.deps.doc)
         if (step !== this.reportStep) {
           this.report = undefined
           clearMarks(this.deps.doc)
         }
-        return this.panel.show({ kind: 'form', item, step, busy: this.busy, report: this.report })
+        const next = this.site.nextButton(this.deps.doc)
+        const submitHere = this.site.name === 'generic' && !!next && this.site.submits(next, this.deps.doc)
+        return this.panel.show({
+          kind: 'form',
+          item,
+          step,
+          busy: this.busy,
+          report: this.report,
+          submitHere,
+          canMarkApplied: this.site.name === 'generic',
+        })
       }
     }
   }
@@ -171,18 +207,19 @@ export class Controller {
   private async fill(): Promise<void> {
     const item = this.item
     // filling runs only on a form step: never on sign-in, account creation or review
-    if (!item || this.busy || pageKind(this.deps.doc) !== 'form') return
+    if (!item || this.busy || this.site.pageKind(this.deps.doc) !== 'form') return
 
     this.busy = true
     this.render()
     try {
-      this.reportStep = stepName(this.deps.doc)
+      this.reportStep = this.site.stepName(this.deps.doc)
       this.report = await fillStep(
         {
           resolve: (step, fields) => this.deps.ask({ type: 'resolve', itemId: item.id, step, fields }),
           resume: () => this.resume(item.id),
         },
         this.deps.doc,
+        this.site,
       )
     } finally {
       this.busy = false
@@ -198,14 +235,13 @@ export class Controller {
   /** clicked notes the user's own Next and Submit clicks: typed answers are kept, and a Submit is remembered. */
   private clicked(e: Event): void {
     if (!e.isTrusted && !this.deps.testing) return // only the user's own clicks
-    const next = nextButton(this.deps.doc)
+    const next = this.site.nextButton(this.deps.doc)
     if (!next || !this.state || !(e.target instanceof Node) || !next.contains(e.target)) return
 
-    const kind: PageKind = pageKind(this.deps.doc)
-    if (kind === 'review') {
+    if (this.report) this.state.answers = mergeAnswers(this.state.answers, typedAnswers(this.report, this.deps.doc))
+    if (this.site.submits(next, this.deps.doc)) {
       this.state.submitClickedAt = this.deps.now()
-    } else if (this.report) {
-      this.state.answers = mergeAnswers(this.state.answers, typedAnswers(this.report, this.deps.doc))
+      this.state.submitHost = hostOf(this.deps.url())
     }
     void this.saveState()
   }
@@ -263,8 +299,7 @@ export class Controller {
   }
 
   private autofillButton(): HTMLElement | null {
-    const el = this.deps.doc.querySelector<HTMLElement>(SEL.autofillWithResume)
-    return isVisible(el) ? el : null
+    return this.site.autofillButton(this.deps.doc)
   }
 
   private focusField(ref: string): void {
@@ -286,6 +321,28 @@ export class Controller {
     this.panel.show(this.blocked)
     return null
   }
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return ''
+  }
+}
+
+/** frameApplication finds an application embedded from a job board in a frame, which the extension can't reach. */
+function frameApplication(doc: Document): string | null {
+  for (const frame of doc.querySelectorAll<HTMLIFrameElement>('iframe[src]')) {
+    const src = frame.src
+    if (
+      /^https:\/\/[^/]*(greenhouse\.io|lever\.co|ashbyhq\.com|myworkdayjobs\.com|myworkdaysite\.com|keka\.com|smartrecruiters\.com)\//i.test(
+        src,
+      )
+    )
+      return src
+  }
+  return null
 }
 
 export function mergeAnswers(had: TypedAnswer[], add: TypedAnswer[]): TypedAnswer[] {

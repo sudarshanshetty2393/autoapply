@@ -24,7 +24,7 @@ export function ExtensionSettings() {
     <Panel>
       <PanelHeader
         title="Browser extension"
-        description="The extension fills Workday applications from your own browser: you sign in, check each step and submit. Each browser gets its own key."
+        description="The extension fills applications from your own browser, on Workday and every other job site: you check each step and submit. Each browser gets its own key."
         action={
           <Button variant="secondary" size="sm" onClick={() => setCreating(true)}>
             <Plus /> New key
@@ -105,10 +105,14 @@ function Install() {
           turn on Developer mode, click Load unpacked and choose the folder.
         </li>
         <li>Create a key below and paste it into the extension&apos;s settings page, which opens by itself.</li>
-        <li>In Manual apply, open a Workday job and click Fill this step in the VighnaX panel on each step.</li>
+        <li>
+          In Manual apply, open a job. On Workday the VighnaX panel appears by itself; on other sites click the VighnaX
+          icon in the toolbar. Then click Fill this step.
+        </li>
       </ol>
       <p className="text-[13px] text-faint">
-        It never submits, never ticks terms boxes and never sees your Workday password.
+        It never submits, never ticks terms boxes and never sees your passwords. It reads a page only when it is a
+        Workday application or you click its icon.
       </p>
     </section>
   )

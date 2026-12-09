@@ -74,7 +74,7 @@ var labelRules = []labelRule{
 	{regexp.MustCompile(`^(legal )?(last|family) name|^surname`), keyLastName},
 	{regexp.MustCompile(`^(your )?(full |legal )?name$|^full name`), keyFullName},
 	{regexp.MustCompile(`^e ?mail( address| id)?$|^your e ?mail`), keyEmail},
-	{regexp.MustCompile(`^(phone|mobile|contact)( number| no)?$|^(phone|mobile) number`), keyPhone},
+	{regexp.MustCompile(`^(phone|mobile|contact)( number| no)?$|^(phone|mobile) number|^mobile phone( number)?$`), keyPhone},
 	{regexp.MustCompile(`linkedin`), keyLinkedin},
 	{regexp.MustCompile(`github`), keyGithub},
 	{regexp.MustCompile(`leetcode`), keyLeetcode},

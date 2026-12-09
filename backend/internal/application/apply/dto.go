@@ -29,6 +29,7 @@ type Settings struct {
 	UnsupportedPerTick   int
 	ManualParkPerTick    int // queued matches moved to the Manual apply list per scheduling pass, for every user
 	MaxNewAnswers        int
+	ExtensionAnswerTime  time.Duration // how long one extension step's answers may take (EXTENSION_ANSWERSECONDS)
 	BlocksBeforeManual   int           // login walls or CAPTCHAs in a row before a company switches to MANUAL
 	ManualArchiveAfter   time.Duration // pending Manual apply items older than this are archived
 	ManualSnoozeDays     int

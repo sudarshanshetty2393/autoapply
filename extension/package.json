@@ -1,7 +1,7 @@
 {
   "name": "vighnax-extension",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Fills Workday applications from your VighnaX profile; you check each step and submit.",
   "type": "module",
   "scripts": {

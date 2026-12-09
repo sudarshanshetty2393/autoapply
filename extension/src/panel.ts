@@ -8,10 +8,19 @@ export type View =
   | { kind: 'loading' }
   | { kind: 'noKey' }
   | { kind: 'error'; message: string }
-  | { kind: 'notListed'; sameSite: ManualItem[] }
+  | { kind: 'notListed'; sameSite: ManualItem[]; open: ManualItem[] }
+  | { kind: 'frame'; url: string }
   | { kind: 'signin'; item: ManualItem }
   | { kind: 'start'; item: ManualItem; canAutofill: boolean }
-  | { kind: 'form'; item: ManualItem; step: string; busy: boolean; report?: StepReport }
+  | {
+      kind: 'form'
+      item: ManualItem
+      step: string
+      busy: boolean
+      report?: StepReport
+      submitHere?: boolean
+      canMarkApplied?: boolean
+    }
   | { kind: 'review'; item: ManualItem; report?: StepReport }
   | { kind: 'submitted'; item: ManualItem; state: 'saving' | 'saved' | 'failed' | 'unknown'; message?: string }
 
@@ -115,7 +124,22 @@ export class Panel {
 
   show(view: View): void {
     this.view = view
+    this.ensureAttached()
     this.render()
+  }
+
+  /**
+   * ensureAttached puts the panel back when the page removed it: sites built with React (Greenhouse, Ashby) rebuild
+   * the whole page after it loads, which drops anything added to it.
+   */
+  ensureAttached(): void {
+    if (!this.host.isConnected) (this.doc.body ?? this.doc.documentElement).append(this.host)
+    if (!this.doc.getElementById('vighnax-outlines') && this.doc.head) {
+      const outlines = this.doc.createElement('style')
+      outlines.id = 'vighnax-outlines'
+      outlines.textContent = OUTLINES
+      this.doc.head.append(outlines)
+    }
   }
 
   remove(): void {
@@ -128,6 +152,9 @@ export class Panel {
 
     const header = this.el('header')
     header.append(this.el('span', { class: 'brand' }, 'VighnaX'), this.el('span', { class: 'spacer' }))
+    const settings = this.el('button', { class: 'icon', type: 'button', title: 'Extension settings' }, 'Settings')
+    settings.addEventListener('click', this.actions.openOptions)
+    header.append(settings)
     const toggle = this.el(
       'button',
       { class: 'icon', 'aria-expanded': String(!this.collapsed) },
@@ -178,8 +205,21 @@ export class Panel {
         )
         return
       case 'notListed':
-        this.renderNotListed(body, v.sameSite)
+        this.renderNotListed(body, v.sameSite, v.open)
         return
+      case 'frame': {
+        body.append(
+          this.el('p', {}, 'The application form is embedded from a job site, where the extension can’t reach it.'),
+        )
+        const open = this.el(
+          'a',
+          { class: 'link', target: '_blank', rel: 'noopener noreferrer' },
+          'Open the form on its own page',
+        )
+        if (/^https:\/\//.test(v.url)) open.setAttribute('href', v.url)
+        body.append(open, this.el('p', { class: 'muted' }, 'Then click the VighnaX icon there.'))
+        return
+      }
       case 'signin':
         body.append(
           this.el(
@@ -202,7 +242,9 @@ export class Panel {
           body.append(this.button('Use Autofill with Resume', 'primary', this.actions.autofillWithResume))
         return
       case 'form':
-        this.renderForm(body, v.step, v.busy, v.report)
+        this.renderForm(body, v.step, v.busy, v.report, v.submitHere)
+        if (v.canMarkApplied && !v.busy)
+          body.append(this.button('Submitted already? Mark as applied', 'secondary', this.actions.markApplied))
         return
       case 'review':
         body.append(
@@ -221,24 +263,34 @@ export class Panel {
     }
   }
 
-  private renderNotListed(body: HTMLElement, sameSite: ManualItem[]): void {
-    body.append(this.el('p', {}, 'This job is not in your VighnaX manual list.'))
-    if (!sameSite.length) {
+  private renderNotListed(body: HTMLElement, sameSite: ManualItem[], open: ManualItem[]): void {
+    body.append(this.el('p', {}, 'This page is not one of your VighnaX manual jobs.'))
+    const offer = sameSite.length ? sameSite : open
+    if (!offer.length) {
       body.append(
-        this.el(
-          'p',
-          { class: 'muted' },
-          'Open Workday jobs from the Manual apply page in VighnaX, then come back here.',
-        ),
+        this.el('p', { class: 'muted' }, 'Open a job from the Manual apply page in VighnaX, then come back here.'),
       )
       return
     }
-    body.append(this.el('p', { class: 'muted' }, 'Your open jobs on this site:'))
+    body.append(
+      this.el(
+        'p',
+        { class: 'muted' },
+        sameSite.length ? 'Your open jobs on this site:' : 'If this is the application for one of your jobs, pick it:',
+      ),
+    )
     const list = this.el('ul')
-    for (const item of sameSite.slice(0, 8)) {
+    for (const item of offer.slice(0, 8)) {
       const li = this.el('li')
       const b = this.el('button', { type: 'button' })
-      b.append(this.el('span', { class: 'label' }, item.job.title), this.el('span', { class: 'muted' }, 'Use'))
+      b.append(
+        this.el(
+          'span',
+          { class: 'label' },
+          sameSite.length ? item.job.title : `${item.job.company} · ${item.job.title}`,
+        ),
+        this.el('span', { class: 'muted' }, 'Use'),
+      )
       b.addEventListener('click', () => this.actions.pick(item))
       li.append(b)
       list.append(li)
@@ -246,7 +298,8 @@ export class Panel {
     body.append(list)
   }
 
-  private renderForm(body: HTMLElement, step: string, busy: boolean, report?: StepReport): void {
+  private renderForm(body: HTMLElement, step: string, busy: boolean, report?: StepReport, submitHere = false): void {
+    const after = submitHere ? 'then click Submit on the page yourself' : 'then click Next on the page'
     body.append(this.el('p', {}, step ? `Step: ${step}` : 'Application form'))
     const fill = this.button(busy ? 'Filling…' : report ? 'Fill again' : 'Fill this step', 'primary', this.actions.fill)
     fill.disabled = busy
@@ -293,7 +346,7 @@ export class Panel {
       this.el(
         'p',
         { class: 'muted' },
-        needs ? 'Fill the questions marked in red, then click Next on the page.' : 'Check the page, then click Next.',
+        needs ? `Fill the questions marked in red, ${after}.` : `Check the page, ${after}.`,
       ),
     )
     this.appendDetailsButton(body)

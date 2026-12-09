@@ -1,8 +1,13 @@
 # VighnaX extension
 
-Fills Workday job applications from your VighnaX profile, in your own browser. You sign in to each company's
-Workday site, check every step and click Submit yourself. The extension never submits, never ticks terms or
-consent boxes, and never touches sign-in pages or passwords.
+Fills job applications from your VighnaX profile, in your own browser: Workday's multi-step flow, and every other
+job board or career page (Greenhouse, Lever, Ashby, Keka and others). You check every step and click Submit
+yourself. The extension never submits, never ticks terms or consent boxes, and never touches sign-in pages or
+passwords.
+
+- **Workday** (`*.myworkdayjobs.com`, `*.myworkdaysite.com`): the panel appears by itself on application pages.
+- **Any other site**: click the VighnaX icon in Chrome's toolbar. Chrome lets the extension into that tab only, for
+  that page (`activeTab`); it never reads other sites in the background.
 
 ## How it works
 
@@ -29,8 +34,12 @@ src/background.ts      the only part that calls VighnaX; remembers each tab's ap
 src/content.ts         starts the controller on application pages (Workday changes pages without reloading)
 src/controller.ts      sign-in → start → steps → review → submitted; Next/Submit click tracking
 src/panel.ts           the panel (shadow DOM, textContent only)
+src/site.ts, sites.ts  a Site is how a page is read and filled; siteFor(url) picks Workday or the general filler
 src/workday/           selectors.ts (every Workday selector), scan.ts, fill.ts, step.ts, steps.ts, match.ts, dom.ts
-test/                  Vitest + jsdom against fake-workday.ts, a stand-in built from Workday's markup
+src/generic/           the general filler: scan.ts (label boxes, Yes/No buttons, searchable and select2 dropdowns,
+                       phone-code and currency boxes), fill.ts, site.ts (sign-in / form / submitted, Submit button)
+test/                  Vitest + jsdom against fake-workday.ts and fake-boards.ts, stand-ins built from the boards' real
+                       public forms (Lever, Greenhouse, Ashby, Keka)
 ```
 
 ## Commands

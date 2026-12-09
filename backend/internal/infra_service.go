@@ -265,6 +265,7 @@ func newApplySettings(c *config.Config) apply.Settings {
 		UnsupportedPerTick:   c.Apply.UnsupportedPerTick,
 		ManualParkPerTick:    c.Apply.ManualParkPerTick,
 		MaxNewAnswers:        c.Extension.MaxNewAnswers,
+		ExtensionAnswerTime:  time.Duration(c.Extension.AnswerSeconds) * time.Second,
 		BlocksBeforeManual:   c.Apply.BlocksBeforeManual,
 		ManualArchiveAfter:   time.Duration(c.Apply.ManualArchiveDays) * 24 * time.Hour,
 		LiveFailureStop:      c.Apply.LiveFailureStop,

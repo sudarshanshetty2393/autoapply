@@ -313,6 +313,8 @@ type ExtensionConfig struct {
 	MaxTokens     int `default:"5"`
 	MaxNameLength int `default:"60"`
 	MaxNewAnswers int `default:"50"`
+	// AnswerSeconds caps how long one step's answers may take; questions the AI hasn't matched by then need the user
+	AnswerSeconds int `default:"20"`
 }
 
 // RateLimitConfig limits requests per client IP (all routes) and per logged-in user.

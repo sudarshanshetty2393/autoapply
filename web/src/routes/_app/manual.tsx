@@ -182,7 +182,7 @@ function ItemRow({ item, onOpen }: { item: ManualItem; onOpen: () => void }) {
         </span>
       </div>
       <div className="hidden flex-col items-end gap-1 sm:flex">
-        {waiting && isWorkday(item.job.applyUrl) ? (
+        {waiting ? (
           <Pill tone="accent">
             <Puzzle className="size-3" aria-hidden /> Extension
           </Pill>
@@ -238,15 +238,16 @@ function Details({ d, onClose }: { d: ManualDetails; onClose: () => void }) {
         {it.detail || REASONS[it.reason]?.what}
       </p>
 
-      {waiting && isWorkday(d.applyUrl) ? (
+      {waiting ? (
         <section className="flex flex-col gap-2 rounded-xl border border-accent/35 bg-accent-soft/60 px-4 py-3 text-sm">
           <p className="flex items-center gap-2 font-medium text-accent">
             <Puzzle className="size-4" aria-hidden /> Fill it with the VighnaX extension
           </p>
           <p className="text-muted">
-            Open the application, sign in to {it.job.company}&apos;s Workday site, then click Fill this step in the
-            VighnaX panel on each step. You check every step and click Submit yourself; the job moves to History by
-            itself.
+            {isWorkday(d.applyUrl)
+              ? `Open the application and sign in to ${it.job.company}'s Workday site. The VighnaX panel appears by itself: click Fill this step on each step.`
+              : 'Open the application, then click the VighnaX icon in Chrome’s toolbar. The panel opens on the page: click Fill this step.'}{' '}
+            You check everything and click Submit yourself; the job moves to History by itself.
           </p>
           <Link
             to="/settings"

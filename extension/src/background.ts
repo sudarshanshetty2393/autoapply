@@ -21,8 +21,18 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   void chrome.storage.session.remove(tabKey(tabId))
 })
 
-chrome.action.onClicked.addListener(() => {
-  void chrome.runtime.openOptionsPage()
+// The VighnaX icon adds the panel to the page in this tab (Chrome lets it in for this tab only, because the user
+// clicked); on pages it can't run in (chrome:// and the like) it opens the settings instead.
+chrome.action.onClicked.addListener(async (tab) => {
+  if (tab.id === undefined || !/^https?:/.test(tab.url ?? '')) {
+    await chrome.runtime.openOptionsPage()
+    return
+  }
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] })
+  } catch {
+    await chrome.runtime.openOptionsPage()
+  }
 })
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {

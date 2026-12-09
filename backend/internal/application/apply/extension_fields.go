@@ -4,11 +4,13 @@ import (
 	"context"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/applier"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 )
 
 // How the extension should treat each field it asked about.
@@ -33,6 +35,7 @@ const (
 	answerMobile          = "Mobile"
 	todayLayout           = "01/02/2006"
 	maxQuoted             = 60
+	maxParallelAnswers    = 6
 )
 
 // ExtensionField is one question on the page the extension is filling, as it scanned it.
@@ -77,13 +80,16 @@ var (
 	consentLabel = regexp.MustCompile(`\b(i agree|i accept|i consent|i acknowledge|i certify|i confirm|i understand|` +
 		`i have read|i ve read|terms (and|&) conditions|terms of (use|service)|privacy (policy|notice|statement)|consent|` +
 		`acknowledg|attest)`)
+	resumeFileLabel  = regexp.MustCompile(`\b(resume|cv|curriculum vitae)\b`)
+	otherFileLabel   = regexp.MustCompile(`cover|additional|attachments|portfolio|transcript|certificate|other|photo|id proof|work sample`)
 	harmlessCheckbox = regexp.MustCompile(`^i (currently|still) work here$|^current(ly)? (job|employer|position)$|^same as `)
 	hearAboutLabel   = regexp.MustCompile(`how did you (hear|learn|find out) (about|of)|source of (application|referral)|^source$`)
 	formerStaffLbl   = regexp.MustCompile(`(previously|ever|formerly|before|in the past) .*(work|employ)|` +
 		`(current|former|ex) employee|employed by .* before`)
 	phoneTypeLabel = regexp.MustCompile(`phone device type|^phone type$|^device type$`)
+	currencyLabel  = regexp.MustCompile(`^(salary )?currency$|currency code`)
 	phoneCodeLabel = regexp.MustCompile(`country phone code|phone country code|^country code$|^dialing code$`)
-	phoneLabel     = regexp.MustCompile(`^(phone|mobile|contact)( number| no)?$|^(phone|mobile) number`)
+	phoneLabel     = regexp.MustCompile(`^(phone|mobile|contact)( number| no)?$|^(phone|mobile) number|^mobile phone( number)?$`)
 	countryLabel   = regexp.MustCompile(`^country( region)?$|country phone code|^phone country( code)?$|^country code$`)
 	skillsLabel    = regexp.MustCompile(`^(type to add )?skills?$|^add skills?$`)
 	dateLabel      = regexp.MustCompile(`^(today s )?date$|^signature date$|^date signed$`)
@@ -150,11 +156,36 @@ func (s *applyService) ResolveFields(
 		splitPhone: hasPhoneCodeField(req.Fields),
 	}
 	resp := ResolveFieldsResponse{
-		Fields: make([]ResolvedField, 0, len(req.Fields)), ResumeName: resumeName, ResumeURL: resumePathPrefix + id + "/resume",
+		Fields: make([]ResolvedField, len(req.Fields)), ResumeName: resumeName, ResumeURL: resumePathPrefix + id + "/resume",
 	}
-	for _, f := range req.Fields {
-		resp.Fields = append(resp.Fields, r.resolve(ctx, f))
+
+	// questions are answered side by side, within a time limit: the ones the AI matches each wait on a provider,
+	// and a slow provider must not keep the user waiting
+	if s.settings.ExtensionAnswerTime > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, s.settings.ExtensionAnswerTime)
+		defer cancel()
 	}
+
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, maxParallelAnswers)
+	for i, f := range req.Fields {
+		wg.Add(1)
+		slots <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-slots }()
+			// a goroutine isn't covered by the server's panic recovery: one question's failure leaves it to the user
+			defer func() {
+				if p := recover(); p != nil {
+					logger.GetLogger().ErrorCtx(ctx, "answering %q panicked: %v", f.Label, p)
+					resp.Fields[i] = ResolvedField{Ref: f.Ref, Status: FieldNeedsYou, Note: "Could not answer this one"}
+				}
+			}()
+			resp.Fields[i] = r.resolve(ctx, f)
+		}()
+	}
+	wg.Wait()
 
 	return resp, nil
 }
@@ -212,11 +243,12 @@ func (r extensionResolver) resolve(ctx context.Context, ef ExtensionField) Resol
 	out := ResolvedField{Ref: ef.Ref}
 
 	switch {
-	case ef.Kind == string(applier.KindCheckbox) && yoursToTick(label, ef.Options):
+	case ef.Kind == string(applier.KindCheckbox) && yoursToTick(label, ef.Options), consentQuestion(ef.Kind, label):
 		out.Status, out.Note = FieldYours, "Read it and tick it yourself"
 		return out
 	case ef.Kind == string(applier.KindFile):
-		if r.resumeName == "" {
+		// only the resume upload gets the resume: never a cover letter, transcript or "additional attachments"
+		if r.resumeName == "" || (otherFileLabel.MatchString(label) && !resumeFileLabel.MatchString(label)) {
 			return r.unanswered(ef, out)
 		}
 		out.Status, out.Text, out.Source = FieldFilled, r.resumeName, SourceResume
@@ -348,6 +380,9 @@ func (r extensionResolver) questionRule(f applier.Field, label string, section s
 	case countryLabel.MatchString(label):
 		return r.fromKey(f, keyPhoneCountry)
 
+	case currencyLabel.MatchString(label):
+		return r.firstOption(f, []string{"INR", "Indian Rupee", "₹"}, ruleAnswer{source: SourceDefault, status: FieldFilled})
+
 	case r.splitPhone && phoneLabel.MatchString(label):
 		return r.fromKey(f, keyPhoneLocal)
 
@@ -426,6 +461,11 @@ func keyFor(rules []labelRule, label string) string {
 	}
 
 	return ""
+}
+
+// consentQuestion: a radio or Yes/No question that asks for consent or a declaration is the user's to answer.
+func consentQuestion(kind string, label string) bool {
+	return kind == string(applier.KindRadio) && consentLabel.MatchString(label)
 }
 
 // yoursToTick: a single checkbox is a statement the user makes ("I certify…", "By checking this box…"), so only

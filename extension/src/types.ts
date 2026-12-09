@@ -43,6 +43,8 @@ export interface ManualItem {
 export interface LookupResponse {
   item: ManualItem | null
   sameSite: ManualItem[]
+  /** every open item, when none is on this site */
+  open?: ManualItem[]
 }
 
 export interface TypedAnswer {
@@ -79,6 +81,8 @@ export interface TabState {
   pageKey?: string
   answers: TypedAnswer[]
   submitClickedAt?: number
+  /** the site the Submit was clicked on; a confirmation only counts there (Workday may confirm on another page) */
+  submitHost?: string
   completed?: boolean
 }
 

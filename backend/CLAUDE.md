@@ -148,6 +148,8 @@ Go service following Clean Architecture, laid out like the cognito service.
 - The extension (`/extension`, Workday assisted filling) asks `POST /extension/queue/:id/resolve` for each step's fields
   (`apply/extension_fields.go`: the bot's mapper via `buildMapper`, plus multi-step rules) and `GET /extension/lookup`
   for the item of an application page. Terms/consent checkboxes always come back YOURS; it never submits.
+  It works on any site (the toolbar icon adds the panel); only the resume upload gets the resume, and a step's answers
+  are computed in parallel within EXTENSION_ANSWERSECONDS.
 
 ### Hardening (B9)
 - Every request gets an `X-Request-ID` (kept from the caller when safe) that appears in all `*Ctx` log lines.

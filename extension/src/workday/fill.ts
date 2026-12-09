@@ -184,7 +184,7 @@ function fillRadio(c: HTMLElement, text: string): FillResult {
 }
 
 /** A single checkbox is a statement the user makes; only these are ever ticked for them. */
-const HARMLESS_CHECKBOX = /^i (currently|still) work here$|^current(ly)? (job|employer|position)$|^same as /i
+export const HARMLESS_CHECKBOX = /^i (currently|still) work here$|^current(ly)? (job|employer|position)$|^same as /i
 
 function fillCheckboxes(c: HTMLElement, label: string, choices: string[]): FillResult {
   const inputs = [...c.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
@@ -240,8 +240,11 @@ export function parseDate(text: string): { month?: string; day?: string; year: s
 
 function fillFile(c: HTMLElement, resume: ResumeFile): FillResult {
   const input = c.querySelector<HTMLInputElement>('input[type="file"]')
-  if (!input) return { ok: false }
+  return input ? putFile(input, resume) : { ok: false }
+}
 
+/** putFile hands the resume to a file input the way a drop or file picker does. */
+export function putFile(input: HTMLInputElement, resume: ResumeFile): FillResult {
   const file = new File([fromBase64(resume.base64)], resume.name, { type: resume.type })
   const transfer = new DataTransfer()
   transfer.items.add(file)

@@ -1,9 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 
-import { Controller, mergeAnswers } from '../src/controller'
+import { Controller, mergeAnswers, submitPending } from '../src/controller'
 import { timing } from '../src/workday/fill'
 import type { ManualItem, Request, TabState } from '../src/types'
 import { installDataTransfer, page, text, textarea } from './fake-workday'
+import { lever } from './fake-boards'
 
 beforeAll(() => {
   installDataTransfer()
@@ -135,7 +136,7 @@ describe('Controller', () => {
     page(text('a', 'A'))
     controller = new Controller({ ask: b.ask, doc: document, url: () => appUrl, now: () => Date.now(), testing: true })
     await controller.start()
-    expect(panelText()).toContain('not in your VighnaX manual list')
+    expect(panelText()).toContain('not one of your VighnaX manual jobs')
 
     ;[...document.querySelector('[data-vighnax-panel]')!.shadowRoot!.querySelectorAll('li button')][0]!.dispatchEvent(
       new MouseEvent('click'),
@@ -185,7 +186,7 @@ describe('Controller safety', () => {
       testing: true,
     })
     await controller.start()
-    expect(panelText()).toContain('not in your VighnaX manual list')
+    expect(panelText()).toContain('not one of your VighnaX manual jobs')
 
     page('<p>Review</p>', { step: 'Review', next: 'Submit' })
     document.querySelector<HTMLButtonElement>('[data-automation-id="pageFooterNextButton"]')!.click()
@@ -231,6 +232,98 @@ describe('Controller safety', () => {
     expect(panelText()).toContain('Sign in, or create your account')
     await (controller as unknown as { fill: () => Promise<void> }).fill()
     expect(b.sent.some((r) => r.type === 'resolve')).toBe(false)
+  })
+})
+
+describe('Controller on other job boards', () => {
+  it('fills a Lever form, keeps typed answers, and marks the job applied after the thank-you page', async () => {
+    const leverUrl = 'https://jobs.lever.co/acme/d0704c83-8c0f-4545-8a40-eb48bcfec299/apply'
+    const b = backend()
+    lever()
+    let url = leverUrl
+    controller = new Controller({ ask: b.ask, doc: document, url: () => url, now: () => Date.now(), testing: true })
+    await controller.start()
+    expect(panelText()).toContain('Software Engineer')
+
+    panelButton('Fill this step').click()
+    await new Promise((r) => setTimeout(r, 300))
+    expect(b.sent.find((r) => r.type === 'resolve')).toMatchObject({ itemId: 'item1' })
+    expect(panelText()).toContain('then click Submit on the page yourself')
+
+    document.querySelector<HTMLTextAreaElement>('textarea')!.value = '30 days'
+    document.querySelector<HTMLButtonElement>('#btn-submit')!.click()
+    await tick()
+    expect(b.state()?.submitClickedAt).toBeTypeOf('number')
+    expect(b.state()?.answers).toEqual([{ question: 'Notice Period', value: '30 days' }])
+
+    url = 'https://jobs.lever.co/acme/d0704c83-8c0f-4545-8a40-eb48bcfec299/thanks'
+    document.body.innerHTML = '<main><h2>Application submitted!</h2></main>'
+    ;(controller as unknown as { watch: () => void }).watch()
+    await tick()
+    await tick()
+    expect(b.sent.find((r) => r.type === 'complete')).toMatchObject({
+      itemId: 'item1',
+      answers: [{ question: 'Notice Period', value: '30 days' }],
+    })
+    expect(panelText()).toContain('Marked as applied in VighnaX.')
+  })
+
+  it('offers every open job when an application lives on another site (Amazon)', async () => {
+    const other: ManualItem = {
+      ...item,
+      id: 'item2',
+      job: { ...item.job, id: 'j2', company: 'Amazon', title: 'SDE I' },
+    }
+    const b = backend()
+    const ask = (async (r: Request) =>
+      r.type === 'lookup' ? { ok: true, data: { item: null, sameSite: [], open: [other] } } : b.raw(r)) as never
+    document.body.innerHTML = '<form><input name="a"><input name="b"></form>'
+    controller = new Controller({
+      ask,
+      doc: document,
+      url: () => 'https://account.amazon.jobs/en-US/applicant/jobs/123/apply',
+      now: () => Date.now(),
+      testing: true,
+    })
+    await controller.start()
+    expect(panelText()).toContain('If this is the application for one of your jobs, pick it')
+    expect(panelText()).toContain('Amazon · SDE I')
+  })
+})
+
+describe('submits and frames on other sites', () => {
+  it('counts a Submit only on the site it was clicked on, and only for a while', () => {
+    const now = Date.now()
+    const state = { item, answers: [], submitClickedAt: now - 60_000, submitHost: 'jobs.lever.co' }
+    expect(submitPending(state, now, 'https://jobs.lever.co/acme/1/thanks')).toBe(true)
+    expect(submitPending(state, now, 'https://www.acme.com/success')).toBe(false)
+    expect(
+      submitPending({ ...state, submitClickedAt: now - 11 * 60_000 }, now, 'https://jobs.lever.co/acme/1/thanks'),
+    ).toBe(false)
+    expect(
+      submitPending(
+        { ...state, submitHost: 'acme.wd3.myworkdayjobs.com' },
+        now,
+        'https://acme.wd3.myworkdayjobs.com/userHome',
+      ),
+    ).toBe(true)
+  })
+
+  it('points to an application embedded from a job board in a frame', async () => {
+    const b = backend({ listed: false })
+    document.body.innerHTML =
+      '<main><h1>Careers</h1><iframe src="https://job-boards.greenhouse.io/embed/job_app?for=acme&token=1"></iframe></main>'
+    controller = new Controller({
+      ask: b.ask,
+      doc: document,
+      url: () => 'https://www.acme.com/careers/1',
+      now: () => Date.now(),
+      testing: true,
+    })
+    await controller.start()
+    expect(panelText()).toContain('embedded from a job site')
+    const link = document.querySelector('[data-vighnax-panel]')!.shadowRoot!.querySelector('a')!
+    expect(link.getAttribute('href')).toBe('https://job-boards.greenhouse.io/embed/job_app?for=acme&token=1')
   })
 })
 

@@ -464,6 +464,13 @@ Afterwards, delete the `%@example.test` users and invites from the DB and stop e
   in Settings → Extension, an "Extension" pill on Workday items. Tested end to end in real Chromium against a local
   server (options → lookup → fill → review → submit → applied). Next: trials on real Workday sites (Barclays, Citi,
   Mastercard) with the owner, then fix what they show.
+- **Extension 1.1.0, every manual job**: on any site the VighnaX icon adds the panel (`activeTab` + `scripting`); a
+  general filler (`extension/src/generic/`, built on the bot's scan.js) reads label boxes, Ashby Yes/No buttons,
+  react-select and select2 dropdowns, phone-code and currency boxes. Filled the live Greenhouse (Twilio), Lever
+  (Hevo) and Ashby (Snowflake) forms in real Chromium against a local server (never submitted). Server: resume goes
+  only into the resume upload, step answers in parallel within `EXTENSION_ANSWERSECONDS`, currency → INR, "Mobile
+  Phone" is a phone. Lookup matches Ashby `/application` and Keka id paths, and offers every open job when nothing
+  is on the site (Amazon). 14 fresher-friendly companies seeded (2026-12-09).
 - `e84a247`: DeepSeek + Groq fallback models, provider cooldowns, "Already applied" on Submit for real.
 - `b79c1f0` (2026-11-07): crawler busy-slowdown floor and recovery, deadline-aware page reading, BOM and Keka
   "tenant not found"; **43 job categories** with a title browser and skip-word warning; 20 verified companies.

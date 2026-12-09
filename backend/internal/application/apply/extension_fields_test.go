@@ -45,12 +45,16 @@ func TestResolveFieldsForAWorkdayStep(t *testing.T) {
 	resp, err := f.svc.ResolveFields(context.Background(), f.user.ID, id, ResolveFieldsRequest{Step: "My Information", Fields: []ExtensionField{
 		{Ref: "consent", Label: "I have read and consent to the terms and conditions", Kind: "checkbox", Options: []string{"Yes"}, Required: true},
 		{Ref: "resume", Label: "Upload your resume", Kind: "file", Required: true},
+		{Ref: "cover", Label: "Cover Letter", Kind: "file"},
+		{Ref: "extra", Label: "Additional Attachments", Kind: "file"},
 		{Ref: "first", Label: "Given Name(s)", Kind: "text", Required: true},
 		{Ref: "hear", Label: "How Did You Hear About Us?", Kind: "multiselect", Required: true},
 		{Ref: "former", Label: "Have you previously worked for ApplyCo?", Kind: "radio", Options: yesNo, Required: true},
 		{Ref: "device", Label: "Phone Device Type", Kind: "select", Options: []string{"Landline", "Mobile"}, Required: true},
 		{Ref: "code", Label: "Country Phone Code", Kind: "multiselect", Required: true},
 		{Ref: "phone", Label: "Phone Number", Kind: "text", Required: true},
+		{Ref: "mobile", Label: "Mobile Phone", Kind: "text"},
+		{Ref: "currency", Label: "Currency", Kind: "select", Options: []string{"AFN", "INR", "USD"}},
 		{Ref: "school", Label: "School or University", Section: "Education 1", Kind: "multiselect", Required: true},
 		{Ref: "degree", Label: "Degree", Section: "Education 1", Kind: "select", Options: []string{"B.E.", "M.Tech"}, Value: "M.Tech", Required: true},
 		{Ref: "grad", Label: "To (Actual or Expected)", Section: "Education 1", Kind: "date", Required: true},
@@ -64,6 +68,7 @@ func TestResolveFieldsForAWorkdayStep(t *testing.T) {
 		{Ref: "hereby", Label: "I hereby declare that the information given is true", Kind: "checkbox", Required: true},
 		{Ref: "bycheck", Label: "By checking this box you allow a background check", Kind: "checkbox", Options: []string{"Yes"}},
 		{Ref: "current", Label: "I currently work here", Section: "Work Experience 1", Kind: "checkbox"},
+		{Ref: "consentradio", Label: "Do you consent to a background check?", Kind: "radio", Options: yesNo, Required: true},
 	}})
 	must(t, err)
 
@@ -71,7 +76,7 @@ func TestResolveFieldsForAWorkdayStep(t *testing.T) {
 	for _, r := range resp.Fields {
 		got[r.Ref] = r
 	}
-	if resp.ResumeName != "Asha Rao.pdf" || resp.ResumeURL != "/api/v1/extension/queue/"+id+"/resume" || len(got) != 21 {
+	if resp.ResumeName != "Asha Rao.pdf" || resp.ResumeURL != "/api/v1/extension/queue/"+id+"/resume" || len(got) != 26 {
 		t.Fatalf("response = %+v", resp)
 	}
 
@@ -80,12 +85,16 @@ func TestResolveFieldsForAWorkdayStep(t *testing.T) {
 	}{
 		{"consent", FieldYours, ""},
 		{"resume", FieldFilled, "Asha Rao.pdf"},
+		{"cover", FieldSkipped, ""},
+		{"extra", FieldSkipped, ""},
 		{"first", FieldFilled, "Asha"},
 		{"hear", FieldCheck, "Company Website"},
 		{"former", FieldCheck, "No"},
 		{"device", FieldFilled, "Mobile"},
 		{"code", FieldFilled, "India"},
 		{"phone", FieldFilled, "9000000000"},
+		{"mobile", FieldFilled, "9000000000"},
+		{"currency", FieldFilled, "INR"},
 		{"school", FieldFilled, "RV College of Engineering"},
 		{"degree", FieldCheck, "B.E."},
 		{"grad", FieldFilled, "2025"},
@@ -98,6 +107,7 @@ func TestResolveFieldsForAWorkdayStep(t *testing.T) {
 		{"hereby", FieldYours, ""},
 		{"bycheck", FieldYours, ""},
 		{"current", FieldSkipped, ""},
+		{"consentradio", FieldYours, ""},
 	}
 	for _, w := range want {
 		if r := got[w.ref]; r.Status != w.status || r.Text != w.text {
@@ -243,5 +253,39 @@ func TestSameJobPage(t *testing.T) {
 		if got := okA && okB && ha == hb && sameJobPage(pa, pb); got != tc.same {
 			t.Errorf("%s vs %s = %v, want %v", tc.a, tc.b, got, tc.same)
 		}
+	}
+}
+
+// hangingAI never answers until it is told to give up.
+type hangingAI struct{}
+
+func (hangingAI) CanMapFields() bool { return true }
+func (hangingAI) MapField(ctx context.Context, _ string, _ []string) (string, error) {
+	<-ctx.Done()
+	return "", ctx.Err()
+}
+
+func TestASlowAIDoesNotKeepTheStepWaiting(t *testing.T) {
+	f := setup(t)
+	id := f.parkedItem(t)
+	f.svc.fieldAI = hangingAI{}
+	f.svc.settings.ExtensionAnswerTime = 300 * time.Millisecond
+
+	start := time.Now()
+	resp, err := f.svc.ResolveFields(context.Background(), f.user.ID, id, ResolveFieldsRequest{Fields: []ExtensionField{
+		{Ref: "a", Label: "Describe your favourite project", Kind: "textarea", Required: true},
+		{Ref: "b", Label: "What motivates you at work?", Kind: "textarea", Required: true},
+		{Ref: "c", Label: "First Name", Kind: "text", Required: true},
+	}})
+	must(t, err)
+
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("answers took %s; the AI's time limit should end the wait", took)
+	}
+	if resp.Fields[0].Status != FieldNeedsYou || resp.Fields[1].Status != FieldNeedsYou {
+		t.Errorf("questions the AI never matched should need the user: %+v", resp.Fields[:2])
+	}
+	if resp.Fields[2].Status != FieldFilled || resp.Fields[2].Text != "Asha" {
+		t.Errorf("answers that need no AI still come back: %+v", resp.Fields[2])
 	}
 }
