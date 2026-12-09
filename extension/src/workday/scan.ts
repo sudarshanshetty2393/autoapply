@@ -54,7 +54,7 @@ export async function scanStep(doc: Document = document): Promise<Scanned[]> {
     else if (kind === 'radio' || kind === 'checkbox') field.options = choiceLabels(container)
     field.value = currentValue(container, kind)
 
-    found.push({ field, container })
+    found.push({ field: withinLimits(field), container })
   }
 
   for (const input of root.querySelectorAll<HTMLInputElement>(SEL.fileInput)) {
@@ -65,7 +65,7 @@ export async function scanStep(doc: Document = document): Promise<Scanned[]> {
     const uploaded = root.querySelector(SEL.fileUploaded) !== null
     found.push({
       container,
-      field: {
+      field: withinLimits({
         ref,
         label: labelOf(container) || 'Resume/CV',
         section: sectionOf(container, root),
@@ -74,11 +74,36 @@ export async function scanStep(doc: Document = document): Promise<Scanned[]> {
         required: isRequired(container),
         options: [],
         value: uploaded ? 'uploaded' : '',
-      },
+      }),
     })
   }
 
   return found
+}
+
+/** The server's limits on what it is sent (backend apply.ExtensionField). */
+export const LIMITS = { label: 500, section: 120, option: 300, options: 300, value: 2000 }
+
+/**
+ * withinLimits shortens a field to what the server accepts. A long question keeps its start and its end, where
+ * the actual question usually is ("…Barclays requires… Have you ever been dismissed?").
+ */
+export function withinLimits(f: ScannedField): ScannedField {
+  return {
+    ...f,
+    label: shorten(f.label, LIMITS.label),
+    section: shorten(f.section, LIMITS.section),
+    options: f.options.slice(0, LIMITS.options).map((o) => shorten(o, LIMITS.option)),
+    value: f.value.slice(0, LIMITS.value),
+  }
+}
+
+export function shorten(s: string, max: number): string {
+  if (s.length <= max) return s
+  const gap = ' … '
+  const head = Math.floor((max - gap.length) * 0.4)
+  const tail = max - gap.length - head
+  return s.slice(0, head).trimEnd() + gap + s.slice(s.length - tail).trimStart()
 }
 
 export function kindOf(c: HTMLElement): FieldKind | null {

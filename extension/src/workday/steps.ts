@@ -38,10 +38,30 @@ export function stepName(doc: Document = document): string {
       .trim()
     if (text) return text
   }
-  for (const h of doc.querySelectorAll<HTMLElement>(SEL.pageHeading)) {
-    if (isVisible(h) && !h.closest('[data-vighnax-panel]') && visibleText(h)) return visibleText(h)
+  for (const el of doc.querySelectorAll<HTMLElement>(SEL.currentStep)) {
+    const text = visibleText(el)
+      .replace(/^current step \d+ of \d+\s*/i, '')
+      .trim()
+    if (isVisible(el) && text && text.length < 80) return text
   }
-  return ''
+  return headingBeforeFields(doc)
+}
+
+/**
+ * headingBeforeFields is the last page heading above the first question: the step's own title ("My Experience"),
+ * not the job title Workday shows at the top.
+ */
+export function headingBeforeFields(doc: Document = document): string {
+  const headings = [...doc.querySelectorAll<HTMLElement>(SEL.pageHeading)].filter(
+    (h) => isVisible(h) && !h.closest('[data-vighnax-panel]') && !h.closest(SEL.field) && visibleText(h),
+  )
+  const firstField = [...doc.querySelectorAll(`${SEL.field}, ${SEL.fileInput}`)].find((f) => isVisible(f))
+  if (firstField) {
+    const before = headings.filter((h) => h.compareDocumentPosition(firstField) & Node.DOCUMENT_POSITION_FOLLOWING)
+    const last = before.at(-1)
+    if (last) return visibleText(last)
+  }
+  return headings[0] ? visibleText(headings[0]) : ''
 }
 
 export function nextButton(doc: Document = document): HTMLElement | null {

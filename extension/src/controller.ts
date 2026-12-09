@@ -4,6 +4,7 @@
 import { ask as askBackground, type Answer } from './messages'
 import { Panel, type PanelActions, type View } from './panel'
 import { SEL } from './workday/selectors'
+import { pageDetails } from './workday/details'
 import { clearMarks, fillStep, typedAnswers, type StepReport } from './workday/step'
 import { jobPageKey, nextButton, pageKind, sameJobPage, stepName, type PageKind } from './workday/steps'
 import { byRef, click, isVisible } from './workday/dom'
@@ -52,6 +53,7 @@ export class Controller {
       autofillWithResume: () => this.autofillWithResume(),
       focusField: (ref) => this.focusField(ref),
       retry: () => void this.identify(),
+      copyDetails: () => this.copyDetails(),
     }
     this.panel = new Panel(actions, deps.doc, deps.testing ? 'open' : 'closed')
   }
@@ -242,6 +244,17 @@ export class Controller {
       this.submitted = { state: 'failed', message: reply.message }
     }
     this.panel.show({ kind: 'submitted', item, ...this.submitted })
+  }
+
+  /** copyDetails puts the page's structure on the clipboard; when the browser refuses, it returns the text. */
+  private async copyDetails(): Promise<string | null> {
+    const text = pageDetails(this.deps.doc, this.deps.url())
+    try {
+      await navigator.clipboard.writeText(text)
+      return null
+    } catch {
+      return text
+    }
   }
 
   private autofillWithResume(): void {

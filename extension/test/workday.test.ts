@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { timing } from '../src/workday/fill'
-import { scanStep } from '../src/workday/scan'
+import { LIMITS, scanStep, shorten } from '../src/workday/scan'
+import { pageDetails } from '../src/workday/details'
 import { clearMarks, fillStep, typedAnswers, STATUS_ATTR } from '../src/workday/step'
 import { isApplicationPage, nextButton, pageKind, sameJobPage, stepName } from '../src/workday/steps'
 import { byRef } from '../src/workday/dom'
@@ -324,6 +325,54 @@ describe('typed answers', () => {
     expect(typedAnswers(report)).toEqual([
       { question: 'Why do you want to work here?', value: 'The payments platform team' },
     ])
+  })
+})
+
+describe('real pages', () => {
+  it('shortens very long questions to what the server accepts, keeping the question at the end', async () => {
+    const intro = 'Barclays is required by regulators to ask the following of every applicant. '.repeat(20)
+    page(radios('dismissed', `${intro}Have you ever been dismissed from employment?`, ['Yes', 'No']), {
+      step: 'Application Questions',
+    })
+    const [field] = (await scanStep()).map((s) => s.field)
+    expect(field!.label.length).toBeLessThanOrEqual(LIMITS.label)
+    expect(field!.label.startsWith('Barclays is required')).toBe(true)
+    expect(field!.label.endsWith('Have you ever been dismissed from employment?')).toBe(true)
+    expect(shorten('short', 10)).toBe('short')
+  })
+
+  it('names the step from the heading above the questions, not the job title at the top', () => {
+    document.body.innerHTML = `
+      <header><h2>Java Kafka Developer</h2></header>
+      <div data-automation-id="applyFlowPage">
+        <h2>Application Questions</h2>
+        <form>${text('q1', 'Notice period (days)')}</form>
+        <button data-automation-id="pageFooterNextButton">Save and Continue</button>
+      </div>`
+    expect(stepName()).toBe('Application Questions')
+
+    document.body.insertAdjacentHTML(
+      'afterbegin',
+      '<ol data-automation-id="progressBar"><li aria-current="step">Voluntary Disclosures</li></ol>',
+    )
+    expect(stepName()).toBe('Voluntary Disclosures')
+  })
+
+  it('copies the page structure for support without anything the fields hold', () => {
+    page(
+      text('legalNameSection_firstName', 'Given Name(s)', true, 'Asha') +
+        dropdown('phoneType', 'Phone Device Type', ['Mobile']),
+    )
+    const details = pageDetails(
+      document,
+      'https://acme.wd3.myworkdayjobs.com/External/job/X_R1/apply/applyManually?token=secret',
+    )
+    const parsed = JSON.parse(details)
+    expect(parsed.page).toBe('https://acme.wd3.myworkdayjobs.com/External/job/X_R1/apply/applyManually')
+    expect(parsed.step).toBe('My Information')
+    expect(parsed.fields.map((f: { label: string }) => f.label)).toEqual(['Given Name(s)', 'Phone Device Type'])
+    expect(details).not.toContain('Asha')
+    expect(details).not.toContain('secret')
   })
 })
 

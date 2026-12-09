@@ -6,8 +6,9 @@ const aid = (id: string) => `[data-automation-id="${id}"]`
 export const SEL = {
   page: `${aid('applyFlowPage')}, main, [role="main"]`,
   field: '[data-automation-id^="formField-"]',
-  pageHeading: `${aid('applyFlowPage')} h2, main h2, h2`,
+  pageHeading: 'h1, h2, h3',
   activeStep: aid('progressBarActiveStep'),
+  currentStep: `${aid('progressBar')} [aria-current="step"], [role="progressbar"] [aria-current="step"], li[aria-current="step"]`,
 
   next: [aid('pageFooterNextButton'), aid('bottom-navigation-next-button'), aid('wd-CommandButton_next')].join(', '),
   autofillWithResume: aid('autofillWithResume'),

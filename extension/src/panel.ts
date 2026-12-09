@@ -23,6 +23,8 @@ export interface PanelActions {
   autofillWithResume: () => void
   focusField: (ref: string) => void
   retry: () => void
+  /** copyDetails copies the page's structure for support; it returns the text when the clipboard refused */
+  copyDetails: () => Promise<string | null>
 }
 
 const STATUS_TEXT: Record<FieldReport['status'], string> = {
@@ -253,6 +255,7 @@ export class Panel {
     if (!report) return
     if (report.error) {
       body.append(this.el('p', { class: 'error', role: 'alert' }, report.error))
+      this.appendDetailsButton(body)
       return
     }
 
@@ -293,6 +296,29 @@ export class Panel {
         needs ? 'Fill the questions marked in red, then click Next on the page.' : 'Check the page, then click Next.',
       ),
     )
+    this.appendDetailsButton(body)
+  }
+
+  /** Something not filled right? The page's structure (never your answers) can be copied and sent to support. */
+  private appendDetailsButton(body: HTMLElement): void {
+    const copy = this.el(
+      'button',
+      { type: 'button', class: 'link' },
+      'Copy page details for support',
+    ) as HTMLButtonElement
+    copy.addEventListener('click', async () => {
+      const refused = await this.actions.copyDetails()
+      if (refused === null) {
+        copy.textContent = 'Copied. Paste it to VighnaX support.'
+        return
+      }
+      const box = this.el('textarea', { readonly: '', rows: '6', 'aria-label': 'Page details' }) as HTMLTextAreaElement
+      box.value = refused
+      box.style.cssText = 'width:100%;font:11px ui-monospace,monospace;box-sizing:border-box'
+      copy.replaceWith(this.el('p', { class: 'muted' }, 'Copy this text:'), box)
+      box.select()
+    })
+    body.append(copy)
   }
 
   private renderSubmitted(body: HTMLElement, state: 'saving' | 'saved' | 'failed' | 'unknown', message?: string): void {
