@@ -277,30 +277,50 @@ func (s *companyService) UpdateCompany(ctx context.Context, id string, req Updat
 
 // QueueCrawl asks the worker to crawl this company now (deduplicated while queued).
 func (s *companyService) QueueCrawl(ctx context.Context, id string) httperror.AppError {
+	return s.queueCrawlAt(ctx, id, time.Time{})
+}
+
+// queueCrawlAt queues a crawl to start at at (now when zero); a crawl already waiting is not queued again.
+func (s *companyService) queueCrawlAt(ctx context.Context, id string, at time.Time) httperror.AppError {
 	return s.jobQueue.Enqueue(ctx, queue.CrawlCompanyArgs{CompanyId: id}, &river.InsertOpts{
 		MaxAttempts: s.settings.MaxAttempts,
+		ScheduledAt: at,
 		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: pendingStates()},
 	}, nil)
 }
 
-// QueueDueCrawls queues companies whose last check is older than the crawl interval.
+// QueueDueCrawls queues companies whose last check is older than the crawl interval. Companies on a paced board
+// (Workday) wait PacedInterval instead, and start PacedSpacing apart.
 func (s *companyService) QueueDueCrawls(ctx context.Context) (int, httperror.AppError) {
-	due, err := s.companyRepo.GetDueForCrawl(ctx, s.now().Add(-s.settings.Interval), s.settings.DueBatchSize, nil)
+	now := s.now()
+
+	due, err := s.companyRepo.GetDueForCrawl(ctx, now.Add(-s.settings.Interval), s.settings.DueBatchSize, nil)
 	if err != nil {
 		return 0, err
 	}
 
+	queued, paced := 0, 0
 	for _, c := range due {
-		if err := s.QueueCrawl(ctx, c.ID); err != nil {
+		at := time.Time{}
+		if slices.Contains(s.settings.PacedATS, c.ATS) {
+			if c.LastCheckedAt != nil && c.LastCheckedAt.After(now.Add(-s.settings.PacedInterval)) {
+				continue
+			}
+			at = now.Add(time.Duration(paced) * s.settings.PacedSpacing)
+			paced++
+		}
+
+		if err := s.queueCrawlAt(ctx, c.ID, at); err != nil {
 			return 0, err
 		}
+		queued++
 	}
 
-	if len(due) > 0 {
-		logger.GetLogger().InfoCtx(ctx, "queued crawls for %d companies", len(due))
+	if queued > 0 {
+		logger.GetLogger().InfoCtx(ctx, "queued crawls for %d companies (%d spaced out)", queued, paced)
 	}
 
-	return len(due), nil
+	return queued, nil
 }
 
 // SeedCompany adds a company from the seed file unless the same board is already listed.

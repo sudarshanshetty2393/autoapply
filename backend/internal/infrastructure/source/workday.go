@@ -2,6 +2,7 @@ package source
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -114,6 +115,7 @@ func (w *Workday) FetchJobsKnowing(ctx context.Context, company entity.Company, 
 
 	records := []JobRecord{}
 	fetched, total := 0, 0
+	detailsPaused := false
 
 	for page := range workdayMaxPages {
 		var list workdayList
@@ -141,9 +143,19 @@ func (w *Workday) FetchJobsKnowing(ctx context.Context, company entity.Company, 
 			switch {
 			case known[j.ExternalPath]:
 				record.KeepStoredDetails = true
-			case fetched < w.maxNew && w.fetcher.HasTimeForDetails(ctx):
+			case fetched < w.maxNew && !detailsPaused && w.fetcher.HasTimeForDetails(ctx):
 				fetched++
-				if err := w.addDetails(ctx, api, j.ExternalPath, &record); err != nil {
+				err := w.addDetails(ctx, api, j.ExternalPath, &record)
+				switch {
+				case err == nil:
+				case IsBusy(err):
+					// Workday asks us to slow down: keep reading the list (it tells which jobs closed) and read the
+					// remaining descriptions on a later crawl
+					detailsPaused = true
+					continue
+				case errors.Is(err, ErrNotFound):
+					continue // the job closed between the list and its page
+				default:
 					return nil, err
 				}
 			default:

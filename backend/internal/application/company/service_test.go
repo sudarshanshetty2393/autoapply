@@ -434,3 +434,70 @@ func TestCrawlSavesLongJobIds(t *testing.T) {
 		t.Fatalf("stored jobs = %d, want the %d-character id saved", len(jobs), len(longId))
 	}
 }
+
+func TestWorkdayCrawlsAreSpacedOutAndLessOften(t *testing.T) {
+	svc, _, _, q, _, tx := newEnv(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	svc.now = func() time.Time { return now }
+	svc.settings.PacedATS = []atsenum.ATS{atsenum.WORKDAY}
+	svc.settings.PacedInterval = 12 * time.Hour
+	svc.settings.PacedSpacing = 4 * time.Minute
+	svc.settings.DueBatchSize = 100000 // the test database may hold many other due companies
+
+	add := func(ats atsenum.ATS, checkedHoursAgo int) string {
+		token := entity.NewID()
+		c := entity.Company{
+			Name: "Paced " + token, Slug: "paced-" + token, CareersURL: "https://x", ATS: ats, BoardToken: &token, IsActive: true,
+			CrawlStatus: crawlstatusenum.OK,
+		}
+		if checkedHoursAgo > 0 {
+			at := now.Add(-time.Duration(checkedHoursAgo) * time.Hour)
+			c.LastCheckedAt = &at
+		}
+		if err := tx.Create(&c).Error; err != nil {
+			t.Fatal(err)
+		}
+		return c.ID
+	}
+
+	wdRecent := add(atsenum.WORKDAY, 7) // due by the 6h interval, not by Workday's 12h
+	wdA := add(atsenum.WORKDAY, 13)
+	wdB := add(atsenum.WORKDAY, 0) // never crawled
+	gh := add(atsenum.GREENHOUSE, 7)
+
+	if _, err := svc.QueueDueCrawls(ctx); err != nil {
+		t.Fatal(err.Message)
+	}
+
+	at := map[string]time.Time{}
+	for i, j := range q.Jobs {
+		if args, ok := j.(queue.CrawlCompanyArgs); ok {
+			at[args.CompanyId] = q.Opts[i].ScheduledAt
+		}
+	}
+
+	if _, queued := at[wdRecent]; queued {
+		t.Error("a Workday company checked 7 hours ago must wait for its 12 hour interval")
+	}
+	if a, ok := at[gh]; !ok || !a.IsZero() {
+		t.Errorf("other boards are queued at once on their 6 hour interval: %v %v", a, ok)
+	}
+	first, second := at[wdB], at[wdA]
+	if first.IsZero() || second.IsZero() || !first.Before(second) {
+		t.Fatalf("Workday crawls should be queued with start times, never-crawled first: %v %v", first, second)
+	}
+	// every Workday crawl (the test database may hold others) starts on its own 4 minute slot
+	seen := map[time.Time]bool{}
+	for i, j := range q.Jobs {
+		args, ok := j.(queue.CrawlCompanyArgs)
+		if !ok || args.CompanyId == gh || q.Opts[i].ScheduledAt.IsZero() {
+			continue
+		}
+		start := q.Opts[i].ScheduledAt
+		if seen[start] || start.Sub(now)%(4*time.Minute) != 0 {
+			t.Errorf("start %v is not a free 4 minute slot", start)
+		}
+		seen[start] = true
+	}
+}

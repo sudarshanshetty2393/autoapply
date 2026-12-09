@@ -362,3 +362,30 @@ func TestBusySiteIsAskedAgainAfterRetryAfter(t *testing.T) {
 		t.Errorf("Retry-After is capped at BusyMaxWait, got %v", got)
 	}
 }
+
+func TestWorkdaySitesShareOnePace(t *testing.T) {
+	f := NewFetcher(FetcherConfig{
+		UserAgent: "test", Timeout: 5 * time.Second, HostRatePerSecond: 5, HostBurst: 2, MaxBodyBytes: 1 << 20,
+		SharedPaceDomains: []string{"myworkdayjobs.com"}, SharedRatePerSecond: 1,
+	})
+
+	paypal := f.paceKey("paypal.wd1.myworkdayjobs.com")
+	barclays := f.paceKey("BARCLAYS.wd3.myworkdayjobs.com:443")
+	if paypal != "myworkdayjobs.com" || barclays != paypal {
+		t.Fatalf("keys = %q %q, want both myworkdayjobs.com", paypal, barclays)
+	}
+	if f.limiter(paypal) != f.limiter(barclays) {
+		t.Error("Workday sites must share one limiter")
+	}
+	if l := f.limiter(paypal); l.Limit() != 1 || l.Burst() != 1 {
+		t.Errorf("shared pace = %v/s burst %d, want 1/s burst 1", l.Limit(), l.Burst())
+	}
+
+	other := f.paceKey("boards-api.greenhouse.io")
+	if other != "boards-api.greenhouse.io" || f.limiter(other).Limit() != 5 {
+		t.Errorf("other sites keep their own pace: %q %v", other, f.limiter(other).Limit())
+	}
+	if f.paceKey("notmyworkdayjobs.com") == "myworkdayjobs.com" {
+		t.Error("only real subdomains share the pace")
+	}
+}

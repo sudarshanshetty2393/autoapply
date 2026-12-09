@@ -457,6 +457,9 @@ Afterwards, delete the `%@example.test` users and invites from the DB and stop e
 - `2a2f9bc`: every Groq model takes its turn. `ab382b7`: daily cleanup of old closed jobs + indexes.
 - AI resume-skill extraction with naming rules shared with the job reader; resumes re-read once. Gemini timeouts
   cool down (`LLM_TIMEOUTCOOLDOWNMINUTES`); Claude schema fix and Haiku 5.5 first; target titles beat excluded words.
+- **Workday crawl fix** (2026-12-09): 21 of 30 Workday companies were failing with 429. All Workday sites now share one
+  pace (1 request/s), crawls run every 12h starting 4 min apart, read 25 job pages each, and a busy or missing job
+  page no longer throws the crawl away (the list, which tells closed jobs, is kept).
 - **Workday assisted filling**: the browser extension (`extension/`), `resolve` and `lookup` endpoints, install steps
   in Settings → Extension, an "Extension" pill on Workday items. Tested end to end in real Chromium against a local
   server (options → lookup → fill → review → submit → applied). Next: trials on real Workday sites (Barclays, Citi,

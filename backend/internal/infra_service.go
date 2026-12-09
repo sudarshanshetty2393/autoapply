@@ -21,6 +21,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/applier"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/browser"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/google"
@@ -119,6 +120,9 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			MaxAttempts:       c.Crawl.MaxAttempts,
 			DueBatchSize:      c.Crawl.DueBatchSize,
 			DetectTimeout:     time.Duration(c.Crawl.DetectTimeoutSeconds) * time.Second,
+			PacedATS:          []atsenum.ATS{atsenum.WORKDAY},
+			PacedInterval:     time.Duration(c.Crawl.WorkdayIntervalHours) * time.Hour,
+			PacedSpacing:      time.Duration(c.Crawl.WorkdaySpacingMinutes) * time.Minute,
 		},
 		LLMRouter:        newLLMRouter(c),
 		MatchingSettings: newMatchingSettings(c),
@@ -329,19 +333,35 @@ func newCleanupSettings(c *config.Config) maintenance.Settings {
 
 func newSourceRegistry(c config.CrawlConfig) *source.Registry {
 	fetcher := source.NewFetcher(source.FetcherConfig{
-		UserAgent:         c.UserAgent,
-		Timeout:           time.Duration(c.HTTPTimeoutSeconds) * time.Second,
-		HostRatePerSecond: c.HostRatePerSecond,
-		HostBurst:         c.HostBurst,
-		MaxBodyBytes:      int64(c.MaxBodyMB) * resume.BytesPerMB,
-		RespectRobots:     c.RespectRobots,
-		BusyRetries:       c.BusyRetries,
-		BusyWait:          time.Duration(c.BusyWaitSeconds) * time.Second,
-		BusyMaxWait:       time.Duration(c.BusyMaxWaitSeconds) * time.Second,
-		BusyMinRate:       c.BusyMinRatePerSecond,
-		BusyRecover:       time.Duration(c.BusyRecoverMinutes) * time.Minute,
-		DetailReserve:     time.Duration(c.DetailReserveSeconds) * time.Second,
+		UserAgent:           c.UserAgent,
+		Timeout:             time.Duration(c.HTTPTimeoutSeconds) * time.Second,
+		HostRatePerSecond:   c.HostRatePerSecond,
+		HostBurst:           c.HostBurst,
+		MaxBodyBytes:        int64(c.MaxBodyMB) * resume.BytesPerMB,
+		RespectRobots:       c.RespectRobots,
+		BusyRetries:         c.BusyRetries,
+		BusyWait:            time.Duration(c.BusyWaitSeconds) * time.Second,
+		BusyMaxWait:         time.Duration(c.BusyMaxWaitSeconds) * time.Second,
+		BusyMinRate:         c.BusyMinRatePerSecond,
+		BusyRecover:         time.Duration(c.BusyRecoverMinutes) * time.Minute,
+		DetailReserve:       time.Duration(c.DetailReserveSeconds) * time.Second,
+		SharedPaceDomains:   splitList(c.SharedPaceDomains),
+		SharedRatePerSecond: c.SharedRatePerSecond,
 	})
 
-	return source.NewRegistry(fetcher, source.Settings{MaxDetailsPerCrawl: c.MaxDetailsPerCrawl, Country: c.OwnSiteCountry})
+	return source.NewRegistry(fetcher, source.Settings{
+		MaxDetailsPerCrawl: c.MaxDetailsPerCrawl, WorkdayMaxDetails: c.WorkdayMaxDetails, Country: c.OwnSiteCountry,
+	})
+}
+
+// splitList reads a comma-separated setting into its trimmed, lower-cased, non-empty items.
+func splitList(raw string) []string {
+	var items []string
+	for _, part := range strings.Split(raw, ",") {
+		if part = strings.ToLower(strings.TrimSpace(part)); part != "" {
+			items = append(items, part)
+		}
+	}
+
+	return items
 }

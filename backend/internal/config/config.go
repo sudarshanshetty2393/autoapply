@@ -173,6 +173,12 @@ type CrawlConfig struct {
 	BusyRecoverMinutes    int     `default:"60"`    // …and it is back to normal after this long without one
 	DetailReserveSeconds  int     `default:"60"`    // a crawl stops reading job pages this long before its timeout, to save them
 	JobTimeoutSeconds     int     `default:"900"`   // a crawl job may run this long (Workday reads many pages, one per second)
+	// Sites under these domains share one pace (Workday limits requests per visitor across all its companies)
+	SharedPaceDomains     string  `default:"myworkdayjobs.com,myworkdaysite.com"`
+	SharedRatePerSecond   float64 `default:"1"`  // requests per second for all of a shared domain's sites together
+	WorkdayMaxDetails     int     `default:"25"` // job pages a Workday crawl reads; the rest come on later crawls
+	WorkdayIntervalHours  int     `default:"12"` // Workday companies are crawled this often…
+	WorkdaySpacingMinutes int     `default:"4"`  // …and start this many minutes apart
 }
 
 // LLMConfig: providers for JD analysis, embeddings and form-label mapping. Without any

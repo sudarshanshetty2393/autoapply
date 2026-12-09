@@ -14,13 +14,15 @@ import (
 type RecordingQueue struct {
 	mu   sync.Mutex
 	Jobs []river.JobArgs
+	Opts []*river.InsertOpts // the options each job was queued with, in the same order
 }
 
-func (r *RecordingQueue) Enqueue(_ context.Context, args river.JobArgs, _ *river.InsertOpts, _ *gorm.DB) httperror.AppError {
+func (r *RecordingQueue) Enqueue(_ context.Context, args river.JobArgs, opts *river.InsertOpts, _ *gorm.DB) httperror.AppError {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	r.Jobs = append(r.Jobs, args)
+	r.Opts = append(r.Opts, opts)
 
 	return nil
 }

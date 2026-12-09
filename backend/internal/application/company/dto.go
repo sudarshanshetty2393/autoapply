@@ -21,6 +21,11 @@ type Settings struct {
 	MaxAttempts       int
 	DueBatchSize      int
 	DetectTimeout     time.Duration
+	// PacedATS are boards whose companies share one request pace (Workday): they are crawled every PacedInterval,
+	// their start times PacedSpacing apart, so their crawls don't all wait on the same pace at once.
+	PacedATS      []atsenum.ATS
+	PacedInterval time.Duration
+	PacedSpacing  time.Duration
 }
 
 // HandlerChecker says whether the bot can fill forms on a job board (the applier registry).

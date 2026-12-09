@@ -51,6 +51,8 @@ type Registry struct {
 type Settings struct {
 	// MaxDetailsPerCrawl bounds the one-request-per-job description reads (Workday, Eightfold, Oracle).
 	MaxDetailsPerCrawl int
+	// WorkdayMaxDetails is Workday's own bound: all its companies share one pace, so each crawl reads fewer.
+	WorkdayMaxDetails int
 	// Country: own-site boards (Amazon, Eightfold, Oracle) list jobs worldwide, so only this country's are read
 	// ("" reads all).
 	Country string
@@ -62,7 +64,7 @@ func NewRegistry(fetcher *Fetcher, settings Settings) *Registry {
 		fetcher: fetcher,
 		sources: []Source{
 			NewGreenhouse(fetcher), NewLever(fetcher), NewAshby(fetcher),
-			NewWorkday(fetcher, settings.MaxDetailsPerCrawl),
+			NewWorkday(fetcher, settings.WorkdayMaxDetails),
 			NewKeka(fetcher),
 			NewAmazon(fetcher, settings.Country),
 			NewEightfold(fetcher, settings.MaxDetailsPerCrawl, settings.Country),

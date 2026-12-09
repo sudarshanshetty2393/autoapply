@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -47,6 +49,11 @@ type FetcherConfig struct {
 	// DetailReserve: a crawl stops reading job pages when less than this is left before its deadline, so it can
 	// save what it read; the rest come in on the next crawl.
 	DetailReserve time.Duration
+	// SharedPaceDomains: every host under one of these domains shares one pace at SharedRatePerSecond. Workday
+	// limits requests per visitor across all its companies' sites, so paced per site we looked like many
+	// visitors at once and were answered 429.
+	SharedPaceDomains   []string
+	SharedRatePerSecond float64
 }
 
 // Fetcher makes polite HTTP requests: one rate limiter per host (slowed further by
@@ -60,7 +67,8 @@ type Fetcher struct {
 	robots map[string]robotsEntry
 }
 
-// hostPace is one host's rate limiter and the normal rate it returns to after busy answers slowed it.
+// hostPace is one host's (or one shared domain's) rate limiter and the normal rate it returns to after busy
+// answers slowed it.
 type hostPace struct {
 	limiter  *rate.Limiter
 	rate     rate.Limit // normal rate: HostRatePerSecond, lowered by a robots.txt Crawl-delay
@@ -167,7 +175,7 @@ func (f *Fetcher) do(ctx context.Context, method string, rawURL string, accept s
 			return body, finalURL, err
 		}
 
-		f.halveRate(u.Host)
+		f.halveRate(f.paceKey(u.Host))
 
 		select {
 		case <-ctx.Done():
@@ -201,12 +209,34 @@ func (f *Fetcher) busyWait(retryAfter string) time.Duration {
 	return min(max(wait, 0), f.cfg.BusyMaxWait)
 }
 
-// halveRate halves the host's request rate, never below BusyMinRate; it recovers after BusyRecover without a busy answer.
-func (f *Fetcher) halveRate(host string) {
+// IsBusy reports whether err is a site saying it is busy or that we are too fast (429, 503) after the retries.
+func IsBusy(err error) bool {
+	var busy *busyError
+	return errors.As(err, &busy)
+}
+
+// paceKey is what a host is paced by: the shared domain it belongs to, else the host itself.
+func (f *Fetcher) paceKey(host string) string {
+	name := strings.ToLower(host)
+	if h, _, err := net.SplitHostPort(name); err == nil {
+		name = h
+	}
+
+	for _, d := range f.cfg.SharedPaceDomains {
+		if name == d || strings.HasSuffix(name, "."+d) {
+			return d
+		}
+	}
+
+	return host
+}
+
+// halveRate halves the pace's request rate, never below BusyMinRate; it recovers after BusyRecover without a busy answer.
+func (f *Fetcher) halveRate(key string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	p := f.pace(host)
+	p := f.pace(key)
 	p.limiter.SetLimit(min(max(p.limiter.Limit()*busySlowdown, rate.Limit(f.cfg.BusyMinRate)), p.rate))
 	p.limiter.SetBurst(1)
 	p.slowedAt = time.Now()
@@ -215,7 +245,7 @@ func (f *Fetcher) halveRate(host string) {
 func (f *Fetcher) send(
 	ctx context.Context, method string, u *url.URL, rawURL string, accept string, payload []byte,
 ) ([]byte, string, error) {
-	if err := f.limiter(u.Host).Wait(ctx); err != nil {
+	if err := f.limiter(f.paceKey(u.Host)).Wait(ctx); err != nil {
 		return nil, "", err
 	}
 
@@ -264,11 +294,11 @@ func (f *Fetcher) send(
 	return body, resp.Request.URL.String(), nil
 }
 
-func (f *Fetcher) limiter(host string) *rate.Limiter {
+func (f *Fetcher) limiter(key string) *rate.Limiter {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	p := f.pace(host)
+	p := f.pace(key)
 
 	if !p.slowedAt.IsZero() && time.Since(p.slowedAt) > f.cfg.BusyRecover {
 		p.limiter.SetLimit(p.rate)
@@ -279,16 +309,16 @@ func (f *Fetcher) limiter(host string) *rate.Limiter {
 	return p.limiter
 }
 
-// pace returns the host's pace, creating it at the normal rate; f.mu must be held.
-func (f *Fetcher) pace(host string) *hostPace {
-	p, ok := f.paces[host]
+// pace returns the pace for a host or shared domain, creating it at its normal rate; f.mu must be held.
+func (f *Fetcher) pace(key string) *hostPace {
+	p, ok := f.paces[key]
 	if !ok {
-		p = &hostPace{
-			limiter: rate.NewLimiter(rate.Limit(f.cfg.HostRatePerSecond), f.cfg.HostBurst),
-			rate:    rate.Limit(f.cfg.HostRatePerSecond),
-			burst:   f.cfg.HostBurst,
+		perSecond, burst := f.cfg.HostRatePerSecond, f.cfg.HostBurst
+		if slices.Contains(f.cfg.SharedPaceDomains, key) && f.cfg.SharedRatePerSecond > 0 {
+			perSecond, burst = f.cfg.SharedRatePerSecond, 1
 		}
-		f.paces[host] = p
+		p = &hostPace{limiter: rate.NewLimiter(rate.Limit(perSecond), burst), rate: rate.Limit(perSecond), burst: burst}
+		f.paces[key] = p
 	}
 
 	return p
@@ -350,12 +380,14 @@ func (f *Fetcher) fetchRobots(ctx context.Context, u *url.URL) (*robotstxt.Group
 	return data.FindGroup(f.cfg.UserAgent), nil
 }
 
-// slowDown lowers the host's normal rate to honour a Crawl-delay.
+// slowDown lowers the host's normal rate (its shared domain's, when it has one) to honour a Crawl-delay.
 func (f *Fetcher) slowDown(host string, delay time.Duration) {
+	key := f.paceKey(host)
+
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	p := f.pace(host)
+	p := f.pace(key)
 	maxRate := rate.Every(delay)
 
 	if p.rate > maxRate {

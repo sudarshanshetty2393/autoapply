@@ -141,3 +141,69 @@ func TestWorkdayPagesPastTheFirst(t *testing.T) {
 		t.Errorf("read %d jobs over the pages, want %d", len(records), jobs)
 	}
 }
+
+func TestWorkdayKeepsTheListWhenJobPagesAreBusyOrGone(t *testing.T) {
+	list, err := os.ReadFile("testdata/workday_jobs.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	details := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/robots.txt":
+			_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
+		case r.Method == http.MethodPost:
+			_, _ = w.Write(list)
+		default:
+			details++
+			if details == 1 {
+				http.NotFound(w, r) // closed between the list and its page
+				return
+			}
+			w.WriteHeader(http.StatusTooManyRequests)
+		}
+	}))
+	defer srv.Close()
+
+	wd := NewWorkday(NewFetcher(FetcherConfig{
+		UserAgent: "test", Timeout: 5 * time.Second, HostRatePerSecond: 100, HostBurst: 10, MaxBodyBytes: 5 << 20,
+		BusyRetries: 0, BusyMinRate: 50,
+	}), 10)
+	wd.baseURLFn = func(string, string) string { return srv.URL }
+	token := "nvidia.wd5/NVIDIAExternalCareerSite"
+
+	known := map[string]bool{"/job/Israel-Raanana/QA-and-Automation-Engineer_JR2024858-1": true}
+	records, err := wd.FetchJobsKnowing(context.Background(), entity.Company{BoardToken: &token}, known)
+	if err != nil {
+		t.Fatalf("a busy or missing job page must not fail the crawl: %v", err)
+	}
+
+	// the known job is still listed (so it isn't closed); the new ones wait for a later crawl
+	if len(records) != 1 || !records[0].KeepStoredDetails {
+		t.Errorf("records = %+v, want only the known job", records)
+	}
+	if details != 2 {
+		t.Errorf("job page requests = %d, want 2 (one gone, one busy, then no more)", details)
+	}
+}
+
+func TestWorkdayListErrorsStillFailTheCrawl(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			http.NotFound(w, r)
+			return
+		}
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+
+	wd := NewWorkday(testFetcher(), 10)
+	wd.baseURLFn = func(string, string) string { return srv.URL }
+	token := "nvidia.wd5/NVIDIAExternalCareerSite"
+
+	// a list read only in part would make unseen jobs look closed, so it must fail instead
+	if _, err := wd.FetchJobsKnowing(context.Background(), entity.Company{BoardToken: &token}, nil); !IsBusy(err) {
+		t.Errorf("err = %v, want the busy answer", err)
+	}
+}
