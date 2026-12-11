@@ -12,6 +12,8 @@ import (
 
 // Settings come from MATCH_* and LLM_* env settings.
 type Settings struct {
+	// TitleSkipSamples: title skips are counted; this many per match run are also kept as examples
+	TitleSkipSamples   int
 	TieMargin          float64
 	SimilarityFloor    float64
 	UsdToInr           float64
@@ -134,11 +136,19 @@ type SkippedResponse struct {
 	UpdatedAt       time.Time `json:"updatedAt"`
 }
 
+// SkipReasonCount is how many jobs one title reason skipped ("title contains \"Senior\""), over the kept days.
+type SkipReasonCount struct {
+	Reason string `json:"reason"`
+	Jobs   int    `json:"jobs"`
+}
+
 type SkippedListResponse struct {
-	Skipped  []SkippedResponse `json:"skipped"`
-	Total    int64             `json:"total"`
-	Page     int               `json:"page"`
-	PageSize int               `json:"pageSize"`
+	Skipped []SkippedResponse `json:"skipped"`
+	// TitleCounts: jobs skipped for their title are counted, not listed one by one (only a few examples are)
+	TitleCounts []SkipReasonCount `json:"titleCounts"`
+	Total       int64             `json:"total"`
+	Page        int               `json:"page"`
+	PageSize    int               `json:"pageSize"`
 }
 
 type SalaryBandResponse struct {

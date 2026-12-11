@@ -6811,12 +6811,28 @@
                     }
                 }
             },
+            "matching.SkipReasonCount": {
+                "type": "object",
+                "required": [
+                    "jobs",
+                    "reason"
+                ],
+                "properties": {
+                    "jobs": {
+                        "type": "integer"
+                    },
+                    "reason": {
+                        "type": "string"
+                    }
+                }
+            },
             "matching.SkippedListResponse": {
                 "type": "object",
                 "required": [
                     "page",
                     "pageSize",
                     "skipped",
+                    "titleCounts",
                     "total"
                 ],
                 "properties": {
@@ -6830,6 +6846,13 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/matching.SkippedResponse"
+                        }
+                    },
+                    "titleCounts": {
+                        "description": "TitleCounts: jobs skipped for their title are counted, not listed one by one (only a few examples are)",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/matching.SkipReasonCount"
                         }
                     },
                     "total": {

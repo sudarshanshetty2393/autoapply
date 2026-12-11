@@ -9,52 +9,40 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 )
 
-// LoadPeriodicJobs lists the scheduled jobs; each interval comes from env.
-func LoadPeriodicJobs(c *config.Config) []*river.PeriodicJob {
-	return []*river.PeriodicJob{
-		river.NewPeriodicJob(
-			river.PeriodicInterval(time.Duration(c.Crawl.SchedulerMinutes)*time.Minute),
-			func() (river.JobArgs, *river.InsertOpts) {
-				return queue.CrawlDueCompaniesArgs{}, &river.InsertOpts{MaxAttempts: 1}
-			},
-			&river.PeriodicJobOpts{ID: queue.KindCrawlDueCompanies, RunOnStart: true},
-		),
-		// on start too, so a new form handler takes MANUAL companies back to AUTO right after a deploy
-		river.NewPeriodicJob(
-			river.PeriodicInterval(time.Duration(c.Crawl.ApplyModeRecheckHours)*time.Hour),
-			func() (river.JobArgs, *river.InsertOpts) {
-				return queue.RecheckApplyModesArgs{}, &river.InsertOpts{MaxAttempts: 1}
-			},
-			&river.PeriodicJobOpts{ID: queue.KindRecheckApplyModes, RunOnStart: true},
-		),
-		river.NewPeriodicJob(
-			river.PeriodicInterval(time.Duration(c.Apply.SchedulerMinutes)*time.Minute),
-			func() (river.JobArgs, *river.InsertOpts) {
-				return queue.ApplyNextArgs{}, &river.InsertOpts{MaxAttempts: 1}
-			},
-			&river.PeriodicJobOpts{ID: queue.KindApplyNext, RunOnStart: true},
-		),
-		river.NewPeriodicJob(
-			river.PeriodicInterval(time.Duration(c.Notify.SummaryCheckMinutes)*time.Minute),
-			func() (river.JobArgs, *river.InsertOpts) {
-				return queue.DailySummaryArgs{}, &river.InsertOpts{MaxAttempts: 1}
-			},
-			&river.PeriodicJobOpts{ID: queue.KindDailySummary, RunOnStart: true},
-		),
-		// on start too, so resumes uploaded before the AI read them are read right after a deploy
-		river.NewPeriodicJob(
-			river.PeriodicInterval(time.Duration(c.Resume.DescribeMinutes)*time.Minute),
-			func() (river.JobArgs, *river.InsertOpts) {
-				return queue.DescribeResumesArgs{}, &river.InsertOpts{MaxAttempts: 1}
-			},
-			&river.PeriodicJobOpts{ID: queue.KindDescribeResumes, RunOnStart: true},
-		),
-		river.NewPeriodicJob(
-			river.PeriodicInterval(time.Duration(c.Cleanup.IntervalHours)*time.Hour),
-			func() (river.JobArgs, *river.InsertOpts) {
-				return queue.CleanupArgs{}, &river.InsertOpts{MaxAttempts: 1}
-			},
-			&river.PeriodicJobOpts{ID: queue.KindCleanup, RunOnStart: true},
-		),
+// periodicSpec is one scheduled job: its kind, how often it runs, and the job to queue.
+type periodicSpec struct {
+	kind     string
+	interval time.Duration
+	args     func() (river.JobArgs, *river.InsertOpts)
+}
+
+// periodicSpecs lists the scheduled jobs; each interval comes from env.
+func periodicSpecs(c *config.Config) []periodicSpec {
+	once := func(args river.JobArgs) func() (river.JobArgs, *river.InsertOpts) {
+		return func() (river.JobArgs, *river.InsertOpts) { return args, &river.InsertOpts{MaxAttempts: 1} }
 	}
+
+	return []periodicSpec{
+		{queue.KindCrawlDueCompanies, time.Duration(c.Crawl.SchedulerMinutes) * time.Minute, once(queue.CrawlDueCompaniesArgs{})},
+		// so a new form handler takes MANUAL companies back to AUTO soon after a deploy
+		{queue.KindRecheckApplyModes, time.Duration(c.Crawl.ApplyModeRecheckHours) * time.Hour, once(queue.RecheckApplyModesArgs{})},
+		{queue.KindApplyNext, time.Duration(c.Apply.SchedulerMinutes) * time.Minute, once(queue.ApplyNextArgs{})},
+		{queue.KindDailySummary, time.Duration(c.Notify.SummaryCheckMinutes) * time.Minute, once(queue.DailySummaryArgs{})},
+		// so resumes uploaded before the AI read them are read soon after a deploy
+		{queue.KindDescribeResumes, time.Duration(c.Resume.DescribeMinutes) * time.Minute, once(queue.DescribeResumesArgs{})},
+		{queue.KindCleanup, time.Duration(c.Cleanup.IntervalHours) * time.Hour, once(queue.CleanupArgs{})},
+	}
+}
+
+// LoadPeriodicJobs is the schedule for a worker that runs all the time (WORKER_BURSTMINUTES=0): River runs each job on
+// start and then at its interval. In bursts, runBursts queues what is due itself (periodic_runs).
+func LoadPeriodicJobs(c *config.Config) []*river.PeriodicJob {
+	specs := periodicSpecs(c)
+	jobs := make([]*river.PeriodicJob, 0, len(specs))
+	for _, s := range specs {
+		jobs = append(jobs, river.NewPeriodicJob(river.PeriodicInterval(s.interval), s.args,
+			&river.PeriodicJobOpts{ID: s.kind, RunOnStart: true}))
+	}
+
+	return jobs
 }

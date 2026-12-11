@@ -5,9 +5,11 @@ import (
 	"context"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/skipstageenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/source"
 )
 
 // Settings come from CLEANUP_* env settings.
@@ -17,6 +19,13 @@ type Settings struct {
 	TokenKeep        time.Duration
 	ClosedJobKeep    time.Duration
 	JobDeleteBatch   int
+	// SkipKeep: skip records not updated for this long go; TitleSkipSamples title skips are kept per user as
+	// examples; SkipCountKeep: daily title-skip counts go after this
+	SkipKeep         time.Duration
+	TitleSkipSamples int
+	SkipCountKeep    time.Duration
+	// TrimBatch: job texts stored before filler was stripped at crawl time are stripped this many per run
+	TrimBatch int
 }
 
 // Result counts what one cleanup run removed.
@@ -28,6 +37,8 @@ type Result struct {
 	QueueItems    int64
 	Jobs          int64
 	Analyses      int64
+	Skips         int64
+	TrimmedTexts  int
 }
 
 type MaintenanceService interface {
@@ -84,9 +95,22 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 		return result, err
 	}
 
+	result.Skips, err = s.repo.SkippedJobRepository.Prune(ctx, now.Add(-s.settings.SkipKeep), string(skipstageenum.TITLE),
+		s.settings.TitleSkipSamples, now.Add(-s.settings.SkipCountKeep), nil)
+	if err != nil {
+		return result, err
+	}
+
+	if s.settings.TrimBatch > 0 {
+		if result.TrimmedTexts, err = s.repo.JobRepository.TrimTexts(ctx, s.settings.TrimBatch, source.StripFiller, nil); err != nil {
+			return result, err
+		}
+	}
+
 	logger.GetLogger().InfoCtx(ctx, "cleanup: %d sessions, %d notifications, %d extension tokens, %d link codes removed; "+
-		"%d queue items expired; %d closed jobs and %d unused job readings deleted",
-		result.Sessions, result.Notifications, result.Tokens, result.LinkCodes, result.QueueItems, result.Jobs, result.Analyses)
+		"%d queue items expired; %d closed jobs, %d unused job readings and %d skip records deleted; %d job texts trimmed",
+		result.Sessions, result.Notifications, result.Tokens, result.LinkCodes, result.QueueItems, result.Jobs, result.Analyses,
+		result.Skips, result.TrimmedTexts)
 
 	return result, nil
 }

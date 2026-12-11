@@ -44,6 +44,7 @@ func ConnectPostgresDB(dbCfg config.DBConfig) *gorm.DB {
 
 		// Set the maximum lifetime of a connection
 		sqlDB.SetConnMaxLifetime(time.Duration(dbCfg.DBMaxConnMinute) * time.Minute)
+		sqlDB.SetConnMaxIdleTime(time.Duration(dbCfg.DBMaxIdleSeconds) * time.Second)
 
 		if err = sqlDB.Ping(); err != nil {
 			panic(err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
@@ -165,7 +166,18 @@ func (s *matchingService) ListSkipped(
 		return SkippedListResponse{}, err
 	}
 
-	resp := SkippedListResponse{Skipped: make([]SkippedResponse, 0, len(rows)), Total: total, Page: page, PageSize: size}
+	counts, err := s.repo.SkippedJobRepository.Counts(ctx, userId, req.SearchProfileId, time.Time{}, nil)
+	if err != nil {
+		return SkippedListResponse{}, err
+	}
+
+	resp := SkippedListResponse{
+		Skipped: make([]SkippedResponse, 0, len(rows)), TitleCounts: make([]SkipReasonCount, 0, len(counts)),
+		Total: total, Page: page, PageSize: size,
+	}
+	for _, c := range counts {
+		resp.TitleCounts = append(resp.TitleCounts, SkipReasonCount{Reason: c.Reason, Jobs: c.Jobs})
+	}
 	for _, r := range rows {
 		resp.Skipped = append(resp.Skipped, SkippedResponse{
 			JobId: r.JobId, JobTitle: r.JobTitle, Company: r.CompanyName, SearchProfileId: r.SearchProfileId,

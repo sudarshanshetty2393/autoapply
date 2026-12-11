@@ -2192,6 +2192,16 @@ definitions:
     - companyId
     - level
     type: object
+  matching.SkipReasonCount:
+    properties:
+      jobs:
+        type: integer
+      reason:
+        type: string
+    required:
+    - jobs
+    - reason
+    type: object
   matching.SkippedListResponse:
     properties:
       page:
@@ -2202,12 +2212,19 @@ definitions:
         items:
           $ref: '#/definitions/matching.SkippedResponse'
         type: array
+      titleCounts:
+        description: 'TitleCounts: jobs skipped for their title are counted, not listed
+          one by one (only a few examples are)'
+        items:
+          $ref: '#/definitions/matching.SkipReasonCount'
+        type: array
       total:
         type: integer
     required:
     - page
     - pageSize
     - skipped
+    - titleCounts
     - total
     type: object
   matching.SkippedResponse:

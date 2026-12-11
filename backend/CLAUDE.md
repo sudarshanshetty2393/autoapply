@@ -84,6 +84,14 @@ Go service following Clean Architecture, laid out like the cognito service.
 - River job queue in Postgres. Job args live in `internal/infrastructure/queue/jobargs.go`; workers are registered
   in `internal/infrastructure/worker/routes.go` (like appserver routes) and call application services.
 - Enqueue with `queue.JobQueue.Enqueue(ctx, args, opts, tx)` inside the same transaction as the data change.
+- The worker works in **bursts** (`worker/burst.go`, `WORKER_BURSTMINUTES`, 0 = always on) so a database billed by
+  awake time (Neon) can sleep: each burst starts River, queues the scheduled jobs that are due (`periodic_runs`, not
+  River's periodic jobs), works until nothing is due for `WORKER_IDLESECONDS` (a job due within
+  `WORKER_STAYAWAKEMINUTES` keeps it going), then stops River and closes every connection. The appserver's queue
+  (`queue.WithWakeUps`) POSTs `WORKER_WAKEURL` after queueing, so people's own actions start a burst at once.
+- Job texts are stored without filler (`source.StripFiller`) while `jd_hash` stays on the published text; title
+  skips are daily counts (`skip_counts`) plus `MATCH_TITLESKIPSAMPLES` example rows; cleanup prunes skips
+  (`CLEANUP_SKIPKEEPDAYS`), trims old texts (`CLEANUP_TRIMBATCH`) and deletes closed jobs after 3 days.
 - Files (resumes, screenshots) go to Backblaze B2 (S3 API) via `client/storage.FileStorage`; `storagetest.MemoryStorage` in tests.
 
 ### Crawling & matching (B5-B6)

@@ -464,6 +464,11 @@ Afterwards, delete the `%@example.test` users and invites from the DB and stop e
   in Settings → Extension, an "Extension" pill on Workday items. Tested end to end in real Chromium against a local
   server (options → lookup → fill → review → submit → applied). Next: trials on real Workday sites (Barclays, Citi,
   Mastercard) with the owner, then fix what they show.
+- **Database diet** (2026-12-11, after Neon's free compute quota stopped prod on 12-09): the worker works in 30-minute
+  bursts and closes its connections between them (0 open while asleep, checked locally); the appserver wakes it on
+  people's own actions; finished queue jobs kept 6h. Job texts stored without filler (a real posting 7,718 → 3,497
+  chars), lz4-compressed; title skips counted per reason/day instead of a row per user per job; skips pruned after
+  7 days; closed jobs deleted after 3. Embeddings left as they are (only a few hundred job readings).
 - **Extension 1.1.0, every manual job**: on any site the VighnaX icon adds the panel (`activeTab` + `scripting`); a
   general filler (`extension/src/generic/`, built on the bot's scan.js) reads label boxes, Ashby Yes/No buttons,
   react-select and select2 dropdowns, phone-code and currency boxes. Filled the live Greenhouse (Twilio), Lever

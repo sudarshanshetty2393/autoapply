@@ -27,6 +27,7 @@ type Job struct {
 	PostedAt       *time.Time
 	JdText         string
 	JdHash         string
+	JdTrimmed      bool // JdText has had its filler stripped (source.StripFiller)
 	ApplyURL       string
 	ATS            atsenum.ATS `gorm:"column:ats"`
 	DedupHash      string

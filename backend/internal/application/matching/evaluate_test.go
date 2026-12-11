@@ -337,3 +337,22 @@ func TestFinanceSearchMatchesFinanceJobs(t *testing.T) {
 		t.Fatalf("outcome = %+v, score %+v", out, out.Score)
 	}
 }
+
+func TestTitleSkipsBecomeCountsWithAFewExamples(t *testing.T) {
+	now := time.Date(2026, 12, 11, 15, 4, 0, 0, time.UTC)
+	skips := []entity.SkippedJob{
+		{UserId: "u", JobId: "1", SearchProfileId: "p", Stage: "TITLE", Reason: `title contains "Senior"`},
+		{UserId: "u", JobId: "2", SearchProfileId: "p", Stage: "TITLE", Reason: `title contains "Senior"`},
+		{UserId: "u", JobId: "3", SearchProfileId: "p", Stage: "EXPERIENCE", Reason: "needs 5+ years"},
+		{UserId: "u", JobId: "4", SearchProfileId: "p", Stage: "TITLE", Reason: "title does not match your target roles"},
+	}
+
+	kept, counts := splitTitleSkips(skips, 1, now)
+
+	if len(kept) != 2 || kept[0].JobId != "1" || kept[1].JobId != "3" {
+		t.Errorf("kept = %+v; want the first title example and every other skip", kept)
+	}
+	if len(counts) != 2 || counts[0].Jobs != 2 || counts[1].Jobs != 1 || !counts[0].Day.Equal(time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("counts = %+v; want per reason, per day", counts)
+	}
+}

@@ -42,7 +42,7 @@ func setup(t *testing.T, mode applymodeenum.ApplyMode) *fixture {
 
 	router := llm.NewRouter(nil, nil, nil, 25, time.Minute) // keyword analysis only
 	f.svc = NewMatchingService(repo, f.q, router, Settings{
-		TieMargin: 5, SimilarityFloor: 0.4, UsdToInr: 85, CompanyCooldown: 30 * 24 * time.Hour, JobsPerBatch: 50,
+		TitleSkipSamples: 50, TieMargin: 5, SimilarityFloor: 0.4, UsdToInr: 85, CompanyCooldown: 30 * 24 * time.Hour, JobsPerBatch: 50,
 		RematchLookback: 30 * 24 * time.Hour, MatchMaxAttempts: 3, AnalyzeMaxAttempts: 3, DefaultCompanyCap: 5,
 	}).(*matchingService)
 
@@ -139,6 +139,10 @@ func TestMatchFlowWithAnalysis(t *testing.T) {
 	}
 	if len(skipped.Skipped) != 2 || stages[`Senior Backend Engineer|title contains "Senior"`] != "TITLE" {
 		t.Errorf("skips = %+v", skipped.Skipped)
+	}
+	// title skips are counted per reason (the rows above are the few kept as examples)
+	if len(skipped.TitleCounts) != 1 || skipped.TitleCounts[0].Reason != `title contains "Senior"` || skipped.TitleCounts[0].Jobs != 1 {
+		t.Errorf("title counts = %+v", skipped.TitleCounts)
 	}
 
 	// analyse (keyword analyzer), then match again

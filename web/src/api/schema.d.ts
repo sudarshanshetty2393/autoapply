@@ -5027,10 +5027,16 @@ export interface components {
       maxLpa?: number
       minLpa?: number
     }
+    'matching.SkipReasonCount': {
+      jobs: number
+      reason: string
+    }
     'matching.SkippedListResponse': {
       page: number
       pageSize: number
       skipped: components['schemas']['matching.SkippedResponse'][]
+      /** @description TitleCounts: jobs skipped for their title are counted, not listed one by one (only a few examples are) */
+      titleCounts: components['schemas']['matching.SkipReasonCount'][]
       total: number
     }
     'matching.SkippedResponse': {

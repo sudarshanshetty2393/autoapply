@@ -42,8 +42,13 @@ services:
   appserver:
     <<: *app
     command: appserver
+    environment:
+      SERVERADDRESS: 0.0.0.0
+      SERVERPORT: "8080"
+      # people's own actions wake the worker at once (it works in bursts so the database can sleep)
+      WORKER_WAKEURL: http://worker:8081/wake
 
-  # crawling, matching, form filling (dry run), alerts, cleanup
+  # crawling, matching, form filling, alerts, cleanup: in bursts (WORKER_BURSTMINUTES), woken early by the appserver
   worker:
     <<: *app
     command: worker

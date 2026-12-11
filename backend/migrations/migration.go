@@ -83,5 +83,6 @@ func getMigrations() []*gormigrate.Migration {
 		Migration20261107100003_resume_focus(),
 		Migration20261206100001_cleanup_indexes(),
 		Migration20261206100002_reread_resume_skills(),
+		Migration20261211233747_periodic_runs(),
 	}
 }

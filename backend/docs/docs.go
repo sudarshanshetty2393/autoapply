@@ -6310,12 +6310,28 @@ const docTemplate = `{
                 }
             }
         },
+        "matching.SkipReasonCount": {
+            "type": "object",
+            "required": [
+                "jobs",
+                "reason"
+            ],
+            "properties": {
+                "jobs": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
         "matching.SkippedListResponse": {
             "type": "object",
             "required": [
                 "page",
                 "pageSize",
                 "skipped",
+                "titleCounts",
                 "total"
             ],
             "properties": {
@@ -6329,6 +6345,13 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/matching.SkippedResponse"
+                    }
+                },
+                "titleCounts": {
+                    "description": "TitleCounts: jobs skipped for their title are counted, not listed one by one (only a few examples are)",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/matching.SkipReasonCount"
                     }
                 },
                 "total": {

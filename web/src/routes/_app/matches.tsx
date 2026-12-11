@@ -274,6 +274,28 @@ function MatchList({
   )
 }
 
+/** TitleCounts: most jobs are skipped for their title; they are counted per reason, and only the newest listed. */
+function TitleCounts({ counts }: { counts: { reason: string; jobs: number }[] }) {
+  const total = counts.reduce((n, c) => n + c.jobs, 0)
+  return (
+    <Panel className="flex flex-col gap-2 px-5 py-4">
+      <p className="text-sm">
+        <span className="font-medium tabular-nums">{total.toLocaleString('en-IN')}</span> jobs skipped for their title
+        in the last 30 days
+      </p>
+      <ul className="flex flex-col gap-1 text-[13px] text-muted">
+        {counts.slice(0, 8).map((c) => (
+          <li key={c.reason} className="flex justify-between gap-4">
+            <span className="min-w-0 truncate">{c.reason}</span>
+            <span className="shrink-0 tabular-nums">{c.jobs.toLocaleString('en-IN')}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-[12.5px] text-faint">Only the newest title skips are listed below as examples.</p>
+    </Panel>
+  )
+}
+
 function SkippedList({
   stage,
   page,
@@ -302,6 +324,9 @@ function SkippedList({
           className="self-start"
         />
       </div>
+      {list.data?.titleCounts.length && (!stage || stage === 'TITLE') ? (
+        <TitleCounts counts={list.data.titleCounts} />
+      ) : null}
       {list.isPending ? (
         <ListSkeleton />
       ) : list.isError ? (

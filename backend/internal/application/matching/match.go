@@ -15,10 +15,12 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumepickenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/skipstageenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 )
 
 const breakdownFormat = "%.2f"
@@ -195,7 +197,7 @@ func (s *matchingService) matchForUser(
 			}
 		}
 
-		if err := s.repo.SkippedJobRepository.UpsertMany(ctx, skips, tx); err != nil {
+		if err := s.saveSkips(ctx, tx, skips, now); err != nil {
 			return err
 		}
 
@@ -204,6 +206,50 @@ func (s *matchingService) matchForUser(
 
 		return nil
 	})
+}
+
+// saveSkips records why jobs were skipped: title skips as counts (and a few examples), the rest as rows.
+func (s *matchingService) saveSkips(ctx context.Context, tx *gorm.DB, skips []entity.SkippedJob, now time.Time) httperror.AppError {
+	rows, counts := splitTitleSkips(skips, s.settings.TitleSkipSamples, now)
+	if err := s.repo.SkippedJobRepository.UpsertMany(ctx, rows, tx); err != nil {
+		return err
+	}
+
+	return s.repo.SkippedJobRepository.AddCounts(ctx, counts, tx)
+}
+
+// splitTitleSkips: most jobs are skipped for their title, and a row for each (per user, per job) is what made the
+// skip log grow with users times jobs. Title skips become counts per reason and day; only the first samples of
+// them are kept as rows, to show as examples (the daily cleanup keeps the newest of those).
+func splitTitleSkips(skips []entity.SkippedJob, samples int, now time.Time) ([]entity.SkippedJob, []repository.SkipCount) {
+	kept := skips[:0:0]
+	byKey := map[[3]string]int{}
+	order := [][3]string{}
+	sampled := 0
+
+	for _, sk := range skips {
+		if sk.Stage != string(skipstageenum.TITLE) {
+			kept = append(kept, sk)
+			continue
+		}
+		key := [3]string{sk.UserId, sk.SearchProfileId, sk.Reason}
+		if _, ok := byKey[key]; !ok {
+			order = append(order, key)
+		}
+		byKey[key]++
+		if sampled < samples {
+			kept = append(kept, sk)
+			sampled++
+		}
+	}
+
+	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	counts := make([]repository.SkipCount, 0, len(order))
+	for _, key := range order {
+		counts = append(counts, repository.SkipCount{UserId: key[0], SearchProfileId: key[1], Day: day, Reason: key[2], Jobs: byKey[key]})
+	}
+
+	return kept, counts
 }
 
 // bestOutcome evaluates all of the user's profiles and keeps the highest-scoring pass.

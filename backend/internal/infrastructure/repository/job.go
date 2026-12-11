@@ -27,6 +27,8 @@ type JobRepository interface {
 	CloseByIds(ctx context.Context, ids []string, now time.Time, db *gorm.DB) httperror.AppError
 	CountOpenByCompanyId(ctx context.Context, companyId string, db *gorm.DB) (int64, httperror.AppError)
 	DeleteClosedUnused(ctx context.Context, closedBefore time.Time, limit int, db *gorm.DB) (int64, httperror.AppError)
+	// TrimTexts strips the filler from up to limit job texts stored before it was stripped at crawl time
+	TrimTexts(ctx context.Context, limit int, strip func(string) string, db *gorm.DB) (int, httperror.AppError)
 }
 
 type jobRepository struct {
@@ -212,6 +214,32 @@ func (u jobRepository) updateIds(
 	}
 
 	return nil
+}
+
+func (u jobRepository) TrimTexts(ctx context.Context, limit int, strip func(string) string, db *gorm.DB) (int, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var rows []struct {
+		ID     string
+		JdText string
+	}
+	if err := tx.WithContext(ctx).Raw(`SELECT id, jd_text FROM jobs WHERE NOT jd_trimmed LIMIT ?`, limit).Scan(&rows).Error; err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "reading job texts to trim failed: %v", err)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "trimming job texts failed")
+	}
+
+	for _, r := range rows {
+		err := tx.WithContext(ctx).Exec(`UPDATE jobs SET jd_text = ?, jd_trimmed = true WHERE id = ?`, strip(r.JdText), r.ID).Error
+		if err != nil {
+			logger.GetLogger().ErrorCtx(ctx, "trimming job %s text failed: %v", r.ID, err)
+			return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "trimming job texts failed")
+		}
+	}
+
+	return len(rows), nil
 }
 
 // DeleteClosedUnused deletes up to limit jobs closed before the cutoff that no match, application, Apply-by-hand

@@ -125,7 +125,7 @@ func classify(
 // keepStoredDetails copies what the adapter didn't read again from the stored job, so it doesn't count as changed.
 // The crawl compares against a few columns only; a kept job that is saved gets its full row first (fillKept).
 func keepStoredDetails(job *entity.Job, old entity.Job) {
-	job.Locations, job.JdText, job.JdHash = old.Locations, old.JdText, old.JdHash
+	job.Locations, job.JdText, job.JdHash, job.JdTrimmed = old.Locations, old.JdText, old.JdHash, old.JdTrimmed
 	job.Department, job.WorkMode, job.ExperienceText = old.Department, old.WorkMode, old.ExperienceText
 	job.SalaryMin, job.SalaryMax, job.SalaryCurrency, job.SalaryPeriod = old.SalaryMin, old.SalaryMax, old.SalaryCurrency, old.SalaryPeriod
 	job.DedupHash = old.DedupHash
@@ -266,14 +266,16 @@ func (s *companyService) markCrawl(
 
 func toJob(company entity.Company, r source.JobRecord, now time.Time) entity.Job {
 	job := entity.Job{
-		CompanyId:   company.ID,
-		Source:      company.ATS,
-		ExternalId:  r.ExternalId,
-		Title:       strings.TrimSpace(r.Title),
-		Locations:   r.Locations,
-		PostedAt:    r.PostedAt,
-		JdText:      r.JdText,
+		CompanyId:  company.ID,
+		Source:     company.ATS,
+		ExternalId: r.ExternalId,
+		Title:      strings.TrimSpace(r.Title),
+		Locations:  r.Locations,
+		PostedAt:   r.PostedAt,
+		// stored without filler; the hash stays on the text as published, so it still tells real changes
+		JdText:      source.StripFiller(r.JdText),
 		JdHash:      source.Hash(r.JdText),
+		JdTrimmed:   true,
 		ApplyURL:    r.ApplyURL,
 		ATS:         company.ATS,
 		DedupHash:   source.DedupKey(company.ID, r.Title, r.Locations),

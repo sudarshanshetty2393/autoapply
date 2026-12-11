@@ -82,6 +82,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 	if err != nil {
 		return InfraServices{}, fmt.Errorf("creating job queue: %w", err)
 	}
+	jobQueue = queue.WithWakeUps(jobQueue, c.Worker.WakeURL, c.Worker.WakeToken)
 
 	return InfraServices{
 		ServiceName:  c.ServiceName,
@@ -307,6 +308,7 @@ func newHistorySettings(c *config.Config) history.Settings {
 func newMatchingSettings(c *config.Config) matching.Settings {
 	return matching.Settings{
 		TieMargin:          c.Match.TieMarginPoints,
+		TitleSkipSamples:   c.Match.TitleSkipSamples,
 		SimilarityFloor:    c.Match.SimilarityFloor,
 		UsdToInr:           c.Match.UsdToInr,
 		CompanyCooldown:    time.Duration(c.Match.CompanyCooldownDays) * 24 * time.Hour,
@@ -329,6 +331,10 @@ func newCleanupSettings(c *config.Config) maintenance.Settings {
 		TokenKeep:        time.Duration(c.Cleanup.TokenKeepDays) * 24 * time.Hour,
 		ClosedJobKeep:    time.Duration(c.Cleanup.ClosedJobKeepDays) * 24 * time.Hour,
 		JobDeleteBatch:   c.Cleanup.JobDeleteBatch,
+		SkipKeep:         time.Duration(c.Cleanup.SkipKeepDays) * 24 * time.Hour,
+		TitleSkipSamples: c.Match.TitleSkipSamples,
+		SkipCountKeep:    time.Duration(c.Cleanup.SkipCountKeepDays) * 24 * time.Hour,
+		TrimBatch:        c.Cleanup.TrimBatch,
 	}
 }
 

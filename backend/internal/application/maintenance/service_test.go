@@ -144,3 +144,92 @@ func must(t *testing.T, err error) {
 }
 
 func jobstatus(s string) jobstatusenum.JobStatus { return jobstatusenum.JobStatus(s) }
+
+func TestCleanupKeepsTheSkipLogSmallAndTrimsOldJobTexts(t *testing.T) {
+	tx := testutil.TxDB(t)
+	repo := repository.NewRepository(tx)
+	user := testutil.CreateUser(t, tx, "diet@example.test")
+	now := time.Now()
+
+	company := entity.Company{Name: "DietCo", Slug: "dietco-" + entity.NewID(), CareersURL: "https://x", ATS: "GREENHOUSE", IsActive: true, CrawlStatus: "OK"}
+	must(t, tx.Create(&company).Error)
+
+	filler := "About DietCo\n" + strings.Repeat("DietCo has a long and proud history of serving customers across many countries.\n", 8) +
+		"\nResponsibilities\n" + strings.Repeat("• Build backend services in Go and own them in production.\n", 8) +
+		"\nBenefits\n• Medical insurance\n• Free lunch\n"
+	addJob := func(text string, trimmed bool) entity.Job {
+		j := entity.Job{
+			CompanyId: company.ID, Source: "GREENHOUSE", ExternalId: entity.NewID(), Title: "Engineer", JdText: text, JdHash: entity.NewID(),
+			JdTrimmed: trimmed, ApplyURL: "https://x", ATS: "GREENHOUSE", DedupHash: entity.NewID(), Status: "OPEN",
+			FirstSeenAt: now, LastSeenAt: now,
+		}
+		must(t, tx.Create(&j).Error)
+		return j
+	}
+	untrimmed := addJob(filler, false)
+	alreadyTrimmed := addJob(filler, true)
+
+	skip := func(jobId string, stage string, age time.Duration) {
+		s := entity.SkippedJob{UserId: user.ID, JobId: jobId, SearchProfileId: "sp-" + entity.NewID(), Stage: stage, Reason: "r"}
+		must(t, tx.Create(&s).Error)
+		must(t, tx.Exec("UPDATE skipped_jobs SET updated_at = ? WHERE id = ?", now.Add(-age), s.ID).Error)
+	}
+	skip(untrimmed.ID, "EXPERIENCE", 10*24*time.Hour) // old: goes
+	skip(untrimmed.ID, "EXPERIENCE", time.Hour)       // recent: stays
+	for i := range 3 {                                // title examples: only the newest 2 stay
+		skip(alreadyTrimmed.ID, "TITLE", time.Duration(i+1)*time.Minute)
+	}
+
+	if err := repo.SkippedJobRepository.AddCounts(context.Background(), []repository.SkipCount{
+		{UserId: user.ID, SearchProfileId: "sp", Day: now.AddDate(0, 0, -40), Reason: "old reason", Jobs: 9},
+		{UserId: user.ID, SearchProfileId: "sp", Day: now, Reason: `title contains "Senior"`, Jobs: 3},
+		{UserId: user.ID, SearchProfileId: "sp", Day: now, Reason: `title contains "Senior"`, Jobs: 2},
+	}, nil); err != nil {
+		t.Fatal(err.Message)
+	}
+
+	svc := NewMaintenanceService(repo, Settings{
+		SessionKeep: time.Hour, NotificationKeep: time.Hour, TokenKeep: time.Hour, ClosedJobKeep: 3 * 24 * time.Hour, JobDeleteBatch: 500,
+		SkipKeep: 7 * 24 * time.Hour, TitleSkipSamples: 2, SkipCountKeep: 30 * 24 * time.Hour, TrimBatch: 100000,
+	})
+	result, err := svc.Cleanup(context.Background())
+	if err != nil {
+		t.Fatal(err.Message)
+	}
+	if result.Skips < 2 || result.TrimmedTexts < 1 {
+		t.Fatalf("result = %+v", result)
+	}
+
+	var stages []string
+	tx.Raw("SELECT stage FROM skipped_jobs WHERE user_id = ? ORDER BY stage", user.ID).Scan(&stages)
+	if strings.Join(stages, ",") != "EXPERIENCE,TITLE,TITLE" {
+		t.Errorf("skips left %v; want the recent one and the 2 newest title examples", stages)
+	}
+
+	counts, cerr := repo.SkippedJobRepository.Counts(context.Background(), user.ID, "", time.Time{}, nil)
+	if cerr != nil {
+		t.Fatal(cerr.Message)
+	}
+	if len(counts) != 1 || counts[0].Jobs != 5 || counts[0].Reason != `title contains "Senior"` {
+		t.Errorf("counts = %+v; want the day's two additions summed and the 40-day-old one gone", counts)
+	}
+
+	var texts []struct {
+		ID        string
+		JdText    string
+		JdTrimmed bool
+	}
+	tx.Raw("SELECT id, jd_text, jd_trimmed FROM jobs WHERE id IN ?", []string{untrimmed.ID, alreadyTrimmed.ID}).Scan(&texts)
+	for _, j := range texts {
+		switch j.ID {
+		case untrimmed.ID:
+			if !j.JdTrimmed || strings.Contains(j.JdText, "proud history") || strings.Contains(j.JdText, "Medical") || !strings.Contains(j.JdText, "Build backend services") {
+				t.Errorf("old text should lose its filler and keep the job: %+v", j)
+			}
+		case alreadyTrimmed.ID:
+			if j.JdText != filler {
+				t.Error("a text already trimmed at crawl time is not touched again")
+			}
+		}
+	}
+}

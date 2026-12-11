@@ -38,17 +38,18 @@ type Config struct {
 }
 
 type DBConfig struct {
-	DBHost          string `default:"localhost"`
-	DBPort          string `default:"5432"`
-	DBUser          string `default:""`
-	DBPassword      string `default:""`
-	DBName          string `default:"autoapply"`
-	DBSSLMode       string `default:"disable"`
-	DBMaxOpenConns  int    `default:"10"`
-	DBMaxIdleConns  int    `default:"5"`
-	DBMaxConnMinute int    `default:"60"`
-	DBLogLevel      string `default:"warn"` // silent | error | warn | info (info logs every SQL query)
-	DBSlowQueryMs   int    `default:"500"`
+	DBHost           string `default:"localhost"`
+	DBPort           string `default:"5432"`
+	DBUser           string `default:""`
+	DBPassword       string `default:""`
+	DBName           string `default:"autoapply"`
+	DBSSLMode        string `default:"disable"`
+	DBMaxOpenConns   int    `default:"10"`
+	DBMaxIdleConns   int    `default:"5"`
+	DBMaxConnMinute  int    `default:"60"`
+	DBMaxIdleSeconds int    `default:"60"`   // idle connections close after this, so the database can sleep
+	DBLogLevel       string `default:"warn"` // silent | error | warn | info (info logs every SQL query)
+	DBSlowQueryMs    int    `default:"500"`
 }
 
 type GoogleConfig struct {
@@ -106,8 +107,21 @@ type WorkerConfig struct {
 	FetchPollSeconds    int `default:"5"`
 	ShutdownSeconds     int `default:"30"`
 	JobTimeoutSeconds   int `default:"300"`
-	CompletedJobsKeepHr int `default:"72"`
+	CompletedJobsKeepHr int `default:"6"`
 	PgxMaxConns         int `default:"5"`
+	// BurstMinutes: the worker works in bursts this far apart and closes its database connections in between, so a
+	// database billed by awake time (Neon) can sleep; 0 keeps it running all the time
+	BurstMinutes int `default:"30"`
+	// IdleSeconds: a burst ends once nothing has been due for this long
+	IdleSeconds int `default:"60"`
+	// StayAwakeMinutes: a burst doesn't end while a job is due this soon (bot applications spaced minutes apart)
+	StayAwakeMinutes int `default:"5"`
+	// WakeListen: the worker's address for wake-up calls (people's own actions start a burst at once)
+	WakeListen string `default:":8081"`
+	// WakeURL: where the appserver sends wake-up calls after queueing work; "" sends none
+	WakeURL string `default:""`
+	// WakeToken: shared secret for wake-up calls; "" accepts them from the private network without one
+	WakeToken string `default:""`
 }
 
 // SearchConfig: defaults for a new search profile (users can change theirs) and limits.
@@ -235,6 +249,7 @@ type MatchConfig struct {
 	RematchDebounceSec  int     `default:"5"` // settings changes within this window share one rematch
 	UsdToInr            float64 `default:"85"`
 	MaxSuggestedSkills  int     `default:"25"`
+	TitleSkipSamples    int     `default:"50"` // title skips are counted; this many per run are kept to show as examples
 	SalaryBandsFile     string  `default:"seed/salary_bands.csv"`
 	FocusPoints         float64 `default:"15"` // most points a resume's focus (role, main stack) adds when picking a resume
 	ResumePickMargin    float64 `default:"10"` // resumes this close are a close call: the AI picks among them
@@ -339,9 +354,12 @@ type CleanupConfig struct {
 	IntervalHours        int `default:"24"`
 	SessionKeepDays      int `default:"7"` // expired or revoked sessions are deleted after this
 	NotificationKeepDays int `default:"90"`
-	TokenKeepDays        int `default:"30"`   // expired or revoked extension tokens
-	ClosedJobKeepDays    int `default:"14"`   // closed jobs nothing points to are deleted after this
-	JobDeleteBatch       int `default:"1000"` // closed jobs deleted per statement, so the table is never locked long
+	TokenKeepDays        int `default:"30"`    // expired or revoked extension tokens
+	ClosedJobKeepDays    int `default:"3"`     // closed jobs nothing points to are deleted after this
+	JobDeleteBatch       int `default:"1000"`  // closed jobs deleted per statement, so the table is never locked long
+	SkipKeepDays         int `default:"7"`     // skip records not updated for this long are deleted
+	SkipCountKeepDays    int `default:"30"`    // daily counts of title skips are kept this long
+	TrimBatch            int `default:"10000"` // job texts stored before filler stripping are stripped this many per run
 }
 
 type DashboardConfig struct {
