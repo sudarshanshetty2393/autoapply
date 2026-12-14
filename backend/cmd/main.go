@@ -31,7 +31,8 @@ func main() {
 		fmt.Println("no .env file loaded, using environment variables: " + err.Error())
 	}
 	if len(args) < 1 {
-		fmt.Println("Please specify a command: appserver | worker | migrate | rollback [id] | seed companies|salary-bands [file] | crypto genkey")
+		fmt.Println("Please specify a command: appserver | worker | migrate | rollback [id] | " +
+			"seed companies|salary-bands [file] | crypto genkey | backup save|fetch|fail")
 		os.Exit(1)
 	}
 
@@ -63,6 +64,8 @@ func main() {
 		}
 	case "crypto":
 		runCrypto(args[1:])
+	case "backup":
+		scripts.Backup(args[1:])
 	default:
 		fmt.Printf("Unknown command: %s\n", args[0])
 		os.Exit(1)

@@ -1,0 +1,11 @@
+# Nightly database backup (deploy/backup.sh). Installed by the steps in docs/deploy.md.
+[Unit]
+Description=JobStride database backup to B2, with a restore check
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/vighnax
+ExecStart=/home/ubuntu/vighnax/deploy/backup.sh

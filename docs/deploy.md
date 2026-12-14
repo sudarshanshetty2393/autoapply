@@ -68,6 +68,38 @@ Merge to `main` (CI green), then on the VM:
 
 It pulls `main`, rebuilds, restarts with a few seconds of downtime, and the appserver runs any new migrations.
 
+## Backups
+
+Every night at 02:30 (server time, India) `deploy/backup.sh` dumps the database, stores the dump in the B2 bucket
+under `backups/db/<date-time>.dump` (UTC), fetches it back, restores it into a scratch database and compares it with
+the live one. `backups/db/latest` names the newest dump. Local copies stay in `/var/backups/jobstride` for 3 days.
+A failure is reported to Sentry (email).
+
+**Install once** (on the server):
+```sh
+sudo install -d -o ubuntu -g ubuntu /var/backups/jobstride
+sudo cp ~/vighnax/deploy/systemd/jobstride-backup.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now jobstride-backup.timer
+~/vighnax/deploy/backup.sh                      # the first backup, by hand: ends with "backup ok: ..."
+```
+
+**Check**: `systemctl list-timers jobstride-backup` (next run) · `journalctl -u jobstride-backup -n 20` (last run).
+
+**Keep 14 days in B2**: Backblaze → Buckets → the bucket → Lifecycle Settings → custom rule for the prefix
+`backups/db/`: hide files 14 days after uploading, delete them 1 day after hiding.
+
+**Restore** (replaces the live data; stop the app first):
+```sh
+cd ~/vighnax
+docker compose stop caddy appserver worker
+docker compose run --rm --no-deps -T -v /var/backups/jobstride:/backups appserver backup fetch latest /backups/restore.dump
+# or a given day: ... backup fetch backups/db/2026-12-14-2100.dump /backups/restore.dump
+docker compose exec -T db sh -c 'dropdb -U "$DB_DBUSER" "$DB_DBNAME" && createdb -U "$DB_DBUSER" "$DB_DBNAME"'
+docker compose exec -T db sh -c 'pg_restore --no-owner --exit-on-error -U "$DB_DBUSER" -d "$DB_DBNAME"' \
+  < /var/backups/jobstride/restore.dump
+docker compose up -d
+```
+
 ## Day to day
 
 | Task | Command (in `~/vighnax`) |

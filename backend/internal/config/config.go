@@ -18,6 +18,7 @@ type Config struct {
 	Auth                  AuthConfig
 	Crypto                CryptoConfig
 	Storage               StorageConfig
+	Backup                BackupConfig
 	Resume                ResumeConfig
 	Worker                WorkerConfig
 	Search                SearchConfig
@@ -82,6 +83,13 @@ type StorageConfig struct {
 	SecretAccessKey string `default:""` // B2 applicationKey
 	Bucket          string `default:"autoapply"`
 	TimeoutSeconds  int    `default:"30"`
+}
+
+// BackupConfig: nightly database dumps kept in the file storage (deploy/backup.sh runs "backup save").
+type BackupConfig struct {
+	Prefix         string `default:"backups/db/"` // key prefix in the bucket; <prefix>latest names the newest dump
+	MaxMB          int    `default:"2048"`        // a dump bigger than this is refused (it is held in memory to upload)
+	TimeoutSeconds int    `default:"900"`         // one upload or download, much longer than a resume's
 }
 
 type ResumeConfig struct {
