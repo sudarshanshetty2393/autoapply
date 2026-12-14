@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { fileSize, timeLeft } from './options'
+import { atsVerdict, fileSize, timeLeft } from './options'
 
 describe('timeLeft', () => {
   const now = Date.UTC(2026, 9, 3, 12)
@@ -13,4 +13,13 @@ describe('timeLeft', () => {
 describe('fileSize', () => {
   it('uses KB below a megabyte', () => expect(fileSize(120 * 1024)).toBe('120 KB'))
   it('uses MB above', () => expect(fileSize(1.5 * 1024 * 1024)).toBe('1.5 MB'))
+})
+
+describe('atsVerdict', () => {
+  it('reads the score in plain words', () => {
+    expect(atsVerdict(92).label).toBe('Ready for ATS')
+    expect(atsVerdict(85).label).toBe('Ready for ATS')
+    expect(atsVerdict(78).label).toBe('Almost ready')
+    expect(atsVerdict(40).label).toBe('Needs work')
+  })
 })

@@ -13,7 +13,9 @@ import (
 	"golang.org/x/time/rate"
 )
 
-const claudeMaxTokens = 2048
+// claudeMaxTokens is the longest answer allowed: a whole resume in sections or a tailored rewrite fits; only the tokens
+// actually written are paid for
+const claudeMaxTokens = 8192
 
 type ClaudeConfig struct {
 	APIKey     string

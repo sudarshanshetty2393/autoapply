@@ -8,6 +8,8 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/extractionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/versionstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/ats"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/resumedoc"
 )
 
 // ResumeVersion is one uploaded file. StorageKey is where the PDF lives in object storage.
@@ -39,5 +41,18 @@ type ResumeVersion struct {
 	FocusExperienceYears *float64
 	FocusGraduationYear  *int
 	FocusAt              *time.Time
-	FocusEdited          bool
+
+	// the resume split into sections with its spelling mistakes (nil: not read yet), and its latest ATS check
+	Structured JSON[ResumeStructured] `gorm:"type:jsonb"`
+	Ats        JSON[ats.Report]       `gorm:"type:jsonb"`
+	AtsScore   *int
+	// AtsAttempts counts failed AI readings of the sections; the catch-up gives up after a few
+	AtsAttempts int
+	FocusEdited bool
+}
+
+// ResumeStructured is the AI's reading of a resume into sections, kept with its version.
+type ResumeStructured struct {
+	Doc   resumedoc.Doc `json:"doc"`
+	Typos []ats.Typo    `json:"typos"`
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/testutil"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/pdftext"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/resumedoc"
 )
 
 type env struct {
@@ -50,7 +51,7 @@ func newEnv(t *testing.T) *env {
 	}
 
 	e.svc = NewResumeService(repo.ResumeRepository, repo.ResumeVersionRepository, repo.UserRepository, repo.Transactor,
-		e.store, e.queue, pdftext.Extractor{BinPath: "pdftotext", Timeout: 10 * time.Second}, nil, nil,
+		e.store, e.queue, repo.SkillDemandRepository, repo.SearchProfileRepository, pdftext.Extractor{BinPath: "pdftotext", Timeout: 10 * time.Second}, nil, nil,
 		Settings{
 			MaxResumes: 5, MaxFileSizeBytes: 2 << 20, LockDuration: 24 * time.Hour, MaxNameLength: 60,
 			MaxRoleTags: 10, MaxSkills: 50, ExtractMaxAttempts: 3, Location: time.UTC,
@@ -412,8 +413,9 @@ func (l *recordingListener) ResumeChanged(_ context.Context, userId string) http
 
 // fakeAI reads every resume as a Java backend resume, or fails; it records the text it was sent.
 type fakeAI struct {
-	fail bool
-	sent []string
+	fail         bool
+	failSections bool
+	sent         []string
 }
 
 func (f *fakeAI) CanEmbed() bool                                   { return false }
@@ -428,6 +430,21 @@ func (f *fakeAI) DescribeResume(_ context.Context, text string) (llm.ResumeFocus
 		Role: "Java backend developer", MainStack: []string{"Java", "Spring Boot"}, Summary: "Java services.",
 		Skills: []string{"Java", "Spring Boot", "Hibernate", "Docker"},
 	}, nil
+}
+
+func (f *fakeAI) StructureResume(_ context.Context, text string) (llm.ResumeReading, error) {
+	f.sent = append(f.sent, text)
+	if f.fail || f.failSections {
+		return llm.ResumeReading{}, errors.New("rate limited")
+	}
+	return llm.ResumeReading{Doc: resumedoc.Doc{
+		Skills: []string{"Java", "Spring Boot"},
+		Experience: []resumedoc.Role{{
+			Title: "Backend Developer", Company: "Acme", Start: "Jun 2024", End: "Present",
+			Bullets: []string{"Built payment APIs in Java handling 20,000 requests a day"},
+		}},
+		Headings: []string{"Experience", "Education", "Skills"},
+	}, Typos: []llm.Typo{{Wrong: "Sprng", Right: "Spring"}}}, nil
 }
 
 func TestResumeFocusIsReadCaughtUpAndCorrected(t *testing.T) {
@@ -515,5 +532,97 @@ func TestResumeFocusIsReadCaughtUpAndCorrected(t *testing.T) {
 	}
 	if got := strings.Join(reread.CurrentVersion.SuggestedSkills, ","); got != "Java,Spring Boot,Hibernate,Docker" {
 		t.Errorf("a re-read should refresh the skills, got %s", got)
+	}
+}
+
+func TestUploadGetsAnAtsReportThatCanBeRechecked(t *testing.T) {
+	if _, err := exec.LookPath("pdftotext"); err != nil {
+		t.Skip("pdftotext not installed")
+	}
+
+	e := newEnv(t)
+	ctx := context.Background()
+	ai := &fakeAI{}
+	e.svc.embedder = ai
+	e.svc.settings.Ats = AtsSettings{DemandDays: 30, MinMatches: 10, CategorySample: 300, Keywords: 15, MinSkillShare: 0.1}
+
+	r := e.upload(t, "Java", "Experience", "Backend Developer, Acme, Jun 2024 - Present",
+		"Built payment APIs in Java handling 20,000 requests a day", "Education", "B.Tech Computer Science", "Skills",
+		"Java, Sprng Boot", "asha@example.test +91 98765 43210")
+	versionId := r.DraftVersion.Id
+	if err := e.svc.ExtractText(ctx, versionId, false); err != nil {
+		t.Fatal(err)
+	}
+
+	detail, _ := e.svc.GetResume(ctx, e.user.ID, r.Id)
+	report := detail.DraftVersion.Ats
+	if report == nil || report.Score <= 0 || report.Layout.Pages != 1 {
+		t.Fatalf("no ATS report after reading: %+v", detail.DraftVersion)
+	}
+	typo := false
+	for _, f := range report.Findings {
+		typo = typo || f.Title == "Spelling mistakes"
+	}
+	if !typo {
+		t.Errorf("the reading's typo isn't in the report: %+v", report.Findings)
+	}
+	for _, sent := range ai.sent {
+		if strings.Contains(sent, "asha@") || strings.Contains(sent, "98765") {
+			t.Errorf("contact details sent to the AI: %s", sent)
+		}
+	}
+
+	// a recheck needs no AI and no file
+	ai.fail = true
+	stored, _ := e.repo.ResumeVersionRepository.GetById(ctx, versionId, nil)
+	if err := e.store.Delete(ctx, stored.StorageKey); err != nil {
+		t.Fatal(err)
+	}
+	again, err := e.svc.RecheckAts(ctx, e.user.ID, r.Id, versionId)
+	if err != nil || again.Ats == nil || again.Ats.Score != report.Score {
+		t.Fatalf("recheck = %+v, %v", again.Ats, err)
+	}
+
+	// someone else's resume is not found
+	if _, err := e.svc.RecheckAts(ctx, e.other.ID, r.Id, versionId); err == nil || err.Code != httperror.NOT_FOUND {
+		t.Errorf("another user rechecked it: %v", err)
+	}
+}
+
+func TestAtsCatchUpGivesUpAfterMaxTries(t *testing.T) {
+	if _, err := exec.LookPath("pdftotext"); err != nil {
+		t.Skip("pdftotext not installed")
+	}
+
+	e := newEnv(t)
+	ctx := context.Background()
+	ai := &fakeAI{}
+	e.svc.embedder = ai
+	e.svc.settings.DescribeBatch = 10
+	e.svc.settings.Ats = AtsSettings{MaxTries: 2, Keywords: 15}
+
+	r := e.upload(t, "Java", "Experience", "Built payment APIs in Java handling 20,000 requests a day", "Education", "Skills")
+	confirmed, _ := e.svc.ConfirmResume(ctx, e.user.ID, r.Id)
+	versionId := confirmed.CurrentVersion.Id
+
+	// the focus is read, the sections never are
+	ai.failSections = true
+	if err := e.svc.ExtractText(ctx, versionId, false); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if _, err := e.svc.DescribeMissing(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v, _ := e.repo.ResumeVersionRepository.GetById(ctx, versionId, nil)
+	if v.AtsAttempts != 2 || v.Structured.Val != nil || v.Ats.Val == nil {
+		t.Fatalf("attempts %d, sections %v, report %v", v.AtsAttempts, v.Structured.Val != nil, v.Ats.Val != nil)
+	}
+	left, _ := e.repo.ResumeVersionRepository.GetUndescribed(ctx, 10, 2, nil)
+	for _, l := range left {
+		if l.ID == versionId {
+			t.Error("still queued for the catch-up after its last try")
+		}
 	}
 }

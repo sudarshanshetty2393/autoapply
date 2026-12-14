@@ -87,5 +87,6 @@ func getMigrations() []*gormigrate.Migration {
 		Migration20261214130000_search_places(),
 		Migration20261214140000_resume_years(),
 		Migration20261214150000_fit_reviews(),
+		Migration20261215100000_resume_ats(),
 	}
 }

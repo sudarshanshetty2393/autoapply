@@ -3276,6 +3276,58 @@
                 }
             }
         },
+        "/api/v1/resumes/{id}/versions/{versionId}/ats": {
+            "post": {
+                "description": "Runs the check again with today's keywords from the user's matches. No AI call; the stored reading is used.",
+                "tags": [
+                    "Resumes"
+                ],
+                "summary": "Check a resume version again for ATS readiness",
+                "parameters": [
+                    {
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Version id",
+                        "name": "versionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The version with its new report",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/resume.VersionResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Not checked yet",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/resumes/{id}/versions/{versionId}/view": {
             "get": {
                 "description": "Streams that exact version's PDF inline.",
@@ -4838,6 +4890,153 @@
                     "BLOCKED_REPEATEDLY",
                     "SET_BY_ADMIN"
                 ]
+            },
+            "ats.AreaScore": {
+                "type": "object",
+                "required": [
+                    "checked",
+                    "key",
+                    "label",
+                    "max",
+                    "score"
+                ],
+                "properties": {
+                    "checked": {
+                        "description": "Checked is false when the area couldn't be checked (no matches yet for keywords, no AI reading for content)",
+                        "type": "boolean"
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "max": {
+                        "type": "integer"
+                    },
+                    "score": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "ats.Finding": {
+                "type": "object",
+                "required": [
+                    "area",
+                    "detail",
+                    "level",
+                    "title"
+                ],
+                "properties": {
+                    "area": {
+                        "type": "string"
+                    },
+                    "detail": {
+                        "type": "string"
+                    },
+                    "examples": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "level": {
+                        "$ref": "#/components/schemas/ats.Level"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ats.Keyword": {
+                "type": "object",
+                "required": [
+                    "have",
+                    "share",
+                    "skill"
+                ],
+                "properties": {
+                    "have": {
+                        "type": "boolean"
+                    },
+                    "share": {
+                        "type": "number"
+                    },
+                    "skill": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ats.Level": {
+                "type": "string",
+                "enum": [
+                    "FIX",
+                    "IMPROVE",
+                    "GOOD"
+                ],
+                "x-enum-comments": {
+                    "FIX": "likely to lose the resume in an ATS or with a recruiter",
+                    "GOOD": "what already works",
+                    "IMPROVE": "worth doing for a better result"
+                },
+                "x-enum-descriptions": [
+                    "likely to lose the resume in an ATS or with a recruiter",
+                    "worth doing for a better result",
+                    "what already works"
+                ],
+                "x-enum-varnames": [
+                    "FIX",
+                    "IMPROVE",
+                    "GOOD"
+                ]
+            },
+            "ats.Report": {
+                "type": "object",
+                "required": [
+                    "areas",
+                    "basis",
+                    "checkedAt",
+                    "findings",
+                    "keywords",
+                    "layout",
+                    "score"
+                ],
+                "properties": {
+                    "areas": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ats.AreaScore"
+                        }
+                    },
+                    "basis": {
+                        "description": "Basis is how many jobs the keywords come from, and Source which jobs (SourceMatches or SourceSearch)",
+                        "type": "integer"
+                    },
+                    "checkedAt": {
+                        "type": "string"
+                    },
+                    "findings": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ats.Finding"
+                        }
+                    },
+                    "keywords": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ats.Keyword"
+                        }
+                    },
+                    "layout": {
+                        "$ref": "#/components/schemas/pdftext.Layout"
+                    },
+                    "score": {
+                        "type": "integer"
+                    },
+                    "source": {
+                        "type": "string"
+                    }
+                }
             },
             "atsenum.ATS": {
                 "type": "string",
@@ -7128,6 +7327,39 @@
                     }
                 }
             },
+            "pdftext.Layout": {
+                "type": "object",
+                "required": [
+                    "images",
+                    "largeImage",
+                    "pages",
+                    "twoColumns"
+                ],
+                "properties": {
+                    "footerText": {
+                        "type": "string"
+                    },
+                    "headerText": {
+                        "description": "HeaderText and FooterText: text in the page's top or bottom margin, which many ATS skip",
+                        "type": "string"
+                    },
+                    "images": {
+                        "description": "Images: pictures on the pages (a photo, icons drawn as images, or a scanned page)",
+                        "type": "integer"
+                    },
+                    "largeImage": {
+                        "description": "LargeImage: an image covering most of a page (a scanned resume or a designed background)",
+                        "type": "boolean"
+                    },
+                    "pages": {
+                        "type": "integer"
+                    },
+                    "twoColumns": {
+                        "description": "TwoColumns: text sits in side-by-side columns somewhere (an ATS often reads across both and mixes sections)",
+                        "type": "boolean"
+                    }
+                }
+            },
             "profile.CompensationSection": {
                 "type": "object",
                 "required": [
@@ -7905,6 +8137,7 @@
             "resume.VersionResponse": {
                 "type": "object",
                 "required": [
+                    "ats",
                     "confirmedAt",
                     "createdAt",
                     "extractedAt",
@@ -7921,6 +8154,15 @@
                     "viewUrl"
                 ],
                 "properties": {
+                    "ats": {
+                        "description": "Ats is the latest ATS readiness check (nil until the resume has been read)",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ats.Report"
+                            }
+                        ],
+                        "nullable": true
+                    },
                     "confirmedAt": {
                         "type": "string",
                         "nullable": true

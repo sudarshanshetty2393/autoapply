@@ -1,7 +1,17 @@
 import { cn } from '@/lib/cn'
 
 /** The match score as a ring: accent above 70, amber 50–70, muted below. */
-export function ScoreRing({ score, size = 44, className }: { score: number; size?: number; className?: string }) {
+export function ScoreRing({
+  score,
+  size = 44,
+  label = 'Match score',
+  className,
+}: {
+  score: number
+  size?: number
+  label?: string
+  className?: string
+}) {
   const stroke = Math.max(3, Math.round(size / 11))
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
@@ -13,7 +23,9 @@ export function ScoreRing({ score, size = 44, className }: { score: number; size
       className={cn('relative inline-grid shrink-0 place-items-center', className)}
       style={{ width: size, height: size }}
     >
-      <span className="sr-only">Match score {Math.round(v)} out of 100</span>
+      <span className="sr-only">
+        {label} {Math.round(v)} out of 100
+      </span>
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--raised)" strokeWidth={stroke} />
         <circle

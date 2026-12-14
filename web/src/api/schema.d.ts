@@ -3766,6 +3766,61 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/resumes/{id}/versions/{versionId}/ats': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Check a resume version again for ATS readiness
+     * @description Runs the check again with today's keywords from the user's matches. No AI call; the stored reading is used.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Resume id */
+          id: string
+          /** @description Version id */
+          versionId: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description The version with its new report */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['resume.VersionResponse']
+          }
+        }
+        /** @description Not checked yet */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/resumes/{id}/versions/{versionId}/view': {
     parameters: {
       query?: never
@@ -4594,6 +4649,39 @@ export interface components {
     }
     /** @enum {string} */
     'applymodereasonenum.ApplyModeReason': 'NO_HANDLER' | 'LOGIN_REQUIRED' | 'BLOCKED_REPEATEDLY' | 'SET_BY_ADMIN'
+    'ats.AreaScore': {
+      /** @description Checked is false when the area couldn't be checked (no matches yet for keywords, no AI reading for content) */
+      checked: boolean
+      key: string
+      label: string
+      max: number
+      score: number
+    }
+    'ats.Finding': {
+      area: string
+      detail: string
+      examples?: string[]
+      level: components['schemas']['ats.Level']
+      title: string
+    }
+    'ats.Keyword': {
+      have: boolean
+      share: number
+      skill: string
+    }
+    /** @enum {string} */
+    'ats.Level': 'FIX' | 'IMPROVE' | 'GOOD'
+    'ats.Report': {
+      areas: components['schemas']['ats.AreaScore'][]
+      /** @description Basis is how many jobs the keywords come from, and Source which jobs (SourceMatches or SourceSearch) */
+      basis: number
+      checkedAt: string
+      findings: components['schemas']['ats.Finding'][]
+      keywords: components['schemas']['ats.Keyword'][]
+      layout: components['schemas']['pdftext.Layout']
+      score: number
+      source?: string
+    }
     /** @enum {string} */
     'atsenum.ATS':
       | 'GREENHOUSE'
@@ -5148,6 +5236,18 @@ export interface components {
       searchProfile: boolean
       telegram: boolean
     }
+    'pdftext.Layout': {
+      footerText?: string
+      /** @description HeaderText and FooterText: text in the page's top or bottom margin, which many ATS skip */
+      headerText?: string
+      /** @description Images: pictures on the pages (a photo, icons drawn as images, or a scanned page) */
+      images: number
+      /** @description LargeImage: an image covering most of a page (a scanned resume or a designed background) */
+      largeImage: boolean
+      pages: number
+      /** @description TwoColumns: text sits in side-by-side columns somewhere (an ATS often reads across both and mixes sections) */
+      twoColumns: boolean
+    }
     'profile.CompensationSection': {
       canJoinImmediately: boolean | null
       currentCtcLpa: number | null
@@ -5301,6 +5401,8 @@ export interface components {
       roleTags?: string[] | null
     }
     'resume.VersionResponse': {
+      /** @description Ats is the latest ATS readiness check (nil until the resume has been read) */
+      ats: components['schemas']['ats.Report'] | null
       confirmedAt: string | null
       createdAt: string
       extractedAt: string | null

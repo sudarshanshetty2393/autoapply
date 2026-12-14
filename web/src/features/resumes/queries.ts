@@ -134,3 +134,15 @@ export const skillSearchQuery = (q: string) =>
     staleTime: Infinity,
     enabled: q.trim().length > 0,
   })
+
+export type AtsReport = NonNullable<Version['ats']>
+
+/** Runs the ATS check again with today's keywords from the user's matches (no AI call, a second at most). */
+export function useRecheckAts() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: ({ id, versionId }: { id: string; versionId: string }) =>
+      unwrap(api.POST('/api/v1/resumes/{id}/versions/{versionId}/ats', { params: { path: { id, versionId } } })),
+    onSuccess: invalidate,
+  })
+}

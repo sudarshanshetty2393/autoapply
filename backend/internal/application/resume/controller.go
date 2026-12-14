@@ -270,6 +270,32 @@ func (rc *ResumeController) UpdateFocus(c *gin.Context) httperror.AppError {
 	return nil
 }
 
+// @Summary Check a resume version again for ATS readiness
+// @Description Runs the check again with today's keywords from the user's matches. No AI call; the stored reading is used.
+// @Tags Resumes
+// @Produce json
+// @Param id path string true "Resume id"
+// @Param versionId path string true "Version id"
+// @Success 200 {object} VersionResponse "The version with its new report"
+// @Failure 409 {object} map[string]interface{} "Not checked yet"
+// @Router /api/v1/resumes/{id}/versions/{versionId}/ats [post]
+func (rc *ResumeController) RecheckAts(c *gin.Context) httperror.AppError {
+	ctx := c.Request.Context()
+
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	resp, err := rc.resumeService.RecheckAts(ctx, userId, c.Param("id"), c.Param("versionId"))
+	if err != nil {
+		return err
+	}
+	c.JSON(http.StatusOK, resp)
+
+	return nil
+}
+
 // @Summary Delete a resume
 // @Description Drafts are removed with their files. Confirmed resumes are soft-deleted after the lock; files stay for history.
 // @Tags Resumes

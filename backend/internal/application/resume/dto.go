@@ -10,6 +10,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/versionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/ats"
 )
 
 // Settings are the resume rules from config (RESUME_*).
@@ -23,6 +24,18 @@ type Settings struct {
 	ExtractMaxAttempts int
 	DescribeBatch      int
 	Location           *time.Location
+	Ats                AtsSettings
+}
+
+// AtsSettings tunes where the ATS check's keywords come from.
+type AtsSettings struct {
+	DemandDays     int
+	MinMatches     int
+	CategorySample int
+	Keywords       int
+	MinSkillShare  float64
+	MaxTries       int
+	RecheckAfter   time.Duration
 }
 
 // ResumeAI turns resume text into a vector for similarity scoring and reads what the resume is aimed at
@@ -32,6 +45,7 @@ type ResumeAI interface {
 	Embed(ctx context.Context, text string) ([]float32, error)
 	HasLLM() bool
 	DescribeResume(ctx context.Context, text string) (llm.ResumeFocus, error)
+	StructureResume(ctx context.Context, text string) (llm.ResumeReading, error)
 }
 
 // ChangeListener hears that a user's usable resumes changed, so matching reruns.
@@ -96,6 +110,8 @@ type VersionResponse struct {
 	CreatedAt        time.Time                             `json:"createdAt"`
 	ViewURL          string                                `json:"viewUrl"`
 	Focus            *FocusResponse                        `json:"focus" extensions:"x-nullable"`
+	// Ats is the latest ATS readiness check (nil until the resume has been read)
+	Ats *ats.Report `json:"ats" extensions:"x-nullable"`
 }
 
 type ResumeResponse struct {

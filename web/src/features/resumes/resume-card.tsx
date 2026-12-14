@@ -10,7 +10,7 @@ import { Pill } from '@/ui/pill'
 import { Switch } from '@/ui/switch'
 import { toast } from '@/ui/toaster'
 
-import { fileSize, timeLeft } from './options'
+import { atsVerdict, fileSize, timeLeft } from './options'
 import { FocusSummary } from './focus-editor'
 import { isExtracting, type Resume, useUpdateResume } from './queries'
 
@@ -47,6 +47,15 @@ export function LockMeter({ resume, className }: { resume: Resume; className?: s
         />
       </div>
     </div>
+  )
+}
+
+function AtsPill({ score }: { score: number }) {
+  const tone = score >= 85 ? 'good' : score >= 70 ? 'amber' : 'bad'
+  return (
+    <Pill tone={tone} title={`${atsVerdict(score).label}: open details for the full check`}>
+      ATS {score}
+    </Pill>
   )
 }
 
@@ -101,6 +110,7 @@ export function ResumeCard({
             ) : null}
             {!confirmed ? <Pill tone="amber">Draft</Pill> : null}
             {r.draftVersion && confirmed ? <Pill tone="amber">New file waiting</Pill> : null}
+            {confirmed && r.currentVersion?.ats ? <AtsPill score={r.currentVersion.ats.score} /> : null}
             {isExtracting(r) ? (
               <Pill tone="accent" live>
                 Reading

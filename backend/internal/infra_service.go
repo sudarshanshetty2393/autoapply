@@ -100,17 +100,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			BinPath: c.Resume.PdftotextPath,
 			Timeout: time.Duration(c.Resume.ExtractTimeoutSeconds) * time.Second,
 		},
-		ResumeSettings: resume.Settings{
-			MaxResumes:         c.Resume.MaxResumes,
-			MaxFileSizeBytes:   int64(c.Resume.MaxFileSizeMB) * resume.BytesPerMB,
-			LockDuration:       time.Duration(c.Resume.LockHours) * time.Hour,
-			MaxNameLength:      c.Resume.MaxNameLength,
-			MaxRoleTags:        c.Resume.MaxRoleTags,
-			MaxSkills:          c.Resume.MaxSkills,
-			ExtractMaxAttempts: c.Resume.ExtractMaxAttempts,
-			DescribeBatch:      c.Resume.DescribeBatch,
-			Location:           location,
-		},
+		ResumeSettings:  newResumeSettings(c.Resume, location),
 		MaxAnswerLength: c.Resume.MaxAnswerLength,
 		MaxSkillYears:   c.Resume.MaxSkillYears,
 		SearchSettings:  newSearchSettings(c.Search),
@@ -212,6 +202,29 @@ func newLLMRouter(c *config.Config) *llm.Router {
 	logger.GetLogger().Infof("AI providers in order: %s", strings.Join(router.AnalyzerNames(), ", "))
 
 	return router
+}
+
+func newResumeSettings(c config.ResumeConfig, location *time.Location) resume.Settings {
+	return resume.Settings{
+		MaxResumes:         c.MaxResumes,
+		MaxFileSizeBytes:   int64(c.MaxFileSizeMB) * resume.BytesPerMB,
+		LockDuration:       time.Duration(c.LockHours) * time.Hour,
+		MaxNameLength:      c.MaxNameLength,
+		MaxRoleTags:        c.MaxRoleTags,
+		MaxSkills:          c.MaxSkills,
+		ExtractMaxAttempts: c.ExtractMaxAttempts,
+		DescribeBatch:      c.DescribeBatch,
+		Location:           location,
+		Ats: resume.AtsSettings{
+			DemandDays:     c.AtsDemandDays,
+			MinMatches:     c.AtsMinMatches,
+			CategorySample: c.AtsCategorySample,
+			Keywords:       c.AtsKeywords,
+			MinSkillShare:  c.AtsMinSkillShare,
+			MaxTries:       c.AtsMaxTries,
+			RecheckAfter:   time.Duration(c.AtsRecheckSeconds) * time.Second,
+		},
+	}
 }
 
 func newSearchSettings(c config.SearchConfig) searchprofile.Settings {

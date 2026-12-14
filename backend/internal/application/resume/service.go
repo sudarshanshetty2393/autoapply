@@ -32,6 +32,7 @@ type ResumeService interface {
 	GetFile(ctx context.Context, userId string, resumeId string, versionSelector string) (FileResult, httperror.AppError)
 	ExtractText(ctx context.Context, versionId string, finalAttempt bool) httperror.AppError
 	UpdateFocus(ctx context.Context, userId string, resumeId string, req UpdateFocusRequest) (ResumeResponse, httperror.AppError)
+	RecheckAts(ctx context.Context, userId string, resumeId string, versionId string) (VersionResponse, httperror.AppError)
 	DescribeMissing(ctx context.Context) (int, httperror.AppError)
 }
 
@@ -42,6 +43,8 @@ type resumeService struct {
 	transactor  repository.Transactor
 	fileStorage storage.FileStorage
 	jobQueue    queue.JobQueue
+	demand      repository.SkillDemandRepository
+	searchRepo  repository.SearchProfileRepository
 	extractor   pdftext.Extractor
 	embedder    ResumeAI
 	listener    ChangeListener
@@ -56,6 +59,8 @@ func NewResumeService(
 	transactor repository.Transactor,
 	fileStorage storage.FileStorage,
 	jobQueue queue.JobQueue,
+	demand repository.SkillDemandRepository,
+	searchRepo repository.SearchProfileRepository,
 	extractor pdftext.Extractor,
 	embedder ResumeAI,
 	listener ChangeListener,
@@ -68,6 +73,8 @@ func NewResumeService(
 		transactor:  transactor,
 		fileStorage: fileStorage,
 		jobQueue:    jobQueue,
+		demand:      demand,
+		searchRepo:  searchRepo,
 		extractor:   extractor,
 		embedder:    embedder,
 		listener:    listener,
@@ -257,6 +264,7 @@ func toVersionResponse(v entity.ResumeVersion) VersionResponse {
 		CreatedAt:        v.CreatedAt,
 		ViewURL:          fmt.Sprintf("/api/v1/resumes/%s/versions/%s/view", v.ResumeId, v.ID),
 		Focus:            toFocusResponse(v),
+		Ats:              v.Ats.Val,
 	}
 }
 

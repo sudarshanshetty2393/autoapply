@@ -729,6 +729,113 @@ definitions:
     - LOGIN_REQUIRED
     - BLOCKED_REPEATEDLY
     - SET_BY_ADMIN
+  ats.AreaScore:
+    properties:
+      checked:
+        description: Checked is false when the area couldn't be checked (no matches
+          yet for keywords, no AI reading for content)
+        type: boolean
+      key:
+        type: string
+      label:
+        type: string
+      max:
+        type: integer
+      score:
+        type: integer
+    required:
+    - checked
+    - key
+    - label
+    - max
+    - score
+    type: object
+  ats.Finding:
+    properties:
+      area:
+        type: string
+      detail:
+        type: string
+      examples:
+        items:
+          type: string
+        type: array
+      level:
+        $ref: '#/definitions/ats.Level'
+      title:
+        type: string
+    required:
+    - area
+    - detail
+    - level
+    - title
+    type: object
+  ats.Keyword:
+    properties:
+      have:
+        type: boolean
+      share:
+        type: number
+      skill:
+        type: string
+    required:
+    - have
+    - share
+    - skill
+    type: object
+  ats.Level:
+    enum:
+    - FIX
+    - IMPROVE
+    - GOOD
+    type: string
+    x-enum-comments:
+      FIX: likely to lose the resume in an ATS or with a recruiter
+      GOOD: what already works
+      IMPROVE: worth doing for a better result
+    x-enum-descriptions:
+    - likely to lose the resume in an ATS or with a recruiter
+    - worth doing for a better result
+    - what already works
+    x-enum-varnames:
+    - FIX
+    - IMPROVE
+    - GOOD
+  ats.Report:
+    properties:
+      areas:
+        items:
+          $ref: '#/definitions/ats.AreaScore'
+        type: array
+      basis:
+        description: Basis is how many jobs the keywords come from, and Source which
+          jobs (SourceMatches or SourceSearch)
+        type: integer
+      checkedAt:
+        type: string
+      findings:
+        items:
+          $ref: '#/definitions/ats.Finding'
+        type: array
+      keywords:
+        items:
+          $ref: '#/definitions/ats.Keyword'
+        type: array
+      layout:
+        $ref: '#/definitions/pdftext.Layout'
+      score:
+        type: integer
+      source:
+        type: string
+    required:
+    - areas
+    - basis
+    - checkedAt
+    - findings
+    - keywords
+    - layout
+    - score
+    type: object
   atsenum.ATS:
     enum:
     - GREENHOUSE
@@ -2410,6 +2517,34 @@ definitions:
     - searchProfile
     - telegram
     type: object
+  pdftext.Layout:
+    properties:
+      footerText:
+        type: string
+      headerText:
+        description: 'HeaderText and FooterText: text in the page''s top or bottom
+          margin, which many ATS skip'
+        type: string
+      images:
+        description: 'Images: pictures on the pages (a photo, icons drawn as images,
+          or a scanned page)'
+        type: integer
+      largeImage:
+        description: 'LargeImage: an image covering most of a page (a scanned resume
+          or a designed background)'
+        type: boolean
+      pages:
+        type: integer
+      twoColumns:
+        description: 'TwoColumns: text sits in side-by-side columns somewhere (an
+          ATS often reads across both and mixes sections)'
+        type: boolean
+    required:
+    - images
+    - largeImage
+    - pages
+    - twoColumns
+    type: object
   profile.CompensationSection:
     properties:
       canJoinImmediately:
@@ -2959,6 +3094,12 @@ definitions:
     type: object
   resume.VersionResponse:
     properties:
+      ats:
+        allOf:
+        - $ref: '#/definitions/ats.Report'
+        description: Ats is the latest ATS readiness check (nil until the resume has
+          been read)
+        x-nullable: true
       confirmedAt:
         type: string
         x-nullable: true
@@ -2995,6 +3136,7 @@ definitions:
       viewUrl:
         type: string
     required:
+    - ats
     - confirmedAt
     - createdAt
     - extractedAt
@@ -5360,6 +5502,36 @@ paths:
           schema:
             $ref: '#/definitions/resume.ResumeResponse'
       summary: Confirm skill tags
+      tags:
+      - Resumes
+  /api/v1/resumes/{id}/versions/{versionId}/ats:
+    post:
+      description: Runs the check again with today's keywords from the user's matches.
+        No AI call; the stored reading is used.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Version id
+        in: path
+        name: versionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The version with its new report
+          schema:
+            $ref: '#/definitions/resume.VersionResponse'
+        "409":
+          description: Not checked yet
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Check a resume version again for ATS readiness
       tags:
       - Resumes
   /api/v1/resumes/{id}/versions/{versionId}/view:

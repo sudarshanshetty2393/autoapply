@@ -27,6 +27,7 @@ import {
   useReplaceFile,
   useUpdateResume,
 } from './queries'
+import { AtsSection } from './ats-report'
 import { LockMeter } from './resume-card'
 import { SkillPicker } from './skill-picker'
 
@@ -54,6 +55,7 @@ export function ResumeDrawer({ id }: { id: string }) {
         <div key={r.currentVersion?.id ?? 'draft'} className="flex flex-col gap-8">
           <LockMeter resume={r} />
           {r.draftVersion ? <DraftBanner r={r} /> : null}
+          {r.state === 'CONFIRMED' ? <AtsSection r={r} /> : null}
           <Details r={r} />
           {r.state === 'CONFIRMED' ? <Skills r={r} /> : null}
           <Versions r={r} />

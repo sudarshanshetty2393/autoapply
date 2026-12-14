@@ -22,7 +22,7 @@ type ResumeVersionRepository interface {
 	GetByIds(ctx context.Context, ids []string, db *gorm.DB) ([]entity.ResumeVersion, httperror.AppError)
 	MaxVersionNo(ctx context.Context, resumeId string, db *gorm.DB) (int, httperror.AppError)
 	HardDelete(ctx context.Context, id string, db *gorm.DB) httperror.AppError
-	GetUndescribed(ctx context.Context, limit int, db *gorm.DB) ([]entity.ResumeVersion, httperror.AppError)
+	GetUndescribed(ctx context.Context, limit int, maxAtsTries int, db *gorm.DB) ([]entity.ResumeVersion, httperror.AppError)
 }
 
 type resumeVersionRepository struct {
@@ -169,8 +169,11 @@ func (u resumeVersionRepository) HardDelete(ctx context.Context, id string, db *
 	return nil
 }
 
-// GetUndescribed returns current versions of confirmed resumes whose text was read but not yet described by the AI.
-func (u resumeVersionRepository) GetUndescribed(ctx context.Context, limit int, db *gorm.DB) ([]entity.ResumeVersion, httperror.AppError) {
+// GetUndescribed returns current versions of confirmed resumes whose text was read but not yet described by the AI
+// or not yet split into sections for the ATS check (until that has failed maxAtsTries times).
+func (u resumeVersionRepository) GetUndescribed(
+	ctx context.Context, limit int, maxAtsTries int, db *gorm.DB,
+) ([]entity.ResumeVersion, httperror.AppError) {
 	tx := u.DB
 	if db != nil {
 		tx = db
@@ -180,8 +183,9 @@ func (u resumeVersionRepository) GetUndescribed(ctx context.Context, limit int, 
 
 	err := tx.WithContext(ctx).
 		Joins("JOIN resumes r ON r.current_version_id = resume_versions.id AND r.deleted_at IS NULL").
-		Where("resume_versions.extraction_status = ? AND resume_versions.focus_at IS NULL", extractionstatusenum.DONE).
-		Order("resume_versions.created_at").Limit(limit).Find(&versions).Error
+		Where("resume_versions.extraction_status = ? AND (resume_versions.focus_at IS NULL OR "+
+			"(resume_versions.structured IS NULL AND resume_versions.ats_attempts < ?))", extractionstatusenum.DONE, maxAtsTries).
+		Order("resume_versions.updated_at").Limit(limit).Find(&versions).Error
 	if err != nil {
 		logger.GetLogger().ErrorCtx(ctx, "getting resumes to describe failed: %v", err)
 		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting resumes failed")

@@ -16,6 +16,7 @@ const (
 	BytesPerMB        = 1 << 20
 
 	MsgResumeNotFound    = "resume not found"
+	MsgAtsNotReady       = "this resume hasn't been checked yet; try again in a minute"
 	MsgVersionNotFound   = "resume version not found"
 	MsgOnlyPDF           = "only PDF files are allowed"
 	MsgIdenticalFile     = "this file is identical to the current version"

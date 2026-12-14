@@ -12,3 +12,10 @@ export function timeLeft(until: number, now: number) {
 
 export const fileSize = (bytes: number) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
+
+/** The verdict for a score: what it means for the user in a few words. */
+export function atsVerdict(score: number) {
+  if (score >= 85) return { label: 'Ready for ATS', tone: 'text-good' }
+  if (score >= 70) return { label: 'Almost ready', tone: 'text-amber' }
+  return { label: 'Needs work', tone: 'text-bad' }
+}

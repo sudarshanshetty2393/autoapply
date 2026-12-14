@@ -62,7 +62,7 @@ func (s *resumeService) DescribeMissing(ctx context.Context) (int, httperror.App
 		return 0, nil
 	}
 
-	versions, err := s.versionRepo.GetUndescribed(ctx, s.settings.DescribeBatch, nil)
+	versions, err := s.versionRepo.GetUndescribed(ctx, s.settings.DescribeBatch, s.settings.Ats.MaxTries, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -71,15 +71,24 @@ func (s *resumeService) DescribeMissing(ctx context.Context) (int, httperror.App
 	changed := map[string]bool{}
 	for i := range versions {
 		v := &versions[i]
-		s.readFocus(ctx, v)
-		if v.FocusAt == nil {
-			continue
+		hadFocus, hadSections := v.FocusAt != nil, v.Structured.Val != nil
+		if !hadFocus {
+			s.readFocus(ctx, v)
 		}
+		if !hadSections && v.AtsAttempts < s.settings.Ats.MaxTries {
+			s.checkStored(ctx, v)
+		}
+		// saved even when the AI failed (a report without the content part is still useful), which also moves the
+		// version to the back of the queue so one that keeps failing can't hold up the others
 		if _, err := s.versionRepo.Save(ctx, *v, nil); err != nil {
 			return described, err
 		}
-		described++
-		changed[v.UserId] = true
+		if !hadFocus && v.FocusAt != nil {
+			changed[v.UserId] = true // matching uses the focus; the sections are for the ATS check only
+		}
+		if (!hadFocus && v.FocusAt != nil) || (!hadSections && v.Structured.Val != nil) {
+			described++
+		}
 	}
 
 	for userId := range changed {

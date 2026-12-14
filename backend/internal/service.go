@@ -88,6 +88,8 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		repository.Transactor,
 		infraServices.FileStorage,
 		infraServices.JobQueue,
+		repository.SkillDemandRepository,
+		repository.SearchProfileRepository,
 		infraServices.PdfExtractor,
 		infraServices.LLMRouter,
 		matchingService,
