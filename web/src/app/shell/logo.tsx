@@ -18,7 +18,7 @@ export function Logo({ className, withName = true }: { className?: string; withN
       </svg>
       {withName ? (
         <span className="font-display text-[17px] font-bold tracking-tight">
-          Vighna<span className="text-accent">X</span>
+          Job<span className="text-accent">Stride</span>
         </span>
       ) : null}
     </span>
