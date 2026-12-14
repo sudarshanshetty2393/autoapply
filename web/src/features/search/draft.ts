@@ -61,18 +61,25 @@ export const toDraft = (p: SearchProfile): Draft => ({
   weights: p.weights,
 })
 
-/** A search not saved yet, as the server would create it (SEARCH_DEFAULT* in its env). */
-export const newDraft = (band = 'FRESHER'): Draft =>
+/** A search not saved yet, as the server would create it; its categories and places come from the server's defaults. */
+export const newDraft = (
+  band = 'FRESHER',
+  defaults: { jobCategories: string[]; places: string[]; workModes: string[] } = {
+    jobCategories: [],
+    places: [INDIA, REMOTE_INDIA],
+    workModes: ['ONSITE', 'HYBRID', 'REMOTE'],
+  },
+): Draft =>
   withBand(
     {
       name: 'My search',
-      jobCategories: [],
+      jobCategories: defaults.jobCategories,
       targetRoles: [],
       excludedTitleWords: [],
       requiredSkills: [],
       excludedSkills: [],
-      places: [INDIA, REMOTE_INDIA],
-      workModes: ['ONSITE', 'HYBRID', 'REMOTE'],
+      places: defaults.places,
+      workModes: defaults.workModes,
       band: '',
       includeInternships: false,
       expMin: '0',

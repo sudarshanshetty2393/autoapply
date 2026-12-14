@@ -29,6 +29,7 @@ type SearchProfileService interface {
 	CreateSearchProfile(ctx context.Context, userId string, req SearchProfileRequest) (SearchProfileResponse, httperror.AppError)
 	UpdateSearchProfile(ctx context.Context, userId string, id string, req SearchProfileRequest) (SearchProfileResponse, httperror.AppError)
 	DeleteSearchProfile(ctx context.Context, userId string, id string) httperror.AppError
+	SearchOptions() SearchOptionsResponse
 }
 
 type searchProfileService struct {
@@ -259,9 +260,12 @@ func bandString(b *experiencebandenum.ExperienceBand) *string {
 	return &v
 }
 
-// SearchOptions are the cities, countries and experience bands a search can pick from (the same for everyone).
-func SearchOptions() SearchOptionsResponse {
-	resp := SearchOptionsResponse{}
+// SearchOptions are the cities, countries and experience bands a search can pick from, and a new search's defaults.
+func (s *searchProfileService) SearchOptions() SearchOptionsResponse {
+	resp := SearchOptionsResponse{Defaults: SearchDefaults{
+		JobCategories: nonNil(s.settings.DefaultJobCategories), Places: nonNil(s.settings.DefaultPlaces),
+		WorkModes: nonNil(s.settings.DefaultWorkModes),
+	}}
 	for _, c := range place.IndiaCities() {
 		resp.Cities = append(resp.Cities, CityOption{Key: c.Key, Name: c.Name, State: c.State})
 	}

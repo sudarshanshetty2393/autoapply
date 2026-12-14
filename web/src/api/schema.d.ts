@@ -5339,10 +5339,17 @@ export interface components {
     'searchprofile.MessageResponse': {
       message: string
     }
+    'searchprofile.SearchDefaults': {
+      jobCategories: string[]
+      places: string[]
+      workModes: string[]
+    }
     'searchprofile.SearchOptionsResponse': {
       bands: components['schemas']['searchprofile.BandOption'][]
       cities: components['schemas']['searchprofile.CityOption'][]
       countries: components['schemas']['searchprofile.CountryOption'][]
+      /** @description Defaults are what a new search starts with (SEARCH_DEFAULT*), for forms that build one before saving */
+      defaults: components['schemas']['searchprofile.SearchDefaults']
     }
     'searchprofile.SearchProfileRequest': {
       applyMode?: string | null

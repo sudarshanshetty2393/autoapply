@@ -103,6 +103,14 @@ type SearchOptionsResponse struct {
 	Cities    []CityOption    `json:"cities"`
 	Countries []CountryOption `json:"countries"`
 	Bands     []BandOption    `json:"bands"`
+	// Defaults are what a new search starts with (SEARCH_DEFAULT*), for forms that build one before saving
+	Defaults SearchDefaults `json:"defaults"`
+}
+
+type SearchDefaults struct {
+	JobCategories []string `json:"jobCategories"`
+	Places        []string `json:"places"`
+	WorkModes     []string `json:"workModes"`
 }
 
 type CityOption struct {

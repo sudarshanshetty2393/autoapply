@@ -7573,12 +7573,41 @@ const docTemplate = `{
                 }
             }
         },
+        "searchprofile.SearchDefaults": {
+            "type": "object",
+            "required": [
+                "jobCategories",
+                "places",
+                "workModes"
+            ],
+            "properties": {
+                "jobCategories": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "places": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "workModes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "searchprofile.SearchOptionsResponse": {
             "type": "object",
             "required": [
                 "bands",
                 "cities",
-                "countries"
+                "countries",
+                "defaults"
             ],
             "properties": {
                 "bands": {
@@ -7598,6 +7627,14 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/searchprofile.CountryOption"
                     }
+                },
+                "defaults": {
+                    "description": "Defaults are what a new search starts with (SEARCH_DEFAULT*), for forms that build one before saving",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/searchprofile.SearchDefaults"
+                        }
+                    ]
                 }
             }
         },

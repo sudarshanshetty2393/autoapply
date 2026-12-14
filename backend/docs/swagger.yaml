@@ -3079,6 +3079,25 @@ definitions:
     required:
     - message
     type: object
+  searchprofile.SearchDefaults:
+    properties:
+      jobCategories:
+        items:
+          type: string
+        type: array
+      places:
+        items:
+          type: string
+        type: array
+      workModes:
+        items:
+          type: string
+        type: array
+    required:
+    - jobCategories
+    - places
+    - workModes
+    type: object
   searchprofile.SearchOptionsResponse:
     properties:
       bands:
@@ -3093,10 +3112,16 @@ definitions:
         items:
           $ref: '#/definitions/searchprofile.CountryOption'
         type: array
+      defaults:
+        allOf:
+        - $ref: '#/definitions/searchprofile.SearchDefaults'
+        description: Defaults are what a new search starts with (SEARCH_DEFAULT*),
+          for forms that build one before saving
     required:
     - bands
     - cities
     - countries
+    - defaults
     type: object
   searchprofile.SearchProfileRequest:
     properties:

@@ -159,7 +159,7 @@ func (sc *SearchProfileController) DeleteSearchProfile(c *gin.Context) httperror
 // @Success 200 {object} SearchOptionsResponse "Options"
 // @Router /api/v1/search-options [get]
 func (sc *SearchProfileController) GetSearchOptions(c *gin.Context) httperror.AppError {
-	c.JSON(http.StatusOK, SearchOptions())
+	c.JSON(http.StatusOK, sc.searchProfileService.SearchOptions())
 
 	return nil
 }

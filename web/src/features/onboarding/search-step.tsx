@@ -7,6 +7,8 @@ import { type Draft, newDraft, toDraft, toStepRequest, validateDraft } from '@/f
 import { APPLY_MODES, bandForYears, FRESHNESS, UNKNOWN_SALARY } from '@/features/search/options'
 import {
   type SearchProfile,
+  type SearchDefaults,
+  searchOptionsQuery,
   searchProfilesQuery,
   useCreateSearchProfile,
   useUpdateSearchProfile,
@@ -29,16 +31,21 @@ const resumeYears = (resumes: Resume[] | undefined): number | null => {
 export function SearchStep({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
   const list = useQuery(searchProfilesQuery)
   const resumes = useQuery(resumesQuery)
+  const options = useQuery(searchOptionsQuery)
 
   if (list.isError) return <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />
+  if (options.isError)
+    return <ErrorState message={errorMessage(options.error)} onRetry={() => void options.refetch()} />
   // the resume only pre-fills the experience band, so a failed resume load doesn't block the step
-  if (list.isPending || resumes.isPending) return <Skeleton className="h-96 w-full rounded-panel" />
+  if (list.isPending || resumes.isPending || options.isPending)
+    return <Skeleton className="h-96 w-full rounded-panel" />
   const profile = list.data[0]
   return (
     <SearchForm
       key={profile?.id ?? 'new'}
       profile={profile}
       years={resumeYears(resumes.data?.resumes)}
+      defaults={options.data.defaults}
       onDone={onDone}
       onBack={onBack}
     />
@@ -52,18 +59,20 @@ export function SearchStep({ onDone, onBack }: { onDone: () => void; onBack?: ()
 function SearchForm({
   profile,
   years,
+  defaults,
   onDone,
   onBack,
 }: {
   profile: SearchProfile | undefined
   years: number | null
+  defaults: SearchDefaults
   onDone: () => void
   onBack?: () => void
 }) {
   const create = useCreateSearchProfile()
   const update = useUpdateSearchProfile()
   const [d, setD] = useState<Draft>(() =>
-    profile ? toDraft(profile) : newDraft(years != null ? bandForYears(years) : undefined),
+    profile ? toDraft(profile) : newDraft(years != null ? bandForYears(years) : undefined, defaults),
   )
   const [tried, setTried] = useState(false)
   const [more, setMore] = useState(false)

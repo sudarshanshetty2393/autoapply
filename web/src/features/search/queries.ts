@@ -5,6 +5,7 @@ import { api, type Schemas, unwrap } from '@/api/client'
 export type SearchProfile = Schemas['searchprofile.SearchProfileResponse']
 export type SearchProfileRequest = Schemas['searchprofile.SearchProfileRequest']
 export type SearchOptions = Schemas['searchprofile.SearchOptionsResponse']
+export type SearchDefaults = Schemas['searchprofile.SearchDefaults']
 
 export const searchProfilesQuery = queryOptions({
   queryKey: ['search-profiles'],
