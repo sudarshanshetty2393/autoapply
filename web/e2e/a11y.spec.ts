@@ -31,7 +31,8 @@ async function audit(page: Page) {
 
 for (const theme of ['dark', 'light'] as const) {
   test.describe(`${theme} theme`, () => {
-    test.use({ colorScheme: theme })
+    // audit the settled page: with reduced motion nothing is mid-fade (a half-faded heading reads as low contrast)
+    test.use({ colorScheme: theme, reducedMotion: 'reduce' })
 
     test('the login page', async ({ page }) => {
       await page.goto('/login')
