@@ -15,9 +15,9 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/scripts"
 )
 
-// @title VighnaX API
+// @title JobStride API
 // @version 1.0
-// @description Backend API for VighnaX: profile, resumes, search profiles, matched jobs, queue and history.
+// @description Backend API for JobStride: profile, resumes, search profiles, matched jobs, queue and history.
 // @BasePath /
 // @securityDefinitions.apikey ExtensionToken
 // @in header

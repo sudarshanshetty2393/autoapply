@@ -1,4 +1,4 @@
-// Calls to the VighnaX extension API, made from the background worker with the extension key.
+// Calls to the JobStride extension API, made from the background worker with the extension key.
 
 import type {
   ErrorCode,
@@ -59,7 +59,7 @@ export class Api {
   }
 
   private async send(path: string, init: { method?: string; body?: unknown } = {}): Promise<Reply<Response>> {
-    if (!this.settings.key) return fail('NO_KEY', 'Add your extension key in the VighnaX extension options.')
+    if (!this.settings.key) return fail('NO_KEY', 'Add your extension key in the JobStride extension options.')
 
     let res: Response
     try {
@@ -73,7 +73,7 @@ export class Api {
         credentials: 'omit',
       })
     } catch {
-      return fail('OFFLINE', `Can't reach VighnaX at ${this.settings.server}. Check your connection.`)
+      return fail('OFFLINE', `Can't reach JobStride at ${this.settings.server}. Check your connection.`)
     }
 
     if (res.ok) return { ok: true, data: res }
@@ -90,7 +90,7 @@ function codeFor(status: number): ErrorCode {
 
 async function messageOf(res: Response): Promise<string> {
   if (res.status === 401 || res.status === 403) {
-    return 'Your extension key was not accepted. Create a new one in VighnaX Settings → Extension.'
+    return 'Your extension key was not accepted. Create a new one in JobStride Settings → Extension.'
   }
   try {
     const body = (await res.json()) as { message?: unknown }
@@ -98,7 +98,7 @@ async function messageOf(res: Response): Promise<string> {
   } catch {
     // not JSON
   }
-  return `VighnaX answered ${res.status}. Try again in a moment.`
+  return `JobStride answered ${res.status}. Try again in a moment.`
 }
 
 function fail(code: ErrorCode, message: string): { ok: false; code: ErrorCode; message: string } {

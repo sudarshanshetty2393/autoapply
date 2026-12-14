@@ -1,4 +1,4 @@
-// The background worker: the only part that holds the extension key and talks to VighnaX. Content scripts on
+// The background worker: the only part that holds the extension key and talks to JobStride. Content scripts on
 // Workday pages ask it through messages; it also remembers each tab's application across Workday's page changes.
 
 import { Api } from './api'
@@ -21,7 +21,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   void chrome.storage.session.remove(tabKey(tabId))
 })
 
-// The VighnaX icon adds the panel to the page in this tab (Chrome lets it in for this tab only, because the user
+// The JobStride icon adds the panel to the page in this tab (Chrome lets it in for this tab only, because the user
 // clicked); on pages it can't run in (chrome:// and the like) it opens the settings instead.
 chrome.action.onClicked.addListener(async (tab) => {
   if (tab.id === undefined || !/^https?:/.test(tab.url ?? '')) {

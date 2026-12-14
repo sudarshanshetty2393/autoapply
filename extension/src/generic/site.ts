@@ -31,12 +31,12 @@ export function genericPageKind(doc: Document, url: string = doc.location?.href 
   for (const pw of doc.querySelectorAll('input[type="password"]')) if (isVisible(pw)) return 'signin'
   const root = formRoot(doc)
   const hasQuestions = [...root.querySelectorAll('input:not([type="hidden"]), select, textarea')].some(
-    (el) => isVisible(el) && !el.closest('[data-vighnax-panel]'),
+    (el) => isVisible(el) && !el.closest('[data-jobstride-panel]'),
   )
   if (hasQuestions) return 'form'
   // a confirmation is a heading or notice that says so; a thank-you address alone, or words in a footer, isn't enough
   const notices = [...doc.querySelectorAll<HTMLElement>('h1, h2, h3, [role="alert"], [role="status"]')]
-    .filter((el) => isVisible(el) && !el.closest('[data-vighnax-panel]'))
+    .filter((el) => isVisible(el) && !el.closest('[data-jobstride-panel]'))
     .map((el) => visibleText(el))
     .join(' ')
   if (SUBMITTED_TEXT.test(notices)) return 'submitted'
@@ -48,7 +48,7 @@ export function genericPageKind(doc: Document, url: string = doc.location?.href 
 export function formButton(doc: Document): HTMLElement | null {
   const root = formRoot(doc)
   const buttons = [...root.querySelectorAll<HTMLElement>('button, input[type="submit"]')].filter(
-    (b) => isVisible(b) && !b.closest('[data-vighnax-panel]'),
+    (b) => isVisible(b) && !b.closest('[data-jobstride-panel]'),
   )
   return buttons.find((b) => SUBMIT_TEXT.test(label(b))) ?? buttons.find((b) => NEXT_TEXT.test(label(b))) ?? null
 }

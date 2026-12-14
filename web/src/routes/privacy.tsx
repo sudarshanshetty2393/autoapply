@@ -10,8 +10,8 @@ function Privacy() {
   return (
     <LegalPage title="Privacy policy" updated="7 November 2026">
       <p>
-        VighnaX is an invite-only job search assistant. It finds openings that fit you, fills application forms for you
-        to review and keeps a record of what was sent. This page says what it stores, why, and who else sees it.
+        JobStride is an invite-only job search assistant. It finds openings that fit you, fills application forms for
+        you to review and keeps a record of what was sent. This page says what it stores, why, and who else sees it.
       </p>
 
       <section>

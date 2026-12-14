@@ -127,7 +127,9 @@ export function TelegramLink({
               Press Start in Telegram. This page updates by itself.
             </p>
           ) : (
-            <p className="text-[13px] text-faint">Opens the VighnaX bot. Press Start there to connect this account.</p>
+            <p className="text-[13px] text-faint">
+              Opens the JobStride bot. Press Start there to connect this account.
+            </p>
           )}
         </div>
       )}

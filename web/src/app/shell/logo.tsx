@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn'
 
-/** The VighnaX mark: a ring closing on a point (the match landing). */
+/** The JobStride mark: a ring closing on a point (the match landing). */
 export function Logo({ className, withName = true }: { className?: string; withName?: boolean }) {
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>

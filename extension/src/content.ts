@@ -1,6 +1,6 @@
 // Content script. On Workday sites it runs by itself and shows the panel on application pages (Workday moves
 // between pages without reloading, so it watches the address). On any other site it is added to the page when
-// the user clicks the VighnaX icon, and shows the panel at once.
+// the user clicks the JobStride icon, and shows the panel at once.
 
 import { Controller, submitPending } from './controller'
 import { ask } from './messages'
@@ -9,7 +9,7 @@ import { isApplicationPage } from './workday/steps'
 
 declare global {
   interface Window {
-    __vighnax?: { controller: Controller | null; manual?: boolean }
+    __jobstride?: { controller: Controller | null; manual?: boolean }
   }
 }
 
@@ -19,9 +19,9 @@ function start(): Controller {
   return controller
 }
 
-if (!window.__vighnax) {
+if (!window.__jobstride) {
   const state: { controller: Controller | null; manual?: boolean } = { controller: null }
-  window.__vighnax = state
+  window.__jobstride = state
 
   if (isWorkdayHost(location.hostname)) {
     let checkedUrl = ''
@@ -55,8 +55,8 @@ if (!window.__vighnax) {
   } else {
     state.controller = start()
   }
-} else if (!window.__vighnax.controller) {
+} else if (!window.__jobstride.controller) {
   // the icon was clicked on a Workday page that isn't an application: show the panel anyway
-  window.__vighnax.manual = true
-  window.__vighnax.controller = start()
+  window.__jobstride.manual = true
+  window.__jobstride.controller = start()
 }

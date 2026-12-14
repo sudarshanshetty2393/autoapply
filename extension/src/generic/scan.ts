@@ -1,13 +1,13 @@
 // Reading the questions on any application form (Greenhouse, Lever, Ashby, Keka, career pages). Built on the
 // server bot's form scanner, which fills Greenhouse and Lever forms every day, plus what other boards use: Ashby's
 // yes/no buttons, searchable dropdowns (react-select and similar), and select2 dropdowns that hide the real select.
-// Each question's box gets data-vighnax-ref; its controls get data-vighnax-control with the same ref.
+// Each question's box gets data-jobstride-ref; its controls get data-jobstride-control with the same ref.
 
 import { isVisible, labelFor, visibleText } from '../workday/dom'
 import { REF_ATTR, withinLimits, type Scanned } from '../workday/scan'
 import type { FieldKind, ScannedField } from '../types'
 
-export const CONTROL_ATTR = 'data-vighnax-control'
+export const CONTROL_ATTR = 'data-jobstride-control'
 
 /** Boxes forms put around one question, most specific first. */
 const QUESTION_BOX = [
@@ -48,7 +48,7 @@ const visibleFields = (root: ParentNode) =>
     ),
   ].filter(
     (el) =>
-      (el.getAttribute('type') === 'file' || isVisible(el as Element | null)) && !el.closest('[data-vighnax-panel]'),
+      (el.getAttribute('type') === 'file' || isVisible(el as Element | null)) && !el.closest('[data-jobstride-panel]'),
   ).length
 
 /** formRoot is the form with the most visible questions (never a search or newsletter form), or the page. */
@@ -57,7 +57,7 @@ export function formRoot(doc: Document): HTMLElement {
   let most = 0
   for (const form of doc.querySelectorAll<HTMLFormElement>('form')) {
     if (
-      form.closest('[data-vighnax-panel]') ||
+      form.closest('[data-jobstride-panel]') ||
       form.closest(NOT_APPLICATION) ||
       /search|subscribe|newsletter/i.test(form.getAttribute('action') ?? '')
     )
@@ -107,7 +107,8 @@ export async function scanGeneric(doc: Document = document): Promise<Scanned[]> 
   }
 
   for (const el of root.querySelectorAll<HTMLElement>('input, select, textarea, button')) {
-    if (el.closest('[data-vighnax-panel]') || el.closest('[class*="autofill"]') || el.closest(NOT_APPLICATION)) continue
+    if (el.closest('[data-jobstride-panel]') || el.closest('[class*="autofill"]') || el.closest(NOT_APPLICATION))
+      continue
 
     if (el instanceof HTMLButtonElement) {
       const yesNo = yesNoGroup(el)
@@ -287,7 +288,7 @@ function boxLabel(box: HTMLElement, control: HTMLElement): string {
     'label, legend, .application-label, [class*="label" i], [class*="title" i]',
   )) {
     if (cand.contains(control) && cand.querySelector('input, select, textarea')) continue
-    if (cand.closest('[data-vighnax-panel]') || hiddenOrError(cand)) continue
+    if (cand.closest('[data-jobstride-panel]') || hiddenOrError(cand)) continue
     const t = clean(visibleText(cand))
     if (t) return visibleText(cand)
   }

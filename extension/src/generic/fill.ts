@@ -146,7 +146,7 @@ function optionsFor(input: HTMLInputElement, doc: Document): HTMLElement[] | nul
   }
   const any = [
     ...doc.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"], [class*="option" i][id*="option"]'),
-  ].filter((o) => isVisible(o) && !o.closest('[data-vighnax-panel]'))
+  ].filter((o) => isVisible(o) && !o.closest('[data-jobstride-panel]'))
   return any.length ? any : null
 }
 

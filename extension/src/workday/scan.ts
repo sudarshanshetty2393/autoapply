@@ -1,11 +1,11 @@
 // Reading the questions on the current Workday step: label, kind, options, whether it's required and what it
-// holds already. Each field's container gets a data-vighnax-ref so the filler finds it again.
+// holds already. Each field's container gets a data-jobstride-ref so the filler finds it again.
 
 import { click, isVisible, labelFor, press, sleep, visibleText, waitFor } from './dom'
 import { EMPTY_CHOICES, SEL } from './selectors'
 import type { FieldKind, ScannedField } from '../types'
 
-export const REF_ATTR = 'data-vighnax-ref'
+export const REF_ATTR = 'data-jobstride-ref'
 const MAX_OPTIONS = 300
 
 export interface Scanned {
@@ -27,7 +27,7 @@ export async function scanStep(doc: Document = document): Promise<Scanned[]> {
   let n = 0
 
   for (const container of root.querySelectorAll<HTMLElement>(SEL.field)) {
-    if (!isVisible(container) || container.closest('[data-vighnax-panel]')) continue
+    if (!isVisible(container) || container.closest('[data-jobstride-panel]')) continue
     // sign-in and account fields are never read or filled
     if (container.closest(SEL.signIn) || container.querySelector(SEL.password)) continue
     // a field inside another field (a date inside a group) is read with its parent

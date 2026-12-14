@@ -1,4 +1,4 @@
-// Where the extension finds VighnaX and the key it signs in with, kept in chrome.storage.local. Web pages can't
+// Where the extension finds JobStride and the key it signs in with, kept in chrome.storage.local. Web pages can't
 // read it; only the background worker and the options page use it, and the content script never asks for it.
 
 export const DEFAULT_SERVER = 'https://jobstride.in'

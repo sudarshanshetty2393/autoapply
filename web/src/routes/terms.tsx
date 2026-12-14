@@ -9,7 +9,9 @@ export const Route = createFileRoute('/terms')({
 function Terms() {
   return (
     <LegalPage title="Terms of use" updated="3 November 2026">
-      <p>VighnaX is an invite-only beta. By signing in you agree to these terms. If you don't, please don't use it.</p>
+      <p>
+        JobStride is an invite-only beta. By signing in you agree to these terms. If you don't, please don't use it.
+      </p>
 
       <section>
         <h2>Your account</h2>
@@ -26,7 +28,7 @@ function Terms() {
             The details, resumes and answers you give must be true and yours to use. Applications go out in your name.
           </li>
           <li>
-            Review what VighnaX prepares. Dry run is on by default: forms are filled and checked but never submitted
+            Review what JobStride prepares. Dry run is on by default: forms are filled and checked but never submitted
             until you switch it off.
           </li>
           <li>Follow each employer's and job site's own rules when you apply.</li>
@@ -37,8 +39,8 @@ function Terms() {
         <h2>What we can't promise</h2>
         <ul>
           <li>
-            VighnaX is provided as is, during a beta. Job listings come from employers' sites and may be out of date or
-            wrong.
+            JobStride is provided as is, during a beta. Job listings come from employers' sites and may be out of date
+            or wrong.
           </li>
           <li>
             Matching and form filling use automated rules and AI, which can make mistakes. We don't promise interviews,

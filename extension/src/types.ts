@@ -1,4 +1,4 @@
-// Shapes of the VighnaX extension API (backend/internal/application/apply/extension*.go).
+// Shapes of the JobStride extension API (backend/internal/application/apply/extension*.go).
 
 export type FieldKind =
   'text' | 'textarea' | 'select' | 'combobox' | 'multiselect' | 'radio' | 'checkbox' | 'file' | 'date'

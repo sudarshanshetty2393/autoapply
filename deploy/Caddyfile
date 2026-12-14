@@ -1,4 +1,4 @@
-# VighnaX front door. SITE_DOMAIN comes from compose.yaml; Caddy gets and renews its HTTPS certificate.
+# JobStride front door. SITE_DOMAIN comes from compose.yaml; Caddy gets and renews its HTTPS certificate.
 {$SITE_DOMAIN} {
 	encode zstd gzip
 

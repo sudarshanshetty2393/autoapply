@@ -53,7 +53,7 @@ export function stepName(doc: Document = document): string {
  */
 export function headingBeforeFields(doc: Document = document): string {
   const headings = [...doc.querySelectorAll<HTMLElement>(SEL.pageHeading)].filter(
-    (h) => isVisible(h) && !h.closest('[data-vighnax-panel]') && !h.closest(SEL.field) && visibleText(h),
+    (h) => isVisible(h) && !h.closest('[data-jobstride-panel]') && !h.closest(SEL.field) && visibleText(h),
   )
   const firstField = [...doc.querySelectorAll(`${SEL.field}, ${SEL.fileInput}`)].find((f) => isVisible(f))
   if (firstField) {

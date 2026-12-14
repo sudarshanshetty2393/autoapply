@@ -40,7 +40,7 @@ describe('Api', () => {
     expect(await status(500).lookup('https://a')).toMatchObject({
       ok: false,
       code: 'SERVER',
-      message: 'VighnaX answered 500. Try again in a moment.',
+      message: 'JobStride answered 500. Try again in a moment.',
     })
 
     const offline = new Api({ server: 'https://vx.example', key }, (async () => {

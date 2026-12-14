@@ -8,7 +8,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
   return (
     <div className="min-h-dvh bg-ink">
       <main className="mx-auto flex max-w-[720px] flex-col gap-8 px-5 py-10 sm:px-8 sm:py-14">
-        <Link to="/login" aria-label="VighnaX sign in" className="self-start">
+        <Link to="/login" aria-label="JobStride sign in" className="self-start">
           <Logo />
         </Link>
         <header className="flex flex-col gap-2">

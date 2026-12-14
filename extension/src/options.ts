@@ -1,4 +1,4 @@
-// The options page: where VighnaX is and the extension key. Saving also tests the connection.
+// The options page: where JobStride is and the extension key. Saving also tests the connection.
 
 import { Api } from './api'
 import { DEFAULT_SERVER, loadSettings, looksLikeKey, normalizeServer, saveSettings } from './settings'
@@ -25,11 +25,11 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault()
 
   const server = normalizeServer(serverInput.value)
-  if (!server) return say('Enter the full https:// address of VighnaX.', false)
+  if (!server) return say('Enter the full https:// address of JobStride.', false)
   const key = keyInput.value.trim()
   if (!looksLikeKey(key)) return say('That does not look like an extension key. It starts with aaext_.', false)
 
-  // a VighnaX address other than the built-in ones needs the browser's permission to be reached
+  // a JobStride address other than the built-in ones needs the browser's permission to be reached
   if (server !== DEFAULT_SERVER && !server.startsWith('http://localhost')) {
     const granted = await chrome.permissions.request({ origins: [`${server}/*`] })
     if (!granted) return say(`The extension needs permission to reach ${server}.`, false)

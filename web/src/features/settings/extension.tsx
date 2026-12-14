@@ -79,7 +79,7 @@ export function ExtensionSettings() {
   )
 }
 
-const EXTENSION_DOWNLOAD = '/downloads/vighnax-extension.zip'
+const EXTENSION_DOWNLOAD = '/downloads/jobstride-extension.zip'
 
 /** Install: the extension isn't in the Chrome Web Store, so it is loaded once from the downloaded folder. */
 function Install() {
@@ -106,8 +106,8 @@ function Install() {
         </li>
         <li>Create a key below and paste it into the extension&apos;s settings page, which opens by itself.</li>
         <li>
-          In Manual apply, open a job. On Workday the VighnaX panel appears by itself; on other sites click the VighnaX
-          icon in the toolbar. Then click Fill this step.
+          In Manual apply, open a job. On Workday the JobStride panel appears by itself; on other sites click the
+          JobStride icon in the toolbar. Then click Fill this step.
         </li>
       </ol>
       <p className="text-[13px] text-faint">

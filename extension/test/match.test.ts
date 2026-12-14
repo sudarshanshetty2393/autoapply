@@ -21,7 +21,7 @@ describe('pickOption', () => {
 })
 
 describe('parseDate', () => {
-  it('reads the formats VighnaX sends', () => {
+  it('reads the formats JobStride sends', () => {
     expect(parseDate('12/08/2026')).toEqual({ month: '12', day: '08', year: '2026' })
     expect(parseDate('6/2025')).toEqual({ month: '06', year: '2025' })
     expect(parseDate('2025-06-30')).toEqual({ month: '06', day: '30', year: '2025' })

@@ -75,7 +75,7 @@ function Login() {
               </span>
             </h1>
             <p className="max-w-[42ch] text-[15.5px] leading-relaxed text-muted">
-              VighnaX reads every new opening at the companies you pick, matches it to your best resume, and fills the
+              JobStride reads every new opening at the companies you pick, matches it to your best resume, and fills the
               application. You only review what needs you.
             </p>
           </div>

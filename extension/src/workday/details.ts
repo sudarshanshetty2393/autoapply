@@ -42,7 +42,7 @@ export function pageDetails(doc: Document = document, url: string = location.hre
     activeStep: visibleText(doc.querySelector(SEL.activeStep)) || null,
     currentStep: visibleText(doc.querySelector(SEL.currentStep)) || null,
     headings: [...doc.querySelectorAll<HTMLElement>(SEL.pageHeading)]
-      .filter((h) => isVisible(h) && !h.closest('[data-vighnax-panel]'))
+      .filter((h) => isVisible(h) && !h.closest('[data-jobstride-panel]'))
       .slice(0, 12)
       .map((h) => `${h.tagName.toLowerCase()}: ${clip(visibleText(h), 80)}`),
     automationIds: [

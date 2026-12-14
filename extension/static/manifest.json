@@ -1,11 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "VighnaX",
+  "name": "JobStride",
   "version": "0.0.0",
-  "description": "Fills job applications from your VighnaX profile. You check every step and submit.",
+  "description": "Fills job applications from your JobStride profile. You check every step and submit.",
   "minimum_chrome_version": "116",
   "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
-  "action": { "default_title": "Fill this application with VighnaX", "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" } },
+  "action": {
+    "default_title": "Fill this application with JobStride",
+    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" }
+  },
   "options_ui": { "page": "options.html", "open_in_tab": true },
   "background": { "service_worker": "background.js" },
   "permissions": ["storage", "activeTab", "scripting"],

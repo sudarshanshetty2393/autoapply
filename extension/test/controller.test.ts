@@ -63,9 +63,9 @@ function backend(opts: { hasKey?: boolean; listed?: boolean; state?: TabState } 
   return { ask: ask as never, raw: ask, sent, state: () => state }
 }
 
-const panelText = () => document.querySelector('[data-vighnax-panel]')!.shadowRoot!.textContent ?? ''
+const panelText = () => document.querySelector('[data-jobstride-panel]')!.shadowRoot!.textContent ?? ''
 const panelButton = (label: string) =>
-  [...document.querySelector('[data-vighnax-panel]')!.shadowRoot!.querySelectorAll('button')].find(
+  [...document.querySelector('[data-jobstride-panel]')!.shadowRoot!.querySelectorAll('button')].find(
     (b) => b.textContent === label,
   )!
 const tick = () => new Promise((r) => setTimeout(r, 20))
@@ -118,7 +118,7 @@ describe('Controller', () => {
       itemId: 'item1',
       answers: [{ question: 'Why do you want to work here?', value: 'Your payments platform' }],
     })
-    expect(panelText()).toContain('Marked as applied in VighnaX.')
+    expect(panelText()).toContain('Marked as applied in JobStride.')
     expect(b.state()?.completed).toBe(true)
   })
 
@@ -136,9 +136,9 @@ describe('Controller', () => {
     page(text('a', 'A'))
     controller = new Controller({ ask: b.ask, doc: document, url: () => appUrl, now: () => Date.now(), testing: true })
     await controller.start()
-    expect(panelText()).toContain('not one of your VighnaX manual jobs')
+    expect(panelText()).toContain('not one of your JobStride manual jobs')
 
-    ;[...document.querySelector('[data-vighnax-panel]')!.shadowRoot!.querySelectorAll('li button')][0]!.dispatchEvent(
+    ;[...document.querySelector('[data-jobstride-panel]')!.shadowRoot!.querySelectorAll('li button')][0]!.dispatchEvent(
       new MouseEvent('click'),
     )
     await tick()
@@ -152,7 +152,7 @@ describe('Controller', () => {
     controller = new Controller({ ask: b.ask, doc: document, url: () => appUrl, now: () => Date.now(), testing: true })
     await controller.start()
     expect(b.sent.some((r) => r.type === 'complete')).toBe(false)
-    expect(panelText()).toContain('Mark as applied in VighnaX')
+    expect(panelText()).toContain('Mark as applied in JobStride')
   })
 
   it('never puts page or server text into the panel as HTML', async () => {
@@ -163,7 +163,7 @@ describe('Controller', () => {
     page(text('a', 'A'))
     controller = new Controller({ ask, doc: document, url: () => appUrl, now: () => Date.now(), testing: true })
     await controller.start()
-    const root = document.querySelector('[data-vighnax-panel]')!.shadowRoot!
+    const root = document.querySelector('[data-jobstride-panel]')!.shadowRoot!
     expect(root.querySelector('img')).toBeNull()
     expect(root.textContent).toContain('<img src=x onerror=alert(1)>')
   })
@@ -186,7 +186,7 @@ describe('Controller safety', () => {
       testing: true,
     })
     await controller.start()
-    expect(panelText()).toContain('not one of your VighnaX manual jobs')
+    expect(panelText()).toContain('not one of your JobStride manual jobs')
 
     page('<p>Review</p>', { step: 'Review', next: 'Submit' })
     document.querySelector<HTMLButtonElement>('[data-automation-id="pageFooterNextButton"]')!.click()
@@ -219,7 +219,7 @@ describe('Controller safety', () => {
     document.querySelector<HTMLButtonElement>('[data-automation-id="pageFooterNextButton"]')!.click()
     await tick()
     expect(b.state()?.submitClickedAt).toBeUndefined()
-    expect(document.querySelector('[data-vighnax-panel]')!.shadowRoot).toBeNull() // closed to the page
+    expect(document.querySelector('[data-jobstride-panel]')!.shadowRoot).toBeNull() // closed to the page
   })
 
   it('never fills a sign-in page', async () => {
@@ -265,7 +265,7 @@ describe('Controller on other job boards', () => {
       itemId: 'item1',
       answers: [{ question: 'Notice Period', value: '30 days' }],
     })
-    expect(panelText()).toContain('Marked as applied in VighnaX.')
+    expect(panelText()).toContain('Marked as applied in JobStride.')
   })
 
   it('offers every open job when an application lives on another site (Amazon)', async () => {
@@ -322,7 +322,7 @@ describe('submits and frames on other sites', () => {
     })
     await controller.start()
     expect(panelText()).toContain('embedded from a job site')
-    const link = document.querySelector('[data-vighnax-panel]')!.shadowRoot!.querySelector('a')!
+    const link = document.querySelector('[data-jobstride-panel]')!.shadowRoot!.querySelector('a')!
     expect(link.getAttribute('href')).toBe('https://job-boards.greenhouse.io/embed/job_app?for=acme&token=1')
   })
 })

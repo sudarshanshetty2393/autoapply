@@ -169,8 +169,8 @@ Go service following Clean Architecture, laid out like the cognito service.
 - `docker build .` at the repo root builds one image with Chromium and poppler; run it with `appserver` or `worker`
   as the command and the settings as environment variables.
 
-### Production (VighnaX)
-- The product is called VighnaX (repo, Go module, DB and bucket names stay `autoapply`). Live at
+### Production (JobStride)
+- The product is called JobStride (repo, Go module, DB and bucket names stay `autoapply`). Live at
   https://jobstride.in on an AWS Lightsail server: `compose.yaml` runs `db` (Postgres 17 + pgvector, `pgdata` volume),
   `caddy` (`deploy/web.Dockerfile` + `deploy/Caddyfile`: HTTPS, www → plain domain, web app, `/api` and `/health`
   proxied, Swagger not routed), `appserver` and `worker`; settings in

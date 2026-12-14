@@ -1,4 +1,4 @@
-# VighnaX in production: Caddy (HTTPS + web app) in front of the API, plus the background worker.
+# JobStride in production: Caddy (HTTPS + web app) in front of the API, plus the background worker.
 # Settings come from deploy/.env (copy deploy/env.prod.example). Run deploy/deploy.sh on the server.
 name: vighnax
 

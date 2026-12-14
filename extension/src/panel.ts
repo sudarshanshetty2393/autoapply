@@ -1,4 +1,4 @@
-// The VighnaX panel on Workday pages. It lives in a shadow root so the page's styles can't reach it, and builds
+// The JobStride panel on Workday pages. It lives in a shadow root so the page's styles can't reach it, and builds
 // every element with textContent: nothing from the page or the server is ever parsed as HTML.
 
 import type { FieldReport, StepReport } from './workday/step'
@@ -89,9 +89,9 @@ li .note { grid-column: 1 / -1; color: #5b6576; font-size: 12px; }
 `
 
 const OUTLINES = `
-[data-vighnax-status="check"] { outline: 2px solid #d18b00 !important; outline-offset: 4px; border-radius: 4px; }
-[data-vighnax-status="needs"] { outline: 2px solid #d33a2c !important; outline-offset: 4px; border-radius: 4px; }
-[data-vighnax-status="yours"] { outline: 2px dashed #2a6fdb !important; outline-offset: 4px; border-radius: 4px; }
+[data-jobstride-status="check"] { outline: 2px solid #d18b00 !important; outline-offset: 4px; border-radius: 4px; }
+[data-jobstride-status="needs"] { outline: 2px solid #d33a2c !important; outline-offset: 4px; border-radius: 4px; }
+[data-jobstride-status="yours"] { outline: 2px dashed #2a6fdb !important; outline-offset: 4px; border-radius: 4px; }
 `
 
 export class Panel {
@@ -107,16 +107,16 @@ export class Panel {
     mode: ShadowRootMode = 'closed',
   ) {
     this.host = doc.createElement('div')
-    this.host.setAttribute('data-vighnax-panel', '')
+    this.host.setAttribute('data-jobstride-panel', '')
     this.root = this.host.attachShadow({ mode })
     const style = doc.createElement('style')
     style.textContent = STYLE
     this.root.append(style)
     doc.documentElement.append(this.host)
 
-    if (!doc.getElementById('vighnax-outlines')) {
+    if (!doc.getElementById('jobstride-outlines')) {
       const outlines = doc.createElement('style')
-      outlines.id = 'vighnax-outlines'
+      outlines.id = 'jobstride-outlines'
       outlines.textContent = OUTLINES
       doc.head.append(outlines)
     }
@@ -134,9 +134,9 @@ export class Panel {
    */
   ensureAttached(): void {
     if (!this.host.isConnected) (this.doc.body ?? this.doc.documentElement).append(this.host)
-    if (!this.doc.getElementById('vighnax-outlines') && this.doc.head) {
+    if (!this.doc.getElementById('jobstride-outlines') && this.doc.head) {
       const outlines = this.doc.createElement('style')
-      outlines.id = 'vighnax-outlines'
+      outlines.id = 'jobstride-outlines'
       outlines.textContent = OUTLINES
       this.doc.head.append(outlines)
     }
@@ -148,10 +148,10 @@ export class Panel {
 
   private render(): void {
     this.root.querySelector('.panel')?.remove()
-    const panel = this.el('section', { class: `panel${this.collapsed ? ' collapsed' : ''}`, 'aria-label': 'VighnaX' })
+    const panel = this.el('section', { class: `panel${this.collapsed ? ' collapsed' : ''}`, 'aria-label': 'JobStride' })
 
     const header = this.el('header')
-    header.append(this.el('span', { class: 'brand' }, 'VighnaX'), this.el('span', { class: 'spacer' }))
+    header.append(this.el('span', { class: 'brand' }, 'JobStride'), this.el('span', { class: 'spacer' }))
     const settings = this.el('button', { class: 'icon', type: 'button', title: 'Extension settings' }, 'Settings')
     settings.addEventListener('click', this.actions.openOptions)
     header.append(settings)
@@ -187,11 +187,11 @@ export class Panel {
     const v = this.view
     switch (v.kind) {
       case 'loading':
-        body.append(this.el('p', { class: 'muted' }, 'Looking this job up in VighnaX…'))
+        body.append(this.el('p', { class: 'muted' }, 'Looking this job up in JobStride…'))
         return
       case 'noKey':
         body.append(
-          this.el('p', {}, 'Connect the extension to VighnaX first: paste your extension key in the options.'),
+          this.el('p', {}, 'Connect the extension to JobStride first: paste your extension key in the options.'),
         )
         body.append(this.button('Open options', 'primary', this.actions.openOptions))
         return
@@ -217,7 +217,7 @@ export class Panel {
           'Open the form on its own page',
         )
         if (/^https:\/\//.test(v.url)) open.setAttribute('href', v.url)
-        body.append(open, this.el('p', { class: 'muted' }, 'Then click the VighnaX icon there.'))
+        body.append(open, this.el('p', { class: 'muted' }, 'Then click the JobStride icon there.'))
         return
       }
       case 'signin':
@@ -225,7 +225,7 @@ export class Panel {
           this.el(
             'p',
             {},
-            'Sign in, or create your account for this company. Your browser can remember the password; VighnaX never sees it.',
+            'Sign in, or create your account for this company. Your browser can remember the password; JobStride never sees it.',
           ),
         )
         body.append(this.el('p', { class: 'muted' }, 'Once you are in, the form steps get a Fill button here.'))
@@ -235,7 +235,7 @@ export class Panel {
           this.el(
             'p',
             {},
-            'Choose “Autofill with Resume”. Workday reads your work history from the resume, and VighnaX uploads the resume picked for this job.',
+            'Choose “Autofill with Resume”. Workday reads your work history from the resume, and JobStride uploads the resume picked for this job.',
           ),
         )
         if (v.canAutofill)
@@ -254,7 +254,7 @@ export class Panel {
             'Review the whole application. When everything is right, click Submit on the page yourself.',
           ),
         )
-        body.append(this.el('p', { class: 'muted' }, 'VighnaX marks the job applied once Workday confirms it.'))
+        body.append(this.el('p', { class: 'muted' }, 'JobStride marks the job applied once Workday confirms it.'))
         body.append(this.button('Already submitted? Mark as applied', 'secondary', this.actions.markApplied))
         return
       case 'submitted':
@@ -264,11 +264,11 @@ export class Panel {
   }
 
   private renderNotListed(body: HTMLElement, sameSite: ManualItem[], open: ManualItem[]): void {
-    body.append(this.el('p', {}, 'This page is not one of your VighnaX manual jobs.'))
+    body.append(this.el('p', {}, 'This page is not one of your JobStride manual jobs.'))
     const offer = sameSite.length ? sameSite : open
     if (!offer.length) {
       body.append(
-        this.el('p', { class: 'muted' }, 'Open a job from the Manual apply page in VighnaX, then come back here.'),
+        this.el('p', { class: 'muted' }, 'Open a job from the Manual apply page in JobStride, then come back here.'),
       )
       return
     }
@@ -362,7 +362,7 @@ export class Panel {
     copy.addEventListener('click', async () => {
       const refused = await this.actions.copyDetails()
       if (refused === null) {
-        copy.textContent = 'Copied. Paste it to VighnaX support.'
+        copy.textContent = 'Copied. Paste it to JobStride support.'
         return
       }
       const box = this.el('textarea', { readonly: '', rows: '6', 'aria-label': 'Page details' }) as HTMLTextAreaElement
@@ -377,19 +377,19 @@ export class Panel {
   private renderSubmitted(body: HTMLElement, state: 'saving' | 'saved' | 'failed' | 'unknown', message?: string): void {
     switch (state) {
       case 'saving':
-        body.append(this.el('p', { class: 'muted' }, 'Application submitted. Saving it in VighnaX…'))
+        body.append(this.el('p', { class: 'muted' }, 'Application submitted. Saving it in JobStride…'))
         return
       case 'saved':
-        body.append(this.el('p', { class: 'success', role: 'status' }, 'Marked as applied in VighnaX.'))
+        body.append(this.el('p', { class: 'success', role: 'status' }, 'Marked as applied in JobStride.'))
         body.append(this.el('p', { class: 'muted' }, 'Answers you typed are saved for the next application.'))
         return
       case 'failed':
-        body.append(this.el('p', { class: 'error', role: 'alert' }, message ?? 'Could not save it in VighnaX.'))
+        body.append(this.el('p', { class: 'error', role: 'alert' }, message ?? 'Could not save it in JobStride.'))
         body.append(this.button('Mark as applied', 'primary', this.actions.markApplied))
         return
       case 'unknown':
         body.append(this.el('p', {}, 'Looks like the application went through.'))
-        body.append(this.button('Mark as applied in VighnaX', 'primary', this.actions.markApplied))
+        body.append(this.button('Mark as applied in JobStride', 'primary', this.actions.markApplied))
         return
     }
   }

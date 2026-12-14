@@ -1,4 +1,4 @@
-# Deploying VighnaX
+# Deploying JobStride
 
 Production runs on one AWS Lightsail server (Ubuntu 24.04, 2 vCPU / 4 GB / 80 GB, Sydney, static IP
 16.178.172.205) at **https://jobstride.in**, with four containers from `compose.yaml`:

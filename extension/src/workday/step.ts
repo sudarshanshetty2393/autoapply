@@ -1,4 +1,4 @@
-// One "Fill this step": read the questions, ask VighnaX for answers, fill them, and look once more for
+// One "Fill this step": read the questions, ask JobStride for answers, fill them, and look once more for
 // questions that appeared because of an answer (a "Yes" that opens a follow-up).
 
 import { byRef, labelFor } from './dom'
@@ -16,7 +16,7 @@ import type {
   TypedAnswer,
 } from '../types'
 
-export const STATUS_ATTR = 'data-vighnax-status'
+export const STATUS_ATTR = 'data-jobstride-status'
 const PASSES = 2
 
 export type ReportStatus = FieldStatus | 'FAILED'
@@ -160,7 +160,7 @@ const PRIVATE_LABEL =
   /\b(ssn|social security|national id|aadhaa?r|pan( card| number)?|passport|tax|birth|address|postal|zip|pin ?code|gender|race|ethnic|hispanic|latin[oax]|caste|tribe|veteran|disabilit|sexual|religio|marital|pronoun|salary history|signature|self.?identif|demographic)\b/i
 
 /**
- * typedAnswers reads what the user typed into questions VighnaX couldn't answer, so they are saved to the answer
+ * typedAnswers reads what the user typed into questions JobStride couldn't answer, so they are saved to the answer
  * bank. Entries of repeated groups (work history, education), dates, files and multi-selects are personal to this
  * form and never saved.
  */
@@ -182,8 +182,8 @@ export function typedAnswers(report: StepReport, doc: Document = document): Type
 
 function readTyped(c: HTMLElement, kind: FieldReport['kind'], ref: string): string {
   // on general forms the question's own controls carry its ref; read those, not the first input in the box
-  const own = [...c.ownerDocument.querySelectorAll<HTMLElement>('[data-vighnax-control]')].filter(
-    (el) => el.getAttribute('data-vighnax-control') === ref,
+  const own = [...c.ownerDocument.querySelectorAll<HTMLElement>('[data-jobstride-control]')].filter(
+    (el) => el.getAttribute('data-jobstride-control') === ref,
   )
   if (own.length) {
     const el = own[0]!

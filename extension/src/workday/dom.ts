@@ -71,8 +71,8 @@ export function click(el: HTMLElement): void {
 
 /** byRef finds the field container the scanner tagged with ref. */
 export function byRef(doc: Document, ref: string): HTMLElement | null {
-  for (const el of doc.querySelectorAll<HTMLElement>('[data-vighnax-ref]')) {
-    if (el.getAttribute('data-vighnax-ref') === ref) return el
+  for (const el of doc.querySelectorAll<HTMLElement>('[data-jobstride-ref]')) {
+    if (el.getAttribute('data-jobstride-ref') === ref) return el
   }
   return null
 }

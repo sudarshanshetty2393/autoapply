@@ -20,9 +20,9 @@ COPY extension/package.json extension/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 COPY extension ./
-RUN npm test && node build.mjs --zip /out/vighnax-extension.zip
+RUN npm test && node build.mjs --zip /out/jobstride-extension.zip
 
 FROM caddy:2-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /web/dist /srv
-COPY --from=extension /out/vighnax-extension.zip /srv/downloads/vighnax-extension.zip
+COPY --from=extension /out/jobstride-extension.zip /srv/downloads/jobstride-extension.zip

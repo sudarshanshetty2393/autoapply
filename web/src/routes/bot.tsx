@@ -8,9 +8,9 @@ export const Route = createFileRoute('/bot')({
 
 function Bot() {
   return (
-    <LegalPage title="About VighnaXBot" updated="3 November 2026">
+    <LegalPage title="About JobStrideBot" updated="3 November 2026">
       <p>
-        If you saw <strong>VighnaXBot</strong> in your server logs: it is the crawler of VighnaX, a job search
+        If you saw <strong>JobStrideBot</strong> in your server logs: it is the crawler of JobStride, a job search
         assistant. It reads public job listings on company careers pages so our users can find openings that fit them.
       </p>
 
@@ -18,7 +18,7 @@ function Bot() {
         <h2>How it behaves</h2>
         <ul>
           <li>
-            It always names itself: VighnaXBot/1.0 (+https://jobstride.in/bot). It never pretends to be a browser.
+            It always names itself: JobStrideBot/1.0 (+https://jobstride.in/bot). It never pretends to be a browser.
           </li>
           <li>It follows robots.txt, including Crawl-delay. A site that disallows it is not read.</li>
           <li>
@@ -33,7 +33,7 @@ function Bot() {
         <h2>Blocking it</h2>
         <p>Add this to your robots.txt and it will stop reading your site:</p>
         <pre className="overflow-x-auto rounded-lg border border-line bg-surface px-4 py-3 font-mono text-[13px] text-fg">
-          {'User-agent: VighnaXBot\nDisallow: /'}
+          {'User-agent: JobStrideBot\nDisallow: /'}
         </pre>
       </section>
     </LegalPage>

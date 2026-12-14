@@ -1,8 +1,8 @@
 {
-  "name": "vighnax-extension",
+  "name": "jobstride-extension",
   "private": true,
-  "version": "1.1.1",
-  "description": "Fills Workday applications from your VighnaX profile; you check each step and submit.",
+  "version": "1.2.0",
+  "description": "Fills Workday applications from your JobStride profile; you check each step and submit.",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

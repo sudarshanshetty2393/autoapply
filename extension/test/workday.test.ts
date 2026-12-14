@@ -295,7 +295,7 @@ describe('filling a step', () => {
 })
 
 describe('typed answers', () => {
-  it('keeps answers to questions VighnaX could not answer, never personal group entries', async () => {
+  it('keeps answers to questions JobStride could not answer, never personal group entries', async () => {
     page(
       textarea('why', 'Why do you want to work here?') +
         group('Work Experience 1', text('jobTitle', 'Job Title')) +

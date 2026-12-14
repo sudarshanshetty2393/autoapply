@@ -176,7 +176,7 @@ describe('filling other boards', () => {
     })
   })
 
-  it("keeps the answer the user typed into a question VighnaX couldn't answer", async () => {
+  it("keeps the answer the user typed into a question JobStride couldn't answer", async () => {
     lever()
     const report = await fillStep(
       answering({ 'Full name': { status: 'FILLED', text: 'Asha Rao' } }),

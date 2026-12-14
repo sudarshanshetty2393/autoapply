@@ -1,4 +1,4 @@
-// Runs the panel on a Workday application: finds the VighnaX list item for the job, follows the user through
+// Runs the panel on a Workday application: finds the JobStride list item for the job, follows the user through
 // sign-in, the start page, each form step and review, and marks the job applied once Workday confirms it.
 
 import { ask as askBackground, type Answer } from './messages'
@@ -259,7 +259,7 @@ export class Controller {
     this.panel.show({ kind: 'submitted', item, ...this.submitted })
   }
 
-  /** complete records the application in VighnaX, with the answers the user typed along the way. */
+  /** complete records the application in JobStride, with the answers the user typed along the way. */
   private async complete(): Promise<void> {
     const item = this.item
     if (!item || this.submitted?.state === 'saving' || this.state?.completed) return

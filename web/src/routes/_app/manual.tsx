@@ -241,12 +241,12 @@ function Details({ d, onClose }: { d: ManualDetails; onClose: () => void }) {
       {waiting ? (
         <section className="flex flex-col gap-2 rounded-xl border border-accent/35 bg-accent-soft/60 px-4 py-3 text-sm">
           <p className="flex items-center gap-2 font-medium text-accent">
-            <Puzzle className="size-4" aria-hidden /> Fill it with the VighnaX extension
+            <Puzzle className="size-4" aria-hidden /> Fill it with the JobStride extension
           </p>
           <p className="text-muted">
             {isWorkday(d.applyUrl)
-              ? `Open the application and sign in to ${it.job.company}'s Workday site. The VighnaX panel appears by itself: click Fill this step on each step.`
-              : 'Open the application, then click the VighnaX icon in Chrome’s toolbar. The panel opens on the page: click Fill this step.'}{' '}
+              ? `Open the application and sign in to ${it.job.company}'s Workday site. The JobStride panel appears by itself: click Fill this step on each step.`
+              : 'Open the application, then click the JobStride icon in Chrome’s toolbar. The panel opens on the page: click Fill this step.'}{' '}
             You check everything and click Submit yourself; the job moves to History by itself.
           </p>
           <Link
