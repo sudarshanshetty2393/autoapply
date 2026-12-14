@@ -290,9 +290,9 @@ jobs:
         run: |
           docker run -d --name web -e SITE_DOMAIN=:80 -p 8088:80 vighnax-web:ci
           for i in $(seq 1 20); do curl -sf http://localhost:8088/ >/dev/null && break; sleep 1; done
-          curl -sf http://localhost:8088/privacy | grep -q '<title>VighnaX</title>'
+          curl -sf http://localhost:8088/privacy | grep -q '<title>JobStride</title>'
           curl -sf http://localhost:8088/bot | grep -q 'id="root"'
           test -z "$(docker exec web find /srv -name '*.map')"
           curl -sfI http://localhost:8088/ | grep -qi 'cache-control: no-cache'
-          curl -sf -o ext.zip http://localhost:8088/downloads/vighnax-extension.zip
+          curl -sf -o ext.zip http://localhost:8088/downloads/jobstride-extension.zip
           unzip -l ext.zip | grep -q manifest.json
