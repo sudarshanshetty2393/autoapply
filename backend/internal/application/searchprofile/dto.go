@@ -10,9 +10,8 @@ type Settings struct {
 	DefaultExcludedTitleWords []string
 	DefaultMinCtcLpa          float64
 	DefaultUnknownSalaryRule  string
-	DefaultExperienceMinYears int
-	DefaultExperienceMaxYears int
-	DefaultLocations          []string
+	DefaultExperienceBand     string
+	DefaultPlaces             []string
 	DefaultWorkModes          []string
 	DefaultFreshnessDays      int
 	DefaultApplyMode          string
@@ -45,7 +44,9 @@ type SearchProfileRequest struct {
 	UnknownSalaryRule  *string   `json:"unknownSalaryRule,omitempty" extensions:"x-nullable"`
 	ExperienceMinYears *int      `json:"experienceMinYears,omitempty" extensions:"x-nullable"`
 	ExperienceMaxYears *int      `json:"experienceMaxYears,omitempty" extensions:"x-nullable"`
-	Locations          *[]string `json:"locations,omitempty" extensions:"x-nullable"`
+	ExperienceBand     *string   `json:"experienceBand,omitempty" extensions:"x-nullable"` // "" clears it (a range set by hand)
+	IncludeInternships *bool     `json:"includeInternships,omitempty" extensions:"x-nullable"`
+	Places             *[]string `json:"places,omitempty" extensions:"x-nullable"`
 	WorkModes          *[]string `json:"workModes,omitempty" extensions:"x-nullable"`
 	Tier1CompanyIds    *[]string `json:"tier1CompanyIds,omitempty" extensions:"x-nullable"`
 	Tier2CompanyIds    *[]string `json:"tier2CompanyIds,omitempty" extensions:"x-nullable"`
@@ -73,7 +74,9 @@ type SearchProfileResponse struct {
 	UnknownSalaryRule  string    `json:"unknownSalaryRule"`
 	ExperienceMinYears int       `json:"experienceMinYears"`
 	ExperienceMaxYears int       `json:"experienceMaxYears"`
-	Locations          []string  `json:"locations"`
+	ExperienceBand     *string   `json:"experienceBand" extensions:"x-nullable"`
+	IncludeInternships bool      `json:"includeInternships"`
+	Places             []string  `json:"places"`
 	WorkModes          []string  `json:"workModes"`
 	Tier1CompanyIds    []string  `json:"tier1CompanyIds"`
 	Tier2CompanyIds    []string  `json:"tier2CompanyIds"`
@@ -93,4 +96,28 @@ type SearchProfileResponse struct {
 
 type MessageResponse struct {
 	Message string `json:"message"`
+}
+
+// SearchOptionsResponse lists what a search can pick from: Indian cities, countries and experience bands.
+type SearchOptionsResponse struct {
+	Cities    []CityOption    `json:"cities"`
+	Countries []CountryOption `json:"countries"`
+	Bands     []BandOption    `json:"bands"`
+}
+
+type CityOption struct {
+	Key   string `json:"key"`
+	Name  string `json:"name"`
+	State string `json:"state"`
+}
+
+type CountryOption struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+type BandOption struct {
+	Band     string `json:"band"`
+	MinYears int    `json:"minYears"`
+	MaxYears int    `json:"maxYears"`
 }

@@ -8,14 +8,19 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobcategoryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/jobtitle"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/skills"
 )
 
 const (
-	neutralScore    = 0.5
-	adjacentRole    = 0.6
-	maxMissingShown = 3
-	percent         = 100
+	yearsShortPerThird = 3   // each year short of the minimum costs a third
+	overqualifiedYears = 3   // this far above the job's top counts as over-qualified
+	overqualifiedFit   = 0.8 // experience fit when over-qualified
+	experienceShare    = 0.2 // how much experience fit moves the total: 0 fit takes away 20%
+	neutralScore       = 0.5
+	adjacentRole       = 0.6
+	maxMissingShown    = 3
+	percent            = 100
 )
 
 var tagCategories = []struct {
@@ -83,6 +88,20 @@ type ScoreResult struct {
 	MustMatched    int
 	MustTotal      int
 	Missing        []string
+	// Experience is ExperienceFit when both the resume's years and the job's range are known
+	Experience     float64
+	ExperienceUsed bool
+}
+
+// withExperience lowers the total by up to experienceShare for a resume short of (or far above) the job's range.
+func (r ScoreResult) withExperience(fit float64, ok bool) ScoreResult {
+	if !ok {
+		return r
+	}
+	r.Experience, r.ExperienceUsed = fit, true
+	r.Total = math.Round(r.Total*(1-experienceShare*(1-fit))*tenths) / tenths
+
+	return r
 }
 
 // ScoreResume scores a resume 0-100 (requirements §5). roleCategories are the kinds of work the resume is for
@@ -150,19 +169,43 @@ func TagCategories(tags []string) map[string]bool {
 	return found
 }
 
-// ResumeCategories are the categories a resume's role tags name, or the search's own categories when the tags
-// name none (a resume with no tags is taken to be for the work the search asks for).
-func ResumeCategories(tags []string, searchCategories []string) map[string]bool {
+// ResumeCategories are the kinds of work a resume is for: what its role tags name, else what the AI read it as
+// ("Java backend developer" is backend). With neither, it is unknown and the role part scores neutral, rather than
+// assuming the resume is for whatever the search asks.
+func ResumeCategories(tags []string, focusRole string) map[string]bool {
 	found := TagCategories(tags)
-	if len(found) > 0 {
+	if len(found) > 0 || focusRole == "" {
 		return found
 	}
 
-	for _, c := range searchCategories {
-		found[c] = true
+	t := jobtitle.Read(focusRole)
+	for _, k := range t.Kinds {
+		found[string(k)] = true
+	}
+	if len(found) == 0 {
+		found = TagCategories([]string{focusRole})
 	}
 
 	return found
+}
+
+// ExperienceFit is how well the resume's full-time years suit the job's required range, 0-1: 1 inside it, falling
+// by a third per year short, and 0.8 when far above its top (an over-qualified fit). ok is false when either side
+// is unknown.
+func ExperienceFit(years *float64, jobMin *int, jobMax *int) (float64, bool) {
+	if years == nil || (jobMin == nil && jobMax == nil) {
+		return 0, false
+	}
+
+	y := *years
+	switch {
+	case jobMin != nil && y < float64(*jobMin):
+		return math.Max(0, 1-(float64(*jobMin)-y)/yearsShortPerThird), true
+	case jobMax != nil && y > float64(*jobMax)+overqualifiedYears:
+		return overqualifiedFit, true
+	default:
+		return 1, true
+	}
 }
 
 func roleScore(categories map[string]bool, jobRole string) float64 {
@@ -208,12 +251,17 @@ func coverage(required []string, have map[string]bool) (float64, int, int, []str
 	return float64(matched) / float64(len(required)), matched, len(required), missing
 }
 
+// normalizedSet is the resume's skills plus the ones they imply (Spring Boot covers Java), lowercased.
 func normalizedSet(values []string) map[string]bool {
 	dict := skills.Default()
-	set := map[string]bool{}
-
+	normalized := make([]string, 0, len(values))
 	for _, v := range values {
-		set[strings.ToLower(dict.Normalize(v))] = true
+		normalized = append(normalized, dict.Normalize(v))
+	}
+
+	set := map[string]bool{}
+	for _, v := range skills.WithImplied(normalized) {
+		set[strings.ToLower(v)] = true
 	}
 
 	return set

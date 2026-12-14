@@ -4,6 +4,7 @@ import (
 	"github.com/lib/pq"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodeenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/experiencebandenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/unknownsalaryenum"
 )
 
@@ -19,9 +20,11 @@ type SearchProfile struct {
 	MinCtcLpa          float64
 	MaxCtcLpa          *float64
 	UnknownSalaryRule  unknownsalaryenum.UnknownSalaryRule
+	ExperienceBand     *experiencebandenum.ExperienceBand // nil: the years range was set by hand
 	ExperienceMinYears int
 	ExperienceMaxYears int
-	Locations          pq.StringArray `gorm:"type:text[]"`
+	IncludeInternships bool
+	Places             pq.StringArray `gorm:"type:text[]"` // place.Wanted tokens; empty means anywhere
 	WorkModes          pq.StringArray `gorm:"type:text[]"`
 	Tier1CompanyIds    pq.StringArray `gorm:"type:text[]"`
 	Tier2CompanyIds    pq.StringArray `gorm:"type:text[]"`

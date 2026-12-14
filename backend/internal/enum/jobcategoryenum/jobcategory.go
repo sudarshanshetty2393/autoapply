@@ -70,6 +70,10 @@ var Selectable = []JobCategory{
 	EDUCATION, HOSPITALITY, RETAIL,
 }
 
+// Software are the kinds of software work: a generic software title ("Software Engineer", "SDE II") may be any of
+// them, so a search for any of them sees it, and the job reader decides which it is.
+var Software = []JobCategory{BACKEND, FRONTEND, FULL_STACK, MOBILE, DEVOPS, QA, SECURITY, EMBEDDED, GAME_DEV, DATA, ML}
+
 // Related are pairs of categories close enough that asking for one lets the other through (at a lower role score).
 var Related = [][2]JobCategory{
 	{FULL_STACK, BACKEND},

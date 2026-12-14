@@ -3947,6 +3947,45 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/search-options': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * What a search can pick from
+     * @description Indian cities and countries for places (CITY:<key>, COUNTRY:<code>), and experience bands
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Options */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['searchprofile.SearchOptionsResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/search-profiles': {
     parameters: {
       query?: never
@@ -4953,11 +4992,24 @@ export interface components {
     'matching.ApproveRequest': {
       resumeId?: string
     }
+    'matching.FitResponse': {
+      gaps: string[]
+      reasons: string[]
+      score: number
+      verdict: string
+    }
     'matching.MatchDetailResponse': {
+      /**
+       * @description Abroad: the job is outside India; Sponsorship says what its description says about a work visa
+       *     (YES, NO or UNKNOWN), only for jobs abroad
+       */
+      abroad: boolean
       analysis: components['schemas']['matching.AnalysisResponse'] | null
       createdAt: string
       ctcEstimateLpa: number | null
       ctcSource: components['schemas']['ctcsourceenum.CtcSource']
+      /** @description Fit is the AI's review of the match's resume against the job (nil until it has read them) */
+      fit: components['schemas']['matching.FitResponse'] | null
       id: string
       job: components['schemas']['matching.MatchJob']
       missingSkills: string[]
@@ -4969,6 +5021,7 @@ export interface components {
         [key: string]: string
       }
       searchProfileId: string
+      sponsorship: string
       status: components['schemas']['matchstatusenum.MatchStatus']
       statusReason: string | null
       tier: number
@@ -4991,6 +5044,8 @@ export interface components {
       createdAt: string
       ctcEstimateLpa: number | null
       ctcSource: components['schemas']['ctcsourceenum.CtcSource']
+      /** @description Fit is the AI's review of the match's resume against the job (nil until it has read them) */
+      fit: components['schemas']['matching.FitResponse'] | null
       id: string
       job: components['schemas']['matching.MatchJob']
       missingSkills: string[]
@@ -5184,6 +5239,9 @@ export interface components {
     'resume.FocusResponse': {
       domains: string[]
       edited: boolean
+      /** @description full-time experience read from the resume (pre-fills the search's experience band) and graduation year */
+      experienceYears: number | null
+      graduationYear: number | null
       mainStack: string[]
       readAt: string | null
       role: string
@@ -5264,8 +5322,27 @@ export interface components {
     'resumestateenum.ResumeState': 'DRAFT' | 'CONFIRMED'
     /** @enum {string} */
     'roleenum.Role': 'ADMIN' | 'USER'
+    'searchprofile.BandOption': {
+      band: string
+      maxYears: number
+      minYears: number
+    }
+    'searchprofile.CityOption': {
+      key: string
+      name: string
+      state: string
+    }
+    'searchprofile.CountryOption': {
+      code: string
+      name: string
+    }
     'searchprofile.MessageResponse': {
       message: string
+    }
+    'searchprofile.SearchOptionsResponse': {
+      bands: components['schemas']['searchprofile.BandOption'][]
+      cities: components['schemas']['searchprofile.CityOption'][]
+      countries: components['schemas']['searchprofile.CountryOption'][]
     }
     'searchprofile.SearchProfileRequest': {
       applyMode?: string | null
@@ -5274,16 +5351,19 @@ export interface components {
       companyTypes?: string[] | null
       excludedSkills?: string[] | null
       excludedTitleWords?: string[] | null
+      /** @description "" clears it (a range set by hand) */
+      experienceBand?: string | null
       experienceMaxYears?: number | null
       experienceMinYears?: number | null
       freshnessDays?: number | null
+      includeInternships?: boolean | null
       isEnabled?: boolean | null
       jobCategories?: string[] | null
-      locations?: string[] | null
       maxCtcLpa?: number | null
       minCtcLpa?: number | null
       minMatchScore?: number | null
       name?: string | null
+      places?: string[] | null
       requiredSkills?: string[] | null
       targetRoles?: string[] | null
       tier1CompanyIds?: string[] | null
@@ -5301,17 +5381,19 @@ export interface components {
       createdAt: string
       excludedSkills: string[]
       excludedTitleWords: string[]
+      experienceBand: string | null
       experienceMaxYears: number
       experienceMinYears: number
       freshnessDays: number
       id: string
+      includeInternships: boolean
       isEnabled: boolean
       jobCategories: string[]
-      locations: string[]
       maxCtcLpa: number | null
       minCtcLpa: number
       minMatchScore: number
       name: string
+      places: string[]
       requiredSkills: string[]
       targetRoles: string[]
       tier1CompanyIds: string[]

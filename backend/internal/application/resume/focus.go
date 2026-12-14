@@ -2,6 +2,7 @@ package resume
 
 import (
 	"context"
+	"math"
 	"strings"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
@@ -10,6 +11,13 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/skills"
+)
+
+const (
+	maxExperienceYears = 50
+	tenths             = 10
+	minGraduationYear  = 1970
+	maxGraduationYear  = 2040
 )
 
 // readFocus asks the AI what the resume is aimed at (role, main stack) and for every skill it shows, and stores
@@ -21,12 +29,7 @@ func (s *resumeService) readFocus(ctx context.Context, version *entity.ResumeVer
 		return
 	}
 
-	names := []string{}
-	if user, err := s.userRepo.GetById(ctx, version.UserId, nil); err == nil && user != nil && user.Name != nil {
-		names = append(names, *user.Name)
-	}
-
-	focus, err := s.embedder.DescribeResume(ctx, llm.RedactContacts(*version.ExtractedText, names...))
+	focus, err := s.embedder.DescribeResume(ctx, s.redacted(ctx, version.UserId, *version.ExtractedText))
 	if err != nil {
 		logger.GetLogger().WarnCtx(ctx, "reading resume version %s failed, will try again later: %v", version.ID, err)
 		return
@@ -37,6 +40,12 @@ func (s *resumeService) readFocus(ctx context.Context, version *entity.ResumeVer
 		version.FocusRole, version.FocusStack = &focus.Role, focus.MainStack
 	}
 	version.FocusSummary, version.FocusDomains = &focus.Summary, focus.Domains
+	years := math.Round(min(max(focus.ExperienceYears, 0), maxExperienceYears)*tenths) / tenths
+	version.FocusExperienceYears = &years
+	version.FocusGraduationYear = nil
+	if focus.GraduationYear >= minGraduationYear && focus.GraduationYear <= maxGraduationYear {
+		version.FocusGraduationYear = &focus.GraduationYear
+	}
 	if len(focus.Skills) > 0 {
 		version.SuggestedSkills = focus.Skills
 	}
@@ -132,4 +141,15 @@ func (s *resumeService) UpdateFocus(
 	s.notifyChanged(ctx, userId)
 
 	return s.reload(ctx, userId, resume.ID)
+}
+
+// redacted is resume text as it may leave for an AI provider (reading or embedding): without email addresses,
+// links, phone numbers or the user's name.
+func (s *resumeService) redacted(ctx context.Context, userId string, text string) string {
+	names := []string{}
+	if user, err := s.userRepo.GetById(ctx, userId, nil); err == nil && user != nil && user.Name != nil {
+		names = append(names, *user.Name)
+	}
+
+	return llm.RedactContacts(text, names...)
 }

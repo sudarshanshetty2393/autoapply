@@ -275,7 +275,7 @@ func toFocusResponse(v entity.ResumeVersion) *FocusResponse {
 
 	return &FocusResponse{
 		Role: role, MainStack: nonNil(v.FocusStack), Domains: nonNil(v.FocusDomains), Summary: summary,
-		Edited: v.FocusEdited, ReadAt: v.FocusAt,
+		Edited: v.FocusEdited, ReadAt: v.FocusAt, ExperienceYears: v.FocusExperienceYears, GraduationYear: v.FocusGraduationYear,
 	}
 }
 

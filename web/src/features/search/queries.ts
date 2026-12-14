@@ -4,10 +4,18 @@ import { api, type Schemas, unwrap } from '@/api/client'
 
 export type SearchProfile = Schemas['searchprofile.SearchProfileResponse']
 export type SearchProfileRequest = Schemas['searchprofile.SearchProfileRequest']
+export type SearchOptions = Schemas['searchprofile.SearchOptionsResponse']
 
 export const searchProfilesQuery = queryOptions({
   queryKey: ['search-profiles'],
   queryFn: () => unwrap(api.GET('/api/v1/search-profiles')),
+})
+
+/** Indian cities, countries and experience bands: the same for everyone and fixed while the app runs. */
+export const searchOptionsQuery = queryOptions({
+  queryKey: ['search-options'],
+  queryFn: () => unwrap(api.GET('/api/v1/search-options')),
+  staleTime: Infinity,
 })
 
 function useInvalidate() {
@@ -18,7 +26,7 @@ function useInvalidate() {
   }
 }
 
-/** Creating with only a name gives the server's defaults (from env), which the form then shows. */
+/** Fields left out of the body get the server's defaults (from env). */
 export function useCreateSearchProfile() {
   const invalidate = useInvalidate()
   return useMutation({

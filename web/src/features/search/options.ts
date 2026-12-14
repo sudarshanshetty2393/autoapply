@@ -687,16 +687,23 @@ export const titleSuggestions = (categories: string[]): string[] => {
 export const categoryLabel = (value: string): string =>
   JOB_CATEGORIES.find((c) => c.value === value)?.label ?? value.toLowerCase().replaceAll('_', ' ')
 
-export const LOCATION_SUGGESTIONS = [
-  'Bengaluru',
-  'Hyderabad',
-  'Pune',
-  'Chennai',
-  'Mumbai',
-  'Gurugram',
-  'Noida',
-  'Remote',
+/** Experience levels (the server's bands): picking one sets the years range and which title levels are shown. */
+export const EXPERIENCE_BANDS = [
+  { value: 'FRESHER', label: 'Fresher (0–1 yrs)', min: 0, max: 1 },
+  { value: 'JUNIOR', label: '1–3 yrs', min: 1, max: 3 },
+  { value: 'MID', label: '3–6 yrs', min: 3, max: 6 },
+  { value: 'SENIOR', label: '6+ yrs', min: 6, max: 40 },
 ]
+
+/** The band a resume's years of full-time work fall in: 2.5 years → JUNIOR. */
+export const bandForYears = (years: number): string =>
+  [...EXPERIENCE_BANDS].reverse().find((b) => years >= b.min)?.value ?? 'FRESHER'
+
+// Limits the server enforces (SEARCH_MAXSEARCHPROFILES, SEARCH_MAXLISTITEMS, the years cap); kept in step by hand.
+export const MAX_PROFILES = 5
+export const MAX_LIST_ITEMS = 50
+export const MAX_EXPERIENCE_YEARS = 40
+
 export const WORK_MODES = [
   { value: 'ONSITE', label: 'Onsite' },
   { value: 'HYBRID', label: 'Hybrid' },

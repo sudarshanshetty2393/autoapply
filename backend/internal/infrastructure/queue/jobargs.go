@@ -54,6 +54,7 @@ func (CrawlCompanyArgs) Kind() string { return KindCrawlCompany }
 
 const (
 	KindAnalyzeJob  = "analyze_jd"
+	KindFitReview   = "fit_review"
 	KindMatchJobs   = "match_jobs"
 	KindRematchUser = "rematch_user"
 
@@ -75,6 +76,16 @@ type AnalyzeJobArgs struct {
 }
 
 func (AnalyzeJobArgs) Kind() string { return KindAnalyzeJob }
+
+// FitReviewArgs has the AI read one user's resume version against one job in full; matching then blends the
+// review into the match's score.
+type FitReviewArgs struct {
+	UserId          string `json:"userId"`
+	JobId           string `json:"jobId"`
+	ResumeVersionId string `json:"resumeVersionId"`
+}
+
+func (FitReviewArgs) Kind() string { return KindFitReview }
 
 // MatchJobsArgs runs filters and scoring for a batch of jobs, for every user or only UserId.
 type MatchJobsArgs struct {

@@ -12,6 +12,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/skipstageenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/unknownsalaryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/jobtitle"
 )
 
 var now = time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
@@ -23,7 +24,7 @@ func profile() entity.SearchProfile {
 		JobCategories: pq.StringArray{"BACKEND"},
 		TargetRoles:   pq.StringArray{"SDE-1", "Backend Engineer", "Software Engineer"}, ExcludedTitleWords: pq.StringArray{"Senior", "Lead", "Intern"},
 		MinCtcLpa: 18, UnknownSalaryRule: unknownsalaryenum.REVIEW, ExperienceMinYears: 0, ExperienceMaxYears: 3,
-		Locations: pq.StringArray{"Bengaluru", "Remote"}, WorkModes: pq.StringArray{"ONSITE", "HYBRID", "REMOTE"},
+		Places: pq.StringArray{"CITY:bengaluru", "REMOTE_INDIA"}, WorkModes: pq.StringArray{"ONSITE", "HYBRID", "REMOTE"},
 		FreshnessDays: 7, MinMatchScore: 60, WeightRole: 30, WeightMustHave: 40, WeightNiceToHave: 15, WeightSimilarity: 15,
 	}
 }
@@ -92,7 +93,10 @@ func TestEachStageRejects(t *testing.T) {
 		{"excluded word outside the matching role", func(c *Candidate, p *entity.SearchProfile, _ *UserData) {
 			c.Job.Title, p.TargetRoles, p.ExcludedTitleWords = "Staff Software Engineer", pq.StringArray{"Software Engineer", "Member of Technical Staff"}, pq.StringArray{"Staff"}
 		}, skipstageenum.TITLE, `title contains "Staff"`},
-		{"wrong role", func(c *Candidate, _ *entity.SearchProfile, _ *UserData) { c.Job.Title = "Account Executive" }, skipstageenum.TITLE, "does not match"},
+		{"wrong role", func(c *Candidate, _ *entity.SearchProfile, _ *UserData) { c.Job.Title = "Account Executive" }, skipstageenum.TITLE, "not a kind you picked"},
+		{"senior title for a junior search", func(c *Candidate, p *entity.SearchProfile, _ *UserData) {
+			c.Job.Title, p.ExcludedTitleWords = "Senior Software Engineer", nil
+		}, skipstageenum.TITLE, "a senior title"},
 		{"wrong city", func(c *Candidate, _ *entity.SearchProfile, _ *UserData) { c.Job.Locations = pq.StringArray{"Mumbai"} }, skipstageenum.LOCATION, "Mumbai"},
 		{"remote abroad", func(c *Candidate, _ *entity.SearchProfile, _ *UserData) {
 			c.Job.Locations, c.Job.WorkMode = pq.StringArray{"Remote - US"}, ptr("REMOTE")
@@ -226,12 +230,13 @@ func TestTitleMatching(t *testing.T) {
 		{"Software Engineer II, Backend", "Software Engineer", true},
 		{"Backend Software Engineer", "Backend Engineer", true},
 		{"Engineering Manager", "Software Engineer", false},
-		{"Software Development Engineer", "SDE-1", false},
+		// synonyms: an SDE is a software development engineer
+		{"Software Development Engineer", "SDE-1", true},
 	}
 
 	for _, tc := range cases {
-		if got := titleMatchesRole(tc.title, tc.role); got != tc.want {
-			t.Errorf("titleMatchesRole(%q, %q) = %v", tc.title, tc.role, got)
+		if got := jobtitle.Matches(tc.title, tc.role); got != tc.want {
+			t.Errorf("Matches(%q, %q) = %v", tc.title, tc.role, got)
 		}
 	}
 }
@@ -326,11 +331,11 @@ func TestFinanceSearchMatchesFinanceJobs(t *testing.T) {
 	}
 
 	u := user()
-	// an untagged resume is taken to be for the categories the search asks for
+	// an untagged resume is for the work the AI read it as
 	u.Resumes = []UsableResume{{Resume: entity.Resume{
 		BaseModel: entity.BaseModel{ID: "R3"}, Name: "Finance", IsDefault: true,
 		Skills: pq.StringArray{"tally prime", "GST", "TDS", "bank reconciliation", "MS Excel"},
-	}, VersionId: "V3"}}
+	}, VersionId: "V3", FocusRole: "Accountant (GST, Tally)"}}
 
 	out := eval(cand, p, u)
 	if !out.Passed || out.Score.Role != 1 || out.Score.MustMatched != 4 {

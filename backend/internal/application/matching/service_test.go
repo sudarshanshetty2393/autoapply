@@ -69,7 +69,7 @@ func setup(t *testing.T, mode applymodeenum.ApplyMode) *fixture {
 	f.profile = entity.SearchProfile{
 		UserId: f.user.ID, Name: "Backend", IsEnabled: true, TargetRoles: pq.StringArray{"Backend Engineer", "Software Engineer"},
 		ExcludedTitleWords: pq.StringArray{"Senior"}, MinCtcLpa: 18, UnknownSalaryRule: unknownsalaryenum.REVIEW, ExperienceMaxYears: 3,
-		Locations: pq.StringArray{"Bengaluru"}, WorkModes: pq.StringArray{"ONSITE", "HYBRID", "REMOTE"}, FreshnessDays: 7,
+		Places: pq.StringArray{"CITY:bengaluru"}, WorkModes: pq.StringArray{"ONSITE", "HYBRID", "REMOTE"}, FreshnessDays: 7,
 		ApplyMode: mode, AutoApplyMinScore: 80, MinMatchScore: 50, WeightRole: 30, WeightMustHave: 40, WeightNiceToHave: 15, WeightSimilarity: 15,
 	}
 	must(t, tx.Create(&f.profile).Error)
@@ -249,5 +249,37 @@ func TestAutoModeAndOverrides(t *testing.T) {
 
 	if _, err := f.svc.ListMatches(ctx, f.user.ID, ListMatchesRequest{Status: "NOPE"}); err == nil {
 		t.Error("unknown status filter must be refused")
+	}
+}
+
+func TestTitleSkipExamplesStayCappedAcrossRuns(t *testing.T) {
+	f := setup(t, applymodeenum.REVIEW_FIRST)
+	ctx := context.Background()
+	f.svc.settings.TitleSkipSamples = 1
+	f.addJob(t, "lead", "Senior Lead Backend Engineer", "Bengaluru", "Go")
+
+	// one run per job, like one crawl per company: each run may keep an example, the total stays at the cap
+	for _, key := range []string{"senior", "lead"} {
+		if err := f.svc.MatchJobs(ctx, []string{f.jobs[key].ID}, f.user.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var rows int64
+	must(t, f.tx.Model(&entity.SkippedJob{}).Where("user_id = ? AND stage = 'TITLE'", f.user.ID).Count(&rows).Error)
+	if rows != 1 {
+		t.Errorf("title skip examples = %d, want 1", rows)
+	}
+
+	counts, err := f.svc.repo.SkippedJobRepository.Counts(ctx, f.user.ID, f.profile.ID, time.Now().Add(-48*time.Hour), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	total := 0
+	for _, c := range counts {
+		total += c.Jobs
+	}
+	if total != 2 {
+		t.Errorf("counted title skips = %d, want 2", total)
 	}
 }

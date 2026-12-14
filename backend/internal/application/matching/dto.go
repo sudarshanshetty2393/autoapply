@@ -12,7 +12,7 @@ import (
 
 // Settings come from MATCH_* and LLM_* env settings.
 type Settings struct {
-	// TitleSkipSamples: title skips are counted; this many per match run are also kept as examples
+	// TitleSkipSamples: title skips are counted; only the newest this many per user are kept as examples
 	TitleSkipSamples   int
 	TieMargin          float64
 	SimilarityFloor    float64
@@ -27,6 +27,11 @@ type Settings struct {
 	FocusPoints        float64
 	PickMargin         float64
 	PickMax            int
+	// FitReviewsPerMonth: how many AI fit reviews (resume and job read together) a user gets a month; 0 turns them off.
+	// FitWeight: the review's share of a reviewed match's score (the quick score has the rest).
+	FitReviewsPerMonth int
+	FitWeight          float64
+	FitMaxAttempts     int
 }
 
 // Analyzer is the LLM router (or a test double).
@@ -35,6 +40,7 @@ type Analyzer interface {
 	CanEmbed() bool
 	AnalyzeJD(ctx context.Context, title string, jd string) (llm.JDAnalysis, error)
 	PickResume(ctx context.Context, job string, options []llm.ResumeOption) (int, string, error)
+	ReviewFit(ctx context.Context, jobTitle string, company string, jd string, resume string) (llm.FitReview, error)
 	Embed(ctx context.Context, text string) ([]float32, error)
 }
 
@@ -99,7 +105,17 @@ type MatchResponse struct {
 	Job             MatchJob                    `json:"job"`
 	Resume          MatchResume                 `json:"resume"`
 	StatusReason    *string                     `json:"statusReason" extensions:"x-nullable"`
-	CreatedAt       time.Time                   `json:"createdAt"`
+	// Fit is the AI's review of the match's resume against the job (nil until it has read them)
+	Fit       *FitResponse `json:"fit" extensions:"x-nullable"`
+	CreatedAt time.Time    `json:"createdAt"`
+}
+
+// FitResponse: how well the resume fits the job, read together by the AI, why, and what it doesn't show.
+type FitResponse struct {
+	Score   int      `json:"score"`
+	Verdict string   `json:"verdict"`
+	Reasons []string `json:"reasons"`
+	Gaps    []string `json:"gaps"`
 }
 
 type MatchListResponse struct {
@@ -124,6 +140,10 @@ type MatchDetailResponse struct {
 	MatchResponse
 	ScoreBreakdown map[string]string `json:"scoreBreakdown"`
 	Analysis       *AnalysisResponse `json:"analysis" extensions:"x-nullable"`
+	// Abroad: the job is outside India; Sponsorship says what its description says about a work visa
+	// (YES, NO or UNKNOWN), only for jobs abroad
+	Abroad      bool   `json:"abroad"`
+	Sponsorship string `json:"sponsorship"`
 }
 
 type SkippedResponse struct {

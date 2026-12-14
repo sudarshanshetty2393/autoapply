@@ -45,6 +45,8 @@ type SkippedJobRepository interface {
 	Prune(
 		ctx context.Context, before time.Time, stage string, keepPerUser int, countsBefore time.Time, db *gorm.DB,
 	) (int64, httperror.AppError)
+	// TrimStage keeps only the newest keep skips of one stage for one user
+	TrimStage(ctx context.Context, userId string, stage string, keep int, db *gorm.DB) httperror.AppError
 	DeleteForJob(ctx context.Context, userId string, jobId string, searchProfileId string, db *gorm.DB) httperror.AppError
 	DeleteAllForUser(ctx context.Context, userId string, db *gorm.DB) httperror.AppError
 	List(ctx context.Context, filter SkipFilter, db *gorm.DB) ([]SkipRow, int64, httperror.AppError)
@@ -161,6 +163,22 @@ func (u skippedJobRepository) Prune(
 	}
 
 	return old.RowsAffected + extra.RowsAffected, nil
+}
+
+func (u skippedJobRepository) TrimStage(ctx context.Context, userId string, stage string, keep int, db *gorm.DB) httperror.AppError {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	err := tx.WithContext(ctx).Exec(`DELETE FROM skipped_jobs WHERE id IN (
+		SELECT id FROM skipped_jobs WHERE user_id = ? AND stage = ? ORDER BY updated_at DESC, id OFFSET ?)`, userId, stage, keep).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "trimming %s skips for user %s failed: %v", stage, userId, err)
+		return httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "pruning skipped jobs failed")
+	}
+
+	return nil
 }
 
 func (u skippedJobRepository) DeleteForJob(

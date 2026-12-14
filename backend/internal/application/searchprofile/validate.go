@@ -9,10 +9,12 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companytypeenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/experiencebandenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobcategoryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/unknownsalaryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/workmodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/place"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/skills"
 )
 
@@ -56,9 +58,26 @@ func (s *searchProfileService) apply(p *entity.SearchProfile, req SearchProfileR
 	}
 	if req.ExperienceMinYears != nil {
 		p.ExperienceMinYears = *req.ExperienceMinYears
+		p.ExperienceBand = nil
 	}
 	if req.ExperienceMaxYears != nil {
 		p.ExperienceMaxYears = *req.ExperienceMaxYears
+		p.ExperienceBand = nil
+	}
+	if req.ExperienceBand != nil {
+		if err := applyBand(p, *req.ExperienceBand); err != nil {
+			return err
+		}
+	}
+	if req.IncludeInternships != nil {
+		p.IncludeInternships = *req.IncludeInternships
+	}
+	if req.Places != nil {
+		places, err := s.cleanPlaces(*req.Places)
+		if err != nil {
+			return err
+		}
+		p.Places = places
 	}
 	if req.FreshnessDays != nil {
 		p.FreshnessDays = *req.FreshnessDays
@@ -95,7 +114,6 @@ func (s *searchProfileService) applyLists(p *entity.SearchProfile, req SearchPro
 		{"jobCategories", req.JobCategories, &p.JobCategories, upper},
 		{"targetRoles", req.TargetRoles, &p.TargetRoles, nil},
 		{"excludedTitleWords", req.ExcludedTitleWords, &p.ExcludedTitleWords, nil},
-		{"locations", req.Locations, &p.Locations, nil},
 		{"workModes", req.WorkModes, &p.WorkModes, upper},
 		{"tier1CompanyIds", req.Tier1CompanyIds, &p.Tier1CompanyIds, nil},
 		{"tier2CompanyIds", req.Tier2CompanyIds, &p.Tier2CompanyIds, nil},
@@ -157,10 +175,6 @@ func (s *searchProfileService) validate(p entity.SearchProfile) httperror.AppErr
 
 	if len(p.JobCategories) == 0 {
 		return badRequest("jobCategories must have at least 1 entry")
-	}
-
-	if len(p.TargetRoles) == 0 {
-		return badRequest("targetRoles must have at least 1 entry")
 	}
 
 	if err := checkRanges(p, s.settings.MaxFreshnessDays); err != nil {
@@ -267,4 +281,47 @@ func checkCompanies(p entity.SearchProfile) httperror.AppError {
 
 func badRequest(message string) httperror.AppError {
 	return httperror.NewHTTPError(httperror.BAD_REQUEST, message)
+}
+
+// applyBand sets the experience band and the years range it stands for; "" keeps the range and clears the band
+// (a range set by hand).
+func applyBand(p *entity.SearchProfile, value string) httperror.AppError {
+	value = strings.ToUpper(strings.TrimSpace(value))
+	if value == "" {
+		p.ExperienceBand = nil
+		return nil
+	}
+
+	band, ok := experiencebandenum.ExperienceBandEnumMap[value]
+	if !ok {
+		return httperror.NewHTTPError(httperror.BAD_REQUEST, fmt.Sprintf(msgInvalidChoice, "experienceBand", "FRESHER, JUNIOR, MID, SENIOR"))
+	}
+	p.ExperienceBand = &band
+	p.ExperienceMinYears, p.ExperienceMaxYears = band.Years()
+
+	return nil
+}
+
+// cleanPlaces checks and normalises the places a person can work: INDIA, REMOTE_INDIA, CITY:<city> (any spelling
+// of an Indian city becomes its key) and COUNTRY:<code>.
+func (s *searchProfileService) cleanPlaces(values []string) (pq.StringArray, httperror.AppError) {
+	cleaned := pq.StringArray{}
+	seen := map[string]bool{}
+
+	for _, v := range values {
+		token, ok := place.CleanWanted(v)
+		if !ok {
+			return nil, httperror.NewHTTPError(httperror.BAD_REQUEST, fmt.Sprintf("places: %q is not a place we know", v))
+		}
+		if seen[token] {
+			continue
+		}
+		seen[token] = true
+		cleaned = append(cleaned, token)
+	}
+	if len(cleaned) > s.settings.MaxListItems {
+		return nil, httperror.NewHTTPError(httperror.BAD_REQUEST, fmt.Sprintf(msgListTooLong, "places", s.settings.MaxListItems))
+	}
+
+	return cleaned, nil
 }

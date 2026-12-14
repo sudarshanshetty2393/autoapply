@@ -138,38 +138,7 @@ func (s *matchingService) matchForUser(
 
 	// decide first, outside the transaction: a close call between resumes may ask the AI, which must not hold
 	// the database open
-	type decision struct {
-		c             *Candidate
-		prior         entity.UserJobMatch
-		hasPrior      bool
-		best          *Outcome
-		bestProfile   entity.SearchProfile
-		wantsAnalysis bool
-	}
-
-	var (
-		decisions []decision
-		skips     []entity.SkippedJob
-	)
-	for _, c := range candidates {
-		prior, hasPrior := existing[c.Job.ID]
-		if hasPrior && slices.Contains(matchstatusenum.Locked, prior.Status) {
-			continue
-		}
-
-		best, bestProfile, jobSkips, wantsAnalysis := s.bestOutcome(c, profiles, user, now, userId)
-		skips = append(skips, jobSkips...)
-		if wantsAnalysis {
-			needAnalysis[c.Job.ID] = true
-		}
-		if best != nil {
-			s.settleResume(ctx, c, best, prior, hasPrior)
-		}
-
-		decisions = append(decisions, decision{
-			c: c, prior: prior, hasPrior: hasPrior, best: best, bestProfile: bestProfile, wantsAnalysis: wantsAnalysis,
-		})
-	}
+	decisions, skips := s.decide(ctx, userId, profiles, candidates, existing, user, now, needAnalysis)
 
 	return s.repo.Transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
 		for _, d := range decisions {
@@ -179,6 +148,11 @@ func (s *matchingService) matchForUser(
 			case best != nil:
 				if err := s.saveMatch(ctx, tx, c, *best, bestProfile, userId, prior, hasPrior); err != nil {
 					return err
+				}
+				if d.wantsReview {
+					if err := s.queueReview(ctx, tx, userId, c.Job.ID, best.Resume.VersionId); err != nil {
+						return err
+					}
 				}
 				user.SeenDedup[c.Job.DedupHash] = true
 				if !hasPrior {
@@ -208,14 +182,83 @@ func (s *matchingService) matchForUser(
 	})
 }
 
+// matchDecision is what matching decided for one job: its best outcome (nil: skipped) and what it waits for.
+type matchDecision struct {
+	c             *Candidate
+	prior         entity.UserJobMatch
+	hasPrior      bool
+	best          *Outcome
+	bestProfile   entity.SearchProfile
+	wantsAnalysis bool
+	wantsReview   bool
+}
+
+// decide runs every job through the user's profiles, settles close calls between resumes and blends in fit reviews.
+// Jobs whose match the user has acted on (Locked statuses) are left alone.
+func (s *matchingService) decide(
+	ctx context.Context, userId string, profiles []entity.SearchProfile, candidates []*Candidate,
+	existing map[string]entity.UserJobMatch, user *UserData, now time.Time, needAnalysis map[string]bool,
+) ([]matchDecision, []entity.SkippedJob) {
+	var (
+		decisions []matchDecision
+		skips     []entity.SkippedJob
+	)
+	for _, c := range candidates {
+		prior, hasPrior := existing[c.Job.ID]
+		if hasPrior && slices.Contains(matchstatusenum.Locked, prior.Status) {
+			continue
+		}
+
+		best, bestProfile, jobSkips, wantsAnalysis := s.bestOutcome(c, profiles, user, now, userId)
+		skips = append(skips, jobSkips...)
+		if wantsAnalysis {
+			needAnalysis[c.Job.ID] = true
+		}
+
+		wantsReview := false
+		if best != nil {
+			s.settleResume(ctx, c, best, prior, hasPrior)
+			var skip *entity.SkippedJob
+			skip, wantsReview = s.applyFit(c, best, bestProfile, user, userId)
+			if skip != nil {
+				skips = append(skips, *skip)
+				best = nil
+			}
+		}
+
+		decisions = append(decisions, matchDecision{
+			c: c, prior: prior, hasPrior: hasPrior, best: best, bestProfile: bestProfile, wantsAnalysis: wantsAnalysis,
+			wantsReview: wantsReview,
+		})
+	}
+
+	return decisions, skips
+}
+
 // saveSkips records why jobs were skipped: title skips as counts (and a few examples), the rest as rows.
 func (s *matchingService) saveSkips(ctx context.Context, tx *gorm.DB, skips []entity.SkippedJob, now time.Time) httperror.AppError {
 	rows, counts := splitTitleSkips(skips, s.settings.TitleSkipSamples, now)
 	if err := s.repo.SkippedJobRepository.UpsertMany(ctx, rows, tx); err != nil {
 		return err
 	}
+	if err := s.repo.SkippedJobRepository.AddCounts(ctx, counts, tx); err != nil {
+		return err
+	}
 
-	return s.repo.SkippedJobRepository.AddCounts(ctx, counts, tx)
+	// each run adds up to TitleSkipSamples examples, and a crawl of every company is its own run: keep only the
+	// newest examples per user now, not at the nightly cleanup
+	trimmed := map[string]bool{}
+	for _, c := range counts {
+		if trimmed[c.UserId] {
+			continue
+		}
+		trimmed[c.UserId] = true
+		if err := s.repo.SkippedJobRepository.TrimStage(ctx, c.UserId, string(skipstageenum.TITLE), s.settings.TitleSkipSamples, tx); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // splitTitleSkips: most jobs are skipped for their title, and a row for each (per user, per job) is what made the
@@ -318,6 +361,14 @@ func (s *matchingService) saveMatch(
 		"role": fmt.Sprintf(breakdownFormat, out.Score.Role), "mustHave": fmt.Sprintf(breakdownFormat, out.Score.MustHave),
 		"niceToHave": fmt.Sprintf(breakdownFormat, out.Score.NiceToHave), "similarity": fmt.Sprintf(breakdownFormat, out.Score.Similarity),
 		"similarityUsed": fmt.Sprint(out.Score.SimilarityUsed), "ctcLevel": out.Ctc.Level,
+		"quick": fmt.Sprintf(breakdownFormat, out.QuickScore),
+	}
+	if out.Score.ExperienceUsed {
+		match.ScoreBreakdown["experience"] = fmt.Sprintf(breakdownFormat, out.Score.Experience)
+	}
+	if out.Fit != nil {
+		match.ScoreBreakdown["fit"] = fmt.Sprint(out.Fit.Score)
+		match.ScoreBreakdown["fitVerdict"] = out.Fit.Verdict
 	}
 
 	status := statusFor(p, out)
@@ -413,6 +464,17 @@ func (s *matchingService) loadUser(
 
 	user.Bands = indexBands(bands)
 
+	if user.Reviews, err = s.repo.FitReviewRepository.ForJobs(ctx, userId, jobIds, nil); err != nil {
+		return nil, err
+	}
+	if s.settings.FitReviewsPerMonth > 0 && s.analyzer.HasLLM() {
+		used, err := s.repo.FitReviewRepository.CountSince(ctx, userId, monthStart(s.now()), nil)
+		if err != nil {
+			return nil, err
+		}
+		user.ReviewsLeft = max(0, s.settings.FitReviewsPerMonth-int(used))
+	}
+
 	return user, nil
 }
 
@@ -473,6 +535,7 @@ func usableResume(r entity.Resume, v entity.ResumeVersion) UsableResume {
 	if v.FocusSummary != nil {
 		u.FocusSummary = *v.FocusSummary
 	}
+	u.ExperienceYears = v.FocusExperienceYears
 
 	return u
 }

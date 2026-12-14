@@ -1970,8 +1970,33 @@ definitions:
         maxLength: 32
         type: string
     type: object
+  matching.FitResponse:
+    properties:
+      gaps:
+        items:
+          type: string
+        type: array
+      reasons:
+        items:
+          type: string
+        type: array
+      score:
+        type: integer
+      verdict:
+        type: string
+    required:
+    - gaps
+    - reasons
+    - score
+    - verdict
+    type: object
   matching.MatchDetailResponse:
     properties:
+      abroad:
+        description: |-
+          Abroad: the job is outside India; Sponsorship says what its description says about a work visa
+          (YES, NO or UNKNOWN), only for jobs abroad
+        type: boolean
       analysis:
         allOf:
         - $ref: '#/definitions/matching.AnalysisResponse'
@@ -1983,6 +2008,12 @@ definitions:
         x-nullable: true
       ctcSource:
         $ref: '#/definitions/ctcsourceenum.CtcSource'
+      fit:
+        allOf:
+        - $ref: '#/definitions/matching.FitResponse'
+        description: Fit is the AI's review of the match's resume against the job
+          (nil until it has read them)
+        x-nullable: true
       id:
         type: string
       job:
@@ -2006,6 +2037,8 @@ definitions:
         type: object
       searchProfileId:
         type: string
+      sponsorship:
+        type: string
       status:
         $ref: '#/definitions/matchstatusenum.MatchStatus'
       statusReason:
@@ -2014,10 +2047,12 @@ definitions:
       tier:
         type: integer
     required:
+    - abroad
     - analysis
     - createdAt
     - ctcEstimateLpa
     - ctcSource
+    - fit
     - id
     - job
     - missingSkills
@@ -2027,6 +2062,7 @@ definitions:
     - score
     - scoreBreakdown
     - searchProfileId
+    - sponsorship
     - status
     - statusReason
     - tier
@@ -2081,6 +2117,12 @@ definitions:
         x-nullable: true
       ctcSource:
         $ref: '#/definitions/ctcsourceenum.CtcSource'
+      fit:
+        allOf:
+        - $ref: '#/definitions/matching.FitResponse'
+        description: Fit is the AI's review of the match's resume against the job
+          (nil until it has read them)
+        x-nullable: true
       id:
         type: string
       job:
@@ -2111,6 +2153,7 @@ definitions:
     - createdAt
     - ctcEstimateLpa
     - ctcSource
+    - fit
     - id
     - job
     - missingSkills
@@ -2705,6 +2748,14 @@ definitions:
         type: array
       edited:
         type: boolean
+      experienceYears:
+        description: full-time experience read from the resume (pre-fills the search's
+          experience band) and graduation year
+        type: number
+        x-nullable: true
+      graduationYear:
+        type: integer
+        x-nullable: true
       mainStack:
         items:
           type: string
@@ -2719,6 +2770,8 @@ definitions:
     required:
     - domains
     - edited
+    - experienceYears
+    - graduationYear
     - mainStack
     - readAt
     - role
@@ -2983,12 +3036,67 @@ definitions:
     x-enum-varnames:
     - ADMIN
     - USER
+  searchprofile.BandOption:
+    properties:
+      band:
+        type: string
+      maxYears:
+        type: integer
+      minYears:
+        type: integer
+    required:
+    - band
+    - maxYears
+    - minYears
+    type: object
+  searchprofile.CityOption:
+    properties:
+      key:
+        type: string
+      name:
+        type: string
+      state:
+        type: string
+    required:
+    - key
+    - name
+    - state
+    type: object
+  searchprofile.CountryOption:
+    properties:
+      code:
+        type: string
+      name:
+        type: string
+    required:
+    - code
+    - name
+    type: object
   searchprofile.MessageResponse:
     properties:
       message:
         type: string
     required:
     - message
+    type: object
+  searchprofile.SearchOptionsResponse:
+    properties:
+      bands:
+        items:
+          $ref: '#/definitions/searchprofile.BandOption'
+        type: array
+      cities:
+        items:
+          $ref: '#/definitions/searchprofile.CityOption'
+        type: array
+      countries:
+        items:
+          $ref: '#/definitions/searchprofile.CountryOption'
+        type: array
+    required:
+    - bands
+    - cities
+    - countries
     type: object
   searchprofile.SearchProfileRequest:
     properties:
@@ -3018,6 +3126,10 @@ definitions:
           type: string
         type: array
         x-nullable: true
+      experienceBand:
+        description: '"" clears it (a range set by hand)'
+        type: string
+        x-nullable: true
       experienceMaxYears:
         type: integer
         x-nullable: true
@@ -3027,15 +3139,13 @@ definitions:
       freshnessDays:
         type: integer
         x-nullable: true
+      includeInternships:
+        type: boolean
+        x-nullable: true
       isEnabled:
         type: boolean
         x-nullable: true
       jobCategories:
-        items:
-          type: string
-        type: array
-        x-nullable: true
-      locations:
         items:
           type: string
         type: array
@@ -3051,6 +3161,11 @@ definitions:
         x-nullable: true
       name:
         type: string
+        x-nullable: true
+      places:
+        items:
+          type: string
+        type: array
         x-nullable: true
       requiredSkills:
         items:
@@ -3114,6 +3229,9 @@ definitions:
         items:
           type: string
         type: array
+      experienceBand:
+        type: string
+        x-nullable: true
       experienceMaxYears:
         type: integer
       experienceMinYears:
@@ -3122,13 +3240,11 @@ definitions:
         type: integer
       id:
         type: string
+      includeInternships:
+        type: boolean
       isEnabled:
         type: boolean
       jobCategories:
-        items:
-          type: string
-        type: array
-      locations:
         items:
           type: string
         type: array
@@ -3141,6 +3257,10 @@ definitions:
         type: integer
       name:
         type: string
+      places:
+        items:
+          type: string
+        type: array
       requiredSkills:
         items:
           type: string
@@ -3179,17 +3299,19 @@ definitions:
     - createdAt
     - excludedSkills
     - excludedTitleWords
+    - experienceBand
     - experienceMaxYears
     - experienceMinYears
     - freshnessDays
     - id
+    - includeInternships
     - isEnabled
     - jobCategories
-    - locations
     - maxCtcLpa
     - minCtcLpa
     - minMatchScore
     - name
+    - places
     - requiredSkills
     - targetRoles
     - tier1CompanyIds
@@ -5315,6 +5437,20 @@ paths:
       summary: Set your own salary band
       tags:
       - Matching
+  /api/v1/search-options:
+    get:
+      description: Indian cities and countries for places (CITY:<key>, COUNTRY:<code>),
+        and experience bands
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Options
+          schema:
+            $ref: '#/definitions/searchprofile.SearchOptionsResponse'
+      summary: What a search can pick from
+      tags:
+      - Search profiles
   /api/v1/search-profiles:
     get:
       produces:

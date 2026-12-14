@@ -151,3 +151,15 @@ func (sc *SearchProfileController) DeleteSearchProfile(c *gin.Context) httperror
 
 	return nil
 }
+
+// @Summary What a search can pick from
+// @Description Indian cities and countries for places (CITY:<key>, COUNTRY:<code>), and experience bands
+// @Tags Search profiles
+// @Produce json
+// @Success 200 {object} SearchOptionsResponse "Options"
+// @Router /api/v1/search-options [get]
+func (sc *SearchProfileController) GetSearchOptions(c *gin.Context) httperror.AppError {
+	c.JSON(http.StatusOK, SearchOptions())
+
+	return nil
+}

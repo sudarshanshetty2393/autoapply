@@ -3445,6 +3445,27 @@
                 }
             }
         },
+        "/api/v1/search-options": {
+            "get": {
+                "description": "Indian cities and countries for places (CITY:<key>, COUNTRY:<code>), and experience bands",
+                "tags": [
+                    "Search profiles"
+                ],
+                "summary": "What a search can pick from",
+                "responses": {
+                    "200": {
+                        "description": "Options",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/searchprofile.SearchOptionsResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/search-profiles": {
             "get": {
                 "tags": [
@@ -6505,13 +6526,44 @@
                     }
                 }
             },
+            "matching.FitResponse": {
+                "type": "object",
+                "required": [
+                    "gaps",
+                    "reasons",
+                    "score",
+                    "verdict"
+                ],
+                "properties": {
+                    "gaps": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "reasons": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "score": {
+                        "type": "integer"
+                    },
+                    "verdict": {
+                        "type": "string"
+                    }
+                }
+            },
             "matching.MatchDetailResponse": {
                 "type": "object",
                 "required": [
+                    "abroad",
                     "analysis",
                     "createdAt",
                     "ctcEstimateLpa",
                     "ctcSource",
+                    "fit",
                     "id",
                     "job",
                     "missingSkills",
@@ -6521,11 +6573,16 @@
                     "score",
                     "scoreBreakdown",
                     "searchProfileId",
+                    "sponsorship",
                     "status",
                     "statusReason",
                     "tier"
                 ],
                 "properties": {
+                    "abroad": {
+                        "description": "Abroad: the job is outside India; Sponsorship says what its description says about a work visa\n(YES, NO or UNKNOWN), only for jobs abroad",
+                        "type": "boolean"
+                    },
                     "analysis": {
                         "allOf": [
                             {
@@ -6543,6 +6600,15 @@
                     },
                     "ctcSource": {
                         "$ref": "#/components/schemas/ctcsourceenum.CtcSource"
+                    },
+                    "fit": {
+                        "description": "Fit is the AI's review of the match's resume against the job (nil until it has read them)",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/matching.FitResponse"
+                            }
+                        ],
+                        "nullable": true
                     },
                     "id": {
                         "type": "string"
@@ -6576,6 +6642,9 @@
                         }
                     },
                     "searchProfileId": {
+                        "type": "string"
+                    },
+                    "sponsorship": {
                         "type": "string"
                     },
                     "status": {
@@ -6654,6 +6723,7 @@
                     "createdAt",
                     "ctcEstimateLpa",
                     "ctcSource",
+                    "fit",
                     "id",
                     "job",
                     "missingSkills",
@@ -6676,6 +6746,15 @@
                     },
                     "ctcSource": {
                         "$ref": "#/components/schemas/ctcsourceenum.CtcSource"
+                    },
+                    "fit": {
+                        "description": "Fit is the AI's review of the match's resume against the job (nil until it has read them)",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/matching.FitResponse"
+                            }
+                        ],
+                        "nullable": true
                     },
                     "id": {
                         "type": "string"
@@ -7521,6 +7600,8 @@
                 "required": [
                     "domains",
                     "edited",
+                    "experienceYears",
+                    "graduationYear",
                     "mainStack",
                     "readAt",
                     "role",
@@ -7535,6 +7616,15 @@
                     },
                     "edited": {
                         "type": "boolean"
+                    },
+                    "experienceYears": {
+                        "description": "full-time experience read from the resume (pre-fills the search's experience band) and graduation year",
+                        "type": "number",
+                        "nullable": true
+                    },
+                    "graduationYear": {
+                        "type": "integer",
+                        "nullable": true
                     },
                     "mainStack": {
                         "type": "array",
@@ -7921,6 +8011,59 @@
                     "USER"
                 ]
             },
+            "searchprofile.BandOption": {
+                "type": "object",
+                "required": [
+                    "band",
+                    "maxYears",
+                    "minYears"
+                ],
+                "properties": {
+                    "band": {
+                        "type": "string"
+                    },
+                    "maxYears": {
+                        "type": "integer"
+                    },
+                    "minYears": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "searchprofile.CityOption": {
+                "type": "object",
+                "required": [
+                    "key",
+                    "name",
+                    "state"
+                ],
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "state": {
+                        "type": "string"
+                    }
+                }
+            },
+            "searchprofile.CountryOption": {
+                "type": "object",
+                "required": [
+                    "code",
+                    "name"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
             "searchprofile.MessageResponse": {
                 "type": "object",
                 "required": [
@@ -7929,6 +8072,34 @@
                 "properties": {
                     "message": {
                         "type": "string"
+                    }
+                }
+            },
+            "searchprofile.SearchOptionsResponse": {
+                "type": "object",
+                "required": [
+                    "bands",
+                    "cities",
+                    "countries"
+                ],
+                "properties": {
+                    "bands": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/searchprofile.BandOption"
+                        }
+                    },
+                    "cities": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/searchprofile.CityOption"
+                        }
+                    },
+                    "countries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/searchprofile.CountryOption"
+                        }
                     }
                 }
             },
@@ -7971,6 +8142,11 @@
                         },
                         "nullable": true
                     },
+                    "experienceBand": {
+                        "description": "\"\" clears it (a range set by hand)",
+                        "type": "string",
+                        "nullable": true
+                    },
                     "experienceMaxYears": {
                         "type": "integer",
                         "nullable": true
@@ -7983,18 +8159,15 @@
                         "type": "integer",
                         "nullable": true
                     },
+                    "includeInternships": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
                     "isEnabled": {
                         "type": "boolean",
                         "nullable": true
                     },
                     "jobCategories": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "nullable": true
-                    },
-                    "locations": {
                         "type": "array",
                         "items": {
                             "type": "string"
@@ -8015,6 +8188,13 @@
                     },
                     "name": {
                         "type": "string",
+                        "nullable": true
+                    },
+                    "places": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
                         "nullable": true
                     },
                     "requiredSkills": {
@@ -8083,17 +8263,19 @@
                     "createdAt",
                     "excludedSkills",
                     "excludedTitleWords",
+                    "experienceBand",
                     "experienceMaxYears",
                     "experienceMinYears",
                     "freshnessDays",
                     "id",
+                    "includeInternships",
                     "isEnabled",
                     "jobCategories",
-                    "locations",
                     "maxCtcLpa",
                     "minCtcLpa",
                     "minMatchScore",
                     "name",
+                    "places",
                     "requiredSkills",
                     "targetRoles",
                     "tier1CompanyIds",
@@ -8138,6 +8320,10 @@
                             "type": "string"
                         }
                     },
+                    "experienceBand": {
+                        "type": "string",
+                        "nullable": true
+                    },
                     "experienceMaxYears": {
                         "type": "integer"
                     },
@@ -8150,16 +8336,13 @@
                     "id": {
                         "type": "string"
                     },
+                    "includeInternships": {
+                        "type": "boolean"
+                    },
                     "isEnabled": {
                         "type": "boolean"
                     },
                     "jobCategories": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        }
-                    },
-                    "locations": {
                         "type": "array",
                         "items": {
                             "type": "string"
@@ -8177,6 +8360,12 @@
                     },
                     "name": {
                         "type": "string"
+                    },
+                    "places": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
                     },
                     "requiredSkills": {
                         "type": "array",

@@ -47,3 +47,18 @@ export const CTC_SOURCE: Record<string, string> = {
   BAND: "from the company's usual band",
   UNKNOWN: 'not known',
 }
+
+/** The AI's verdict after reading the resume and the job together. */
+export const FIT_VERDICT: Record<string, { label: string; tone: 'good' | 'amber' | 'bad' }> = {
+  STRONG: { label: 'Strong fit', tone: 'good' },
+  GOOD: { label: 'Good fit', tone: 'good' },
+  STRETCH: { label: 'Stretch', tone: 'amber' },
+  WEAK: { label: 'Weak fit', tone: 'bad' },
+}
+
+/** What a job abroad says about a work visa. */
+export const SPONSORSHIP: Record<string, string> = {
+  YES: 'mentioned',
+  NO: 'not offered',
+  UNKNOWN: 'not stated',
+}

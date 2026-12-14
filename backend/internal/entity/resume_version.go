@@ -35,6 +35,9 @@ type ResumeVersion struct {
 	FocusStack   pq.StringArray `gorm:"type:text[]"`
 	FocusDomains pq.StringArray `gorm:"type:text[]"`
 	FocusSummary *string
-	FocusAt      *time.Time
-	FocusEdited  bool
+	// full-time experience in years and the year the latest degree ends, as the AI read them (nil: not read)
+	FocusExperienceYears *float64
+	FocusGraduationYear  *int
+	FocusAt              *time.Time
+	FocusEdited          bool
 }

@@ -11,6 +11,7 @@ import {
   useDeleteSearchProfile,
   useUpdateSearchProfile,
 } from '@/features/search/queries'
+import { categoryLabel, MAX_PROFILES } from '@/features/search/options'
 import { SearchEditor } from '@/features/search/search-editor'
 import { cn } from '@/lib/cn'
 import { Button } from '@/ui/button'
@@ -21,8 +22,6 @@ import { Panel } from '@/ui/panel'
 import { Skeleton } from '@/ui/skeleton'
 import { Switch } from '@/ui/switch'
 import { toast } from '@/ui/toaster'
-
-const MAX_PROFILES = 5
 
 export const Route = createFileRoute('/_app/search')({
   validateSearch: (s: Record<string, unknown>): { id?: string } => ({
@@ -154,7 +153,7 @@ function ProfileTab({
         <span className="truncate text-sm font-medium">{p.name}</span>
         <span className="truncate text-xs text-muted">
           {p.isEnabled
-            ? `${p.targetRoles.length} title${p.targetRoles.length === 1 ? '' : 's'} · min score ${p.minMatchScore}`
+            ? `${p.jobCategories.map(categoryLabel).join(', ') || 'No category'} · min score ${p.minMatchScore}`
             : 'Off'}
         </span>
       </button>

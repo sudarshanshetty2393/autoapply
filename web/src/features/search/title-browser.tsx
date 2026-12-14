@@ -6,7 +6,7 @@ import { Button } from '@/ui/button'
 import { Dialog, DialogContent, DialogTrigger } from '@/ui/dialog'
 import { Input } from '@/ui/input'
 
-import { JOB_CATEGORIES } from './options'
+import { JOB_CATEGORIES, MAX_LIST_ITEMS } from './options'
 
 /**
  * Browse the suggested job titles by category and add several at once. The chosen categories come first; the
@@ -16,7 +16,7 @@ export function TitleBrowser({
   categories,
   value,
   onChange,
-  max = 50,
+  max = MAX_LIST_ITEMS,
 }: {
   categories: string[]
   value: string[]
@@ -73,7 +73,7 @@ export function TitleBrowser({
       </DialogTrigger>
       <DialogContent
         title="Browse job titles"
-        description="Tap the titles to look for, then add them. A job matches when its title has every word of one of yours."
+        description="Your job categories already cover their usual titles. Tap any extra ones to include, then add them."
         className="max-w-2xl"
       >
         <div className="relative">

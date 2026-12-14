@@ -222,9 +222,8 @@ func newSearchSettings(c config.SearchConfig) searchprofile.Settings {
 		DefaultExcludedTitleWords: common.SplitList(c.DefaultExcludedTitleWords),
 		DefaultMinCtcLpa:          c.DefaultMinCtcLpa,
 		DefaultUnknownSalaryRule:  c.DefaultUnknownSalaryRule,
-		DefaultExperienceMinYears: c.DefaultExperienceMinYears,
-		DefaultExperienceMaxYears: c.DefaultExperienceMaxYears,
-		DefaultLocations:          common.SplitList(c.DefaultLocations),
+		DefaultExperienceBand:     c.DefaultExperienceBand,
+		DefaultPlaces:             common.SplitList(c.DefaultPlaces),
 		DefaultWorkModes:          common.SplitList(c.DefaultWorkModes),
 		DefaultFreshnessDays:      c.DefaultFreshnessDays,
 		DefaultApplyMode:          c.DefaultApplyMode,
@@ -321,6 +320,9 @@ func newMatchingSettings(c *config.Config) matching.Settings {
 		FocusPoints:        c.Match.FocusPoints,
 		PickMargin:         c.Match.ResumePickMargin,
 		PickMax:            c.Match.ResumePickMax,
+		FitReviewsPerMonth: c.Match.FitReviewsPerMonth,
+		FitWeight:          c.Match.FitWeight,
+		FitMaxAttempts:     c.Match.FitMaxAttempts,
 	}
 }
 

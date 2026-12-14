@@ -169,6 +169,7 @@ func registerJobRoutes(user *gin.RouterGroup, s job.JobService) {
 func registerSearchProfileRoutes(user *gin.RouterGroup, s searchprofile.SearchProfileService) {
 	ctrl := searchprofile.NewSearchProfileController(s)
 
+	user.GET("/search-options", wrapHandler(ctrl.GetSearchOptions))
 	user.GET("/search-profiles", wrapHandler(ctrl.ListSearchProfiles))
 	user.POST("/search-profiles", wrapHandler(ctrl.CreateSearchProfile))
 	user.GET("/search-profiles/:id", wrapHandler(ctrl.GetSearchProfile))

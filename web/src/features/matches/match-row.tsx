@@ -9,7 +9,7 @@ import { ScoreRing } from '@/ui/score-ring'
 import { Tooltip } from '@/ui/tooltip'
 
 import type { Match } from './queries'
-import { STATUS_LABEL } from './status'
+import { FIT_VERDICT, STATUS_LABEL } from './status'
 
 export const MatchRow = forwardRef<
   HTMLDivElement,
@@ -39,6 +39,7 @@ export const MatchRow = forwardRef<
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-[15px] font-medium">{m.job.title}</span>
           {!reviewing ? <Pill tone={status.tone}>{status.label}</Pill> : null}
+          <FitChip match={m} />
         </span>
         <span className="truncate text-[13px] text-muted">
           {m.job.company}
@@ -97,3 +98,19 @@ export const MatchRow = forwardRef<
   )
 })
 MatchRow.displayName = 'MatchRow'
+
+/** The AI review's verdict and score; a quiet note while a match waiting for review hasn't been read yet. */
+export function FitChip({ match: m }: { match: Pick<Match, 'fit' | 'status'> }) {
+  if (!m.fit) {
+    return m.status === 'REVIEW' ? (
+      <span className="shrink-0 text-[11.5px] whitespace-nowrap text-faint">AI review pending</span>
+    ) : null
+  }
+  const v = FIT_VERDICT[m.fit.verdict]
+  if (!v) return null
+  return (
+    <Pill tone={v.tone} className="shrink-0">
+      {v.label} <span className="font-mono tabular-nums">{m.fit.score}</span>
+    </Pill>
+  )
+}

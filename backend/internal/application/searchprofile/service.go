@@ -8,10 +8,12 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodeenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/experiencebandenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/unknownsalaryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/place"
 )
 
 const MsgSearchProfileNotFound = "search profile not found"
@@ -169,6 +171,8 @@ func (s *searchProfileService) notify(ctx context.Context, userId string) {
 
 func (s *searchProfileService) defaults(userId string) entity.SearchProfile {
 	d := s.settings
+	band := experiencebandenum.ExperienceBand(d.DefaultExperienceBand)
+	minYears, maxYears := band.Years()
 
 	return entity.SearchProfile{
 		UserId:             userId,
@@ -179,9 +183,10 @@ func (s *searchProfileService) defaults(userId string) entity.SearchProfile {
 		ExcludedTitleWords: pq.StringArray(d.DefaultExcludedTitleWords),
 		MinCtcLpa:          d.DefaultMinCtcLpa,
 		UnknownSalaryRule:  unknownsalaryenum.UnknownSalaryRule(d.DefaultUnknownSalaryRule),
-		ExperienceMinYears: d.DefaultExperienceMinYears,
-		ExperienceMaxYears: d.DefaultExperienceMaxYears,
-		Locations:          pq.StringArray(d.DefaultLocations),
+		ExperienceBand:     &band,
+		ExperienceMinYears: minYears,
+		ExperienceMaxYears: maxYears,
+		Places:             pq.StringArray(d.DefaultPlaces),
 		WorkModes:          pq.StringArray(d.DefaultWorkModes),
 		Tier1CompanyIds:    pq.StringArray{},
 		Tier2CompanyIds:    pq.StringArray{},
@@ -214,7 +219,9 @@ func toResponse(p entity.SearchProfile) SearchProfileResponse {
 		UnknownSalaryRule:  string(p.UnknownSalaryRule),
 		ExperienceMinYears: p.ExperienceMinYears,
 		ExperienceMaxYears: p.ExperienceMaxYears,
-		Locations:          nonNil(p.Locations),
+		ExperienceBand:     bandString(p.ExperienceBand),
+		IncludeInternships: p.IncludeInternships,
+		Places:             nonNil(p.Places),
 		WorkModes:          nonNil(p.WorkModes),
 		Tier1CompanyIds:    nonNil(p.Tier1CompanyIds),
 		Tier2CompanyIds:    nonNil(p.Tier2CompanyIds),
@@ -241,4 +248,30 @@ func nonNil(values []string) []string {
 	}
 
 	return values
+}
+
+func bandString(b *experiencebandenum.ExperienceBand) *string {
+	if b == nil {
+		return nil
+	}
+	v := string(*b)
+
+	return &v
+}
+
+// SearchOptions are the cities, countries and experience bands a search can pick from (the same for everyone).
+func SearchOptions() SearchOptionsResponse {
+	resp := SearchOptionsResponse{}
+	for _, c := range place.IndiaCities() {
+		resp.Cities = append(resp.Cities, CityOption{Key: c.Key, Name: c.Name, State: c.State})
+	}
+	for _, c := range place.Countries() {
+		resp.Countries = append(resp.Countries, CountryOption{Code: c.Code, Name: c.Name})
+	}
+	for _, b := range experiencebandenum.Ordered {
+		lo, hi := b.Years()
+		resp.Bands = append(resp.Bands, BandOption{Band: string(b), MinYears: lo, MaxYears: hi})
+	}
+
+	return resp
 }

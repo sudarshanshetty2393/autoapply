@@ -2994,6 +2994,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/search-options": {
+            "get": {
+                "description": "Indian cities and countries for places (CITY:\u003ckey\u003e, COUNTRY:\u003ccode\u003e), and experience bands",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Search profiles"
+                ],
+                "summary": "What a search can pick from",
+                "responses": {
+                    "200": {
+                        "description": "Options",
+                        "schema": {
+                            "$ref": "#/definitions/searchprofile.SearchOptionsResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/search-profiles": {
             "get": {
                 "produces": [
@@ -6004,13 +6024,44 @@ const docTemplate = `{
                 }
             }
         },
+        "matching.FitResponse": {
+            "type": "object",
+            "required": [
+                "gaps",
+                "reasons",
+                "score",
+                "verdict"
+            ],
+            "properties": {
+                "gaps": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "score": {
+                    "type": "integer"
+                },
+                "verdict": {
+                    "type": "string"
+                }
+            }
+        },
         "matching.MatchDetailResponse": {
             "type": "object",
             "required": [
+                "abroad",
                 "analysis",
                 "createdAt",
                 "ctcEstimateLpa",
                 "ctcSource",
+                "fit",
                 "id",
                 "job",
                 "missingSkills",
@@ -6020,11 +6071,16 @@ const docTemplate = `{
                 "score",
                 "scoreBreakdown",
                 "searchProfileId",
+                "sponsorship",
                 "status",
                 "statusReason",
                 "tier"
             ],
             "properties": {
+                "abroad": {
+                    "description": "Abroad: the job is outside India; Sponsorship says what its description says about a work visa\n(YES, NO or UNKNOWN), only for jobs abroad",
+                    "type": "boolean"
+                },
                 "analysis": {
                     "allOf": [
                         {
@@ -6042,6 +6098,15 @@ const docTemplate = `{
                 },
                 "ctcSource": {
                     "$ref": "#/definitions/ctcsourceenum.CtcSource"
+                },
+                "fit": {
+                    "description": "Fit is the AI's review of the match's resume against the job (nil until it has read them)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/matching.FitResponse"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "id": {
                     "type": "string"
@@ -6075,6 +6140,9 @@ const docTemplate = `{
                     }
                 },
                 "searchProfileId": {
+                    "type": "string"
+                },
+                "sponsorship": {
                     "type": "string"
                 },
                 "status": {
@@ -6153,6 +6221,7 @@ const docTemplate = `{
                 "createdAt",
                 "ctcEstimateLpa",
                 "ctcSource",
+                "fit",
                 "id",
                 "job",
                 "missingSkills",
@@ -6175,6 +6244,15 @@ const docTemplate = `{
                 },
                 "ctcSource": {
                     "$ref": "#/definitions/ctcsourceenum.CtcSource"
+                },
+                "fit": {
+                    "description": "Fit is the AI's review of the match's resume against the job (nil until it has read them)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/matching.FitResponse"
+                        }
+                    ],
+                    "x-nullable": true
                 },
                 "id": {
                     "type": "string"
@@ -7020,6 +7098,8 @@ const docTemplate = `{
             "required": [
                 "domains",
                 "edited",
+                "experienceYears",
+                "graduationYear",
                 "mainStack",
                 "readAt",
                 "role",
@@ -7034,6 +7114,15 @@ const docTemplate = `{
                 },
                 "edited": {
                     "type": "boolean"
+                },
+                "experienceYears": {
+                    "description": "full-time experience read from the resume (pre-fills the search's experience band) and graduation year",
+                    "type": "number",
+                    "x-nullable": true
+                },
+                "graduationYear": {
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "mainStack": {
                     "type": "array",
@@ -7420,6 +7509,59 @@ const docTemplate = `{
                 "USER"
             ]
         },
+        "searchprofile.BandOption": {
+            "type": "object",
+            "required": [
+                "band",
+                "maxYears",
+                "minYears"
+            ],
+            "properties": {
+                "band": {
+                    "type": "string"
+                },
+                "maxYears": {
+                    "type": "integer"
+                },
+                "minYears": {
+                    "type": "integer"
+                }
+            }
+        },
+        "searchprofile.CityOption": {
+            "type": "object",
+            "required": [
+                "key",
+                "name",
+                "state"
+            ],
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                }
+            }
+        },
+        "searchprofile.CountryOption": {
+            "type": "object",
+            "required": [
+                "code",
+                "name"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "searchprofile.MessageResponse": {
             "type": "object",
             "required": [
@@ -7428,6 +7570,34 @@ const docTemplate = `{
             "properties": {
                 "message": {
                     "type": "string"
+                }
+            }
+        },
+        "searchprofile.SearchOptionsResponse": {
+            "type": "object",
+            "required": [
+                "bands",
+                "cities",
+                "countries"
+            ],
+            "properties": {
+                "bands": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/searchprofile.BandOption"
+                    }
+                },
+                "cities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/searchprofile.CityOption"
+                    }
+                },
+                "countries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/searchprofile.CountryOption"
+                    }
                 }
             }
         },
@@ -7470,6 +7640,11 @@ const docTemplate = `{
                     },
                     "x-nullable": true
                 },
+                "experienceBand": {
+                    "description": "\"\" clears it (a range set by hand)",
+                    "type": "string",
+                    "x-nullable": true
+                },
                 "experienceMaxYears": {
                     "type": "integer",
                     "x-nullable": true
@@ -7482,18 +7657,15 @@ const docTemplate = `{
                     "type": "integer",
                     "x-nullable": true
                 },
+                "includeInternships": {
+                    "type": "boolean",
+                    "x-nullable": true
+                },
                 "isEnabled": {
                     "type": "boolean",
                     "x-nullable": true
                 },
                 "jobCategories": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "x-nullable": true
-                },
-                "locations": {
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -7514,6 +7686,13 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string",
+                    "x-nullable": true
+                },
+                "places": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
                     "x-nullable": true
                 },
                 "requiredSkills": {
@@ -7582,17 +7761,19 @@ const docTemplate = `{
                 "createdAt",
                 "excludedSkills",
                 "excludedTitleWords",
+                "experienceBand",
                 "experienceMaxYears",
                 "experienceMinYears",
                 "freshnessDays",
                 "id",
+                "includeInternships",
                 "isEnabled",
                 "jobCategories",
-                "locations",
                 "maxCtcLpa",
                 "minCtcLpa",
                 "minMatchScore",
                 "name",
+                "places",
                 "requiredSkills",
                 "targetRoles",
                 "tier1CompanyIds",
@@ -7637,6 +7818,10 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "experienceBand": {
+                    "type": "string",
+                    "x-nullable": true
+                },
                 "experienceMaxYears": {
                     "type": "integer"
                 },
@@ -7649,16 +7834,13 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
+                "includeInternships": {
+                    "type": "boolean"
+                },
                 "isEnabled": {
                     "type": "boolean"
                 },
                 "jobCategories": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "locations": {
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -7676,6 +7858,12 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "places": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "requiredSkills": {
                     "type": "array",

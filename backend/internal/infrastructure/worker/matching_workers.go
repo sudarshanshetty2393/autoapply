@@ -26,6 +26,22 @@ func (w *AnalyzeJobWorker) Work(ctx context.Context, job *river.Job[queue.Analyz
 	return err
 }
 
+// FitReviewWorker has the AI review one resume against one job; when every LLM is busy it waits (snooze).
+type FitReviewWorker struct {
+	river.WorkerDefaults[queue.FitReviewArgs]
+	matchingService matching.MatchingService
+}
+
+func (w *FitReviewWorker) Work(ctx context.Context, job *river.Job[queue.FitReviewArgs]) error {
+	err := w.matchingService.ReviewFit(ctx, job.Args)
+	if wait, limited := matching.IsRateLimited(err); limited {
+		logger.GetLogger().InfoCtx(ctx, "llm busy; reviewing job %s for user %s again in %s", job.Args.JobId, job.Args.UserId, wait)
+		return river.JobSnooze(wait)
+	}
+
+	return err
+}
+
 type MatchJobsWorker struct {
 	river.WorkerDefaults[queue.MatchJobsArgs]
 	matchingService matching.MatchingService

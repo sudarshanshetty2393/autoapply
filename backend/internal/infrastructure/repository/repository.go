@@ -26,6 +26,7 @@ type Repository struct {
 	JDAnalysisRepository   JDAnalysisRepository
 	SalaryBandRepository   SalaryBandRepository
 	UserJobMatchRepository UserJobMatchRepository
+	FitReviewRepository    FitReviewRepository
 	SkippedJobRepository   SkippedJobRepository
 	PeriodicRunRepository  PeriodicRunRepository
 
@@ -64,6 +65,7 @@ func NewRepository(db *gorm.DB) Repository {
 		JDAnalysisRepository:   NewJDAnalysisRepository(db),
 		SalaryBandRepository:   NewSalaryBandRepository(db),
 		UserJobMatchRepository: NewUserJobMatchRepository(db),
+		FitReviewRepository:    NewFitReviewRepository(db),
 		SkippedJobRepository:   NewSkippedJobRepository(db),
 		PeriodicRunRepository:  NewPeriodicRunRepository(db),
 

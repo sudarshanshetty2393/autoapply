@@ -12,6 +12,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/place"
 )
 
 const (
@@ -49,9 +50,20 @@ func (s *matchingService) ListMatches(ctx context.Context, userId string, req Li
 		return MatchListResponse{}, err
 	}
 
+	jobIds := make([]string, 0, len(rows))
+	for _, r := range rows {
+		jobIds = append(jobIds, r.JobId)
+	}
+	reviews, err := s.repo.FitReviewRepository.ForJobs(ctx, userId, jobIds, nil)
+	if err != nil {
+		return MatchListResponse{}, err
+	}
+
 	resp := MatchListResponse{Matches: make([]MatchResponse, 0, len(rows)), Total: total, Page: page, PageSize: size}
 	for _, r := range rows {
-		resp.Matches = append(resp.Matches, toMatchResponse(r))
+		m := toMatchResponse(r)
+		m.Fit = fitResponse(reviews, r.JobId, r.ResumeVersionId)
+		resp.Matches = append(resp.Matches, m)
 	}
 
 	return resp, nil
@@ -64,6 +76,11 @@ func (s *matchingService) GetMatch(ctx context.Context, userId string, id string
 	}
 
 	resp := MatchDetailResponse{MatchResponse: toMatchResponse(row), ScoreBreakdown: map[string]string(row.ScoreBreakdown)}
+	reviews, err := s.repo.FitReviewRepository.ForJobs(ctx, userId, []string{row.JobId}, nil)
+	if err != nil {
+		return MatchDetailResponse{}, err
+	}
+	resp.Fit = fitResponse(reviews, row.JobId, row.ResumeVersionId)
 
 	job, err := s.repo.JobRepository.GetById(ctx, row.JobId, nil)
 	if err != nil {
@@ -71,6 +88,15 @@ func (s *matchingService) GetMatch(ctx context.Context, userId string, id string
 	}
 
 	if job != nil {
+		mode := ""
+		if job.WorkMode != nil {
+			mode = *job.WorkMode
+		}
+		if pl := place.Read(job.Locations, mode); len(pl.Countries) > 0 && !pl.InIndia() {
+			resp.Abroad = true
+			resp.Sponsorship = string(place.SponsorshipText(job.JdText))
+		}
+
 		analysis, err := s.repo.JDAnalysisRepository.GetByHash(ctx, job.JdHash, nil)
 		if err != nil {
 			return MatchDetailResponse{}, err
@@ -309,4 +335,14 @@ func nonNil(values []string) []string {
 	}
 
 	return values
+}
+
+// fitResponse is the review of the match's own resume version, if the AI has read them.
+func fitResponse(reviews map[string]entity.FitReview, jobId string, versionId string) *FitResponse {
+	r, ok := reviews[repository.FitKey(jobId, versionId)]
+	if !ok {
+		return nil
+	}
+
+	return &FitResponse{Score: r.Score, Verdict: r.Verdict, Reasons: nonNil(r.Reasons), Gaps: nonNil(r.Gaps)}
 }

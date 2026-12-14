@@ -136,13 +136,12 @@ type WorkerConfig struct {
 type SearchConfig struct {
 	DefaultName               string  `default:"My search"`
 	DefaultJobCategories      string  `default:"BACKEND,FULL_STACK"`
-	DefaultTargetRoles        string  `default:"SDE-1,SDE-2,Software Engineer,Backend Engineer,Full Stack Engineer"`
-	DefaultExcludedTitleWords string  `default:"Senior,Lead,Staff,Principal,Manager,Intern,QA"`
+	DefaultTargetRoles        string  `default:""` // extra titles to include; the job categories already cover their titles
+	DefaultExcludedTitleWords string  `default:""` // seniority comes from the experience band, not skip words
 	DefaultMinCtcLpa          float64 `default:"0"`
 	DefaultUnknownSalaryRule  string  `default:"REVIEW"`
-	DefaultExperienceMinYears int     `default:"0"`
-	DefaultExperienceMaxYears int     `default:"3"`
-	DefaultLocations          string  `default:"Bengaluru,Hyderabad,Pune,Remote"`
+	DefaultExperienceBand     string  `default:"FRESHER"`            // FRESHER, JUNIOR, MID or SENIOR; sets the years range
+	DefaultPlaces             string  `default:"INDIA,REMOTE_INDIA"` // INDIA, CITY:<key>, REMOTE_INDIA, COUNTRY:<code>
 	DefaultWorkModes          string  `default:"ONSITE,HYBRID,REMOTE"`
 	DefaultFreshnessDays      int     `default:"7"`
 	DefaultApplyMode          string  `default:"REVIEW_FIRST"`
@@ -257,11 +256,16 @@ type MatchConfig struct {
 	RematchDebounceSec  int     `default:"5"` // settings changes within this window share one rematch
 	UsdToInr            float64 `default:"85"`
 	MaxSuggestedSkills  int     `default:"25"`
-	TitleSkipSamples    int     `default:"50"` // title skips are counted; this many per run are kept to show as examples
+	TitleSkipSamples    int     `default:"50"` // title skips are counted; the newest this many per user are kept to show as examples
 	SalaryBandsFile     string  `default:"seed/salary_bands.csv"`
 	FocusPoints         float64 `default:"15"` // most points a resume's focus (role, main stack) adds when picking a resume
 	ResumePickMargin    float64 `default:"10"` // resumes this close are a close call: the AI picks among them
 	ResumePickMax       int     `default:"4"`  // at most this many resumes are offered to the AI
+	// the AI reads the resume and the job together for matches that pass every filter: this many a month per user
+	// (0: off), weighted FitWeight in the match's score
+	FitReviewsPerMonth int     `default:"300"`
+	FitWeight          float64 `default:"0.5"`
+	FitMaxAttempts     int     `default:"3"`
 }
 
 // BrowserConfig sizes the headless Chrome pool used to fill application forms.

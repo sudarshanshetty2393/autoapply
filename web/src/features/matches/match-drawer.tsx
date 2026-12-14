@@ -17,13 +17,31 @@ import { Skeleton } from '@/ui/skeleton'
 import { toast } from '@/ui/toaster'
 
 import { jobQuery, type MatchDetail, matchQuery, useApprove, useDryRunNow, useReject } from './queries'
-import { CTC_SOURCE, STATUS_LABEL } from './status'
+import { FitChip } from './match-row'
+import { CTC_SOURCE, SPONSORSHIP, STATUS_LABEL } from './status'
 
+// outOf: the breakdown stores the first four and experience as 0–1, the quick score and AI fit out of 100;
+// optional parts only show when the match has them
 const PARTS = [
-  { key: 'role', label: 'Role fit', hint: 'Your resume tags against the role' },
-  { key: 'mustHave', label: 'Must-have skills', hint: 'Share of required skills you have' },
-  { key: 'niceToHave', label: 'Nice-to-have skills', hint: 'Share of bonus skills you have' },
-  { key: 'similarity', label: 'Overall similarity', hint: 'How close your resume reads to the description' },
+  { key: 'role', label: 'Role fit', hint: 'Your resume tags against the role', outOf: 1 },
+  { key: 'mustHave', label: 'Must-have skills', hint: 'Share of required skills you have', outOf: 1 },
+  { key: 'niceToHave', label: 'Nice-to-have skills', hint: 'Share of bonus skills you have', outOf: 1 },
+  { key: 'similarity', label: 'Overall similarity', hint: 'How close your resume reads to the description', outOf: 1 },
+  {
+    key: 'experience',
+    label: 'Experience fit',
+    hint: 'Your years against the years the job asks for',
+    outOf: 1,
+    optional: true,
+  },
+  {
+    key: 'quick',
+    label: 'Quick score',
+    hint: 'The score before the AI read the job and your resume',
+    outOf: 100,
+    optional: true,
+  },
+  { key: 'fit', label: 'AI fit', hint: 'The AI review of your resume against this job', outOf: 100, optional: true },
 ] as const
 
 export function MatchDrawer({ id, onClose }: { id: string | undefined; onClose: () => void }) {
@@ -75,16 +93,24 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
             <Pill tone={status.tone}>{status.label}</Pill>
             <Pill>Tier {m.tier}</Pill>
             {m.postedAt ? <Pill>Posted {formatPosted(m.postedAt).toLowerCase()}</Pill> : null}
+            {m.abroad ? <Pill tone="accent">Outside India</Pill> : null}
           </div>
           <p className="text-sm text-muted">{m.reason}</p>
+          {m.abroad ? (
+            <p className="text-[13px] text-muted">
+              Visa sponsorship: <span className="text-fg">{SPONSORSHIP[m.sponsorship] ?? 'not stated'}</span>
+            </p>
+          ) : null}
           {m.statusReason ? <p className="text-[13px] text-faint">{m.statusReason}</p> : null}
         </div>
       </section>
 
+      <FitReview m={m} />
+
       <section className="flex flex-col gap-3">
         <h3 className="text-sm font-semibold">How the score was made</h3>
-        {PARTS.map((p) => {
-          const v = Number(m.scoreBreakdown[p.key] ?? 0)
+        {PARTS.filter((p) => !('optional' in p) || m.scoreBreakdown[p.key] != null).map((p) => {
+          const v = Number(m.scoreBreakdown[p.key] ?? 0) / p.outOf
           return (
             <div key={p.key} className="grid grid-cols-[150px_minmax(0,1fr)_44px] items-center gap-3 text-[13px]">
               <span className="text-muted" title={p.hint}>
@@ -183,6 +209,44 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
       </section>
 
       <Actions m={m} onClose={onClose} />
+    </div>
+  )
+}
+
+/** The AI's reasons this job suits the resume, and what it found missing. */
+function FitReview({ m }: { m: MatchDetail }) {
+  if (!m.fit) {
+    return m.status === 'REVIEW' ? (
+      <p className="rounded-xl border border-line bg-surface px-3.5 py-3 text-[13px] text-muted">
+        The AI hasn't read this job against your resume yet. Its review shows here once it has.
+      </p>
+    ) : null
+  }
+  return (
+    <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface px-4 py-3.5">
+      <div className="flex items-center gap-2">
+        <h3 className="text-sm font-semibold">AI review</h3>
+        <FitChip match={m} />
+      </div>
+      {m.fit.reasons.length ? <FitList title="Why it fits" items={m.fit.reasons} good /> : null}
+      {m.fit.gaps.length ? <FitList title="Gaps" items={m.fit.gaps} /> : null}
+    </section>
+  )
+}
+
+function FitList({ title, items, good }: { title: string; items: string[]; good?: boolean }) {
+  const Icon = good ? Check : X
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h4 className="text-[12.5px] font-medium text-muted">{title}</h4>
+      <ul aria-label={title} className="flex flex-col gap-1.5">
+        {items.map((t) => (
+          <li key={t} className="flex items-start gap-2 text-[13px]">
+            <Icon className={cn('mt-0.5 size-3.5 shrink-0', good ? 'text-good' : 'text-amber')} aria-hidden />
+            {t}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

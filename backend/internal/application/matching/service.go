@@ -34,6 +34,7 @@ type MatchingService interface {
 
 	// worker jobs
 	AnalyzeJob(ctx context.Context, jobId string) error
+	ReviewFit(ctx context.Context, args queue.FitReviewArgs) error
 	MatchJobs(ctx context.Context, jobIds []string, onlyUserId string) httperror.AppError
 	RematchUser(ctx context.Context, userId string) httperror.AppError
 

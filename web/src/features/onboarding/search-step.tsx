@@ -1,124 +1,91 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { type Resume, resumesQuery } from '@/features/resumes/queries'
+import { type Draft, newDraft, toDraft, toStepRequest, validateDraft } from '@/features/search/draft'
+import { APPLY_MODES, bandForYears, FRESHNESS, UNKNOWN_SALARY } from '@/features/search/options'
 import {
   type SearchProfile,
   searchProfilesQuery,
   useCreateSearchProfile,
   useUpdateSearchProfile,
 } from '@/features/search/queries'
-import { ChipInput } from '@/ui/chip-input'
+import { MoreOptions, SearchQuestions, TitleFields, YearsRangeField } from '@/features/search/search-fields'
 import { ErrorState } from '@/ui/empty-state'
 import { Field } from '@/ui/field'
-import { Input } from '@/ui/input'
-import { MultiSegmented } from '@/ui/segmented'
 import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
 import { toast } from '@/ui/toaster'
 
-import { APPLY_MODES, FRESHNESS, LOCATION_SUGGESTIONS, UNKNOWN_SALARY, WORK_MODES } from '@/features/search/options'
-
-import { CategoryPicker } from '@/features/search/category-picker'
-import { TargetRolesInput } from '@/features/search/target-roles-input'
-
 import { StepActions } from './step-actions'
 
-interface Draft {
-  jobCategories: string[]
-  targetRoles: string[]
-  excludedTitleWords: string[]
-  locations: string[]
-  workModes: string[]
-  minCtc: string
-  expMin: string
-  expMax: string
-  freshness: string
-  unknownSalary: string
-  applyMode: string
+/** Full-time years the AI read from the default resume (or the first one), if it has read them yet. */
+const resumeYears = (resumes: Resume[] | undefined): number | null => {
+  const r = resumes?.find((x) => x.isDefault) ?? resumes?.[0]
+  return (r?.currentVersion ?? r?.draftVersion)?.focus?.experienceYears ?? null
 }
-
-const toDraft = (p: SearchProfile): Draft => ({
-  jobCategories: p.jobCategories,
-  targetRoles: p.targetRoles,
-  excludedTitleWords: p.excludedTitleWords,
-  locations: p.locations,
-  workModes: p.workModes,
-  minCtc: p.minCtcLpa ? String(p.minCtcLpa) : '',
-  expMin: String(p.experienceMinYears),
-  expMax: String(p.experienceMaxYears),
-  freshness: String(p.freshnessDays),
-  unknownSalary: p.unknownSalaryRule,
-  applyMode: p.applyMode,
-})
 
 export function SearchStep({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
   const list = useQuery(searchProfilesQuery)
-  const create = useCreateSearchProfile()
-  const creating = useRef(false)
-  const profile = list.data?.[0]
-
-  // a first search profile is created with the server's defaults, then edited here
-  useEffect(() => {
-    if (list.data && list.data.length === 0 && !creating.current) {
-      creating.current = true
-      create.mutate({ name: 'My search' }, { onError: (err) => toast.error(errorMessage(err)) })
-    }
-  }, [list.data, create])
+  const resumes = useQuery(resumesQuery)
 
   if (list.isError) return <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />
-  if (!profile) return <Skeleton className="h-96 w-full rounded-panel" />
-  return <SearchForm key={profile.id} profile={profile} onDone={onDone} onBack={onBack} />
+  // the resume only pre-fills the experience band, so a failed resume load doesn't block the step
+  if (list.isPending || resumes.isPending) return <Skeleton className="h-96 w-full rounded-panel" />
+  const profile = list.data[0]
+  return (
+    <SearchForm
+      key={profile?.id ?? 'new'}
+      profile={profile}
+      years={resumeYears(resumes.data?.resumes)}
+      onDone={onDone}
+      onBack={onBack}
+    />
+  )
 }
 
-function SearchForm({ profile, onDone, onBack }: { profile: SearchProfile; onDone: () => void; onBack?: () => void }) {
+/**
+ * The four search questions. Nothing is saved until the button is pressed: then the first search is created, or the
+ * existing one updated.
+ */
+function SearchForm({
+  profile,
+  years,
+  onDone,
+  onBack,
+}: {
+  profile: SearchProfile | undefined
+  years: number | null
+  onDone: () => void
+  onBack?: () => void
+}) {
+  const create = useCreateSearchProfile()
   const update = useUpdateSearchProfile()
-  const [d, setD] = useState<Draft>(() => toDraft(profile))
+  const [d, setD] = useState<Draft>(() =>
+    profile ? toDraft(profile) : newDraft(years != null ? bandForYears(years) : undefined),
+  )
+  const [tried, setTried] = useState(false)
+  const [more, setMore] = useState(false)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((prev) => ({ ...prev, [k]: v }))
-
-  const expMin = Number(d.expMin)
-  const expMax = Number(d.expMax)
-  const errors = {
-    jobCategories: d.jobCategories.length ? undefined : 'Pick at least one category',
-    targetRoles: d.targetRoles.length ? undefined : 'Add at least one role',
-    locations: d.locations.length ? undefined : 'Add at least one place',
-    workModes: d.workModes.length ? undefined : 'Pick at least one',
-    exp:
-      Number.isNaN(expMin) || Number.isNaN(expMax) || expMin < 0 || expMax < expMin
-        ? 'The range needs a minimum no larger than the maximum'
-        : undefined,
-    minCtc:
-      d.minCtc && (Number.isNaN(Number(d.minCtc)) || Number(d.minCtc) < 0) ? 'Enter a number of lakhs' : undefined,
-  }
-  const invalid = Object.values(errors).some(Boolean)
+  const errors = tried ? validateDraft(d) : {}
 
   const save = () => {
-    if (invalid) return
-    update.mutate(
-      {
-        id: profile.id,
-        body: {
-          jobCategories: d.jobCategories,
-          targetRoles: d.targetRoles,
-          excludedTitleWords: d.excludedTitleWords,
-          locations: d.locations,
-          workModes: d.workModes,
-          minCtcLpa: d.minCtc ? Number(d.minCtc) : 0,
-          experienceMinYears: expMin,
-          experienceMaxYears: expMax,
-          freshnessDays: Number(d.freshness),
-          unknownSalaryRule: d.unknownSalary,
-          applyMode: d.applyMode,
-        },
+    setTried(true)
+    const found = validateDraft(d)
+    if (Object.keys(found).length) {
+      if (found.expMin) setMore(true)
+      return
+    }
+    const done = {
+      onSuccess: () => {
+        toast.success('Search saved', { description: 'Matching starts on the jobs already collected.' })
+        onDone()
       },
-      {
-        onSuccess: () => {
-          toast.success('Search saved', { description: 'Matching starts on the jobs already collected.' })
-          onDone()
-        },
-        onError: (err) => toast.error(errorMessage(err)),
-      },
-    )
+      onError: (err: unknown) => toast.error(errorMessage(err)),
+    }
+    if (profile) update.mutate({ id: profile.id, body: toStepRequest(d) }, done)
+    else create.mutate({ name: d.name, ...toStepRequest(d) }, done)
   }
 
   return (
@@ -130,92 +97,35 @@ function SearchForm({ profile, onDone, onBack }: { profile: SearchProfile; onDon
         save()
       }}
     >
-      <section className="flex flex-col gap-5">
-        <Field
-          id="jobCategories"
-          label="Job categories"
-          hint="Pick the kinds of work you want."
-          error={errors.jobCategories}
-        >
-          <CategoryPicker value={d.jobCategories} onChange={(v) => set('jobCategories', v)} />
-        </Field>
-        <Field id="targetRoles" label="Job titles to look for" error={errors.targetRoles}>
-          <TargetRolesInput
-            id="targetRoles"
-            value={d.targetRoles}
-            onChange={(v) => set('targetRoles', v)}
-            categories={d.jobCategories}
-            skipWords={d.excludedTitleWords}
-            invalid={!!errors.targetRoles}
-          />
-        </Field>
-        <Field id="excluded" label="Skip titles with these words" hint="e.g. Senior, Lead, Manager">
-          <ChipInput id="excluded" value={d.excludedTitleWords} onChange={(v) => set('excludedTitleWords', v)} />
-        </Field>
-        <Field id="locations" label="Where" error={errors.locations}>
-          <ChipInput
-            id="locations"
-            value={d.locations}
-            onChange={(v) => set('locations', v)}
-            suggestions={LOCATION_SUGGESTIONS}
-            invalid={!!errors.locations}
-          />
-        </Field>
-        <Field id="workModes" label="Work mode" error={errors.workModes}>
-          <MultiSegmented
-            label="Work mode"
-            value={d.workModes}
-            onChange={(v) => set('workModes', v)}
-            options={WORK_MODES}
-          />
-        </Field>
-      </section>
+      <SearchQuestions d={d} onChange={setD} errors={errors} resumeYears={years} idPrefix="ob" />
 
-      <section className="grid gap-5 sm:grid-cols-2">
-        <Field id="minCtc" label="Minimum salary (LPA)" hint="0 or empty means any" error={errors.minCtc}>
-          <Input
-            id="minCtc"
-            inputMode="decimal"
-            value={d.minCtc}
-            onChange={(e) => set('minCtc', e.target.value)}
-            placeholder="18"
-          />
-        </Field>
-        <Field id="expMin" label="Experience the job asks for (years)" error={errors.exp}>
-          <div className="flex items-center gap-2">
-            <Input
-              id="expMin"
-              inputMode="numeric"
-              aria-label="Minimum years"
-              value={d.expMin}
-              onChange={(e) => set('expMin', e.target.value)}
+      <MoreOptions open={more} onOpenChange={setMore} hint="Extra titles, your own years range, how fresh, applying.">
+        <section className="grid gap-5 sm:grid-cols-2">
+          <TitleFields idPrefix="ob" d={d} onChange={setD} className="sm:col-span-2" />
+          <YearsRangeField id="ob-exp" d={d} onChange={setD} error={errors.expMin} />
+          <Field id="ob-fresh" label="Posted within">
+            <Select
+              id="ob-fresh"
+              value={d.freshnessDays}
+              onChange={(v) => set('freshnessDays', v)}
+              options={FRESHNESS}
             />
-            <span className="text-faint">to</span>
-            <Input
-              inputMode="numeric"
-              aria-label="Maximum years"
-              value={d.expMax}
-              onChange={(e) => set('expMax', e.target.value)}
+          </Field>
+          <Field id="ob-unknown" label="When a job hides its salary">
+            <Select
+              id="ob-unknown"
+              value={d.unknownSalaryRule}
+              onChange={(v) => set('unknownSalaryRule', v)}
+              options={UNKNOWN_SALARY}
             />
-          </div>
-        </Field>
-        <Field id="freshness" label="Posted within">
-          <Select id="freshness" value={d.freshness} onChange={(v) => set('freshness', v)} options={FRESHNESS} />
-        </Field>
-        <Field id="unknownSalary" label="When a job hides its salary">
-          <Select
-            id="unknownSalary"
-            value={d.unknownSalary}
-            onChange={(v) => set('unknownSalary', v)}
-            options={UNKNOWN_SALARY}
-          />
-        </Field>
-        <Field id="applyMode" label="How matches are applied to" className="sm:col-span-2">
-          <Select id="applyMode" value={d.applyMode} onChange={(v) => set('applyMode', v)} options={APPLY_MODES} />
-        </Field>
-      </section>
+          </Field>
+          <Field id="ob-apply" label="How matches are applied to">
+            <Select id="ob-apply" value={d.applyMode} onChange={(v) => set('applyMode', v)} options={APPLY_MODES} />
+          </Field>
+        </section>
+      </MoreOptions>
 
-      <StepActions onBack={onBack} loading={update.isPending} disabled={invalid} continueLabel="Save and continue" />
+      <StepActions onBack={onBack} loading={create.isPending || update.isPending} continueLabel="Save and continue" />
     </form>
   )
 }

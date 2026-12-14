@@ -1,6 +1,7 @@
 package matching
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -14,6 +15,8 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/skipstageenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/unknownsalaryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/jobtitle"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/place"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/skills"
 )
 
@@ -36,6 +39,32 @@ type Candidate struct {
 	JdEmbedding  []float32
 	textSkills   []string
 	textSkillsOk bool
+	title        *jobtitle.Title
+	place        *place.Place
+}
+
+// Title is what the job's title says (read once per job).
+func (c *Candidate) Title() jobtitle.Title {
+	if c.title == nil {
+		t := jobtitle.Read(c.Job.Title)
+		c.title = &t
+	}
+
+	return *c.title
+}
+
+// Place is where the job's locations say the work is (read once per job).
+func (c *Candidate) Place() place.Place {
+	if c.place == nil {
+		mode := ""
+		if c.Job.WorkMode != nil {
+			mode = *c.Job.WorkMode
+		}
+		pl := place.Read(c.Job.Locations, mode)
+		c.place = &pl
+	}
+
+	return *c.place
 }
 
 // TextSkills are dictionary skills mentioned anywhere in the JD (computed once per job).
@@ -59,6 +88,8 @@ type UsableResume struct {
 	FocusRole    string
 	FocusStack   []string
 	FocusSummary string
+	// full-time experience read from the resume (nil: not read yet)
+	ExperienceYears *float64
 }
 
 func (r *UsableResume) scoringSkills() []string {
@@ -80,7 +111,11 @@ type ResumeChoice struct {
 
 // UserData is everything about one user that matching needs, loaded once per batch.
 type UserData struct {
-	UserId          string
+	UserId string
+	// Reviews are the user's fit reviews of this batch's jobs (repository.FitKey); ReviewsLeft is how many more
+	// can be asked for this month
+	Reviews         map[string]entity.FitReview
+	ReviewsLeft     int
 	Resumes         []UsableResume
 	SeenDedup       map[string]bool
 	CompanyApplied  map[string]int
@@ -104,6 +139,9 @@ type Outcome struct {
 	ResumePick   resumepickenum.ResumePick
 	Close        []ResumeChoice
 	Choices      []ResumeChoice
+	// QuickScore is the score before the fit review was blended in; Fit is the review (nil: none yet)
+	QuickScore float64
+	Fit        *entity.FitReview
 }
 
 // useChoice makes ch the match's resume.
@@ -183,28 +221,42 @@ func (e Evaluator) checkFreshness(c *Candidate, p entity.SearchProfile, _ *UserD
 	return "", ""
 }
 
+// checkTitle: the title's level must suit the person's experience, and it must name a kind of work they picked
+// (or a title they listed). A title that names no kind of work goes on to the job reader, which judges the kind
+// by the job's duties.
 func (e Evaluator) checkTitle(c *Candidate, p entity.SearchProfile, _ *UserData, _ time.Time) (skipstageenum.SkipStage, string) {
-	matched := []string{}
+	title := c.Title()
+
+	listed := []string{}
 	for _, role := range p.TargetRoles {
-		if titleMatchesRole(c.Job.Title, role) {
-			matched = append(matched, role)
+		if jobtitle.Matches(c.Job.Title, role) {
+			listed = append(listed, role)
 		}
 	}
 
 	for _, w := range p.ExcludedTitleWords {
 		// a word the user asked for in a matching title doesn't exclude it ("Staff" in "Member of Technical Staff")
-		if hasWord(c.Job.Title, w) && !slices.ContainsFunc(matched, func(role string) bool { return hasWord(role, w) }) {
+		// (only a role written out in the title counts: "Member of Technical Staff" also matches "Staff Engineer" as a synonym)
+		if jobtitle.HasWord(c.Job.Title, w) && !slices.ContainsFunc(listed, func(role string) bool {
+			return jobtitle.HasWord(role, w) && jobtitle.HasWord(c.Job.Title, role)
+		}) {
 			return skipstageenum.TITLE, fmt.Sprintf("title contains %q", w)
 		}
 	}
 
-	if len(matched) > 0 {
+	if !slices.Contains(allowedLevels(p), title.Level) {
+		return skipstageenum.TITLE, fmt.Sprintf("%s title (your experience: %s)", levelNames[title.Level], experienceLabel(p))
+	}
+
+	if len(listed) > 0 || kindWanted(title, p.JobCategories) || (len(title.Kinds) == 0 && !title.Software) {
 		return "", ""
 	}
 
-	return skipstageenum.TITLE, "title does not match your target roles"
+	return skipstageenum.TITLE, "title is for " + kindNames(title) + " work, not a kind you picked"
 }
 
+// checkLocation: the job's work mode must be one the person wants, and it must be somewhere they can work. A job
+// whose place can't be told yet (plain "Remote", or "India" for a city search) passes on to the job reader.
 func (e Evaluator) checkLocation(c *Candidate, p entity.SearchProfile, _ *UserData, _ time.Time) (skipstageenum.SkipStage, string) {
 	mode := ""
 	if c.Job.WorkMode != nil {
@@ -215,17 +267,48 @@ func (e Evaluator) checkLocation(c *Candidate, p entity.SearchProfile, _ *UserDa
 		return skipstageenum.LOCATION, fmt.Sprintf("work mode %s is not one you want", mode)
 	}
 
-	if len(c.Job.Locations) == 0 || len(p.Locations) == 0 {
+	if len(p.Places) == 0 || (len(c.Job.Locations) == 0 && mode == "") {
 		return "", ""
 	}
 
-	for _, wanted := range p.Locations {
-		if locationMatches(wanted, c.Job.Locations, mode) {
-			return "", ""
+	if fit := placeFit(c, p); fit != place.No {
+		return "", ""
+	}
+
+	where := strings.Join(c.Job.Locations, " / ")
+	if where == "" {
+		where = strings.ToLower(mode)
+	}
+
+	return skipstageenum.LOCATION, fmt.Sprintf("%s is not where you can work", where)
+}
+
+// placeFit is the best answer over the person's places: Yes if any fits; Unknown if none says no for sure.
+// A remote job that names no place is judged by its description ("must be based in the US" or "anywhere").
+func placeFit(c *Candidate, p entity.SearchProfile) place.Answer {
+	best := place.No
+	for _, token := range p.Places {
+		w, ok := place.ParseWanted(token)
+		if !ok {
+			continue
+		}
+		switch c.Place().Fits(w) {
+		case place.Yes:
+			return place.Yes
+		case place.Unknown:
+			if w.Kind == place.WantRemoteIndia {
+				if fromText := place.RemoteFromIndiaText(c.Job.JdText); fromText != place.Unknown {
+					if fromText == place.Yes {
+						return place.Yes
+					}
+					continue
+				}
+			}
+			best = place.Unknown
 		}
 	}
 
-	return skipstageenum.LOCATION, fmt.Sprintf("location %s is not in your locations", strings.Join(c.Job.Locations, " / "))
+	return best
 }
 
 func (e Evaluator) checkExperience(c *Candidate, p entity.SearchProfile, _ *UserData, _ time.Time) (skipstageenum.SkipStage, string) {
@@ -418,8 +501,9 @@ func (e Evaluator) pickResume(c *Candidate, p entity.SearchProfile, u *UserData,
 	choices := make([]ResumeChoice, 0, len(u.Resumes))
 	for i := range u.Resumes {
 		r := &u.Resumes[i]
-		score := ScoreResume(ResumeCategories(r.Resume.RoleTags, p.JobCategories), r.scoringSkills(), r.Embedding,
-			*c.Analysis, c.JdEmbedding, w, e.SimilarityFloor)
+		score := ScoreResume(ResumeCategories(r.Resume.RoleTags, r.FocusRole), r.scoringSkills(), r.Embedding,
+			*c.Analysis, c.JdEmbedding, w, e.SimilarityFloor).
+			withExperience(ExperienceFit(r.ExperienceYears, c.Analysis.ExperienceMinYears, c.Analysis.ExperienceMaxYears))
 		fit, shared := FocusFit(c.Job.Title, *c.Analysis, r.FocusStack)
 		choices = append(choices, ResumeChoice{Resume: r, Score: score, Fit: fit, Shared: shared, Rank: score.Total + e.FocusPoints*fit})
 	}
@@ -435,30 +519,35 @@ func (e Evaluator) pickResume(c *Candidate, p entity.SearchProfile, u *UserData,
 		}
 	})
 
-	best := 0
-	for i := 1; i < len(choices); i++ {
-		if choices[0].Rank-choices[i].Rank > e.TieMargin {
-			break
-		}
-		if preferOnTie(choices[i].Resume, choices[best].Resume, c.Analysis.RoleCategory) {
-			best = i
-		}
-	}
-	if best != 0 {
-		choices[0], choices[best] = choices[best], choices[0]
-	}
-
-	top := choices[0]
-	if top.Score.Total < float64(p.MinMatchScore) {
+	// only resumes that reach the minimum can be picked: a resume ranked first for its focus but scoring below the
+	// minimum must not hide another that scores above it
+	eligible := slices.DeleteFunc(slices.Clone(choices), func(ch ResumeChoice) bool { return ch.Score.Total < float64(p.MinMatchScore) })
+	if len(eligible) == 0 {
+		top := slices.MaxFunc(choices, func(a, b ResumeChoice) int { return cmp.Compare(a.Score.Total, b.Score.Total) })
 		return Outcome{
 			Stage:  skipstageenum.SCORE,
 			Reason: fmt.Sprintf("best score %.1f is below your minimum %d (%s)", top.Score.Total, p.MinMatchScore, top.Resume.Resume.Name),
 		}
 	}
 
+	best := 0
+	for i := 1; i < len(eligible); i++ {
+		if eligible[0].Rank-eligible[i].Rank > e.TieMargin {
+			break
+		}
+		if preferOnTie(eligible[i].Resume, eligible[best].Resume, c.Analysis.RoleCategory) {
+			best = i
+		}
+	}
+	if best != 0 {
+		eligible[0], eligible[best] = eligible[best], eligible[0]
+	}
+
+	top := eligible[0]
+
 	var close []ResumeChoice
-	for _, ch := range choices {
-		if top.Rank-ch.Rank <= e.PickMargin && ch.Score.Total >= float64(p.MinMatchScore) && len(close) < max(e.PickMax, 1) {
+	for _, ch := range eligible {
+		if top.Rank-ch.Rank <= e.PickMargin && len(close) < max(e.PickMax, 1) {
 			close = append(close, ch)
 		}
 	}

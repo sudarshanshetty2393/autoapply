@@ -28,10 +28,14 @@ type ResumeFocus struct {
 	Role      string   `json:"role"`
 	MainStack []string `json:"mainStack"`
 	// Skills are every skill the resume shows, most important first, named like the job reader names them
-	Skills   []string `json:"skills"`
-	Domains  []string `json:"domains"`
-	Summary  string   `json:"summary"`
-	Provider string   `json:"-"`
+	Skills  []string `json:"skills"`
+	Domains []string `json:"domains"`
+	Summary string   `json:"summary"`
+	// ExperienceYears is full-time work experience in years (internships and projects don't count); 0 for a student
+	// or fresher. GraduationYear is the year the latest degree ends (or ended), 0 if the resume doesn't say.
+	ExperienceYears float64 `json:"experienceYears"`
+	GraduationYear  int     `json:"graduationYear"`
+	Provider        string  `json:"-"`
 }
 
 // ResumeOption is one resume offered to PickResume, described by its focus (never the resume itself).
@@ -53,6 +57,10 @@ skills: every skill the resume shows anywhere: skills sections, experience bulle
   education. Most important first. Include a skill used in a project even if it isn't in the skills section.
 domains: business domains the experience is in, e.g. "fintech", "e-commerce"; empty if unclear.
 summary: two short sentences on what makes this resume different, e.g. its strongest experience.
+experienceYears: total full-time work experience in years, from the dates of the jobs listed (e.g. "Jun 2023 -
+  Present" in 2026 is 3). Count overlapping jobs once. Internships, training, freelance projects and college projects
+  don't count. 0 for a student or a fresher with no full-time job. One decimal at most.
+graduationYear: the year the most recent degree ends or ended (expected year for a student), 0 if not stated.
 ` + skillNamingRules
 
 const pickResumeSystemPrompt = `You choose which of a candidate's resumes fits a job best. Each resume is described by
@@ -67,9 +75,11 @@ func describeResumeSchema() map[string]any {
 		"type": "object",
 		"properties": map[string]any{
 			"role": map[string]any{"type": "string"}, "mainStack": list, "skills": list, "domains": list,
-			"summary": map[string]any{"type": "string"},
+			"summary":         map[string]any{"type": "string"},
+			"experienceYears": map[string]any{"type": "number"},
+			"graduationYear":  map[string]any{"type": "integer"},
 		},
-		"required":             []string{"role", "mainStack", "skills", "domains", "summary"},
+		"required":             []string{"role", "mainStack", "skills", "domains", "summary", "experienceYears", "graduationYear"},
 		"additionalProperties": false,
 	}
 }

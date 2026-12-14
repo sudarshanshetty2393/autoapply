@@ -96,6 +96,10 @@ type fakeAnalyzer struct {
 	seen  []llm.ResumeOption
 }
 
+func (f *fakeAnalyzer) ReviewFit(context.Context, string, string, string, string) (llm.FitReview, error) {
+	return llm.FitReview{}, llm.ErrNotConfigured
+}
+
 func (f *fakeAnalyzer) HasLLM() bool   { return true }
 func (f *fakeAnalyzer) CanEmbed() bool { return false }
 func (f *fakeAnalyzer) AnalyzeJD(context.Context, string, string) (llm.JDAnalysis, error) {

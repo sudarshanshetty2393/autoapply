@@ -347,3 +347,18 @@ func TestKeywordAnalyzeReadsEveryKindOfTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestCleanFitKeepsVerdictInLineWithScore(t *testing.T) {
+	f, err := cleanFit(FitReview{Score: 72, Verdict: FitWeak, Reasons: []string{" Go services ", "", "a", "b", "c"}, Gaps: nil}, "claude")
+	if err != nil || f.Verdict != FitGood || len(f.Reasons) != 3 || f.Reasons[0] != "Go services" || f.Gaps == nil || f.Provider != "claude" {
+		t.Errorf("cleanFit = %+v, %v", f, err)
+	}
+	if _, err := cleanFit(FitReview{Score: 140}, "x"); err == nil {
+		t.Error("a score above 100 must be refused")
+	}
+	for score, want := range map[int]string{100: FitStrong, 85: FitStrong, 84: FitGood, 70: FitGood, 69: FitStretch, 50: FitStretch, 49: FitWeak, 0: FitWeak} {
+		if got := VerdictFor(score); got != want {
+			t.Errorf("VerdictFor(%d) = %s, want %s", score, got, want)
+		}
+	}
+}

@@ -21,7 +21,7 @@ func testSettings() Settings {
 	return Settings{
 		DefaultName: "My search", DefaultJobCategories: []string{"BACKEND"}, DefaultTargetRoles: []string{"SDE-1", "Backend Engineer"},
 		DefaultExcludedTitleWords: []string{"Senior", "Lead"}, DefaultUnknownSalaryRule: "REVIEW",
-		DefaultExperienceMaxYears: 3, DefaultLocations: []string{"Bengaluru"},
+		DefaultExperienceBand: "JUNIOR", DefaultPlaces: []string{"CITY:bengaluru"},
 		DefaultWorkModes:     []string{"ONSITE", "HYBRID", "REMOTE"},
 		DefaultFreshnessDays: 7, DefaultApplyMode: "REVIEW_FIRST", DefaultAutoApplyMinScore: 80, DefaultMinMatchScore: 60,
 		DefaultWeights:    Weights{Role: 30, MustHave: 40, NiceToHave: 15, Similarity: 15},
@@ -79,7 +79,8 @@ func TestCreateUsesDefaultsAndValidates(t *testing.T) {
 		{FreshnessDays: ptr(0)},
 		{ApplyMode: ptr("YOLO")},
 		{Tier1CompanyIds: &[]string{"C1"}, BlockedCompanyIds: &[]string{"C1"}},
-		{TargetRoles: &[]string{}},
+		{ExperienceBand: ptr("VETERAN")},
+		{Places: &[]string{"MARS"}},
 		{JobCategories: &[]string{}},
 		{JobCategories: &[]string{"ASTRONAUT"}},
 		{JobCategories: &[]string{"OTHER"}},
@@ -99,5 +100,34 @@ func TestCreateUsesDefaultsAndValidates(t *testing.T) {
 	other := testutil.CreateUser(t, tx, "search-other@example.test")
 	if _, err := svc.GetSearchProfile(ctx, other.ID, created.Id); err == nil || err.Code != httperror.NOT_FOUND {
 		t.Errorf("other user read = %+v, want 404", err)
+	}
+}
+
+func TestTitlesAreOptionalAndPlacesAreChecked(t *testing.T) {
+	tx := testutil.TxDB(t)
+	svc := NewSearchProfileService(repository.NewRepository(tx).SearchProfileRepository, &recordingListener{}, testSettings())
+	user := testutil.CreateUser(t, tx, "places@example.test")
+	ctx := context.Background()
+
+	created, err := svc.CreateSearchProfile(ctx, user.ID, SearchProfileRequest{
+		TargetRoles: &[]string{}, Places: &[]string{"city:Bangalore", "REMOTE_INDIA", "COUNTRY:sg", "CITY:bengaluru"},
+		ExperienceBand: ptr("fresher"), IncludeInternships: ptr(true),
+	})
+	if err != nil {
+		t.Fatalf("a search with no extra titles must save: %v", err)
+	}
+	if len(created.TargetRoles) != 0 || strings.Join(created.Places, ",") != "CITY:bengaluru,REMOTE_INDIA,COUNTRY:SG" ||
+		created.ExperienceBand == nil || *created.ExperienceBand != "FRESHER" || created.ExperienceMaxYears != 1 || !created.IncludeInternships {
+		t.Errorf("created = %+v", created)
+	}
+
+	if _, err := svc.UpdateSearchProfile(ctx, user.ID, created.Id, SearchProfileRequest{Places: &[]string{"CITY:Atlantis"}}); err == nil {
+		t.Error("an unknown city must be refused")
+	}
+
+	// typing a years range by hand clears the band
+	updated, err := svc.UpdateSearchProfile(ctx, user.ID, created.Id, SearchProfileRequest{ExperienceMaxYears: ptr(4)})
+	if err != nil || updated.ExperienceBand != nil || updated.ExperienceMaxYears != 4 {
+		t.Errorf("updated = %+v %v", updated, err)
 	}
 }

@@ -72,6 +72,9 @@ type FocusResponse struct {
 	Summary   string     `json:"summary"`
 	Edited    bool       `json:"edited"`
 	ReadAt    *time.Time `json:"readAt" extensions:"x-nullable"`
+	// full-time experience read from the resume (pre-fills the search's experience band) and graduation year
+	ExperienceYears *float64 `json:"experienceYears" extensions:"x-nullable"`
+	GraduationYear  *int     `json:"graduationYear" extensions:"x-nullable"`
 }
 
 type ConfirmSkillsRequest struct {
