@@ -71,6 +71,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # healthy once it listens, which is after the migrations ran
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
     environment:
       SERVERADDRESS: 0.0.0.0
       SERVERPORT: "8080"
@@ -82,7 +89,9 @@ services:
     <<: *app
     command: worker
     shm_size: 1gb # Chrome needs more shared memory than Docker's 64 MB default
-    depends_on: [appserver]
+    depends_on:
+      appserver:
+        condition: service_healthy # the tables exist before the worker reads its queue
 
 volumes:
   pgdata: # the database: never remove (nightly backups go to B2)
