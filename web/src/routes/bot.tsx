@@ -18,8 +18,7 @@ function Bot() {
         <h2>How it behaves</h2>
         <ul>
           <li>
-            It always names itself: VighnaXBot/1.0 (+https://jobstride.in/bot). It never pretends to be a
-            browser.
+            It always names itself: VighnaXBot/1.0 (+https://jobstride.in/bot). It never pretends to be a browser.
           </li>
           <li>It follows robots.txt, including Crawl-delay. A site that disallows it is not read.</li>
           <li>
