@@ -30,7 +30,7 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      SITE_DOMAIN: ${SITE_DOMAIN:-vighnax.duckdns.org}
+      SITE_DOMAIN: ${SITE_DOMAIN:-jobstride.in, www.jobstride.in}
     volumes:
       - caddy_data:/data
       - caddy_config:/config
@@ -38,10 +38,39 @@ services:
     networks: [vighnax]
     logging: *logging
 
+  # Postgres with pgvector, reachable only from the app containers; data lives in the pgdata volume.
+  # It uses the same DB_DBNAME / DB_DBUSER / DB_DBPASSWORD as the app (deploy/.env, with DB_DBHOST=db).
+  db:
+    image: pgvector/pgvector:0.8.1-pg17
+    restart: unless-stopped
+    env_file: deploy/.env
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        export POSTGRES_DB="$$DB_DBNAME" POSTGRES_USER="$$DB_DBUSER" POSTGRES_PASSWORD="$$DB_DBPASSWORD" &&
+        exec docker-entrypoint.sh postgres
+        -c shared_buffers=$${DB_SHAREDBUFFERS:-512MB} -c effective_cache_size=$${DB_EFFECTIVECACHESIZE:-1536MB}
+        -c max_connections=$${DB_MAXCONNECTIONS:-60} -c work_mem=$${DB_WORKMEM:-8MB}
+        -c maintenance_work_mem=$${DB_MAINTENANCEWORKMEM:-128MB}
+    shm_size: 256mb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -U \"$$DB_DBUSER\" -d \"$$DB_DBNAME\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [vighnax]
+    logging: *logging
+
   # runs migrations on start, then serves the API (reachable only through Caddy)
   appserver:
     <<: *app
     command: appserver
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
       SERVERADDRESS: 0.0.0.0
       SERVERPORT: "8080"
@@ -56,6 +85,7 @@ services:
     depends_on: [appserver]
 
 volumes:
+  pgdata: # the database: never remove (nightly backups go to B2)
   caddy_data: # HTTPS certificates: keep across deploys
   caddy_config:
 

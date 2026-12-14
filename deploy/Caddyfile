@@ -10,6 +10,10 @@
 		-Server
 	}
 
+	# www.<domain> is an alias: send visitors to the plain domain
+	@www header_regexp www Host ^www\.(.+)$
+	redir @www https://{re.www.1}{uri} permanent
+
 	# the API (Swagger stays private: it is not routed here)
 	@api path /api/* /health
 	handle @api {

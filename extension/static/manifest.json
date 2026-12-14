@@ -12,7 +12,7 @@
   "host_permissions": [
     "https://*.myworkdayjobs.com/*",
     "https://*.myworkdaysite.com/*",
-    "https://vighnax.duckdns.org/*",
+    "https://jobstride.in/*",
     "http://localhost/*"
   ],
   "optional_host_permissions": ["https://*/*"],

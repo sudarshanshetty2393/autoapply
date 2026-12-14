@@ -100,7 +100,7 @@ describe('helpers', () => {
   })
 
   it('accepts only https servers (or localhost) and real keys', () => {
-    expect(normalizeServer('https://vighnax.duckdns.org/settings')).toBe('https://vighnax.duckdns.org')
+    expect(normalizeServer('https://jobstride.in/settings')).toBe('https://jobstride.in')
     expect(normalizeServer('http://localhost:8090')).toBe('http://localhost:8090')
     expect(normalizeServer('http://evil.example')).toBe('')
     expect(normalizeServer('not a url')).toBe('')

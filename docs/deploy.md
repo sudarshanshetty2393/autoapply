@@ -1,10 +1,11 @@
 # Deploying VighnaX
 
-Production runs on one Azure VM (Ubuntu 24.04, 2 vCPU / 4 GB, Malaysia West, next to the Neon database in
-Singapore) at **https://vighnax.duckdns.org**, with three containers from `compose.yaml`:
+Production runs on one AWS Lightsail server (Ubuntu 24.04, 2 vCPU / 4 GB / 80 GB, Sydney, static IP
+16.178.172.205) at **https://jobstride.in**, with four containers from `compose.yaml`:
 
 | Service | What it does |
 |---|---|
+| `db` | Postgres 17 with pgvector. Data in the `pgdata` volume; reachable only from the other containers. |
 | `caddy` | Public front door on ports 80/443: HTTPS certificate (Let's Encrypt, automatic), serves the web app, sends `/api` and `/health` to the appserver. Built by `deploy/web.Dockerfile`. |
 | `appserver` | Runs migrations, then the API. Not exposed to the internet directly. |
 | `worker` | Crawling, matching, form filling (dry run), alerts, cleanup. Runs Chrome. |
@@ -14,14 +15,16 @@ in production.
 
 ## One-time server setup
 
-1. **VM**: Ubuntu 24.04 x64, size B2s / B2als_v2, static public IP, inbound ports 22, 80, 443 open in the
-   Network Security Group, auto-shutdown off.
-2. **DNS**: in DuckDNS, `vighnax` → the VM's public IP.
-3. **Docker, swap and time zone** (on the VM):
+1. **Server**: Lightsail, Linux "OS only" Ubuntu 24.04, $24 plan (2 vCPU / 4 GB), dual-stack, a static IP attached,
+   IPv4 and IPv6 firewall open for SSH 22, HTTP 80 and HTTPS 443. Log in with `ssh ubuntu@<ip>`.
+2. **DNS** (at the domain registrar): A records for `@` and `www` → the static IP.
+3. **Docker, swap and time zone** (on the server; Docker from its apt repository, see
+   docs.docker.com/engine/install/ubuntu):
    ```sh
    sudo apt-get update && sudo apt-get -y upgrade
-   curl -fsSL https://get.docker.com | sudo sh
-   sudo usermod -aG docker azureuser          # log out and back in
+   # add Docker's apt repository, then:
+   sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+   sudo usermod -aG docker ubuntu             # log out and back in
    sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
    echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
    sudo timedatectl set-timezone Asia/Kolkata
@@ -36,23 +39,22 @@ in production.
 5. **Settings**: `cp ~/vighnax/deploy/env.prod.example ~/vighnax/deploy/.env`, fill in every `<...>`
    (`nano deploy/.env`), and `chmod 600 deploy/.env`. Generate the prod `CRYPTO_KEYS` after the first build:
    `docker compose run --rm appserver crypto genkey`.
-6. **Google**: the OAuth client needs the origin `https://vighnax.duckdns.org` and the redirect URI
-   `https://vighnax.duckdns.org/api/v1/auth/callback`. While the consent screen is in *Testing*, add every
+6. **Google**: the OAuth client needs the origin `https://jobstride.in` and the redirect URI
+   `https://jobstride.in/api/v1/auth/callback`. While the consent screen is in *Testing*, add every
    user's Gmail under Audience → Test users. To publish, fill Branding with the home page
-   `https://vighnax.duckdns.org`, privacy `https://vighnax.duckdns.org/privacy` and terms
-   `https://vighnax.duckdns.org/terms`.
-7. **Neon**: create the `vighnax_prod` database.
+   `https://jobstride.in`, privacy `https://jobstride.in/privacy` and terms
+   `https://jobstride.in/terms`.
 
 ## First launch
 
 ```sh
 cd ~/vighnax
-./deploy/deploy.sh                                     # build and start caddy, appserver, worker
+./deploy/deploy.sh                                     # build and start db, caddy, appserver, worker; the db is created on first start
 docker compose run --rm appserver seed companies       # once: the company directory
 docker compose run --rm appserver seed salary-bands    # once
 ```
 
-Then open https://vighnax.duckdns.org, sign in with the Gmail in `AUTH_ADMINEMAILS` (you land as admin) and check:
+Then open https://jobstride.in, sign in with the Gmail in `AUTH_ADMINEMAILS` (you land as admin) and check:
 resume upload is read within seconds, matches appear within minutes, a dry run gives a screenshot and nothing is
 submitted, the Telegram test alert arrives.
 
@@ -73,6 +75,7 @@ It pulls `main`, rebuilds, restarts with a few seconds of downtime, and the apps
 | Status | `docker compose ps` |
 | Logs | `docker compose logs -f worker` · `docker compose logs -f appserver` · `docker compose logs -f caddy` |
 | Restart one service | `docker compose restart worker` |
+| Database shell | `docker compose exec db sh -c 'psql -U "$DB_DBUSER" "$DB_DBNAME"'` |
 | Change a setting | edit `deploy/.env`, then `docker compose up -d` |
 | Stop everything | `docker compose down` (certificates are kept in the `caddy_data` volume) |
 | Disk use | `docker system df` · free space: `docker system prune` |

@@ -171,8 +171,9 @@ Go service following Clean Architecture, laid out like the cognito service.
 
 ### Production (VighnaX)
 - The product is called VighnaX (repo, Go module, DB and bucket names stay `autoapply`). Live at
-  https://vighnax.duckdns.org on an Azure VM: `compose.yaml` runs `caddy` (`deploy/web.Dockerfile` + `deploy/Caddyfile`:
-  HTTPS, web app, `/api` and `/health` proxied, Swagger not routed), `appserver` and `worker`; settings in
+  https://jobstride.in on an AWS Lightsail server: `compose.yaml` runs `db` (Postgres 17 + pgvector, `pgdata` volume),
+  `caddy` (`deploy/web.Dockerfile` + `deploy/Caddyfile`: HTTPS, www → plain domain, web app, `/api` and `/health`
+  proxied, Swagger not routed), `appserver` and `worker`; settings in
   `deploy/.env` (template `deploy/env.prod.example`). Runbook: `docs/deploy.md`; deploy with `deploy/deploy.sh` from `main`.
 - `SERVERTRUSTEDPROXIES` (Caddy's compose subnet) makes gin read the client IP from X-Forwarded-For.
 

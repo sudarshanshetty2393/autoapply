@@ -168,7 +168,7 @@ type CrawlConfig struct {
 	SchedulerMinutes      int     `default:"60"`
 	HTTPTimeoutSeconds    int     `default:"20"`
 	DetectTimeoutSeconds  int     `default:"10"`
-	UserAgent             string  `default:"VighnaXBot/1.0 (+https://vighnax.duckdns.org/bot; job search assistant; respects robots.txt)"`
+	UserAgent             string  `default:"VighnaXBot/1.0 (+https://jobstride.in/bot; job search assistant; respects robots.txt)"`
 	HostRatePerSecond     float64 `default:"1"`
 	HostBurst             int     `default:"2"`
 	MaxBodyMB             int     `default:"20"`
