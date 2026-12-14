@@ -48,15 +48,19 @@ function Group({ title, items, badges }: { title?: string; items: NavItem[]; bad
 
 export function Sidebar({ badges, isAdmin }: { badges: Badges; isAdmin: boolean }) {
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col gap-2 border-r border-line bg-surface/60 px-3 pt-5 pb-4 lg:flex">
-      <Link to="/" className="mb-3 px-2" aria-label="JobStride home">
-        <Logo />
-      </Link>
-      <nav aria-label="Main" className="flex flex-1 flex-col overflow-y-auto">
-        <Group items={workNav} badges={badges} />
-        <Group title="Setup" items={setupNav} badges={badges} />
-        <Group title="System" items={isAdmin ? [...systemNav, adminNav] : systemNav} badges={badges} />
-      </nav>
-    </aside>
+    // The column carries the background and border and stretches to the page's full height; the nav inside
+    // stays put (sticky, one screen tall) while the page scrolls.
+    <div className="hidden w-[248px] shrink-0 border-r border-line bg-surface/60 lg:block">
+      <aside className="sticky top-0 flex h-dvh flex-col gap-2 px-3 pt-5 pb-4">
+        <Link to="/" className="mb-3 px-2" aria-label="JobStride home">
+          <Logo />
+        </Link>
+        <nav aria-label="Main" className="flex flex-1 flex-col overflow-y-auto">
+          <Group items={workNav} badges={badges} />
+          <Group title="Setup" items={setupNav} badges={badges} />
+          <Group title="System" items={isAdmin ? [...systemNav, adminNav] : systemNav} badges={badges} />
+        </nav>
+      </aside>
+    </div>
   )
 }

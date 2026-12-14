@@ -48,7 +48,8 @@ function AppLayout() {
             </>
           }
         />
-        <main id="main" className="flex-1">
+        {/* on phones, room for the fixed bottom bar (h-16 plus the home-indicator inset) so nothing ends up under it */}
+        <main id="main" className="flex-1 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
           <Outlet />
         </main>
       </div>

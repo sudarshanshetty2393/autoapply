@@ -6,6 +6,34 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFi
 import { dirname, join, relative } from 'node:path'
 import { deflateSync } from 'node:zlib'
 
+// the JobStride mark for the toolbar icon (see icon below)
+const INK = [27, 34, 53]
+const GOLD = [201, 161, 74]
+const IVORY = [246, 243, 236]
+const LOGO = [
+  {
+    color: GOLD,
+    poly: [
+      [48, 17],
+      [85, 17],
+      [78.5, 29],
+      [48, 29],
+    ],
+  },
+  { color: GOLD, stem: { x: 72.5, y1: 28, y2: 49, cx: 56, cy: 49, r: 16.5 } },
+  {
+    color: INK,
+    poly: [
+      [34, 30],
+      [71, 30],
+      [64.5, 42],
+      [34, 42],
+    ],
+  },
+  { color: INK, stem: { x: 58.5, y1: 41, y2: 62, cx: 42, cy: 62, r: 16.5 } },
+]
+const HALF_STROKE = 6
+
 const out = 'dist'
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
 
@@ -40,40 +68,64 @@ if (zipAt > 0) {
 }
 console.log(`built ${out}/ (version ${pkg.version})`)
 
-// icon draws a teal rounded square with a white "V".
+// icon draws the JobStride mark on an ivory rounded square: a navy J with a gold J and arrow behind it (the same
+// geometry as web/src/app/shell/logo.tsx, on its 15 9 76 76 view box), 4×4 supersampled for smooth edges.
+
+function inPoly(x, y, poly) {
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i]
+    const [xj, yj] = poly[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+
+// a J stroke: the straight stem, then the lower half-circle bending back to the left
+function onStem(x, y, s) {
+  if (y >= s.y1 && y <= s.y2 && Math.abs(x - s.x) <= HALF_STROKE) return true
+  return y >= s.cy && Math.abs(Math.hypot(x - s.cx, y - s.cy) - s.r) <= HALF_STROKE
+}
+
+function logoColor(lx, ly) {
+  let color = null
+  for (const shape of LOGO) {
+    if (shape.poly ? inPoly(lx, ly, shape.poly) : onStem(lx, ly, shape.stem)) color = shape.color
+  }
+  return color
+}
+
 function icon(size) {
   const px = Buffer.alloc(size * size * 4)
   const r = size * 0.22
-  const strokes = [
-    [0.27, 0.28, 0.5, 0.74],
-    [0.73, 0.28, 0.5, 0.74],
-  ]
-  const half = size * 0.075
+  const pad = size * 0.1
+  const scale = 76 / (size - 2 * pad)
+  const N = 4
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const i = (y * size + x) * 4
-      const cx = Math.min(Math.max(x + 0.5, r), size - r)
-      const cy = Math.min(Math.max(y + 0.5, r), size - r)
-      const inside = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r
-      if (!inside) continue
-      const onV = strokes.some(
-        ([x1, y1, x2, y2]) => distToSegment(x + 0.5, y + 0.5, x1 * size, y1 * size, x2 * size, y2 * size) <= half,
-      )
-      const [cr, cg, cb] = onV ? [255, 255, 255] : [11, 110, 138]
-      px[i] = cr
-      px[i + 1] = cg
-      px[i + 2] = cb
-      px[i + 3] = 255
+      let acc = [0, 0, 0]
+      let covered = 0
+      for (let sy = 0; sy < N; sy++) {
+        for (let sx = 0; sx < N; sx++) {
+          const fx = x + (sx + 0.5) / N
+          const fy = y + (sy + 0.5) / N
+          const cx = Math.min(Math.max(fx, r), size - r)
+          const cy = Math.min(Math.max(fy, r), size - r)
+          if (Math.hypot(fx - cx, fy - cy) > r) continue
+          covered++
+          const c = logoColor(15 + (fx - pad) * scale, 9 + (fy - pad) * scale) ?? IVORY
+          acc = acc.map((v, k) => v + c[k])
+        }
+      }
+      if (!covered) continue
+      px[i] = Math.round(acc[0] / covered)
+      px[i + 1] = Math.round(acc[1] / covered)
+      px[i + 2] = Math.round(acc[2] / covered)
+      px[i + 3] = Math.round((255 * covered) / (N * N))
     }
   }
   return png(size, px)
-}
-
-function distToSegment(px, py, x1, y1, x2, y2) {
-  const dx = x2 - x1
-  const dy = y2 - y1
-  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)))
-  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
 }
 
 function png(size, rgba) {

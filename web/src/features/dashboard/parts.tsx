@@ -245,7 +245,7 @@ export function Pipeline({ data }: { data: Dashboard }) {
 
   return (
     <Panel className="flex flex-col gap-4 p-5">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-[15px] font-semibold">Today's pipeline</h2>
         {data.today.dryRuns ? (
           <span className="text-xs text-muted">{data.today.dryRuns} of today's were dry runs</span>
@@ -266,7 +266,7 @@ export function Pipeline({ data }: { data: Dashboard }) {
       </div>
       <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
         {stages.map((s, i) => (
-          <Link key={s.label} to={s.to} className="group flex flex-col gap-1">
+          <Link key={s.label} to={s.to} className="group flex min-w-0 flex-col gap-1">
             <span className="flex items-center gap-2 text-[12.5px] text-muted group-hover:text-fg">
               <span aria-hidden className={cn('size-2 rounded-sm', s.tone)} />
               {s.label}
@@ -412,16 +412,16 @@ export function NeedsYouCard({ data }: { data: Dashboard }) {
         <div className="flex flex-col gap-1 px-2 pt-3 pb-2">
           {data.waiting.questions ? (
             <Link to="/questions" className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-raised/60">
-              <span className="grid size-10 place-items-center rounded-xl bg-amber-soft text-amber">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-soft text-amber">
                 <MessageCircleQuestion className="size-[18px]" aria-hidden />
               </span>
-              <span className="flex-1 text-sm">
+              <span className="min-w-0 flex-1 text-sm">
                 <span className="font-medium">
                   {data.waiting.questions} question{data.waiting.questions === 1 ? '' : 's'} to answer
                 </span>
                 <span className="block text-[12.5px] text-muted">Each answer is reused on every future form.</span>
               </span>
-              <ArrowRight className="size-4 text-faint" aria-hidden />
+              <ArrowRight className="size-4 shrink-0 text-faint" aria-hidden />
             </Link>
           ) : null}
           {data.queue.map((q) => (
@@ -431,7 +431,7 @@ export function NeedsYouCard({ data }: { data: Dashboard }) {
               search={{ id: q.id }}
               className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-raised/60"
             >
-              <span className="grid size-10 place-items-center rounded-xl bg-raised text-muted">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-raised text-muted">
                 <Inbox className="size-[18px]" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">

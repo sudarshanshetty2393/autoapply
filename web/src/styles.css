@@ -1,70 +1,74 @@
 @import 'tailwindcss';
 
-/* JobStride design tokens. Dark ("night shift") is the default; light follows the same roles.
-   Components use the Tailwind names below (bg-surface, text-muted, border-line, text-accent…),
-   never raw colours, so both themes stay in step. */
+/* JobStride design tokens: "ivory and ink". Light is the default: warm ivory ground, white cards, navy ink for
+   actions and text, bronze as the one warm accent (labels, highlights, the matching moment). Dark keeps the same
+   roles on a navy ground with bronze for actions. Components use the Tailwind names below (bg-surface, text-muted,
+   border-line, text-accent…), never raw colours, so both themes stay in step. */
 
 :root,
+[data-theme='light'] {
+  --ink: #f6f3ec;
+  --surface: #ffffff;
+  --raised: #f1ede3;
+  --overlay: #ffffff;
+  --line: #e6e0d3;
+  --line-strong: #d3c9b4;
+  --fg: #141b2d;
+  /* text tokens meet WCAG AA (4.5:1) on ivory, white and raised */
+  --muted: #545a68;
+  --faint: #646876;
+  --accent: #141b2d;
+  --accent-strong: #0a0f1c;
+  --accent-ink: #fbf9f4;
+  --accent-soft: #ece6d8;
+  /* bronze: labels, highlights and the logo's gold */
+  --amber: #7a5d2e;
+  --amber-soft: #f1e9d8;
+  --gold: #c9a14a;
+  --good: #2b6a4c;
+  --good-soft: #e3efe7;
+  --bad: #a8323a;
+  --bad-soft: #f8e4e2;
+  --mono-1: #2f5fb3;
+  --mono-2: #6b46c1;
+  --mono-3: #b4234a;
+  --mono-4: #7a5d2e;
+  --mono-5: #0f6e66;
+  --mono-6: #3d6212;
+  --shadow: 0 1px 2px rgb(20 27 45 / 0.04), 0 14px 36px -18px rgb(20 27 45 / 0.16);
+  color-scheme: light;
+}
+
 [data-theme='dark'] {
-  --ink: #0c1118;
-  --surface: #121a24;
-  --raised: #17212d;
-  --overlay: #1d2836;
-  --line: #243142;
-  --line-strong: #33445a;
-  --fg: #e7edf4;
+  --ink: #0f1218;
+  --surface: #161b24;
+  --raised: #1c2230;
+  --overlay: #212838;
+  --line: #2a3140;
+  --line-strong: #3a4254;
+  --fg: #ece6d8;
   /* text tokens meet WCAG AA (4.5:1) on every surface, overlay included */
-  --muted: #a1acbc;
-  --faint: #818fa2;
-  --accent: #5cc8e6;
-  --accent-strong: #8ad9ef;
-  --accent-ink: #06222c;
-  --accent-soft: #15303c;
-  --amber: #f2b544;
-  --amber-soft: #3a2d12;
-  --good: #58d49a;
-  --good-soft: #153325;
-  --bad: #f2777a;
+  --muted: #b3aea3;
+  --faint: #9a968c;
+  --accent: #d2ab66;
+  --accent-strong: #e4c58d;
+  --accent-ink: #141b2d;
+  --accent-soft: #2b2416;
+  --amber: #e0b46a;
+  --amber-soft: #2d2414;
+  --gold: #d2ab66;
+  --good: #8fcfaa;
+  --good-soft: #17291f;
+  --bad: #f2898a;
   --bad-soft: #3d1c1e;
-  /* company badges: one hue per company, picked from its name */
   --mono-1: #8fb3ff;
   --mono-2: #c4a5ff;
   --mono-3: #ff8fa6;
-  --mono-4: #f0bd72;
+  --mono-4: #e0b46a;
   --mono-5: #6fdcc9;
   --mono-6: #a8d977;
   --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -12px rgb(0 0 0 / 0.6);
   color-scheme: dark;
-}
-
-[data-theme='light'] {
-  --ink: #f4f7fa;
-  --surface: #ffffff;
-  --raised: #eef2f6;
-  --overlay: #ffffff;
-  --line: #dce3eb;
-  --line-strong: #c3cdd9;
-  --fg: #0f1722;
-  --muted: #46546a;
-  --faint: #616f80;
-  --accent: #0a7295;
-  --accent-strong: #075d7a;
-  --accent-ink: #ffffff;
-  --accent-soft: #e1f2f8;
-  --amber: #956205;
-  --amber-soft: #fbf0d9;
-  --good: #127947;
-  --good-soft: #e0f3e8;
-  --bad: #ba373b;
-  --bad-soft: #fbe3e3;
-  --mono-1: #2f5fb3;
-  --mono-2: #6b46c1;
-  --mono-3: #b4234a;
-  --mono-4: #845400;
-  --mono-5: #0f6e66;
-  --mono-6: #3d6212;
-  --shadow: 0 1px 2px rgb(15 23 34 / 0.05), 0 12px 32px -16px rgb(15 23 34 / 0.18);
-  color-scheme: light;
 }
 
 @theme inline {
@@ -83,12 +87,13 @@
   --color-accent-soft: var(--accent-soft);
   --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
+  --color-gold: var(--gold);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
 
-  --font-display: 'Bricolage Grotesque Variable', 'Avenir Next', 'Segoe UI', sans-serif;
+  --font-display: 'Newsreader Variable', Georgia, 'Times New Roman', serif;
   --font-sans: 'Geist Variable', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, Menlo, monospace;
 
@@ -225,10 +230,14 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+  /* page titles are serif; card and section titles stay in the sans (serif at small sizes reads fussy), unless a
+     component opts in with font-display */
+  h1 {
+    font-family: var(--font-display);
+  }
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
     text-wrap: balance;
     letter-spacing: -0.015em;
   }

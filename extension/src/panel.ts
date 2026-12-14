@@ -49,27 +49,28 @@ const STATUS_TEXT: Record<FieldReport['status'], string> = {
 const STYLE = `
 :host { all: initial; }
 .panel { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; width: 340px; max-width: calc(100vw - 32px);
-  max-height: min(72vh, 640px); display: flex; flex-direction: column; background: #fff; color: #18202b;
-  border: 1px solid #d5dbe3; border-radius: 10px; box-shadow: 0 12px 32px rgba(16, 24, 40, .18);
+  max-height: min(72vh, 640px); display: flex; flex-direction: column; background: #fffdf9; color: #141b2d;
+  border: 1px solid #d3c9b4; border-radius: 12px; box-shadow: 0 14px 36px rgba(20, 27, 45, .18);
   font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .panel.collapsed { width: auto; }
-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #e6eaf0; }
-.brand { font-weight: 700; letter-spacing: .01em; color: #0b5e78; }
+header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #e6e0d3; }
+.brand { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; letter-spacing: -.01em; color: #141b2d; }
+.brand svg { width: 18px; height: 18px; }
 .spacer { flex: 1; }
-.icon { border: 0; background: transparent; color: #5b6576; cursor: pointer; font: inherit; padding: 2px 6px; border-radius: 6px; }
-.icon:hover { background: #f0f3f7; }
+.icon { border: 0; background: transparent; color: #545a68; cursor: pointer; font: inherit; padding: 2px 6px; border-radius: 6px; }
+.icon:hover { background: #f1ede3; }
 .body { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .collapsed .body, .collapsed .job { display: none; }
 .collapsed header { border-bottom: 0; }
 .job { padding: 10px 12px 0; display: flex; flex-direction: column; gap: 2px; }
 .job .title { font-weight: 600; }
-.muted { color: #5b6576; }
+.muted { color: #545a68; }
 p { margin: 0; }
 button.primary, button.secondary { font: 600 13px/1 system-ui, sans-serif; border-radius: 8px; padding: 10px 12px; cursor: pointer; }
-button.primary { background: #0b6e8a; color: #fff; border: 1px solid #0b6e8a; }
+button.primary { background: #141b2d; color: #fbf9f4; border: 1px solid #141b2d; }
 button.primary:disabled { opacity: .6; cursor: progress; }
-button.secondary { background: #fff; color: #0b6e8a; border: 1px solid #b9cdd6; }
-button:focus-visible { outline: 2px solid #0b6e8a; outline-offset: 2px; }
+button.secondary { background: #fffdf9; color: #141b2d; border: 1px solid #d3c9b4; }
+button:focus-visible { outline: 2px solid #c9a14a; outline-offset: 2px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .counts { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { font: 600 11px/1 system-ui, sans-serif; padding: 5px 8px; border-radius: 999px; }
@@ -78,14 +79,14 @@ button:focus-visible { outline: 2px solid #0b6e8a; outline-offset: 2px; }
 .chip.needs { background: #fde7e4; color: #a3271b; }
 .chip.yours { background: #e5eefc; color: #2457b0; }
 ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-li button { width: 100%; text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; border: 1px solid #e6eaf0;
-  background: #fafbfc; border-radius: 8px; padding: 7px 9px; cursor: pointer; font: inherit; color: inherit; }
-li button:hover { border-color: #b9cdd6; }
+li button { width: 100%; text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; border: 1px solid #e6e0d3;
+  background: #f6f3ec; border-radius: 8px; padding: 7px 9px; cursor: pointer; font: inherit; color: inherit; }
+li button:hover { border-color: #d3c9b4; }
 li .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-li .note { grid-column: 1 / -1; color: #5b6576; font-size: 12px; }
+li .note { grid-column: 1 / -1; color: #545a68; font-size: 12px; }
 .error { background: #fde7e4; color: #8f2318; border-radius: 8px; padding: 8px 10px; }
 .success { background: #e3f3ea; color: #1f6d45; border-radius: 8px; padding: 8px 10px; font-weight: 600; }
-.link { border: 0; background: transparent; color: #0b6e8a; cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
+.link { border: 0; background: transparent; color: #7a5d2e; cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
 `
 
 const OUTLINES = `
@@ -151,7 +152,9 @@ export class Panel {
     const panel = this.el('section', { class: `panel${this.collapsed ? ' collapsed' : ''}`, 'aria-label': 'JobStride' })
 
     const header = this.el('header')
-    header.append(this.el('span', { class: 'brand' }, 'JobStride'), this.el('span', { class: 'spacer' }))
+    const brand = this.el('span', { class: 'brand' })
+    brand.append(logoMark(this.doc), 'JobStride')
+    header.append(brand, this.el('span', { class: 'spacer' }))
     const settings = this.el('button', { class: 'icon', type: 'button', title: 'Extension settings' }, 'Settings')
     settings.addEventListener('click', this.actions.openOptions)
     header.append(settings)
@@ -419,4 +422,32 @@ function chipClass(status: FieldReport['status']): string {
   if (status === 'YOURS') return 'yours'
   if (status === 'NEEDS_YOU' || status === 'FAILED') return 'needs'
   return 'ok'
+}
+
+const SVG = 'http://www.w3.org/2000/svg'
+
+/** logoMark draws the JobStride mark (a navy J with a gold J and arrow behind it), as in the web app's logo. */
+function logoMark(doc: Document): SVGSVGElement {
+  const svg = doc.createElementNS(SVG, 'svg')
+  svg.setAttribute('viewBox', '15 9 76 76')
+  svg.setAttribute('aria-hidden', 'true')
+  const parts: [string, string, boolean][] = [
+    ['M48 17H85L78.5 29H48z', '#c9a14a', true],
+    ['M72.5 28V49A16.5 16.5 0 0 1 39.5 49', '#c9a14a', false],
+    ['M34 30H71L64.5 42H34z', '#141b2d', true],
+    ['M58.5 41V62A16.5 16.5 0 0 1 25.5 62', '#141b2d', false],
+  ]
+  for (const [d, color, filled] of parts) {
+    const path = doc.createElementNS(SVG, 'path')
+    path.setAttribute('d', d)
+    if (filled) {
+      path.setAttribute('fill', color)
+    } else {
+      path.setAttribute('fill', 'none')
+      path.setAttribute('stroke', color)
+      path.setAttribute('stroke-width', '12')
+    }
+    svg.append(path)
+  }
+  return svg
 }

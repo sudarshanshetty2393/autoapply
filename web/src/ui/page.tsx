@@ -27,7 +27,14 @@ export function PageHeader({
 
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-4 pt-6 pb-24 sm:px-8 sm:pt-8', className)}>
+    // Grid children get min-w-0 so a long unbroken line (a URL, a match reason) wraps or truncates inside its
+    // cell instead of widening the column past the screen; break-words does the same for plain text.
+    <div
+      className={cn(
+        'mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-4 pt-6 pb-10 break-words sm:px-8 sm:pt-8 lg:pb-24 [&_.grid>*]:min-w-0',
+        className,
+      )}
+    >
       {children}
     </div>
   )
