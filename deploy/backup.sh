@@ -13,7 +13,8 @@ stamp=$(date -u +%F-%H%M)
 dump="$DIR/$stamp.dump"
 check="$DIR/check.dump"
 
-app() { docker compose run --rm --no-deps -T -v "$DIR:/backups" appserver "$@"; }
+# the app image runs as its own user: run it as the owner of DIR so it can read and write the dumps
+app() { docker compose run --rm --no-deps -T --user "$(id -u):$(id -g)" -v "$DIR:/backups" appserver "$@"; }
 psql_in() { docker compose exec -T db sh -c "psql -v ON_ERROR_STOP=1 -U \"\$DB_DBUSER\" -d $1 -Atc \"$2\""; }
 fail() {
   echo "backup failed: $1" >&2
