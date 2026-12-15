@@ -31,6 +31,7 @@ import {
 import { AtsSection } from './ats-report'
 import { LockMeter } from './resume-card'
 import { SkillPicker } from './skill-picker'
+import { usePickedSkills } from './use-picked-skills'
 
 const VERSION_TONE = { CONFIRMED: 'good', DRAFT: 'amber', SUPERSEDED: 'neutral' } as const
 const VERSION_LABEL = { CONFIRMED: 'In use', DRAFT: 'Draft', SUPERSEDED: 'Old' } as const
@@ -181,7 +182,7 @@ function Details({ r }: { r: ResumeDetail }) {
 function Skills({ r }: { r: ResumeDetail }) {
   const save = useConfirmSkills()
   const suggested = r.currentVersion?.suggestedSkills ?? []
-  const [picked, setPicked] = useState(r.skills.length ? r.skills : suggested)
+  const [picked, setPicked] = usePickedSkills(r.skills, suggested)
   const changed = !r.skillsConfirmedAt || [...picked].sort().join() !== [...r.skills].sort().join()
 
   if (isExtracting(r))

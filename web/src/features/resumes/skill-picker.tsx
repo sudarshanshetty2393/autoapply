@@ -20,9 +20,19 @@ export function SkillPicker({
   disabled?: boolean
 }) {
   const toggle = (s: string) => onChange(picked.includes(s) ? picked.filter((x) => x !== s) : [...picked, s])
+  const unpicked = suggested.filter((s) => !picked.includes(s))
 
   return (
     <div className="flex flex-col gap-4">
+      {unpicked.length > 1 && !disabled ? (
+        <button
+          type="button"
+          onClick={() => onChange([...picked, ...unpicked])}
+          className="self-start text-[13px] font-medium text-accent underline-offset-2 hover:underline"
+        >
+          Select all {suggested.length} found
+        </button>
+      ) : null}
       <fieldset className="flex flex-wrap gap-2" disabled={disabled}>
         <legend className="sr-only">Skills</legend>
         {[...new Set([...suggested, ...picked])].map((s) => {

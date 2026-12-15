@@ -14,6 +14,7 @@ import {
 } from '@/features/resumes/queries'
 import { ROLE_TAGS } from '@/features/resumes/options'
 import { SkillPicker } from '@/features/resumes/skill-picker'
+import { usePickedSkills } from '@/features/resumes/use-picked-skills'
 import { Button } from '@/ui/button'
 import { ChipInput } from '@/ui/chip-input'
 import { Dropzone } from '@/ui/dropzone'
@@ -181,8 +182,7 @@ function Reading({ resume }: { resume: Resume }) {
 function PickSkills({ resume, onDone, onBack }: { resume: Resume; onDone: () => void; onBack?: () => void }) {
   const save = useConfirmSkills()
   const suggested = useMemo(() => resume.currentVersion?.suggestedSkills ?? [], [resume])
-  // this screen appears once reading has finished, so the suggestions are already here
-  const [picked, setPicked] = useState<string[]>(() => (resume.skills.length ? resume.skills : suggested))
+  const [picked, setPicked] = usePickedSkills(resume.skills, suggested)
   const failed = resume.currentVersion?.extractionStatus === 'FAILED'
 
   return (

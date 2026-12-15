@@ -50,6 +50,9 @@ export function LockMeter({ resume, className }: { resume: Resume; className?: s
   )
 }
 
+// fewer confirmed skills than this, with more found in the resume, is worth a second look
+const FEW_SKILLS = 5
+
 function AtsPill({ score, verdict }: { score: number; verdict?: string }) {
   const v = atsVerdict(verdict)
   return (
@@ -163,7 +166,16 @@ export function ResumeCard({
         <div>
           <dt className="text-xs text-faint">Skills</dt>
           <dd>
-            {r.skillsConfirmedAt ? (
+            {r.skillsConfirmedAt && v && r.skills.length < FEW_SKILLS && v.suggestedSkills.length > r.skills.length ? (
+              <button
+                type="button"
+                onClick={onOpen}
+                className="relative z-10 text-left text-amber underline-offset-2 hover:underline"
+                title="Jobs are scored on your confirmed skills: with few of them, most jobs score too low to match"
+              >
+                Only {r.skills.length} of {v.suggestedSkills.length} found: review
+              </button>
+            ) : r.skillsConfirmedAt ? (
               `${r.skills.length} confirmed`
             ) : confirmed && v?.suggestedSkills.length ? (
               <button
