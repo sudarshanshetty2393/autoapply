@@ -33,6 +33,11 @@ type ResumeService interface {
 	ExtractText(ctx context.Context, versionId string, finalAttempt bool) httperror.AppError
 	UpdateFocus(ctx context.Context, userId string, resumeId string, req UpdateFocusRequest) (ResumeResponse, httperror.AppError)
 	RecheckAts(ctx context.Context, userId string, resumeId string, versionId string) (VersionResponse, httperror.AppError)
+	StartBuilder(ctx context.Context, userId string, resumeId string) (BuilderResponse, httperror.AppError)
+	RewriteForBuilder(ctx context.Context, userId string, resumeId string) (BuilderResponse, httperror.AppError)
+	PreviewBuilder(ctx context.Context, userId string, resumeId string, req BuilderDocRequest) (BuilderPreviewResponse, httperror.AppError)
+	SaveBuilder(ctx context.Context, userId string, resumeId string, req BuilderDocRequest) (ResumeResponse, httperror.AppError)
+	RenderVersion(ctx context.Context, versionId string, template string, final bool) httperror.AppError
 	DescribeMissing(ctx context.Context) (int, httperror.AppError)
 }
 
@@ -45,6 +50,9 @@ type resumeService struct {
 	jobQueue    queue.JobQueue
 	demand      repository.SkillDemandRepository
 	searchRepo  repository.SearchProfileRepository
+	profileRepo repository.ProfileRepository
+	usage       repository.FeatureUsageRepository
+	printer     PDFPrinter
 	extractor   pdftext.Extractor
 	embedder    ResumeAI
 	listener    ChangeListener
@@ -61,6 +69,9 @@ func NewResumeService(
 	jobQueue queue.JobQueue,
 	demand repository.SkillDemandRepository,
 	searchRepo repository.SearchProfileRepository,
+	profileRepo repository.ProfileRepository,
+	usage repository.FeatureUsageRepository,
+	printer PDFPrinter,
 	extractor pdftext.Extractor,
 	embedder ResumeAI,
 	listener ChangeListener,
@@ -75,6 +86,9 @@ func NewResumeService(
 		jobQueue:    jobQueue,
 		demand:      demand,
 		searchRepo:  searchRepo,
+		profileRepo: profileRepo,
+		usage:       usage,
+		printer:     printer,
 		extractor:   extractor,
 		embedder:    embedder,
 		listener:    listener,

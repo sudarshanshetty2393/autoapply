@@ -11,6 +11,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/ats"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/resumedoc"
 )
 
 // Settings are the resume rules from config (RESUME_*).
@@ -25,6 +26,43 @@ type Settings struct {
 	DescribeBatch      int
 	Location           *time.Location
 	Ats                AtsSettings
+	Builder            BuilderSettings
+}
+
+// BuilderSettings limits the resume builder's AI use.
+type BuilderSettings struct {
+	RewritesPerDay int
+	MaxBodyBytes   int64 // a preview or save request larger than this is refused
+}
+
+// PDFPrinter prints a built resume's HTML to PDF (the worker's Chrome).
+type PDFPrinter interface {
+	PDF(ctx context.Context, html []byte) ([]byte, error)
+}
+
+// BuilderDocRequest is the resume as edited in the builder, with the template to print it with.
+type BuilderDocRequest struct {
+	// BaseVersionId is the version the builder started from; a save is refused once another version is in use
+	BaseVersionId string        `json:"baseVersionId"`
+	Doc           resumedoc.Doc `json:"doc"`
+	Template      string        `json:"template" validate:"required,oneof=CLASSIC MODERN"`
+}
+
+// BuilderResponse is the builder's starting point: the resume (as written, or reworded by the AI), what the fact
+// check turned down, the contact line from the profile, and the AI rewrites left today.
+type BuilderResponse struct {
+	BaseVersionId string              `json:"baseVersionId"`
+	Doc           resumedoc.Doc       `json:"doc"`
+	Removed       []resumedoc.Removed `json:"removed"`
+	Contact       resumedoc.Contact   `json:"contact"`
+	Templates     []string            `json:"templates"`
+	RewritesLeft  int                 `json:"rewritesLeft"`
+}
+
+// BuilderPreviewResponse is the live check of the edited resume and the page as it will print.
+type BuilderPreviewResponse struct {
+	Report ats.Report `json:"report"`
+	HTML   string     `json:"html"`
 }
 
 // AtsSettings tunes where the ATS check's keywords come from.
@@ -46,6 +84,7 @@ type ResumeAI interface {
 	HasLLM() bool
 	DescribeResume(ctx context.Context, text string) (llm.ResumeFocus, error)
 	StructureResume(ctx context.Context, text string) (llm.ResumeReading, error)
+	RewriteResume(ctx context.Context, doc resumedoc.Doc, wanted []string) (resumedoc.Rewrite, string, error)
 }
 
 // ChangeListener hears that a user's usable resumes changed, so matching reruns.

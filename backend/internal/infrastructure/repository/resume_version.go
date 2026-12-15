@@ -3,11 +3,13 @@ package repository
 import (
 	"context"
 	"errors"
+	"time"
 
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/extractionstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/versionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 )
@@ -22,6 +24,9 @@ type ResumeVersionRepository interface {
 	GetByIds(ctx context.Context, ids []string, db *gorm.DB) ([]entity.ResumeVersion, httperror.AppError)
 	MaxVersionNo(ctx context.Context, resumeId string, db *gorm.DB) (int, httperror.AppError)
 	HardDelete(ctx context.Context, id string, db *gorm.DB) httperror.AppError
+	// FinishRender stores a printed draft's file details and check, only while it is still the same pending draft;
+	// false when it was replaced, deleted or confirmed meanwhile
+	FinishRender(ctx context.Context, version entity.ResumeVersion, db *gorm.DB) (bool, httperror.AppError)
 	GetUndescribed(ctx context.Context, limit int, maxAtsTries int, db *gorm.DB) ([]entity.ResumeVersion, httperror.AppError)
 }
 
@@ -154,14 +159,16 @@ func (u resumeVersionRepository) MaxVersionNo(ctx context.Context, resumeId stri
 	return *maxNo, nil
 }
 
-// HardDelete removes a draft version row (its file is deleted by the service).
+// HardDelete removes a draft version row (its file is deleted by the service). A version that was confirmed
+// meanwhile is left alone.
 func (u resumeVersionRepository) HardDelete(ctx context.Context, id string, db *gorm.DB) httperror.AppError {
 	tx := u.DB
 	if db != nil {
 		tx = db
 	}
 
-	if err := tx.WithContext(ctx).Unscoped().Where("id = ?", id).Delete(&entity.ResumeVersion{}).Error; err != nil {
+	err := tx.WithContext(ctx).Unscoped().Where("id = ? AND status = ?", id, versionstatusenum.DRAFT).Delete(&entity.ResumeVersion{}).Error
+	if err != nil {
 		logger.GetLogger().ErrorCtx(ctx, "removing resume version %s failed: %v", id, err)
 		return httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "removing resume version failed")
 	}
@@ -192,4 +199,25 @@ func (u resumeVersionRepository) GetUndescribed(
 	}
 
 	return versions, nil
+}
+
+func (u resumeVersionRepository) FinishRender(ctx context.Context, v entity.ResumeVersion, db *gorm.DB) (bool, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	res := tx.WithContext(ctx).Model(&entity.ResumeVersion{}).
+		Where("id = ? AND status = ? AND extraction_status = ?", v.ID, versionstatusenum.DRAFT, extractionstatusenum.PENDING).
+		Updates(map[string]any{
+			"size_bytes": v.SizeBytes, "sha256": v.Sha256, "extracted_text": v.ExtractedText, "extracted_at": v.ExtractedAt,
+			"extraction_status": v.ExtractionStatus, "extraction_error": v.ExtractionError, "ats": v.Ats, "ats_score": v.AtsScore,
+			"updated_at": time.Now(),
+		})
+	if res.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "saving printed resume version %s failed: %v", v.ID, res.Error)
+		return false, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "saving resume version failed")
+	}
+
+	return res.RowsAffected == 1, nil
 }

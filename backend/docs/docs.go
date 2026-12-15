@@ -2682,6 +2682,167 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/resumes/{id}/builder": {
+            "get": {
+                "description": "The resume in use, split into sections as written (dates written one way), with the contact line from\nthe profile and the AI rewrites left today. Nothing is changed or stored.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume builder"
+                ],
+                "summary": "Start the resume builder",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Starting point",
+                        "schema": {
+                            "$ref": "#/definitions/resume.BuilderResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Not confirmed or not read yet",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/resumes/{id}/builder/preview": {
+            "post": {
+                "description": "Scores the edited resume for ATS readiness and returns the page as it will print (HTML). No AI call.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume builder"
+                ],
+                "summary": "Preview the edited resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The edited resume and template",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/resume.BuilderDocRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Score and page",
+                        "schema": {
+                            "$ref": "#/definitions/resume.BuilderPreviewResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/resumes/{id}/builder/rewrite": {
+            "post": {
+                "description": "Rewrites the summary and bullets and orders the skills (one AI call, counted against the daily limit).\nA fact check keeps the original wording wherever the rewrite adds a number, skill or name the resume\ndoesn't have, and lists what it turned down. Nothing is stored.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume builder"
+                ],
+                "summary": "Reword the resume with AI",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The reworded resume",
+                        "schema": {
+                            "$ref": "#/definitions/resume.BuilderResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Today's rewrites are used",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "503": {
+                        "description": "The AI is busy",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/resumes/{id}/builder/save": {
+            "post": {
+                "description": "Stores it as the resume's draft version (replacing an older draft) and prints it to PDF in the\nbackground. Allowed while the resume is locked; confirm the draft to start using it.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume builder"
+                ],
+                "summary": "Save the built resume as a new version",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The edited resume and template",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/resume.BuilderDocRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Resume with the new draft",
+                        "schema": {
+                            "$ref": "#/definitions/resume.ResumeResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/resumes/{id}/confirm": {
             "post": {
                 "description": "The draft becomes the version in use, text extraction starts, and the resume locks for RESUME_LOCKHOURS (24 by default).",
@@ -7301,6 +7462,82 @@ const docTemplate = `{
                 "ANSWERED"
             ]
         },
+        "resume.BuilderDocRequest": {
+            "type": "object",
+            "required": [
+                "baseVersionId",
+                "doc",
+                "template"
+            ],
+            "properties": {
+                "baseVersionId": {
+                    "description": "BaseVersionId is the version the builder started from; a save is refused once another version is in use",
+                    "type": "string"
+                },
+                "doc": {
+                    "$ref": "#/definitions/resumedoc.Doc"
+                },
+                "template": {
+                    "type": "string",
+                    "enum": [
+                        "CLASSIC",
+                        "MODERN"
+                    ]
+                }
+            }
+        },
+        "resume.BuilderPreviewResponse": {
+            "type": "object",
+            "required": [
+                "html",
+                "report"
+            ],
+            "properties": {
+                "html": {
+                    "type": "string"
+                },
+                "report": {
+                    "$ref": "#/definitions/ats.Report"
+                }
+            }
+        },
+        "resume.BuilderResponse": {
+            "type": "object",
+            "required": [
+                "baseVersionId",
+                "contact",
+                "doc",
+                "removed",
+                "rewritesLeft",
+                "templates"
+            ],
+            "properties": {
+                "baseVersionId": {
+                    "type": "string"
+                },
+                "contact": {
+                    "$ref": "#/definitions/resumedoc.Contact"
+                },
+                "doc": {
+                    "$ref": "#/definitions/resumedoc.Doc"
+                },
+                "removed": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resumedoc.Removed"
+                    }
+                },
+                "rewritesLeft": {
+                    "type": "integer"
+                },
+                "templates": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "resume.ConfirmSkillsRequest": {
             "type": "object",
             "required": [
@@ -7703,6 +7940,209 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "viewUrl": {
+                    "type": "string"
+                }
+            }
+        },
+        "resumedoc.Contact": {
+            "type": "object",
+            "required": [
+                "email",
+                "links",
+                "location",
+                "name",
+                "phone"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "location": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                }
+            }
+        },
+        "resumedoc.Doc": {
+            "type": "object",
+            "required": [
+                "achievements",
+                "certifications",
+                "education",
+                "experience",
+                "headings",
+                "projects",
+                "skills",
+                "summary"
+            ],
+            "properties": {
+                "achievements": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "certifications": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "education": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resumedoc.School"
+                    }
+                },
+                "experience": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resumedoc.Role"
+                    }
+                },
+                "headings": {
+                    "description": "Headings are the section headings as the resume writes them (\"Work Experience\", \"My Journey\"), in order",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resumedoc.Project"
+                    }
+                },
+                "sections": {
+                    "description": "Sections is the order a built resume shows its sections in (section keys); empty means DefaultSections",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "skills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "summary": {
+                    "type": "string"
+                }
+            }
+        },
+        "resumedoc.Project": {
+            "type": "object",
+            "required": [
+                "bullets",
+                "date",
+                "name",
+                "tech"
+            ],
+            "properties": {
+                "bullets": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "date": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "tech": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "resumedoc.Removed": {
+            "type": "object",
+            "required": [
+                "reason",
+                "text"
+            ],
+            "properties": {
+                "reason": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                }
+            }
+        },
+        "resumedoc.Role": {
+            "type": "object",
+            "required": [
+                "bullets",
+                "company",
+                "end",
+                "location",
+                "start",
+                "title"
+            ],
+            "properties": {
+                "bullets": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "company": {
+                    "type": "string"
+                },
+                "end": {
+                    "type": "string"
+                },
+                "location": {
+                    "type": "string"
+                },
+                "start": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "resumedoc.School": {
+            "type": "object",
+            "required": [
+                "degree",
+                "end",
+                "grade",
+                "institution",
+                "start"
+            ],
+            "properties": {
+                "degree": {
+                    "type": "string"
+                },
+                "end": {
+                    "type": "string"
+                },
+                "grade": {
+                    "type": "string"
+                },
+                "institution": {
+                    "type": "string"
+                },
+                "start": {
                     "type": "string"
                 }
             }

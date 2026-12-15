@@ -23,6 +23,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skillyear"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/browser"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 )
 
@@ -81,20 +82,7 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 	answerService := answer.NewAnswerService(repository.AnswerRepository, infraServices.MaxAnswerLength)
 	skillYearService := skillyear.NewSkillYearService(repository.SkillYearRepository, repository.Transactor, infraServices.MaxSkillYears)
 
-	resumeService := resume.NewResumeService(
-		repository.ResumeRepository,
-		repository.ResumeVersionRepository,
-		repository.UserRepository,
-		repository.Transactor,
-		infraServices.FileStorage,
-		infraServices.JobQueue,
-		repository.SkillDemandRepository,
-		repository.SearchProfileRepository,
-		infraServices.PdfExtractor,
-		infraServices.LLMRouter,
-		matchingService,
-		infraServices.ResumeSettings,
-	)
+	resumeService := newResumeService(repository, infraServices, matchingService)
 
 	searchService := searchprofile.NewSearchProfileService(repository.SearchProfileRepository, matchingService, infraServices.SearchSettings)
 
@@ -179,4 +167,27 @@ func addApplyServices(s *Services, repository repository.Repository, infraServic
 		repository, infraServices.JobQueue, infraServices.TelegramClient, infraServices.NotifySettings)
 	s.ApplyService = newApplyService(repository, infraServices, controls, s.HistoryService, s.NotificationService)
 	s.ExtensionService = extension.NewExtensionService(repository, infraServices.ExtensionSettings)
+}
+
+// newResumeService wires resumes with what they read from (storage, PDF tools, AI), match against and print with.
+func newResumeService(
+	repository repository.Repository, infraServices InfraServices, matchingService matching.MatchingService,
+) resume.ResumeService {
+	return resume.NewResumeService(
+		repository.ResumeRepository,
+		repository.ResumeVersionRepository,
+		repository.UserRepository,
+		repository.Transactor,
+		infraServices.FileStorage,
+		infraServices.JobQueue,
+		repository.SkillDemandRepository,
+		repository.SearchProfileRepository,
+		repository.ProfileRepository,
+		repository.FeatureUsageRepository,
+		browser.PDFPrinter{Pool: infraServices.BrowserPool},
+		infraServices.PdfExtractor,
+		infraServices.LLMRouter,
+		matchingService,
+		infraServices.ResumeSettings,
+	)
 }

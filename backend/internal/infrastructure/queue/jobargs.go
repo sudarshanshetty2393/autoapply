@@ -13,6 +13,16 @@ type ExtractResumeTextArgs struct {
 
 func (ExtractResumeTextArgs) Kind() string { return KindExtractResumeText }
 
+const KindRenderResume = "render_resume"
+
+// RenderResumeArgs asks the worker to print a resume built in the builder to PDF and check it.
+type RenderResumeArgs struct {
+	VersionId string `json:"versionId"`
+	Template  string `json:"template"`
+}
+
+func (RenderResumeArgs) Kind() string { return KindRenderResume }
+
 const KindDescribeResumes = "describe_resumes"
 
 // DescribeResumesArgs has the AI read resumes it hasn't read yet (periodic catch-up).

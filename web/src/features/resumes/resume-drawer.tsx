@@ -18,6 +18,7 @@ import { toast } from '@/ui/toaster'
 
 import { fileSize, ROLE_TAGS } from './options'
 import {
+  isBuilding,
   isExtracting,
   MAX_RESUME_BYTES,
   type ResumeDetail,
@@ -37,7 +38,7 @@ const VERSION_LABEL = { CONFIRMED: 'In use', DRAFT: 'Draft', SUPERSEDED: 'Old' }
 export function ResumeDrawer({ id }: { id: string }) {
   const resume = useQuery({
     ...resumeQuery(id),
-    refetchInterval: (q) => (isExtracting(q.state.data) ? 1500 : false),
+    refetchInterval: (q) => (isExtracting(q.state.data) || isBuilding(q.state.data) ? 1500 : false),
   })
   const r = resume.data
 
@@ -79,9 +80,21 @@ function DraftBanner({ r }: { r: ResumeDetail }) {
             {r.state === 'DRAFT' ? 'Confirm this file to start using it' : 'A new file is waiting to be confirmed'}
           </p>
           <p className="truncate text-[13px] text-muted">
-            {v.fileName} · {fileSize(v.sizeBytes)}
+            {isBuilding(r)
+              ? 'Building the PDF…'
+              : v.extractionStatus === 'FAILED'
+                ? (v.extractionError ?? 'Building the PDF failed')
+                : `${v.fileName} · ${fileSize(v.sizeBytes)}`}
           </p>
         </div>
+        {v.ats ? (
+          <span className="shrink-0 text-right text-[13px]">
+            <span className="block font-semibold tabular-nums">ATS {v.ats.score}</span>
+            {r.currentVersion?.ats ? (
+              <span className="text-xs text-muted">in use: {r.currentVersion.ats.score}</span>
+            ) : null}
+          </span>
+        ) : null}
       </div>
       <p className="flex gap-2 text-[13px] text-muted">
         <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
@@ -91,6 +104,7 @@ function DraftBanner({ r }: { r: ResumeDetail }) {
         <Button
           variant="primary"
           size="sm"
+          disabled={isBuilding(r) || v.extractionStatus === 'FAILED'}
           loading={confirm.isPending}
           onClick={() =>
             confirm.mutate(r.id, {
@@ -101,11 +115,13 @@ function DraftBanner({ r }: { r: ResumeDetail }) {
         >
           Confirm v{v.versionNo}
         </Button>
-        <Button asChild variant="secondary" size="sm">
-          <a href={v.viewUrl} target="_blank" rel="noreferrer">
-            View it <ExternalLink />
-          </a>
-        </Button>
+        {isBuilding(r) || v.extractionStatus === 'FAILED' ? null : (
+          <Button asChild variant="secondary" size="sm">
+            <a href={v.viewUrl} target="_blank" rel="noreferrer">
+              View it <ExternalLink />
+            </a>
+          </Button>
+        )}
       </div>
     </section>
   )

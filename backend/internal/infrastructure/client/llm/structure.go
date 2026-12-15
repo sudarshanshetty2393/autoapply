@@ -9,13 +9,8 @@ import (
 )
 
 const (
-	maxDocItems     = 40
-	maxDocBullets   = 12
-	maxDocText      = 600
-	maxSummaryText  = 1200
 	maxTypos        = 15
 	structureChars  = 14000
-	maxHeadings     = 15
 	maxTypoWordSize = 40
 )
 
@@ -89,78 +84,12 @@ func (r *Router) StructureResume(ctx context.Context, text string) (ResumeReadin
 		return ResumeReading{}, err
 	}
 
-	doc := cleanDoc(out.Doc)
+	doc := out.Clean()
 	if doc.Empty() {
 		return ResumeReading{}, fmt.Errorf("%w: no sections found in the resume", ErrInvalidOutput)
 	}
 
 	return ResumeReading{Doc: doc, Typos: cleanTypos(out.Typos), Provider: provider}, nil
-}
-
-// cleanDoc trims every field and caps list sizes, so a runaway answer can't grow the stored document.
-func cleanDoc(d resumedoc.Doc) resumedoc.Doc {
-	d.Summary = clip(strings.TrimSpace(d.Summary), maxSummaryText)
-	d.Skills = cleanList(d.Skills, maxDocItems)
-	d.Certifications = cleanList(d.Certifications, maxDocItems)
-	d.Achievements = cleanList(d.Achievements, maxDocItems)
-	d.Headings = cleanList(d.Headings, maxHeadings)
-
-	roles := d.Experience[:0]
-	for _, x := range d.Experience {
-		x.Title = clip(strings.TrimSpace(x.Title), maxDocText)
-		x.Company = clip(strings.TrimSpace(x.Company), maxDocText)
-		x.Location = strings.TrimSpace(x.Location)
-		x.Start, x.End = strings.TrimSpace(x.Start), strings.TrimSpace(x.End)
-		x.Bullets = cleanList(x.Bullets, maxDocBullets)
-		if x.Title != "" || x.Company != "" {
-			roles = append(roles, x)
-		}
-	}
-	d.Experience = capped(roles, maxDocItems)
-
-	projects := d.Projects[:0]
-	for _, p := range d.Projects {
-		p.Name, p.Date = clip(strings.TrimSpace(p.Name), maxDocText), strings.TrimSpace(p.Date)
-		p.Tech, p.Bullets = cleanList(p.Tech, maxDocItems), cleanList(p.Bullets, maxDocBullets)
-		if p.Name != "" || len(p.Bullets) > 0 {
-			projects = append(projects, p)
-		}
-	}
-	d.Projects = capped(projects, maxDocItems)
-
-	schools := d.Education[:0]
-	for _, s := range d.Education {
-		s.Degree, s.Institution = clip(strings.TrimSpace(s.Degree), maxDocText), clip(strings.TrimSpace(s.Institution), maxDocText)
-		s.Start, s.End, s.Grade = strings.TrimSpace(s.Start), strings.TrimSpace(s.End), strings.TrimSpace(s.Grade)
-		if s.Degree != "" || s.Institution != "" {
-			schools = append(schools, s)
-		}
-	}
-	d.Education = capped(schools, maxDocItems)
-
-	return d
-}
-
-func cleanList(values []string, n int) []string {
-	out := []string{}
-	for _, v := range values {
-		if v = clip(strings.TrimSpace(v), maxDocText); v != "" && len(out) < n {
-			out = append(out, v)
-		}
-	}
-
-	return out
-}
-
-func capped[T any](list []T, n int) []T {
-	if len(list) > n {
-		return list[:n]
-	}
-	if list == nil {
-		return []T{}
-	}
-
-	return list
 }
 
 func cleanTypos(typos []Typo) []Typo {

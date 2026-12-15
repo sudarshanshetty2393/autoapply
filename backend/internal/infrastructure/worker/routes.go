@@ -14,6 +14,7 @@ import (
 // LoadWorkers registers one River worker per job kind, like appserver.LoadRoutes does for HTTP.
 func LoadWorkers(workers *river.Workers, s internal.Services) {
 	river.AddWorker(workers, &ExtractResumeTextWorker{resumeService: s.ResumeService})
+	river.AddWorker(workers, &RenderResumeWorker{resumeService: s.ResumeService})
 	river.AddWorker(workers, &DescribeResumesWorker{resumeService: s.ResumeService})
 	river.AddWorker(workers, &CrawlDueCompaniesWorker{companyService: s.CompanyService})
 	river.AddWorker(workers, &CrawlCompanyWorker{companyService: s.CompanyService, timeout: s.CrawlJobTimeout})
@@ -51,6 +52,17 @@ type ExtractResumeTextWorker struct {
 func (w *ExtractResumeTextWorker) Work(ctx context.Context, job *river.Job[queue.ExtractResumeTextArgs]) error {
 	final := job.Attempt >= job.MaxAttempts
 	return asError(w.resumeService.ExtractText(ctx, job.Args.VersionId, final))
+}
+
+// RenderResumeWorker prints a resume built in the builder to PDF.
+type RenderResumeWorker struct {
+	river.WorkerDefaults[queue.RenderResumeArgs]
+	resumeService resume.ResumeService
+}
+
+func (w *RenderResumeWorker) Work(ctx context.Context, job *river.Job[queue.RenderResumeArgs]) error {
+	final := job.Attempt >= job.MaxAttempts
+	return asError(w.resumeService.RenderVersion(ctx, job.Args.VersionId, job.Args.Template, final))
 }
 
 // asError turns an AppError into a plain error for River (nil stays nil).

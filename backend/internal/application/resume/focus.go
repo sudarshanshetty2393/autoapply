@@ -25,7 +25,7 @@ const (
 // are kept; only the skills are refreshed. Contact details and the user's name are removed first. A failure
 // leaves FocusAt empty and the dictionary's suggestions in place; DescribeMissing tries again.
 func (s *resumeService) readFocus(ctx context.Context, version *entity.ResumeVersion) {
-	if s.embedder == nil || !s.embedder.HasLLM() || version.ExtractedText == nil {
+	if s.embedder == nil || !s.embedder.HasLLM() || version.ExtractedText == nil || version.FocusAt != nil {
 		return
 	}
 

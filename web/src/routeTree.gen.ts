@@ -28,6 +28,7 @@ import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppHistoryIndexRouteImport } from './routes/_app/history.index'
 import { Route as AppHistoryIdRouteImport } from './routes/_app/history.$id'
+import { Route as AppResumesIdBuildRouteImport } from './routes/_app/resumes_.$id.build'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -123,6 +124,11 @@ const AppHistoryIdRoute = AppHistoryIdRouteImport.update({
   path: '/history/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppResumesIdBuildRoute = AppResumesIdBuildRouteImport.update({
+  id: '/resumes_/$id/build',
+  path: '/resumes/$id/build',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRoute
   '/history/$id': typeof AppHistoryIdRoute
   '/history/': typeof AppHistoryIndexRoute
+  '/resumes/$id/build': typeof AppResumesIdBuildRoute
 }
 export interface FileRoutesByTo {
   '/bot': typeof BotRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/history/$id': typeof AppHistoryIdRoute
   '/history': typeof AppHistoryIndexRoute
+  '/resumes/$id/build': typeof AppResumesIdBuildRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -185,6 +193,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/history/$id': typeof AppHistoryIdRoute
   '/_app/history/': typeof AppHistoryIndexRoute
+  '/_app/resumes_/$id/build': typeof AppResumesIdBuildRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/history/$id'
     | '/history/'
+    | '/resumes/$id/build'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/bot'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/'
     | '/history/$id'
     | '/history'
+    | '/resumes/$id/build'
   id:
     | '__root__'
     | '/_app'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/history/$id'
     | '/_app/history/'
+    | '/_app/resumes_/$id/build'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -394,6 +406,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppHistoryIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/resumes_/$id/build': {
+      id: '/_app/resumes_/$id/build'
+      path: '/resumes/$id/build'
+      fullPath: '/resumes/$id/build'
+      preLoaderRoute: typeof AppResumesIdBuildRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -411,6 +430,7 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppHistoryIdRoute: typeof AppHistoryIdRoute
   AppHistoryIndexRoute: typeof AppHistoryIndexRoute
+  AppResumesIdBuildRoute: typeof AppResumesIdBuildRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -427,6 +447,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppHistoryIdRoute: AppHistoryIdRoute,
   AppHistoryIndexRoute: AppHistoryIndexRoute,
+  AppResumesIdBuildRoute: AppResumesIdBuildRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

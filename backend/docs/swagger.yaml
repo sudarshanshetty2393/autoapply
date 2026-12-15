@@ -2865,6 +2865,60 @@ definitions:
     x-enum-varnames:
     - OPEN
     - ANSWERED
+  resume.BuilderDocRequest:
+    properties:
+      baseVersionId:
+        description: BaseVersionId is the version the builder started from; a save
+          is refused once another version is in use
+        type: string
+      doc:
+        $ref: '#/definitions/resumedoc.Doc'
+      template:
+        enum:
+        - CLASSIC
+        - MODERN
+        type: string
+    required:
+    - baseVersionId
+    - doc
+    - template
+    type: object
+  resume.BuilderPreviewResponse:
+    properties:
+      html:
+        type: string
+      report:
+        $ref: '#/definitions/ats.Report'
+    required:
+    - html
+    - report
+    type: object
+  resume.BuilderResponse:
+    properties:
+      baseVersionId:
+        type: string
+      contact:
+        $ref: '#/definitions/resumedoc.Contact'
+      doc:
+        $ref: '#/definitions/resumedoc.Doc'
+      removed:
+        items:
+          $ref: '#/definitions/resumedoc.Removed'
+        type: array
+      rewritesLeft:
+        type: integer
+      templates:
+        items:
+          type: string
+        type: array
+    required:
+    - baseVersionId
+    - contact
+    - doc
+    - removed
+    - rewritesLeft
+    - templates
+    type: object
   resume.ConfirmSkillsRequest:
     properties:
       skills:
@@ -3151,6 +3205,150 @@ definitions:
     - suggestedSkills
     - versionNo
     - viewUrl
+    type: object
+  resumedoc.Contact:
+    properties:
+      email:
+        type: string
+      links:
+        items:
+          type: string
+        type: array
+      location:
+        type: string
+      name:
+        type: string
+      phone:
+        type: string
+    required:
+    - email
+    - links
+    - location
+    - name
+    - phone
+    type: object
+  resumedoc.Doc:
+    properties:
+      achievements:
+        items:
+          type: string
+        type: array
+      certifications:
+        items:
+          type: string
+        type: array
+      education:
+        items:
+          $ref: '#/definitions/resumedoc.School'
+        type: array
+      experience:
+        items:
+          $ref: '#/definitions/resumedoc.Role'
+        type: array
+      headings:
+        description: Headings are the section headings as the resume writes them ("Work
+          Experience", "My Journey"), in order
+        items:
+          type: string
+        type: array
+      projects:
+        items:
+          $ref: '#/definitions/resumedoc.Project'
+        type: array
+      sections:
+        description: Sections is the order a built resume shows its sections in (section
+          keys); empty means DefaultSections
+        items:
+          type: string
+        type: array
+      skills:
+        items:
+          type: string
+        type: array
+      summary:
+        type: string
+    required:
+    - achievements
+    - certifications
+    - education
+    - experience
+    - headings
+    - projects
+    - skills
+    - summary
+    type: object
+  resumedoc.Project:
+    properties:
+      bullets:
+        items:
+          type: string
+        type: array
+      date:
+        type: string
+      name:
+        type: string
+      tech:
+        items:
+          type: string
+        type: array
+    required:
+    - bullets
+    - date
+    - name
+    - tech
+    type: object
+  resumedoc.Removed:
+    properties:
+      reason:
+        type: string
+      text:
+        type: string
+    required:
+    - reason
+    - text
+    type: object
+  resumedoc.Role:
+    properties:
+      bullets:
+        items:
+          type: string
+        type: array
+      company:
+        type: string
+      end:
+        type: string
+      location:
+        type: string
+      start:
+        type: string
+      title:
+        type: string
+    required:
+    - bullets
+    - company
+    - end
+    - location
+    - start
+    - title
+    type: object
+  resumedoc.School:
+    properties:
+      degree:
+        type: string
+      end:
+        type: string
+      grade:
+        type: string
+      institution:
+        type: string
+      start:
+        type: string
+    required:
+    - degree
+    - end
+    - grade
+    - institution
+    - start
     type: object
   resumepickenum.ResumePick:
     enum:
@@ -5390,6 +5588,121 @@ paths:
       summary: Update resume details
       tags:
       - Resumes
+  /api/v1/resumes/{id}/builder:
+    get:
+      description: |-
+        The resume in use, split into sections as written (dates written one way), with the contact line from
+        the profile and the AI rewrites left today. Nothing is changed or stored.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Starting point
+          schema:
+            $ref: '#/definitions/resume.BuilderResponse'
+        "409":
+          description: Not confirmed or not read yet
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Start the resume builder
+      tags:
+      - Resume builder
+  /api/v1/resumes/{id}/builder/preview:
+    post:
+      consumes:
+      - application/json
+      description: Scores the edited resume for ATS readiness and returns the page
+        as it will print (HTML). No AI call.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The edited resume and template
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/resume.BuilderDocRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Score and page
+          schema:
+            $ref: '#/definitions/resume.BuilderPreviewResponse'
+      summary: Preview the edited resume
+      tags:
+      - Resume builder
+  /api/v1/resumes/{id}/builder/rewrite:
+    post:
+      description: |-
+        Rewrites the summary and bullets and orders the skills (one AI call, counted against the daily limit).
+        A fact check keeps the original wording wherever the rewrite adds a number, skill or name the resume
+        doesn't have, and lists what it turned down. Nothing is stored.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The reworded resume
+          schema:
+            $ref: '#/definitions/resume.BuilderResponse'
+        "429":
+          description: Today's rewrites are used
+          schema:
+            additionalProperties: true
+            type: object
+        "503":
+          description: The AI is busy
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Reword the resume with AI
+      tags:
+      - Resume builder
+  /api/v1/resumes/{id}/builder/save:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Stores it as the resume's draft version (replacing an older draft) and prints it to PDF in the
+        background. Allowed while the resume is locked; confirm the draft to start using it.
+      parameters:
+      - description: Resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The edited resume and template
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/resume.BuilderDocRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Resume with the new draft
+          schema:
+            $ref: '#/definitions/resume.ResumeResponse'
+      summary: Save the built resume as a new version
+      tags:
+      - Resume builder
   /api/v1/resumes/{id}/confirm:
     post:
       description: The draft becomes the version in use, text extraction starts, and

@@ -3555,6 +3555,211 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/resumes/{id}/builder': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Start the resume builder
+     * @description The resume in use, split into sections as written (dates written one way), with the contact line from
+     *     the profile and the AI rewrites left today. Nothing is changed or stored.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Starting point */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['resume.BuilderResponse']
+          }
+        }
+        /** @description Not confirmed or not read yet */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/resumes/{id}/builder/preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Preview the edited resume
+     * @description Scores the edited resume for ATS readiness and returns the page as it will print (HTML). No AI call.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody: components['requestBodies']['resume.BuilderDocRequest']
+      responses: {
+        /** @description Score and page */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['resume.BuilderPreviewResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/resumes/{id}/builder/rewrite': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Reword the resume with AI
+     * @description Rewrites the summary and bullets and orders the skills (one AI call, counted against the daily limit).
+     *     A fact check keeps the original wording wherever the rewrite adds a number, skill or name the resume
+     *     doesn't have, and lists what it turned down. Nothing is stored.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description The reworded resume */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['resume.BuilderResponse']
+          }
+        }
+        /** @description Today's rewrites are used */
+        429: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+        /** @description The AI is busy */
+        503: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/resumes/{id}/builder/save': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Save the built resume as a new version
+     * @description Stores it as the resume's draft version (replacing an older draft) and prints it to PDF in the
+     *     background. Allowed while the resume is locked; confirm the draft to start using it.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody: components['requestBodies']['resume.BuilderDocRequest']
+      responses: {
+        /** @description Resume with the new draft */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['resume.ResumeResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/resumes/{id}/confirm': {
     parameters: {
       query?: never
@@ -5333,6 +5538,25 @@ export interface components {
     }
     /** @enum {string} */
     'questionstatusenum.QuestionStatus': 'OPEN' | 'ANSWERED'
+    'resume.BuilderDocRequest': {
+      /** @description BaseVersionId is the version the builder started from; a save is refused once another version is in use */
+      baseVersionId: string
+      doc: components['schemas']['resumedoc.Doc']
+      /** @enum {string} */
+      template: 'CLASSIC' | 'MODERN'
+    }
+    'resume.BuilderPreviewResponse': {
+      html: string
+      report: components['schemas']['ats.Report']
+    }
+    'resume.BuilderResponse': {
+      baseVersionId: string
+      contact: components['schemas']['resumedoc.Contact']
+      doc: components['schemas']['resumedoc.Doc']
+      removed: components['schemas']['resumedoc.Removed'][]
+      rewritesLeft: number
+      templates: string[]
+    }
     'resume.ConfirmSkillsRequest': {
       skills: string[]
     }
@@ -5417,6 +5641,51 @@ export interface components {
       suggestedSkills: string[]
       versionNo: number
       viewUrl: string
+    }
+    'resumedoc.Contact': {
+      email: string
+      links: string[]
+      location: string
+      name: string
+      phone: string
+    }
+    'resumedoc.Doc': {
+      achievements: string[]
+      certifications: string[]
+      education: components['schemas']['resumedoc.School'][]
+      experience: components['schemas']['resumedoc.Role'][]
+      /** @description Headings are the section headings as the resume writes them ("Work Experience", "My Journey"), in order */
+      headings: string[]
+      projects: components['schemas']['resumedoc.Project'][]
+      /** @description Sections is the order a built resume shows its sections in (section keys); empty means DefaultSections */
+      sections?: string[]
+      skills: string[]
+      summary: string
+    }
+    'resumedoc.Project': {
+      bullets: string[]
+      date: string
+      name: string
+      tech: string[]
+    }
+    'resumedoc.Removed': {
+      reason: string
+      text: string
+    }
+    'resumedoc.Role': {
+      bullets: string[]
+      company: string
+      end: string
+      location: string
+      start: string
+      title: string
+    }
+    'resumedoc.School': {
+      degree: string
+      end: string
+      grade: string
+      institution: string
+      start: string
     }
     /** @enum {string} */
     'resumepickenum.ResumePick': 'SCORE' | 'AI' | 'USER'
@@ -5537,7 +5806,14 @@ export interface components {
   }
   responses: never
   parameters: never
-  requestBodies: never
+  requestBodies: {
+    /** @description The edited resume and template */
+    'resume.BuilderDocRequest': {
+      content: {
+        'application/json': components['schemas']['resume.BuilderDocRequest']
+      }
+    }
+  }
   headers: never
   pathItems: never
 }

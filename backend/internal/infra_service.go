@@ -204,6 +204,8 @@ func newLLMRouter(c *config.Config) *llm.Router {
 	return router
 }
 
+const bytesPerKB = 1024
+
 func newResumeSettings(c config.ResumeConfig, location *time.Location) resume.Settings {
 	return resume.Settings{
 		MaxResumes:         c.MaxResumes,
@@ -223,6 +225,10 @@ func newResumeSettings(c config.ResumeConfig, location *time.Location) resume.Se
 			MinSkillShare:  c.AtsMinSkillShare,
 			MaxTries:       c.AtsMaxTries,
 			RecheckAfter:   time.Duration(c.AtsRecheckSeconds) * time.Second,
+		},
+		Builder: resume.BuilderSettings{
+			RewritesPerDay: c.BuilderRewritesPerDay,
+			MaxBodyBytes:   int64(c.BuilderMaxBodyKB) * bytesPerKB,
 		},
 	}
 }
@@ -350,6 +356,7 @@ func newCleanupSettings(c *config.Config) maintenance.Settings {
 		TitleSkipSamples: c.Match.TitleSkipSamples,
 		SkipCountKeep:    time.Duration(c.Cleanup.SkipCountKeepDays) * 24 * time.Hour,
 		TrimBatch:        c.Cleanup.TrimBatch,
+		UsageKeep:        time.Duration(c.Cleanup.UsageKeepDays) * 24 * time.Hour,
 	}
 }
 

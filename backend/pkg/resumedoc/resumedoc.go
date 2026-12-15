@@ -3,7 +3,10 @@
 // resume is rendered, so they never go to an AI provider.
 package resumedoc
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Doc is the body of a resume, in the order a recruiter reads it.
 type Doc struct {
@@ -16,6 +19,50 @@ type Doc struct {
 	Achievements   []string  `json:"achievements"`
 	// Headings are the section headings as the resume writes them ("Work Experience", "My Journey"), in order
 	Headings []string `json:"headings"`
+	// Sections is the order a built resume shows its sections in (section keys); empty means DefaultSections
+	Sections []string `json:"sections,omitempty"`
+}
+
+// Section keys, for Doc.Sections.
+const (
+	SectionSummary        = "summary"
+	SectionExperience     = "experience"
+	SectionProjects       = "projects"
+	SectionEducation      = "education"
+	SectionSkills         = "skills"
+	SectionCertifications = "certifications"
+	SectionAchievements   = "achievements"
+)
+
+// AllSections are every section key, in the order an experienced candidate's resume usually shows them.
+var AllSections = []string{
+	SectionSummary, SectionExperience, SectionProjects, SectionSkills, SectionEducation, SectionCertifications, SectionAchievements,
+}
+
+// freshersSections lead with education and projects, which carry a resume with little work experience.
+var freshersSections = []string{
+	SectionSummary, SectionEducation, SectionProjects, SectionSkills, SectionExperience, SectionCertifications, SectionAchievements,
+}
+
+// Order is the section order to show: the doc's own (unknown keys dropped, missing ones added at the end), or the
+// usual order for the experience: freshers (no job beyond internships, or under a year) lead with education.
+func (d Doc) Order(experienceYears *float64) []string {
+	if len(d.Sections) == 0 {
+		if len(d.Experience) == 0 || (experienceYears != nil && *experienceYears < 1) {
+			return freshersSections
+		}
+		return AllSections
+	}
+
+	out, seen := []string{}, map[string]bool{}
+	for _, s := range append(append([]string{}, d.Sections...), AllSections...) {
+		if !seen[s] && slices.Contains(AllSections, s) {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+
+	return out
 }
 
 // Role is one job or internship.

@@ -1,4 +1,5 @@
-import { AlertTriangle, Check, ChevronDown, RefreshCw, Sparkles, X } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { AlertTriangle, Check, ChevronDown, RefreshCw, Sparkles, Wand2, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
@@ -33,7 +34,14 @@ export function AtsSection({ r }: { r: ResumeDetail }) {
         </p>
       </div>
       {v.ats ? (
-        <Report report={v.ats} resumeId={r.id} versionId={v.id} />
+        <>
+          <Report report={v.ats} resumeId={r.id} versionId={v.id} />
+          <Button asChild variant={v.ats.score < 85 ? 'primary' : 'secondary'} className="self-start">
+            <Link to="/resumes/$id/build" params={{ id: r.id }}>
+              <Wand2 /> Make an ATS-friendly version
+            </Link>
+          </Button>
+        </>
       ) : (
         <p className="rounded-xl border border-dashed border-line px-4 py-5 text-[13px] text-muted">
           This resume hasn't been checked yet. Resumes added before the check existed are checked within the hour.

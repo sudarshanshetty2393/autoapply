@@ -244,7 +244,7 @@ func registerSkillRoutes(user *gin.RouterGroup) {
 }
 
 func registerResumeRoutes(user *gin.RouterGroup, s resume.ResumeService, settings resume.Settings) {
-	ctrl := resume.NewResumeController(s, settings.MaxFileSizeBytes)
+	ctrl := resume.NewResumeController(s, settings)
 
 	user.GET("/resumes", wrapHandler(ctrl.ListResumes))
 	user.POST("/resumes", wrapHandler(ctrl.UploadResume))
@@ -256,6 +256,10 @@ func registerResumeRoutes(user *gin.RouterGroup, s resume.ResumeService, setting
 	user.POST("/resumes/:id/skills", wrapHandler(ctrl.ConfirmSkills))
 	user.POST("/resumes/:id/focus", wrapHandler(ctrl.UpdateFocus))
 	user.POST("/resumes/:id/versions/:versionId/ats", wrapHandler(ctrl.RecheckAts))
+	user.GET("/resumes/:id/builder", wrapHandler(ctrl.StartBuilder))
+	user.POST("/resumes/:id/builder/rewrite", wrapHandler(ctrl.RewriteForBuilder))
+	user.POST("/resumes/:id/builder/preview", wrapHandler(ctrl.PreviewBuilder))
+	user.POST("/resumes/:id/builder/save", wrapHandler(ctrl.SaveBuilder))
 	user.GET("/resumes/:id/view", wrapHandler(ctrl.ViewResume))
 	user.GET("/resumes/:id/versions/:versionId/view", wrapHandler(ctrl.ViewVersion))
 }

@@ -142,20 +142,7 @@ func (s *resumeService) ReplaceFile(
 
 	version := s.newVersion(userId, resume.ID, versionId, versionNo, key, file)
 
-	err = s.transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
-		if oldDraft != nil {
-			if err := s.versionRepo.HardDelete(ctx, oldDraft.ID, tx); err != nil {
-				return err
-			}
-		}
-		if _, err := s.versionRepo.Save(ctx, version, tx); err != nil {
-			return err
-		}
-		resume.DraftVersionId = &versionId
-		_, err := s.resumeRepo.Save(ctx, resume, tx)
-		return err
-	})
-	if err != nil {
+	if err := s.storeDraft(ctx, resume, oldDraft, version); err != nil {
 		s.deleteFileQuietly(ctx, key)
 		return ResumeResponse{}, err
 	}
@@ -185,12 +172,23 @@ func (s *resumeService) ConfirmResume(ctx context.Context, userId string, resume
 	}
 
 	err = s.transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
+		// another request (a builder save, a second tab) may have changed the resume since it was read
+		if err := s.relock(ctx, &resume, tx); err != nil {
+			return err
+		}
+		if resume.DraftVersionId == nil {
+			return httperror.NewHTTPError(httperror.CONFLICT, MsgNothingToConfirm)
+		}
 		draft, err := s.versionRepo.GetById(ctx, *resume.DraftVersionId, tx)
 		if err != nil {
 			return err
 		}
 		if draft == nil {
 			return httperror.NewHTTPError(httperror.NOT_FOUND, MsgVersionNotFound)
+		}
+		// a built draft can be used only once its PDF exists
+		if draft.Structured.Val != nil && (draft.ExtractionStatus != extractionstatusenum.DONE || draft.SizeBytes == 0) {
+			return httperror.NewHTTPError(httperror.CONFLICT, MsgDraftNotPrinted)
 		}
 
 		if resume.CurrentVersionId != nil {
@@ -368,4 +366,50 @@ func (s *resumeService) deleteFileQuietly(ctx context.Context, key string) {
 	if err := s.fileStorage.Delete(ctx, key); err != nil {
 		logger.GetLogger().WarnCtx(ctx, "could not delete stored file %s: %s", key, err.Message)
 	}
+}
+
+// storeDraft makes version the resume's draft in place of oldDraft, unless the resume changed since it was read.
+func (s *resumeService) storeDraft(
+	ctx context.Context, resume entity.Resume, oldDraft *entity.ResumeVersion, version entity.ResumeVersion,
+) httperror.AppError {
+	draftWas := resume.DraftVersionId
+
+	return s.transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
+		if err := s.relock(ctx, &resume, tx); err != nil {
+			return err
+		}
+		if !sameId(resume.DraftVersionId, draftWas) {
+			return httperror.NewHTTPError(httperror.CONFLICT, MsgChangedMeanwhile)
+		}
+		if oldDraft != nil {
+			if err := s.versionRepo.HardDelete(ctx, oldDraft.ID, tx); err != nil {
+				return err
+			}
+		}
+		if _, err := s.versionRepo.Save(ctx, version, tx); err != nil {
+			return err
+		}
+		resume.DraftVersionId = &version.ID
+		_, err := s.resumeRepo.Save(ctx, resume, tx)
+		return err
+	})
+}
+
+// relock re-reads the resume with a row lock for the rest of the transaction, so the decisions taken on it can't be
+// raced by another request.
+func (s *resumeService) relock(ctx context.Context, resume *entity.Resume, tx *gorm.DB) httperror.AppError {
+	locked, err := s.resumeRepo.LockById(ctx, resume.UserId, resume.ID, tx)
+	if err != nil {
+		return err
+	}
+	if locked == nil {
+		return httperror.NewHTTPError(httperror.NOT_FOUND, MsgResumeNotFound)
+	}
+	*resume = *locked
+
+	return nil
+}
+
+func sameId(a, b *string) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
 }

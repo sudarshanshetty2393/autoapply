@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumestateenum"
@@ -21,6 +22,8 @@ type ResumeRepository interface {
 	GetOldestConfirmedActive(ctx context.Context, userId string, excludeId string, db *gorm.DB) (*entity.Resume, httperror.AppError)
 	SoftDelete(ctx context.Context, id string, db *gorm.DB) httperror.AppError
 	HardDelete(ctx context.Context, id string, db *gorm.DB) httperror.AppError
+	// LockById reads the user's resume with a row lock (SELECT … FOR UPDATE) held until the transaction ends
+	LockById(ctx context.Context, userId string, id string, db *gorm.DB) (*entity.Resume, httperror.AppError)
 	GetUsableByUserId(ctx context.Context, userId string, db *gorm.DB) ([]entity.Resume, httperror.AppError)
 }
 
@@ -194,4 +197,23 @@ func (u resumeRepository) GetUsableByUserId(ctx context.Context, userId string, 
 	}
 
 	return resumes, nil
+}
+
+func (u resumeRepository) LockById(ctx context.Context, userId string, id string, db *gorm.DB) (*entity.Resume, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var resume entity.Resume
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND user_id = ?", id, userId).First(&resume).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "locking resume %s failed: %v", id, err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "locking resume failed")
+	}
+
+	return &resume, nil
 }

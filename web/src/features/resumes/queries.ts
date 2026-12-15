@@ -19,6 +19,10 @@ export const resumeQuery = (id: string) =>
     queryFn: () => unwrap(api.GET('/api/v1/resumes/{id}', { params: { path: { id } } })),
   })
 
+/** True while the worker is still printing a draft built in the builder. */
+export const isBuilding = (r: Pick<Resume, 'draftVersion'> | undefined) =>
+  r?.draftVersion?.extractionStatus === 'PENDING'
+
 /** True while the worker is still reading the text out of the confirmed PDF. */
 export const isExtracting = (r: Pick<Resume, 'currentVersion'> | undefined) =>
   r?.currentVersion?.extractionStatus === 'PENDING' || r?.currentVersion?.extractionStatus === 'NOT_STARTED'

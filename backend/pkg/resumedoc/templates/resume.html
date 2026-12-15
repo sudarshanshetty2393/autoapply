@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{.Contact.Name}}</title>
+<style>
+@page { size: A4; margin: 14mm 15mm; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #fff; }
+@media screen { body { padding: 14mm 15mm; } }
+body { font: 10.2pt/1.42 "Liberation Sans", Arial, Helvetica, sans-serif; color: #1a1d24; }
+.page { max-width: 180mm; margin: 0 auto; }
+h1 { font-size: 21pt; line-height: 1.15; }
+.contact { margin-top: 4pt; color: #3a3f4a; font-size: 9.4pt; }
+.contact span + span::before { content: " · "; color: #9aa0ab; }
+.contact a { color: inherit; text-decoration: none; }
+section { margin-top: 12pt; }
+h2 { font-size: 10.6pt; text-transform: uppercase; padding-bottom: 2.5pt; margin-bottom: 5pt; border-bottom: .8pt solid #c9ccd2; }
+.item { margin-top: 6pt; break-inside: avoid; }
+.item:first-of-type { margin-top: 0; }
+.row { display: flex; justify-content: space-between; gap: 10pt; }
+.row b { font-weight: 700; }
+.when { white-space: nowrap; color: #3a3f4a; }
+.sub { color: #3a3f4a; }
+ul { margin: 2.5pt 0 0 12pt; }
+li { margin-top: 1.5pt; padding-left: 1pt; }
+p.summary { color: #23272f; }
+.skills { line-height: 1.55; }
+{{if eq .Template "CLASSIC"}}
+h1, h2 { font-family: "Liberation Serif", "Times New Roman", Times, serif; }
+h1 { font-size: 23pt; text-align: center; }
+.contact { text-align: center; }
+h2 { font-size: 11.4pt; border-bottom-color: #1a1d24; }
+{{else}}
+h1 { color: #141b2d; }
+h2 { color: #141b2d; border-bottom: 1.4pt solid #141b2d; font-size: 9.8pt; }
+.row b { color: #141b2d; }
+{{end}}
+</style></head>
+<body><div class="page">
+<header>
+  <h1>{{.Contact.Name}}</h1>
+  <p class="contact">{{with .Contact.Email}}<span><a href="mailto:{{.}}">{{.}}</a></span>{{end}}{{with .Contact.Phone}}<span>{{.}}</span>{{end}}{{with .Contact.Location}}<span>{{.}}</span>{{end}}{{range .Contact.Links}}<span><a href="https://{{.}}">{{.}}</a></span>{{end}}</p>
+</header>
+{{range .Sections}}{{if eq . "summary"}}{{with $.Doc.Summary}}
+<section><h2>Summary</h2><p class="summary">{{.}}</p></section>
+{{end}}{{else if eq . "experience"}}{{with $.Doc.Experience}}
+<section><h2>Experience</h2>{{range .}}
+  <div class="item">
+    <div class="row"><span><b>{{.Title}}</b>{{with .Company}}, {{.}}{{end}}{{with .Location}}<span class="sub"> · {{.}}</span>{{end}}</span><span class="when">{{dates .Start .End}}</span></div>
+    {{with .Bullets}}<ul>{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+  </div>{{end}}
+</section>
+{{end}}{{else if eq . "projects"}}{{with $.Doc.Projects}}
+<section><h2>Projects</h2>{{range .}}
+  <div class="item">
+    <div class="row"><span><b>{{.Name}}</b>{{with .Tech}}<span class="sub"> · {{join . ", "}}</span>{{end}}</span><span class="when">{{.Date}}</span></div>
+    {{with .Bullets}}<ul>{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+  </div>{{end}}
+</section>
+{{end}}{{else if eq . "education"}}{{with $.Doc.Education}}
+<section><h2>Education</h2>{{range .}}
+  <div class="item">
+    <div class="row"><span><b>{{.Degree}}</b>{{with .Institution}}, {{.}}{{end}}</span><span class="when">{{dates .Start .End}}</span></div>
+    {{with .Grade}}<p class="sub">{{.}}</p>{{end}}
+  </div>{{end}}
+</section>
+{{end}}{{else if eq . "skills"}}{{with $.Doc.Skills}}
+<section><h2>Skills</h2><p class="skills">{{join . ", "}}</p></section>
+{{end}}{{else if eq . "certifications"}}{{with $.Doc.Certifications}}
+<section><h2>Certifications</h2><ul>{{range .}}<li>{{.}}</li>{{end}}</ul></section>
+{{end}}{{else if eq . "achievements"}}{{with $.Doc.Achievements}}
+<section><h2>Achievements</h2><ul>{{range .}}<li>{{.}}</li>{{end}}</ul></section>
+{{end}}{{end}}{{end}}
+</div></body></html>

@@ -19,7 +19,7 @@ import (
 func router(e *env) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 
-	ctrl := NewResumeController(e.svc, e.svc.settings.MaxFileSizeBytes)
+	ctrl := NewResumeController(e.svc, e.svc.settings)
 	wrap := func(f func(*gin.Context) httperror.AppError) gin.HandlerFunc {
 		return func(c *gin.Context) {
 			if err := f(c); err != nil {

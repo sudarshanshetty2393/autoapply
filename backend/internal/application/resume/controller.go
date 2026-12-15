@@ -1,6 +1,7 @@
 package resume
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -21,12 +22,14 @@ const multipartOverhead = 512 << 10
 type ResumeController struct {
 	resumeService    ResumeService
 	maxFileSizeBytes int64
+	maxBuilderBytes  int64
 }
 
-func NewResumeController(resumeService ResumeService, maxFileSizeBytes int64) *ResumeController {
+func NewResumeController(resumeService ResumeService, settings Settings) *ResumeController {
 	return &ResumeController{
 		resumeService:    resumeService,
-		maxFileSizeBytes: maxFileSizeBytes,
+		maxFileSizeBytes: settings.MaxFileSizeBytes,
+		maxBuilderBytes:  settings.Builder.MaxBodyBytes,
 	}
 }
 
@@ -413,4 +416,116 @@ func splitTags(raw string) []string {
 	}
 
 	return strings.Split(raw, ",")
+}
+
+// @Summary Start the resume builder
+// @Description The resume in use, split into sections as written (dates written one way), with the contact line from
+// @Description the profile and the AI rewrites left today. Nothing is changed or stored.
+// @Tags Resume builder
+// @Produce json
+// @Param id path string true "Resume id"
+// @Success 200 {object} BuilderResponse "Starting point"
+// @Failure 409 {object} map[string]interface{} "Not confirmed or not read yet"
+// @Router /api/v1/resumes/{id}/builder [get]
+func (rc *ResumeController) StartBuilder(c *gin.Context) httperror.AppError {
+	ctx := c.Request.Context()
+
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	resp, err := rc.resumeService.StartBuilder(ctx, userId, c.Param("id"))
+	if err != nil {
+		return err
+	}
+	c.JSON(http.StatusOK, resp)
+
+	return nil
+}
+
+// @Summary Reword the resume with AI
+// @Description Rewrites the summary and bullets and orders the skills (one AI call, counted against the daily limit).
+// @Description A fact check keeps the original wording wherever the rewrite adds a number, skill or name the resume
+// @Description doesn't have, and lists what it turned down. Nothing is stored.
+// @Tags Resume builder
+// @Produce json
+// @Param id path string true "Resume id"
+// @Success 200 {object} BuilderResponse "The reworded resume"
+// @Failure 429 {object} map[string]interface{} "Today's rewrites are used"
+// @Failure 503 {object} map[string]interface{} "The AI is busy"
+// @Router /api/v1/resumes/{id}/builder/rewrite [post]
+func (rc *ResumeController) RewriteForBuilder(c *gin.Context) httperror.AppError {
+	ctx := c.Request.Context()
+
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	resp, err := rc.resumeService.RewriteForBuilder(ctx, userId, c.Param("id"))
+	if err != nil {
+		return err
+	}
+	c.JSON(http.StatusOK, resp)
+
+	return nil
+}
+
+// @Summary Preview the edited resume
+// @Description Scores the edited resume for ATS readiness and returns the page as it will print (HTML). No AI call.
+// @Tags Resume builder
+// @Accept json
+// @Produce json
+// @Param id path string true "Resume id"
+// @Param request body BuilderDocRequest true "The edited resume and template"
+// @Success 200 {object} BuilderPreviewResponse "Score and page"
+// @Router /api/v1/resumes/{id}/builder/preview [post]
+func (rc *ResumeController) PreviewBuilder(c *gin.Context) httperror.AppError {
+	return rc.builderDoc(c, func(ctx context.Context, userId string, req BuilderDocRequest) (any, httperror.AppError) {
+		return rc.resumeService.PreviewBuilder(ctx, userId, c.Param("id"), req)
+	})
+}
+
+// @Summary Save the built resume as a new version
+// @Description Stores it as the resume's draft version (replacing an older draft) and prints it to PDF in the
+// @Description background. Allowed while the resume is locked; confirm the draft to start using it.
+// @Tags Resume builder
+// @Accept json
+// @Produce json
+// @Param id path string true "Resume id"
+// @Param request body BuilderDocRequest true "The edited resume and template"
+// @Success 200 {object} ResumeResponse "Resume with the new draft"
+// @Router /api/v1/resumes/{id}/builder/save [post]
+func (rc *ResumeController) SaveBuilder(c *gin.Context) httperror.AppError {
+	return rc.builderDoc(c, func(ctx context.Context, userId string, req BuilderDocRequest) (any, httperror.AppError) {
+		return rc.resumeService.SaveBuilder(ctx, userId, c.Param("id"), req)
+	})
+}
+
+// builderDoc binds a BuilderDocRequest for the signed-in user and answers with what run returns.
+func (rc *ResumeController) builderDoc(
+	c *gin.Context, run func(ctx context.Context, userId string, req BuilderDocRequest) (any, httperror.AppError),
+) httperror.AppError {
+	ctx := c.Request.Context()
+
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	// a resume is a few KB; anything far larger is refused before it is read
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, rc.maxBuilderBytes)
+	var req BuilderDocRequest
+	if bindErr := c.ShouldBindJSON(&req); bindErr != nil {
+		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(bindErr, &req))
+	}
+
+	resp, err := run(ctx, userId, req)
+	if err != nil {
+		return err
+	}
+	c.JSON(http.StatusOK, resp)
+
+	return nil
 }

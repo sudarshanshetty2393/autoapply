@@ -26,6 +26,8 @@ type Settings struct {
 	SkipCountKeep    time.Duration
 	// TrimBatch: job texts stored before filler was stripped at crawl time are stripped this many per run
 	TrimBatch int
+	// UsageKeep: daily feature use counts go after this
+	UsageKeep time.Duration
 }
 
 // Result counts what one cleanup run removed.
@@ -38,6 +40,7 @@ type Result struct {
 	Jobs          int64
 	Analyses      int64
 	Skips         int64
+	Usage         int64
 	TrimmedTexts  int
 }
 
@@ -101,6 +104,10 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 		return result, err
 	}
 
+	if result.Usage, err = s.repo.FeatureUsageRepository.DeleteBefore(ctx, now.Add(-s.settings.UsageKeep), nil); err != nil {
+		return result, err
+	}
+
 	if s.settings.TrimBatch > 0 {
 		if result.TrimmedTexts, err = s.repo.JobRepository.TrimTexts(ctx, s.settings.TrimBatch, source.StripFiller, nil); err != nil {
 			return result, err
@@ -108,9 +115,10 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 	}
 
 	logger.GetLogger().InfoCtx(ctx, "cleanup: %d sessions, %d notifications, %d extension tokens, %d link codes removed; "+
-		"%d queue items expired; %d closed jobs, %d unused job readings and %d skip records deleted; %d job texts trimmed",
+		"%d queue items expired; %d closed jobs, %d unused job readings, %d skip records and %d usage days deleted; "+
+		"%d job texts trimmed",
 		result.Sessions, result.Notifications, result.Tokens, result.LinkCodes, result.QueueItems, result.Jobs, result.Analyses,
-		result.Skips, result.TrimmedTexts)
+		result.Skips, result.Usage, result.TrimmedTexts)
 
 	return result, nil
 }

@@ -108,13 +108,15 @@ type ResumeConfig struct {
 	DescribeBatch         int    `default:"10"` // resumes read per run
 	// ATS check: keywords come from the skills the user's matches of the last AtsDemandDays ask for; with fewer than
 	// AtsMinMatches matches, from the newest AtsCategorySample open jobs of their search's kinds of work
-	AtsDemandDays     int     `default:"30"`
-	AtsMinMatches     int     `default:"10"`
-	AtsCategorySample int     `default:"300"`
-	AtsKeywords       int     `default:"15"`  // skills listed at most
-	AtsMinSkillShare  float64 `default:"0.1"` // a skill asked by fewer of those jobs is left out
-	AtsMaxTries       int     `default:"3"`   // AI readings of a resume's sections tried before the catch-up gives up
-	AtsRecheckSeconds int     `default:"30"`  // "Check again" within this time returns the last report
+	AtsDemandDays         int     `default:"30"`
+	AtsMinMatches         int     `default:"10"`
+	AtsCategorySample     int     `default:"300"`
+	AtsKeywords           int     `default:"15"`  // skills listed at most
+	AtsMinSkillShare      float64 `default:"0.1"` // a skill asked by fewer of those jobs is left out
+	AtsMaxTries           int     `default:"3"`   // AI readings of a resume's sections tried before the catch-up gives up
+	AtsRecheckSeconds     int     `default:"30"`  // "Check again" within this time returns the last report
+	BuilderRewritesPerDay int     `default:"5"`   // AI rewrites in the resume builder per user per day (per plan later)
+	BuilderMaxBodyKB      int     `default:"256"` // largest builder preview or save request
 }
 
 // WorkerConfig tunes the River job worker (the "worker" command).
@@ -381,6 +383,7 @@ type CleanupConfig struct {
 	SkipKeepDays         int `default:"7"`     // skip records not updated for this long are deleted
 	SkipCountKeepDays    int `default:"30"`    // daily counts of title skips are kept this long
 	TrimBatch            int `default:"10000"` // job texts stored before filler stripping are stripped this many per run
+	UsageKeepDays        int `default:"60"`    // daily counts of feature use (AI rewrites…) are kept this long
 }
 
 type DashboardConfig struct {

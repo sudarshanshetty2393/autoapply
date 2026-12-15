@@ -51,7 +51,8 @@ func newEnv(t *testing.T) *env {
 	}
 
 	e.svc = NewResumeService(repo.ResumeRepository, repo.ResumeVersionRepository, repo.UserRepository, repo.Transactor,
-		e.store, e.queue, repo.SkillDemandRepository, repo.SearchProfileRepository, pdftext.Extractor{BinPath: "pdftotext", Timeout: 10 * time.Second}, nil, nil,
+		e.store, e.queue, repo.SkillDemandRepository, repo.SearchProfileRepository,
+		repo.ProfileRepository, repo.FeatureUsageRepository, nil, pdftext.Extractor{BinPath: "pdftotext", Timeout: 10 * time.Second}, nil, nil,
 		Settings{
 			MaxResumes: 5, MaxFileSizeBytes: 2 << 20, LockDuration: 24 * time.Hour, MaxNameLength: 60,
 			MaxRoleTags: 10, MaxSkills: 50, ExtractMaxAttempts: 3, Location: time.UTC,
@@ -445,6 +446,19 @@ func (f *fakeAI) StructureResume(_ context.Context, text string) (llm.ResumeRead
 		}},
 		Headings: []string{"Experience", "Education", "Skills"},
 	}, Typos: []llm.Typo{{Wrong: "Sprng", Right: "Spring"}}}, nil
+}
+
+func (f *fakeAI) RewriteResume(_ context.Context, doc resumedoc.Doc, _ []string) (resumedoc.Rewrite, string, error) {
+	f.sent = append(f.sent, doc.Text())
+	if f.fail {
+		return resumedoc.Rewrite{}, "", errors.New("rate limited")
+	}
+	return resumedoc.Rewrite{
+		Summary: "Backend developer building payment APIs in Java and Spring Boot.",
+		Skills:  []string{"Spring Boot", "Java", "Kubernetes"},
+		// the bullet claims Kubernetes, which the resume doesn't have
+		Bullets: map[string]string{"E1.1": "Built payment APIs on Kubernetes handling 20,000 requests a day"},
+	}, "fake", nil
 }
 
 func TestResumeFocusIsReadCaughtUpAndCorrected(t *testing.T) {
