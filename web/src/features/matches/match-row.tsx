@@ -1,4 +1,5 @@
-import { Check, X } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Check, Wand2, X } from 'lucide-react'
 import { forwardRef } from 'react'
 
 import { cn } from '@/lib/cn'
@@ -71,6 +72,18 @@ export const MatchRow = forwardRef<
         </div>
         {reviewing ? (
           <div className="flex gap-1.5">
+            <Tooltip content="Tailor my resume for this job">
+              <Button asChild variant="secondary" size="sm">
+                <Link
+                  to="/matches/$id/tailor"
+                  params={{ id: m.id }}
+                  search={{ start: true }}
+                  aria-label={`Tailor my resume for ${m.job.title} at ${m.job.company}`}
+                >
+                  <Wand2 /> <span className="max-sm:sr-only">Tailor</span>
+                </Link>
+              </Button>
+            </Tooltip>
             <Tooltip content="Reject (r)">
               <Button
                 variant="ghost"

@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/pdftext"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/resumedoc"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/skills"
 )
 
@@ -384,26 +385,10 @@ func maxPages(years *float64) int {
 	}
 }
 
-var actionVerbs = map[string]bool{}
-
 // weakOpeners say you were around, not what you did ("Worked on…", "Responsible for…")
 var weakOpeners = map[string]bool{
 	"worked": true, "helped": true, "responsible": true, "involved": true, "participated": true, "assisted": true,
 	"was": true, "were": true, "tasked": true, "duties": true, "handled": true, "did": true, "got": true,
-}
-
-func init() {
-	for _, v := range strings.Fields(`achieved added analysed analyzed architected automated boosted built
-	collaborated completed configured contributed converted coordinated created cut debugged decreased defined delivered
-	deployed designed developed devised directed drove eliminated enabled engineered enhanced established evaluated
-	executed expanded extended facilitated fixed generated grew guided identified implemented improved increased
-	initiated integrated introduced launched led maintained managed mentored migrated modelled modeled monitored optimised
-	optimized organised organized owned partnered performed planned presented prototyped published raised rebuilt reduced
-	refactored redesigned replaced researched resolved restructured reviewed revamped saved scaled secured set shipped
-	simplified solved spearheaded standardised standardized streamlined strengthened supported taught tested trained
-	transformed tuned upgraded used won wrote`) {
-		actionVerbs[v] = true
-	}
 }
 
 // startsWithAction: the bullet opens with a past-tense action word ("Built…", "Reduced…").
@@ -414,7 +399,7 @@ func startsWithAction(b string) bool {
 		return false
 	}
 
-	return actionVerbs[first] || (len(first) >= minActionVerbSize && strings.HasSuffix(first, "ed"))
+	return resumedoc.IsActionVerb(first) || (len(first) >= minActionVerbSize && strings.HasSuffix(first, "ed"))
 }
 
 // iconsIn lists pictographic symbols in the text (envelopes, phones, stars, private-use icon fonts).

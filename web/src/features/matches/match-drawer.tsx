@@ -180,7 +180,7 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
         <ResumeWhy name={m.resume.name} reason={m.resume.reason} />
       </section>
 
-      <Tailoring m={m} onApproved={onClose} />
+      <Tailoring m={m} />
 
       <section className="flex flex-col gap-2.5">
         <h3 className="text-sm font-semibold">Job description</h3>

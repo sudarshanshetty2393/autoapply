@@ -3747,6 +3747,10 @@ definitions:
     type: object
   tailor.ApproveRequest:
     properties:
+      createdAt:
+        description: CreatedAt is the tailoring the page shows; a different one (re-made
+          in another tab) is refused
+        type: string
       template:
         enum:
         - CLASSIC
@@ -3754,6 +3758,41 @@ definitions:
         type: string
     required:
     - template
+    type: object
+  tailor.EditRequest:
+    properties:
+      createdAt:
+        description: CreatedAt is the tailoring the edits were made on (required for
+          an edit; ignored by the preview)
+        type: string
+      doc:
+        $ref: '#/definitions/resumedoc.Doc'
+      template:
+        enum:
+        - CLASSIC
+        - MODERN
+        type: string
+    required:
+    - createdAt
+    - doc
+    - template
+    type: object
+  tailor.PreviewResponse:
+    properties:
+      html:
+        type: string
+      missing:
+        items:
+          type: string
+        type: array
+      namedAfter:
+        items:
+          type: string
+        type: array
+    required:
+    - html
+    - missing
+    - namedAfter
     type: object
   tailor.TailoredResponse:
     properties:
@@ -3763,6 +3802,11 @@ definitions:
         type: array
       createdAt:
         type: string
+      doc:
+        allOf:
+        - $ref: '#/definitions/resumedoc.Doc'
+        description: the resume as it will be sent, the AI's proposal, and the user's
+          resume it was made from (for before/after)
       html:
         type: string
       missing:
@@ -3777,10 +3821,14 @@ definitions:
         items:
           type: string
         type: array
+      original:
+        $ref: '#/definitions/resumedoc.Doc'
       outdated:
         description: 'Outdated: the match now uses another resume than the one this
           was made from'
         type: boolean
+      proposed:
+        $ref: '#/definitions/resumedoc.Doc'
       removed:
         items:
           $ref: '#/definitions/resumedoc.Removed'
@@ -3796,11 +3844,14 @@ definitions:
     required:
     - changes
     - createdAt
+    - doc
     - html
     - missing
     - namedAfter
     - namedBefore
+    - original
     - outdated
+    - proposed
     - removed
     - state
     - tailorsLeft
@@ -5143,6 +5194,62 @@ paths:
         "204":
           description: Discarded
       summary: Discard a match's tailored resume
+      tags:
+      - Tailoring
+  /api/v1/jobs/matched/{id}/tailor/edit:
+    post:
+      consumes:
+      - application/json
+      description: Stores the user's edits (their own words are not fact-checked)
+        while the match waits for review.
+      parameters:
+      - description: Match id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The edited resume and template
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/tailor.EditRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Tailored resume
+          schema:
+            $ref: '#/definitions/tailor.TailoredResponse'
+      summary: Save edits to a tailored resume
+      tags:
+      - Tailoring
+  /api/v1/jobs/matched/{id}/tailor/preview:
+    post:
+      consumes:
+      - application/json
+      description: The page as it will print and the job's must-have skills it names.
+        Nothing is stored.
+      parameters:
+      - description: Match id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The edited resume and template
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/tailor.EditRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Page and skills
+          schema:
+            $ref: '#/definitions/tailor.PreviewResponse'
+      summary: Preview an edited tailored resume
       tags:
       - Tailoring
   /api/v1/jobs/matched/{id}/tailored:

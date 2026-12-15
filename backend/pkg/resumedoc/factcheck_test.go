@@ -139,3 +139,56 @@ func TestChanges(t *testing.T) {
 		t.Errorf("no-change list = %v", got)
 	}
 }
+
+// Real false refusals seen on a real resume: an ordinary word opening a sentence, a part of a hyphenated word, and
+// skills the user confirmed.
+func TestNoFalseRefusals(t *testing.T) {
+	orig := original()
+	orig.Experience[0].Bullets[1] = "Built activity log services on an event-driven architecture, about 100k events daily"
+	_, removed := Apply(orig, "Worked on an Event-Driven Architecture", Rewrite{
+		Summary: "Backend developer building payment APIs in Java. Has production experience with Kafka.",
+		Skills:  []string{"Go (Golang)", "Schema Design", "Java"},
+		Bullets: map[string]string{"E1.2": "Implemented activity log services on an Event-Driven Architecture, 100k events daily"},
+	}, "Go", "Schema Design")
+	if len(removed) != 0 {
+		t.Errorf("supported changes refused: %+v", removed)
+	}
+}
+
+// Holes found by review: notes in brackets, skills inside other words, names with verb-like endings.
+func TestFactCheckHolesFromReview(t *testing.T) {
+	orig := original()
+	text := "overwhelmed reactive archive. Managed payment services and designed APIs."
+	for id, invented := range map[string]string{
+		"E1.1": "Deployed payment APIs in Java with Helm charts",            // "helm" only inside "overwhelmed"
+		"E1.2": "Moved batch jobs to Kafka. Hughes used them in production", // a name ending in -es
+		"P1.1": "Made an expense tracker app; Boeing teams used it",         // a name ending in -ing after ;
+	} {
+		if _, removed := Apply(orig, text, Rewrite{Bullets: map[string]string{id: invented}}); len(removed) != 1 {
+			t.Errorf("%s: invention accepted: %q", id, invented)
+		}
+	}
+	out, _ := Apply(orig, text, Rewrite{Skills: []string{"Java (Spring, Hibernate, 10 years)", "Kafka (expert)", "Java"}})
+	if strings.Join(out.Skills, ",") != "Java,Kafka,Spring Boot,PostgreSQL" {
+		t.Errorf("skills = %v: notes in brackets kept, or a skill listed twice", out.Skills)
+	}
+	// verb forms of words the resume uses still pass
+	if _, removed := Apply(orig, text, Rewrite{Summary: "Backend developer. Manages payment services. Designs APIs in Java."}); len(removed) != 0 {
+		t.Errorf("verb forms refused: %+v", removed)
+	}
+	// numbers in words inside hyphenated words
+	if _, removed := Apply(orig, "", Rewrite{Bullets: map[string]string{"E1.2": "Moved batch jobs to Kafka for multi-million users"}}); len(removed) != 1 {
+		t.Error("a number in a hyphenated word was accepted")
+	}
+}
+
+func TestIsActionVerb(t *testing.T) {
+	for w, want := range map[string]bool{
+		"Built": true, "Builds": true, "Building": true, "Manages": true, "Designing": true, "Implemented": true,
+		"Leads": true, "Hughes": false, "Boeing": false, "Flipkart": false, "Mars": false,
+	} {
+		if got := IsActionVerb(w); got != want {
+			t.Errorf("IsActionVerb(%q) = %v", w, got)
+		}
+	}
+}

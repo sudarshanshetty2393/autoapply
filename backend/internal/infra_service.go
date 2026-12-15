@@ -106,6 +106,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 		ResumeSettings: newResumeSettings(c.Resume, location),
 		TailorSettings: tailor.Settings{
 			TailorsPerDay: c.Resume.TailorsPerDay, PrintMaxAttempts: c.Resume.TailorPrintMaxAttempts, Location: location,
+			MaxBodyBytes: int64(c.Resume.BuilderMaxBodyKB) * bytesPerKB,
 		},
 		MaxAnswerLength: c.Resume.MaxAnswerLength,
 		MaxSkillYears:   c.Resume.MaxSkillYears,

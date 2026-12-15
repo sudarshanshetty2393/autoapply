@@ -1900,6 +1900,88 @@
                 }
             }
         },
+        "/api/v1/jobs/matched/{id}/tailor/edit": {
+            "post": {
+                "description": "Stores the user's edits (their own words are not fact-checked) while the match waits for review.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tailoring"
+                ],
+                "summary": "Save edits to a tailored resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The edited resume and template",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/tailor.EditRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Tailored resume",
+                        "schema": {
+                            "$ref": "#/definitions/tailor.TailoredResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/jobs/matched/{id}/tailor/preview": {
+            "post": {
+                "description": "The page as it will print and the job's must-have skills it names. Nothing is stored.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tailoring"
+                ],
+                "summary": "Preview an edited tailored resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The edited resume and template",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/tailor.EditRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Page and skills",
+                        "schema": {
+                            "$ref": "#/definitions/tailor.PreviewResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/jobs/matched/{id}/tailored": {
             "get": {
                 "description": "What changed, the job's must-have skills named before and after, the real gaps, and the page drawn\nwith the given template (default: the one chosen).",
@@ -8835,6 +8917,10 @@
                 "template"
             ],
             "properties": {
+                "createdAt": {
+                    "description": "CreatedAt is the tailoring the page shows; a different one (re-made in another tab) is refused",
+                    "type": "string"
+                },
                 "template": {
                     "type": "string",
                     "enum": [
@@ -8844,16 +8930,68 @@
                 }
             }
         },
+        "tailor.EditRequest": {
+            "type": "object",
+            "required": [
+                "createdAt",
+                "doc",
+                "template"
+            ],
+            "properties": {
+                "createdAt": {
+                    "description": "CreatedAt is the tailoring the edits were made on (required for an edit; ignored by the preview)",
+                    "type": "string"
+                },
+                "doc": {
+                    "$ref": "#/definitions/resumedoc.Doc"
+                },
+                "template": {
+                    "type": "string",
+                    "enum": [
+                        "CLASSIC",
+                        "MODERN"
+                    ]
+                }
+            }
+        },
+        "tailor.PreviewResponse": {
+            "type": "object",
+            "required": [
+                "html",
+                "missing",
+                "namedAfter"
+            ],
+            "properties": {
+                "html": {
+                    "type": "string"
+                },
+                "missing": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "namedAfter": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "tailor.TailoredResponse": {
             "type": "object",
             "required": [
                 "changes",
                 "createdAt",
+                "doc",
                 "html",
                 "missing",
                 "namedAfter",
                 "namedBefore",
+                "original",
                 "outdated",
+                "proposed",
                 "removed",
                 "state",
                 "tailorsLeft",
@@ -8868,6 +9006,14 @@
                 },
                 "createdAt": {
                     "type": "string"
+                },
+                "doc": {
+                    "description": "the resume as it will be sent, the AI's proposal, and the user's resume it was made from (for before/after)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/resumedoc.Doc"
+                        }
+                    ]
                 },
                 "html": {
                     "type": "string"
@@ -8890,9 +9036,15 @@
                         "type": "string"
                     }
                 },
+                "original": {
+                    "$ref": "#/definitions/resumedoc.Doc"
+                },
                 "outdated": {
                     "description": "Outdated: the match now uses another resume than the one this was made from",
                     "type": "boolean"
+                },
+                "proposed": {
+                    "$ref": "#/definitions/resumedoc.Doc"
                 },
                 "removed": {
                     "type": "array",

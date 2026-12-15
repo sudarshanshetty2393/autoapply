@@ -88,7 +88,11 @@ func newEnv(t *testing.T) *env {
 			t.Fatal(err)
 		}
 	}
-	resume := entity.Resume{UserId: e.user.ID, Name: "Backend", State: resumestateenum.CONFIRMED, IsActive: true}
+	// TypeScript is a confirmed skill the PDF never names: it counts as the resume's
+	resume := entity.Resume{
+		UserId: e.user.ID, Name: "Backend", State: resumestateenum.CONFIRMED, IsActive: true,
+		Skills: pq.StringArray{"Java", "Kafka", "TypeScript"},
+	}
 	must(tx.Create(&resume).Error)
 	text := "Backend Developer Acme Built Kafka consumers in Java, about 20,000 events a day. Java Kafka PostgreSQL"
 	version := entity.ResumeVersion{
@@ -149,11 +153,32 @@ func TestTailorReviewApprovePrint(t *testing.T) {
 	if got.State != "PROPOSED" || !strings.Contains(got.HTML, "Built Kafka consumers") || got.TailorsLeft != 2 {
 		t.Errorf("tailored = %+v", got)
 	}
-	if strings.Join(got.Missing, ",") != "TypeScript" || len(got.NamedAfter) != 2 {
-		t.Errorf("named %v, missing %v: TypeScript is a real gap", got.NamedAfter, got.Missing)
+	// the confirmed skill counts: nothing is missing, and the AI may list it
+	if len(got.Missing) != 0 || len(got.NamedAfter) != 3 {
+		t.Errorf("named %v, missing %v: TypeScript is a confirmed skill", got.NamedAfter, got.Missing)
 	}
-	if len(got.Removed) != 1 || !strings.Contains(got.Removed[0].Reason, "TypeScript") {
+	if len(got.Removed) != 0 {
 		t.Errorf("removed = %+v", got.Removed)
+	}
+	if got.Original.Experience[0].Bullets[0] == got.Proposed.Experience[0].Bullets[0] {
+		t.Error("the review can't show before and after")
+	}
+
+	// the user's edit is kept as written; the AI's proposal stays for "keep the AI's"
+	edited := got.Doc
+	edited.Experience[0].Bullets[0] = "Designed Kafka consumers in Java, my own words"
+	if _, err := e.svc.Preview(ctx, e.user.ID, e.match.ID, EditRequest{Doc: edited, Template: resumedoc.Classic}); err != nil {
+		t.Fatal(err)
+	}
+	// a tab showing an older tailoring can't write over this one
+	if _, err := e.svc.Edit(ctx, e.user.ID, e.match.ID, EditRequest{CreatedAt: got.CreatedAt.Add(-time.Hour), Doc: edited}); err == nil ||
+		err.Code != httperror.CONFLICT {
+		t.Errorf("a stale edit = %v", err)
+	}
+	saved, err := e.svc.Edit(ctx, e.user.ID, e.match.ID, EditRequest{CreatedAt: got.CreatedAt, Doc: edited, Template: resumedoc.Classic})
+	if err != nil || saved.Doc.Experience[0].Bullets[0] != "Designed Kafka consumers in Java, my own words" ||
+		saved.Proposed.Experience[0].Bullets[0] == saved.Doc.Experience[0].Bullets[0] || saved.Template != resumedoc.Classic {
+		t.Fatalf("edit = %+v, %v", saved.Doc.Experience[0].Bullets, err)
 	}
 
 	// a re-score saves the whole match row: the tailored resume survives it
@@ -172,6 +197,9 @@ func TestTailorReviewApprovePrint(t *testing.T) {
 		t.Fatal(err)
 	}
 	m = e.reload(t)
+	if m.Tailored.Val.Doc.Experience[0].Bullets[0] != "Designed Kafka consumers in Java, my own words" {
+		t.Error("the approved resume lost the user's edit")
+	}
 	if m.Status != matchstatusenum.QUEUED || *m.TailoredState != tailorstateenum.PRINTING || m.Tailored.Val.Template != resumedoc.Classic {
 		t.Fatalf("after approve: %s %s", m.Status, *m.TailoredState)
 	}

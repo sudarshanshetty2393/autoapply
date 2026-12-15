@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderWithQuery } from '@/test/render'
@@ -7,6 +8,22 @@ import { TooltipProvider } from '@/ui/tooltip'
 import { MatchDrawer } from './match-drawer'
 import { MatchRow } from './match-row'
 import type { Match, MatchDetail } from './queries'
+
+// the row's Tailor link needs no router here: a plain link is enough
+vi.mock('@tanstack/react-router', async (load) => ({
+  ...(await load<typeof import('@tanstack/react-router')>()),
+  Link: ({
+    children,
+    to,
+    params: _params,
+    search: _search,
+    ...rest
+  }: Record<string, unknown> & { children?: ReactNode; to?: string }) => (
+    <a href={to} {...rest}>
+      {children}
+    </a>
+  ),
+}))
 
 const match: Match = {
   id: 'm1',

@@ -55,9 +55,10 @@ type UserJobMatchRepository interface {
 		*entity.UserJobMatch, httperror.AppError)
 	UpdateStatus(ctx context.Context, id string, from []matchstatusenum.MatchStatus, to matchstatusenum.MatchStatus,
 		reason *string, db *gorm.DB) (bool, httperror.AppError)
-	// SetTailored stores (or with nil clears) the tailored resume of a match waiting for review
+	// SetTailored stores (or with nil clears) the tailored resume of a match waiting for review; with onlyProposed,
+	// only over a proposal (not one discarded or being printed meanwhile)
 	SetTailored(ctx context.Context, userId string, id string, t *entity.TailoredResume, state *tailorstateenum.TailorState,
-		db *gorm.DB) (bool, httperror.AppError)
+		onlyProposed bool, db *gorm.DB) (bool, httperror.AppError)
 	// SetTailoredState moves the tailored resume from one state to another (and sets its file), only from `from`
 	// and, with onlyQueued, only while the match is still queued
 	SetTailoredState(ctx context.Context, userId string, id string, from tailorstateenum.TailorState,
@@ -437,15 +438,20 @@ func (u userJobMatchRepository) UserIdsWaitingAt(ctx context.Context, companyId 
 var tailoredColumns = []string{"Tailored", "TailoredKey", "TailoredState"}
 
 func (u userJobMatchRepository) SetTailored(
-	ctx context.Context, userId string, id string, t *entity.TailoredResume, state *tailorstateenum.TailorState, db *gorm.DB,
+	ctx context.Context, userId string, id string, t *entity.TailoredResume, state *tailorstateenum.TailorState,
+	onlyProposed bool, db *gorm.DB,
 ) (bool, httperror.AppError) {
 	tx := u.DB
 	if db != nil {
 		tx = db
 	}
 
-	res := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).
-		Where("id = ? AND user_id = ? AND status = ?", id, userId, matchstatusenum.REVIEW).
+	query := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).
+		Where("id = ? AND user_id = ? AND status = ?", id, userId, matchstatusenum.REVIEW)
+	if onlyProposed {
+		query = query.Where("tailored_state = ?", tailorstateenum.PROPOSED)
+	}
+	res := query.
 		Updates(map[string]any{
 			"tailored": entity.JSON[entity.TailoredResume]{Val: t}, "tailored_state": state, "tailored_key": nil,
 			"updated_at": time.Now(),

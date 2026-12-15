@@ -2515,6 +2515,90 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/jobs/matched/{id}/tailor/edit': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Save edits to a tailored resume
+     * @description Stores the user's edits (their own words are not fact-checked) while the match waits for review.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Match id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody: components['requestBodies']['tailor.EditRequest']
+      responses: {
+        /** @description Tailored resume */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['tailor.TailoredResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/jobs/matched/{id}/tailor/preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Preview an edited tailored resume
+     * @description The page as it will print and the job's must-have skills it names. Nothing is stored.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Match id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody: components['requestBodies']['tailor.EditRequest']
+      responses: {
+        /** @description Page and skills */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['tailor.PreviewResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/jobs/matched/{id}/tailored': {
     parameters: {
       query?: never
@@ -5999,18 +6083,36 @@ export interface components {
       years: number
     }
     'tailor.ApproveRequest': {
+      /** @description CreatedAt is the tailoring the page shows; a different one (re-made in another tab) is refused */
+      createdAt?: string
       /** @enum {string} */
       template: 'CLASSIC' | 'MODERN'
+    }
+    'tailor.EditRequest': {
+      /** @description CreatedAt is the tailoring the edits were made on (required for an edit; ignored by the preview) */
+      createdAt: string
+      doc: components['schemas']['resumedoc.Doc']
+      /** @enum {string} */
+      template: 'CLASSIC' | 'MODERN'
+    }
+    'tailor.PreviewResponse': {
+      html: string
+      missing: string[]
+      namedAfter: string[]
     }
     'tailor.TailoredResponse': {
       changes: string[]
       createdAt: string
+      /** @description the resume as it will be sent, the AI's proposal, and the user's resume it was made from (for before/after) */
+      doc: components['schemas']['resumedoc.Doc']
       html: string
       missing: string[]
       namedAfter: string[]
       namedBefore: string[]
+      original: components['schemas']['resumedoc.Doc']
       /** @description Outdated: the match now uses another resume than the one this was made from */
       outdated: boolean
+      proposed: components['schemas']['resumedoc.Doc']
       removed: components['schemas']['resumedoc.Removed'][]
       /** @description State is PROPOSED (to review), PRINTING, READY (sent for this job) or FAILED */
       state: string
@@ -6025,6 +6127,12 @@ export interface components {
   responses: never
   parameters: never
   requestBodies: {
+    /** @description The edited resume and template */
+    'tailor.EditRequest': {
+      content: {
+        'application/json': components['schemas']['tailor.EditRequest']
+      }
+    }
     /** @description The edited resume and template */
     'resume.BuilderDocRequest': {
       content: {

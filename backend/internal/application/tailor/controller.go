@@ -1,6 +1,7 @@
 package tailor
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -12,10 +13,11 @@ import (
 
 type TailorController struct {
 	tailorService TailorService
+	maxBodyBytes  int64
 }
 
-func NewTailorController(tailorService TailorService) *TailorController {
-	return &TailorController{tailorService: tailorService}
+func NewTailorController(tailorService TailorService, settings Settings) *TailorController {
+	return &TailorController{tailorService: tailorService, maxBodyBytes: settings.MaxBodyBytes}
 }
 
 // @Summary Get a match's tailored resume
@@ -116,6 +118,61 @@ func (tc *TailorController) Approve(c *gin.Context) httperror.AppError {
 		return err
 	}
 	c.Status(http.StatusNoContent)
+
+	return nil
+}
+
+// @Summary Preview an edited tailored resume
+// @Description The page as it will print and the job's must-have skills it names. Nothing is stored.
+// @Tags Tailoring
+// @Accept json
+// @Produce json
+// @Param id path string true "Match id"
+// @Param request body EditRequest true "The edited resume and template"
+// @Success 200 {object} PreviewResponse "Page and skills"
+// @Router /api/v1/jobs/matched/{id}/tailor/preview [post]
+func (tc *TailorController) Preview(c *gin.Context) httperror.AppError {
+	return tc.edit(c, func(ctx context.Context, userId string, req EditRequest) (any, httperror.AppError) {
+		return tc.tailorService.Preview(ctx, userId, c.Param("id"), req)
+	})
+}
+
+// @Summary Save edits to a tailored resume
+// @Description Stores the user's edits (their own words are not fact-checked) while the match waits for review.
+// @Tags Tailoring
+// @Accept json
+// @Produce json
+// @Param id path string true "Match id"
+// @Param request body EditRequest true "The edited resume and template"
+// @Success 200 {object} TailoredResponse "Tailored resume"
+// @Router /api/v1/jobs/matched/{id}/tailor/edit [post]
+func (tc *TailorController) Edit(c *gin.Context) httperror.AppError {
+	return tc.edit(c, func(ctx context.Context, userId string, req EditRequest) (any, httperror.AppError) {
+		return tc.tailorService.Edit(ctx, userId, c.Param("id"), req)
+	})
+}
+
+// edit binds an EditRequest (size-limited) for the signed-in user and answers with what run returns.
+func (tc *TailorController) edit(
+	c *gin.Context, run func(ctx context.Context, userId string, req EditRequest) (any, httperror.AppError),
+) httperror.AppError {
+	ctx := c.Request.Context()
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, tc.maxBodyBytes)
+	var req EditRequest
+	if bindErr := c.ShouldBindJSON(&req); bindErr != nil {
+		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(bindErr, &req))
+	}
+
+	resp, err := run(ctx, userId, req)
+	if err != nil {
+		return err
+	}
+	c.JSON(http.StatusOK, resp)
 
 	return nil
 }

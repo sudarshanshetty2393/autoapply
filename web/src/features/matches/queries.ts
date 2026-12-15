@@ -1,4 +1,5 @@
-import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 
 import { api, type Schemas, unwrap } from '@/api/client'
 
@@ -111,6 +112,7 @@ function useTailoredRefresh(id: string) {
 export function useTailor(id: string) {
   const qc = useQueryClient()
   return useMutation({
+    mutationKey: ['tailor', id],
     mutationFn: () => unwrap(api.POST('/api/v1/jobs/matched/{id}/tailor', { params: { path: { id } } })),
     onSuccess: (t) => {
       qc.setQueryData(['tailored', id, ''], t)
@@ -132,11 +134,51 @@ export function useApproveTailored(id: string) {
   const refresh = useRefresh()
   const refreshTailored = useTailoredRefresh(id)
   return useMutation({
-    mutationFn: (template: 'CLASSIC' | 'MODERN') =>
-      unwrap(api.POST('/api/v1/jobs/matched/{id}/tailor/approve', { params: { path: { id } }, body: { template } })),
+    mutationFn: (body: { template: 'CLASSIC' | 'MODERN'; createdAt?: string }) =>
+      unwrap(api.POST('/api/v1/jobs/matched/{id}/tailor/approve', { params: { path: { id } }, body })),
     onSettled: () => {
       refresh()
       refreshTailored()
     },
   })
+}
+
+export type TailoredDoc = Tailored['doc']
+
+/** The page and the job's skills for a tailored resume being edited, a moment after the last change. */
+export function useTailorPreview(id: string, doc: TailoredDoc | undefined, template: 'CLASSIC' | 'MODERN') {
+  const body = useDebounced(doc ? JSON.stringify({ doc, template }) : '', 400)
+  return useQuery({
+    queryKey: ['tailor-preview', id, body],
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.POST('/api/v1/jobs/matched/{id}/tailor/preview', {
+          params: { path: { id } },
+          body: JSON.parse(body),
+          signal,
+        }),
+      ),
+    enabled: body !== '',
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+  })
+}
+
+/** Stores the user's edits to a tailored resume (their own words; not fact-checked). */
+export function useEditTailored(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { createdAt: string; doc: TailoredDoc; template: 'CLASSIC' | 'MODERN' }) =>
+      unwrap(api.POST('/api/v1/jobs/matched/{id}/tailor/edit', { params: { path: { id } }, body })),
+    onSuccess: (t) => qc.setQueryData(['tailored', id, ''], t),
+  })
+}
+
+function useDebounced<T>(value: T, ms: number) {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms)
+    return () => clearTimeout(t)
+  }, [value, ms])
+  return v
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/riverqueue/river"
@@ -35,6 +36,8 @@ type TailorService interface {
 	Tailor(ctx context.Context, userId string, matchId string) (TailoredResponse, httperror.AppError)
 	Discard(ctx context.Context, userId string, matchId string) httperror.AppError
 	Approve(ctx context.Context, userId string, matchId string, req ApproveRequest) httperror.AppError
+	Preview(ctx context.Context, userId string, matchId string, req EditRequest) (PreviewResponse, httperror.AppError)
+	Edit(ctx context.Context, userId string, matchId string, req EditRequest) (TailoredResponse, httperror.AppError)
 	Print(ctx context.Context, userId string, matchId string, final bool) httperror.AppError
 }
 
@@ -62,6 +65,7 @@ type tailorService struct {
 	resumes  Resumes
 	printer  Printer
 	settings Settings
+	running  sync.Map // match ids being tailored right now
 	now      func() time.Time
 }
 
@@ -106,10 +110,16 @@ func (s *tailorService) Tailor(ctx context.Context, userId string, matchId strin
 		return TailoredResponse{}, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
 	}
 
-	version, target, err := s.inputs(ctx, userId, *match)
+	version, target, known, err := s.inputs(ctx, userId, *match)
 	if err != nil {
 		return TailoredResponse{}, err
 	}
+
+	// one tailoring per match at a time: a second click or tab waits for the first instead of paying twice
+	if _, busy := s.running.LoadOrStore(matchId, true); busy {
+		return TailoredResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgAlreadyTailoring)
+	}
+	defer s.running.Delete(matchId)
 
 	day := s.now().In(s.settings.Location)
 	ok, err := s.repo.FeatureUsageRepository.Take(ctx, userId, FeatureTailor, day, s.settings.TailorsPerDay, nil)
@@ -130,15 +140,16 @@ func (s *tailorService) Tailor(ctx context.Context, userId string, matchId strin
 		return TailoredResponse{}, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
 	}
 
-	doc, removed := resumedoc.Apply(base, *version.ExtractedText, rw)
+	doc, removed := resumedoc.Apply(base, *version.ExtractedText, rw, known...)
 	doc.Sections = doc.Order(version.FocusExperienceYears)
 	doc.Headings = doc.PrintedHeadings(doc.Sections)
-	before, after := named(base, target.MustHave), named(doc, target.MustHave)
+	before, after := named(base, target.MustHave, known), named(doc, target.MustHave, known)
 	tailored := &entity.TailoredResume{
 		BaseVersionId: version.ID,
 		Template:      resumedoc.Modern,
 		FileName:      resume.BuiltFileName(s.resumes.Contact(ctx, userId).Name, target.Title),
 		Doc:           doc,
+		Proposed:      doc,
 		Changes:       resumedoc.Changes(base, doc),
 		Removed:       removed,
 		NamedBefore:   before,
@@ -147,7 +158,7 @@ func (s *tailorService) Tailor(ctx context.Context, userId string, matchId strin
 		CreatedAt:     s.now(),
 	}
 	state := tailorstateenum.PROPOSED
-	stored, err := s.repo.UserJobMatchRepository.SetTailored(ctx, userId, matchId, tailored, &state, nil)
+	stored, err := s.repo.UserJobMatchRepository.SetTailored(ctx, userId, matchId, tailored, &state, false, nil)
 	if err != nil {
 		return TailoredResponse{}, err
 	}
@@ -164,30 +175,108 @@ func (s *tailorService) Tailor(ctx context.Context, userId string, matchId strin
 	return s.response(ctx, userId, *match, tailored.Template)
 }
 
-// inputs are what a tailoring works from: the match's resume version (read into sections) and the job.
+// Preview draws the edited resume and counts the job's must-have skills it names. Nothing is stored.
+func (s *tailorService) Preview(
+	ctx context.Context, userId string, matchId string, req EditRequest,
+) (PreviewResponse, httperror.AppError) {
+	match, err := s.match(ctx, userId, matchId)
+	if err != nil {
+		return PreviewResponse{}, err
+	}
+	_, target, known, err := s.inputs(ctx, userId, *match)
+	if err != nil {
+		return PreviewResponse{}, err
+	}
+
+	doc := req.Doc.Clean()
+	html, renderErr := resumedoc.HTML(doc, s.resumes.Contact(ctx, userId), req.Template, doc.Order(nil))
+	if renderErr != nil {
+		logger.GetLogger().ErrorCtx(ctx, "drawing the tailored resume of match %s failed: %v", matchId, renderErr)
+		return PreviewResponse{}, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, MsgPreviewFailed)
+	}
+	after := named(doc, target.MustHave, known)
+
+	return PreviewResponse{HTML: string(html), NamedAfter: after, Missing: missing(target.MustHave, after)}, nil
+}
+
+// Edit stores the user's edits of a tailored resume still waiting for review. The user's own words are not fact
+// checked: the check guards against the AI, not against the user.
+func (s *tailorService) Edit(ctx context.Context, userId string, matchId string, req EditRequest) (TailoredResponse, httperror.AppError) {
+	match, err := s.match(ctx, userId, matchId)
+	if err != nil {
+		return TailoredResponse{}, err
+	}
+	t := match.Tailored.Val
+	if t == nil || match.TailoredState == nil || *match.TailoredState != tailorstateenum.PROPOSED {
+		return TailoredResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgNoTailored)
+	}
+	if !req.CreatedAt.Equal(t.CreatedAt) { // edited in a tab showing an older tailoring
+		return TailoredResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgStaleTailored)
+	}
+	version, target, known, err := s.inputs(ctx, userId, *match)
+	if err != nil {
+		return TailoredResponse{}, err
+	}
+	if t.BaseVersionId != version.ID {
+		return TailoredResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgTailoredOutdated)
+	}
+
+	doc := req.Doc.Clean()
+	doc.Sections = doc.Order(version.FocusExperienceYears)
+	doc.Headings = doc.PrintedHeadings(doc.Sections)
+	if doc.Empty() {
+		return TailoredResponse{}, httperror.NewHTTPError(httperror.BAD_REQUEST, MsgEmptyResume)
+	}
+	t.Doc = doc
+	if slices.Contains(resumedoc.Templates, req.Template) {
+		t.Template = req.Template
+	}
+	t.Changes = resumedoc.Changes(version.Structured.Val.Doc, doc)
+	t.NamedAfter = named(doc, target.MustHave, known)
+	t.Missing = missing(target.MustHave, t.NamedAfter)
+
+	state := tailorstateenum.PROPOSED
+	stored, err := s.repo.UserJobMatchRepository.SetTailored(ctx, userId, matchId, t, &state, true, nil)
+	if err != nil {
+		return TailoredResponse{}, err
+	}
+	if !stored {
+		return TailoredResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgOnlyInReview)
+	}
+	match.Tailored.Val = t
+
+	return s.response(ctx, userId, *match, t.Template)
+}
+
+// inputs are what a tailoring works from: the match's resume version (read into sections), the job, and the skills
+// the user confirmed for that resume (facts as much as what it says).
 func (s *tailorService) inputs(
 	ctx context.Context, userId string, match entity.UserJobMatch,
-) (*entity.ResumeVersion, llm.TailorJob, httperror.AppError) {
+) (*entity.ResumeVersion, llm.TailorJob, []string, httperror.AppError) {
 	version, err := s.repo.ResumeVersionRepository.GetById(ctx, match.ResumeVersionId, nil)
 	if err != nil {
-		return nil, llm.TailorJob{}, err
+		return nil, llm.TailorJob{}, nil, err
 	}
 	if version == nil || version.UserId != userId || version.Structured.Val == nil || version.ExtractedText == nil {
-		return nil, llm.TailorJob{}, httperror.NewHTTPError(httperror.CONFLICT, MsgResumeNotRead)
+		return nil, llm.TailorJob{}, nil, httperror.NewHTTPError(httperror.CONFLICT, MsgResumeNotRead)
 	}
 	job, err := s.repo.JobRepository.GetById(ctx, match.JobId, nil)
 	if err != nil {
-		return nil, llm.TailorJob{}, err
+		return nil, llm.TailorJob{}, nil, err
 	}
 	if job == nil {
-		return nil, llm.TailorJob{}, httperror.NewHTTPError(httperror.NOT_FOUND, MsgMatchNotFound)
+		return nil, llm.TailorJob{}, nil, httperror.NewHTTPError(httperror.NOT_FOUND, MsgMatchNotFound)
 	}
 	target := llm.TailorJob{Title: job.Title}
 	if analysis, err := s.repo.JDAnalysisRepository.GetByHash(ctx, job.JdHash, nil); err == nil && analysis != nil {
 		target.MustHave, target.NiceToHave = analysis.MustHaveSkills, analysis.NiceToHaveSkills
 	}
+	known := []string{}
+	if resume, err := s.repo.ResumeRepository.GetById(ctx, userId, match.ResumeId, nil); err == nil && resume != nil {
+		known = resume.Skills
+	}
 
-	return version, target, nil
+	return version, target, known, nil
 }
 
 // Discard removes the tailored resume of a match still waiting for review.
@@ -196,7 +285,7 @@ func (s *tailorService) Discard(ctx context.Context, userId string, matchId stri
 	if err != nil {
 		return err
 	}
-	cleared, err := s.repo.UserJobMatchRepository.SetTailored(ctx, userId, matchId, nil, nil, nil)
+	cleared, err := s.repo.UserJobMatchRepository.SetTailored(ctx, userId, matchId, nil, nil, false, nil)
 	if err != nil {
 		return err
 	}
@@ -224,6 +313,9 @@ func (s *tailorService) Approve(ctx context.Context, userId string, matchId stri
 	if t.BaseVersionId != match.ResumeVersionId {
 		return httperror.NewHTTPError(httperror.CONFLICT, MsgTailoredOutdated)
 	}
+	if req.CreatedAt != nil && !req.CreatedAt.Equal(t.CreatedAt) {
+		return httperror.NewHTTPError(httperror.CONFLICT, MsgStaleTailored)
+	}
 	if req.Template != "" {
 		t.Template = req.Template
 	}
@@ -231,7 +323,7 @@ func (s *tailorService) Approve(ctx context.Context, userId string, matchId stri
 	conflict := httperror.NewHTTPError(httperror.CONFLICT, MsgOnlyInReview)
 	err = s.repo.Transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
 		state := tailorstateenum.PROPOSED
-		if ok, err := s.repo.UserJobMatchRepository.SetTailored(ctx, userId, matchId, t, &state, tx); err != nil || !ok {
+		if ok, err := s.repo.UserJobMatchRepository.SetTailored(ctx, userId, matchId, t, &state, true, tx); err != nil || !ok {
 			return firstErr(err, conflict)
 		}
 		reason := MsgApprovedTailored
@@ -356,9 +448,17 @@ func (s *tailorService) response(
 		state = string(*match.TailoredState)
 	}
 
+	original := resumedoc.Doc{}
+	if v, err := s.repo.ResumeVersionRepository.GetById(ctx, t.BaseVersionId, nil); err == nil && v != nil &&
+		v.UserId == userId && v.Structured.Val != nil {
+		original = v.Structured.Val.Doc.Clone()
+		original.NormalizeDates()
+	}
+
 	return TailoredResponse{
 		State: state, Template: t.Template, Changes: t.Changes, Removed: t.Removed, NamedBefore: t.NamedBefore,
 		NamedAfter: t.NamedAfter, Missing: t.Missing, Outdated: t.BaseVersionId != match.ResumeVersionId,
+		Doc: t.Doc, Proposed: proposed(t), Original: original,
 		HTML: string(html), TailorsLeft: max(0, s.settings.TailorsPerDay-used), CreatedAt: t.CreatedAt,
 	}, nil
 }
@@ -369,11 +469,11 @@ func (s *tailorService) deleteQuietly(ctx context.Context, key string) {
 	}
 }
 
-// named are the job's must-have skills the resume shows (named, or implied by a skill it names).
-func named(doc resumedoc.Doc, mustHave []string) []string {
+// named are the job's must-have skills the resume shows (named, confirmed by the user, or implied by one of them).
+func named(doc resumedoc.Doc, mustHave []string, known []string) []string {
 	dict := skills.Default()
 	have := map[string]bool{}
-	list := append(append([]string{}, doc.Skills...), dict.Suggest(doc.Text(), 0)...)
+	list := append(append(append([]string{}, doc.Skills...), known...), dict.Suggest(doc.Text(), 0)...)
 	for i, sk := range list {
 		list[i] = dict.Normalize(sk)
 	}
@@ -412,4 +512,13 @@ func firstErr(err httperror.AppError, fallback httperror.AppError) httperror.App
 	}
 
 	return fallback
+}
+
+// proposed is the AI's own version (one made before it was kept apart has only the current version).
+func proposed(t *entity.TailoredResume) resumedoc.Doc {
+	if t.Proposed.Empty() {
+		return t.Doc
+	}
+
+	return t.Proposed
 }

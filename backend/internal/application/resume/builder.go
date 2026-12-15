@@ -46,7 +46,7 @@ func (s *resumeService) StartBuilder(ctx context.Context, userId string, resumeI
 // RewriteForBuilder has the AI reword the resume in use (one metered call), keeping only what the fact check allows.
 func (s *resumeService) RewriteForBuilder(ctx context.Context, userId string, resumeId string) (BuilderResponse, httperror.AppError) {
 	log := logger.GetLogger()
-	_, base, err := s.builderBase(ctx, userId, resumeId)
+	resume, base, err := s.builderBase(ctx, userId, resumeId)
 	if err != nil {
 		return BuilderResponse{}, err
 	}
@@ -75,7 +75,7 @@ func (s *resumeService) RewriteForBuilder(ctx context.Context, userId string, re
 		return BuilderResponse{}, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
 	}
 
-	out, removed := resumedoc.Apply(doc, *base.ExtractedText, rw)
+	out, removed := resumedoc.Apply(doc, *base.ExtractedText, rw, resume.Skills...)
 	log.InfoCtx(ctx, "rewrote resume version %s with %s: %d changes refused by the fact check", base.ID, provider, len(removed))
 
 	return s.builderResponse(ctx, userId, base.ID, out, removed)

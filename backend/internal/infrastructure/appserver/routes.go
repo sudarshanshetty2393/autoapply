@@ -61,7 +61,7 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerControlRoutes(user, s.ControlService)
 	registerCompanyRoutes(user, s.CompanyService)
 	registerMatchingRoutes(user, s.MatchingService)
-	registerTailorRoutes(user, s.TailorService)
+	registerTailorRoutes(user, s.TailorService, s.TailorSettings)
 	registerJobRoutes(user, s.JobService)
 	registerApplyRoutes(user, s.ApplyService)
 	registerHistoryRoutes(user, s.HistoryService)
@@ -134,13 +134,15 @@ func registerApplyRoutes(user *gin.RouterGroup, s apply.ApplyService) {
 	user.POST("/questions/:id/answer", wrapHandler(ctrl.AnswerQuestion))
 }
 
-func registerTailorRoutes(user *gin.RouterGroup, s tailor.TailorService) {
-	ctrl := tailor.NewTailorController(s)
+func registerTailorRoutes(user *gin.RouterGroup, s tailor.TailorService, settings tailor.Settings) {
+	ctrl := tailor.NewTailorController(s, settings)
 
 	user.GET("/jobs/matched/:id/tailored", wrapHandler(ctrl.Get))
 	user.POST("/jobs/matched/:id/tailor", wrapHandler(ctrl.Tailor))
 	user.POST("/jobs/matched/:id/tailor/discard", wrapHandler(ctrl.Discard))
 	user.POST("/jobs/matched/:id/tailor/approve", wrapHandler(ctrl.Approve))
+	user.POST("/jobs/matched/:id/tailor/preview", wrapHandler(ctrl.Preview))
+	user.POST("/jobs/matched/:id/tailor/edit", wrapHandler(ctrl.Edit))
 }
 
 func registerMatchingRoutes(user *gin.RouterGroup, s matching.MatchingService) {

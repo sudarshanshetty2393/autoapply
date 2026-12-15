@@ -55,12 +55,14 @@ type SkippedJob struct {
 // TailoredResume is a resume reworded for one job, with what changed, kept with the match.
 type TailoredResume struct {
 	// BaseVersionId is the resume version it was made from
-	BaseVersionId string              `json:"baseVersionId"`
-	Template      string              `json:"template"`
-	FileName      string              `json:"fileName"`
-	Doc           resumedoc.Doc       `json:"doc"`
-	Changes       []string            `json:"changes"`
-	Removed       []resumedoc.Removed `json:"removed"`
+	BaseVersionId string `json:"baseVersionId"`
+	Template      string `json:"template"`
+	FileName      string `json:"fileName"`
+	// Doc is the resume as it will be sent (the AI's proposal with the user's edits); Proposed is the AI's own
+	Doc      resumedoc.Doc       `json:"doc"`
+	Proposed resumedoc.Doc       `json:"proposed"`
+	Changes  []string            `json:"changes"`
+	Removed  []resumedoc.Removed `json:"removed"`
 	// the job's must-have skills the resume names, before and after; the ones it can't name (real gaps)
 	NamedBefore []string  `json:"namedBefore"`
 	NamedAfter  []string  `json:"namedAfter"`

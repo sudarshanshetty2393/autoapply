@@ -52,6 +52,7 @@ type Services struct {
 
 	AuthSettings    auth.Settings
 	ResumeSettings  resume.Settings
+	TailorSettings  tailor.Settings
 	ApplyJobTimeout time.Duration
 	CrawlJobTimeout time.Duration
 	RateLimit       config.RateLimitConfig
@@ -131,6 +132,7 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		TailorService:    tailorService,
 		AuthSettings:     infraServices.AuthSettings,
 		ResumeSettings:   infraServices.ResumeSettings,
+		TailorSettings:   infraServices.TailorSettings,
 		ApplyJobTimeout:  infraServices.ApplyJobTimeout,
 		CrawlJobTimeout:  infraServices.CrawlJobTimeout,
 		RateLimit:        infraServices.RateLimit,
