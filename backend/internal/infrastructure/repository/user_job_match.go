@@ -11,6 +11,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companyapplymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/tailorstateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 )
@@ -54,6 +55,17 @@ type UserJobMatchRepository interface {
 		*entity.UserJobMatch, httperror.AppError)
 	UpdateStatus(ctx context.Context, id string, from []matchstatusenum.MatchStatus, to matchstatusenum.MatchStatus,
 		reason *string, db *gorm.DB) (bool, httperror.AppError)
+	// SetTailored stores (or with nil clears) the tailored resume of a match waiting for review
+	SetTailored(ctx context.Context, userId string, id string, t *entity.TailoredResume, state *tailorstateenum.TailorState,
+		db *gorm.DB) (bool, httperror.AppError)
+	// SetTailoredState moves the tailored resume from one state to another (and sets its file), only from `from`
+	// and, with onlyQueued, only while the match is still queued
+	SetTailoredState(ctx context.Context, userId string, id string, from tailorstateenum.TailorState,
+		to tailorstateenum.TailorState, key *string, onlyQueued bool, db *gorm.DB) (bool, httperror.AppError)
+	// ClearTailored removes a match's tailored resume, whatever its state (the caller deletes its file)
+	ClearTailored(ctx context.Context, userId string, id string, db *gorm.DB) httperror.AppError
+	// TailoredToSweep returns matches that ended without using their tailored file, last changed before a time
+	TailoredToSweep(ctx context.Context, before time.Time, limit int, db *gorm.DB) ([]entity.UserJobMatch, httperror.AppError)
 	QueuedByHand(ctx context.Context, appliable []atsenum.ATS, limit int, db *gorm.DB) ([]entity.UserJobMatch, httperror.AppError)
 }
 
@@ -75,7 +87,8 @@ func (u userJobMatchRepository) Save(
 		tx = db
 	}
 
-	if err := tx.WithContext(ctx).Save(&match).Error; err != nil {
+	// the tailored resume has its own writers (SetTailored…), so a re-score can't overwrite one made meanwhile
+	if err := tx.WithContext(ctx).Omit(tailoredColumns...).Save(&match).Error; err != nil {
 		logger.GetLogger().ErrorCtx(ctx, "saving match for job %s failed: %v", match.JobId, err)
 		return entity.UserJobMatch{}, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "saving match failed")
 	}
@@ -310,7 +323,9 @@ func (u userJobMatchRepository) NextQueued(
 		tx = db
 	}
 
-	query := tx.WithContext(ctx).Where("user_id = ? AND status = ?", userId, matchstatusenum.QUEUED)
+	// a match approved with a tailored resume waits until its PDF is printed
+	query := tx.WithContext(ctx).Where("user_id = ? AND status = ?", userId, matchstatusenum.QUEUED).
+		Where("tailored_state IS DISTINCT FROM ?", tailorstateenum.PRINTING)
 	if len(excludeCompanyIds) > 0 {
 		query = query.Where("company_id NOT IN ?", excludeCompanyIds)
 	}
@@ -348,6 +363,7 @@ func (u userJobMatchRepository) QueuedByHand(
 		Joins("JOIN companies c ON c.id = m.company_id").
 		Joins("LEFT JOIN user_company_prefs p ON p.user_id = m.user_id AND p.company_id = m.company_id AND p.deleted_at IS NULL").
 		Where("m.status = ? AND m.deleted_at IS NULL", matchstatusenum.QUEUED).
+		Where("m.tailored_state IS DISTINCT FROM ?", tailorstateenum.PRINTING).
 		Where("c.ats NOT IN ? OR COALESCE(p.apply_mode, c.apply_mode) = ?", appliable, companyapplymodeenum.MANUAL).
 		Order("m.created_at ASC").Limit(limit).Find(&matches).Error
 	if err != nil {
@@ -416,4 +432,90 @@ func (u userJobMatchRepository) UserIdsWaitingAt(ctx context.Context, companyId 
 	}
 
 	return ids, nil
+}
+
+var tailoredColumns = []string{"Tailored", "TailoredKey", "TailoredState"}
+
+func (u userJobMatchRepository) SetTailored(
+	ctx context.Context, userId string, id string, t *entity.TailoredResume, state *tailorstateenum.TailorState, db *gorm.DB,
+) (bool, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	res := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).
+		Where("id = ? AND user_id = ? AND status = ?", id, userId, matchstatusenum.REVIEW).
+		Updates(map[string]any{
+			"tailored": entity.JSON[entity.TailoredResume]{Val: t}, "tailored_state": state, "tailored_key": nil,
+			"updated_at": time.Now(),
+		})
+	if res.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "storing the tailored resume of match %s failed: %v", id, res.Error)
+		return false, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "saving match failed")
+	}
+
+	return res.RowsAffected == 1, nil
+}
+
+func (u userJobMatchRepository) SetTailoredState(
+	ctx context.Context, userId string, id string, from tailorstateenum.TailorState, to tailorstateenum.TailorState,
+	key *string, onlyQueued bool, db *gorm.DB,
+) (bool, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	fields := map[string]any{"tailored_state": to, "updated_at": time.Now()}
+	if key != nil {
+		fields["tailored_key"] = *key
+	}
+	query := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).Where("id = ? AND user_id = ? AND tailored_state = ?", id, userId, from)
+	if onlyQueued {
+		query = query.Where("status = ?", matchstatusenum.QUEUED)
+	}
+	res := query.Updates(fields)
+	if res.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "moving the tailored resume of match %s to %s failed: %v", id, to, res.Error)
+		return false, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "saving match failed")
+	}
+
+	return res.RowsAffected == 1, nil
+}
+
+func (u userJobMatchRepository) ClearTailored(ctx context.Context, userId string, id string, db *gorm.DB) httperror.AppError {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	err := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).Where("id = ? AND user_id = ?", id, userId).
+		Updates(map[string]any{"tailored": nil, "tailored_key": nil, "tailored_state": nil, "updated_at": time.Now()}).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "clearing the tailored resume of match %s failed: %v", id, err)
+		return httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "saving match failed")
+	}
+
+	return nil
+}
+
+func (u userJobMatchRepository) TailoredToSweep(
+	ctx context.Context, before time.Time, limit int, db *gorm.DB,
+) ([]entity.UserJobMatch, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var matches []entity.UserJobMatch
+	err := tx.WithContext(ctx).Where("tailored_key IS NOT NULL AND updated_at < ? AND status IN ?", before,
+		[]matchstatusenum.MatchStatus{matchstatusenum.REJECTED, matchstatusenum.CANCELLED, matchstatusenum.EXPIRED}).
+		Limit(limit).Find(&matches).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "listing tailored resumes to sweep failed: %v", err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "listing matches failed")
+	}
+
+	return matches, nil
 }

@@ -62,6 +62,8 @@ type ResumeRef struct {
 	Name      string `json:"name"`
 	VersionId string `json:"versionId"`
 	VersionNo int    `json:"versionNo"`
+	// Tailored: the resume sent was this version tailored for the job (approved by the user)
+	Tailored bool `json:"tailored"`
 }
 
 type ApplicationResponse struct {

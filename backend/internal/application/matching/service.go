@@ -51,16 +51,25 @@ type MatchingService interface {
 type matchingService struct {
 	repo      repository.Repository
 	jobQueue  queue.JobQueue
+	files     FileDeleter
 	analyzer  Analyzer
 	evaluator Evaluator
 	settings  Settings
 	now       func() time.Time
 }
 
-func NewMatchingService(repo repository.Repository, jobQueue queue.JobQueue, analyzer Analyzer, settings Settings) MatchingService {
+// FileDeleter removes stored files (a tailored resume a match no longer uses).
+type FileDeleter interface {
+	Delete(ctx context.Context, key string) httperror.AppError
+}
+
+func NewMatchingService(
+	repo repository.Repository, jobQueue queue.JobQueue, analyzer Analyzer, files FileDeleter, settings Settings,
+) MatchingService {
 	return &matchingService{
 		repo:     repo,
 		jobQueue: jobQueue,
+		files:    files,
 		analyzer: analyzer,
 		evaluator: Evaluator{
 			TieMargin: settings.TieMargin, SimilarityFloor: settings.SimilarityFloor, UsdToInr: settings.UsdToInr,

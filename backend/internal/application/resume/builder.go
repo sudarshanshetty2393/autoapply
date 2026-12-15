@@ -101,7 +101,7 @@ func (s *resumeService) PreviewBuilder(
 	}
 
 	in := ats.Input{
-		Text: resumedoc.PlainText(doc, contact, sections), Doc: &doc, FileName: builtFileName(contact.Name, ""),
+		Text: resumedoc.PlainText(doc, contact, sections), Doc: &doc, FileName: BuiltFileName(contact.Name, ""),
 		ExperienceYears: base.FocusExperienceYears, ResumeSkills: doc.Skills, Now: s.now(),
 		Layout: pdftext.Layout{Pages: 1}, // the templates are one column; the page count is known once printed
 	}
@@ -133,7 +133,7 @@ func (s *resumeService) SaveBuilder(
 		return ResumeResponse{}, httperror.NewHTTPError(httperror.BAD_REQUEST, MsgBuilderEmpty)
 	}
 	body, _ := json.Marshal(doc)
-	fileName := builtFileName(s.contact(ctx, userId).Name, resume.Name)
+	fileName := BuiltFileName(s.contact(ctx, userId).Name, resume.Name)
 
 	var replaced *entity.ResumeVersion
 	versionId := entity.NewID()
@@ -325,6 +325,11 @@ func (s *resumeService) builderResponse(
 var linkPrefix = regexp.MustCompile(`(?i)^(https?://)?(www\.)?`)
 
 // contact is the header of a built resume, from the profile (and the account when the profile is empty).
+// Contact is the header of a resume printed for the user (builder and tailoring).
+func (s *resumeService) Contact(ctx context.Context, userId string) resumedoc.Contact {
+	return s.contact(ctx, userId)
+}
+
 func (s *resumeService) contact(ctx context.Context, userId string) resumedoc.Contact {
 	c := resumedoc.Contact{Links: []string{}}
 	if user, err := s.userRepo.GetById(ctx, userId, nil); err == nil && user != nil {
@@ -383,8 +388,8 @@ func wantedSkills(report *ats.Report) []string {
 
 var unsafeName = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 
-// builtFileName names the PDF the way recruiters like it: "Arjun-Mehta-Backend.pdf".
-func builtFileName(person string, resumeName string) string {
+// BuiltFileName names the PDF the way recruiters like it: "Arjun-Mehta-Backend.pdf".
+func BuiltFileName(person string, resumeName string) string {
 	parts := []string{}
 	for _, p := range []string{person, resumeName} {
 		if p = strings.Trim(unsafeName.ReplaceAllString(p, "-"), "-"); p != "" {

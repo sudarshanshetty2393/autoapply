@@ -7,6 +7,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 )
@@ -15,6 +16,7 @@ import (
 func LoadWorkers(workers *river.Workers, s internal.Services) {
 	river.AddWorker(workers, &ExtractResumeTextWorker{resumeService: s.ResumeService})
 	river.AddWorker(workers, &RenderResumeWorker{resumeService: s.ResumeService})
+	river.AddWorker(workers, &RenderTailoredWorker{tailorService: s.TailorService})
 	river.AddWorker(workers, &DescribeResumesWorker{resumeService: s.ResumeService})
 	river.AddWorker(workers, &CrawlDueCompaniesWorker{companyService: s.CompanyService})
 	river.AddWorker(workers, &CrawlCompanyWorker{companyService: s.CompanyService, timeout: s.CrawlJobTimeout})
@@ -63,6 +65,17 @@ type RenderResumeWorker struct {
 func (w *RenderResumeWorker) Work(ctx context.Context, job *river.Job[queue.RenderResumeArgs]) error {
 	final := job.Attempt >= job.MaxAttempts
 	return asError(w.resumeService.RenderVersion(ctx, job.Args.VersionId, job.Args.Template, final))
+}
+
+// RenderTailoredWorker prints a resume tailored for one match, after the user approved it.
+type RenderTailoredWorker struct {
+	river.WorkerDefaults[queue.RenderTailoredArgs]
+	tailorService tailor.TailorService
+}
+
+func (w *RenderTailoredWorker) Work(ctx context.Context, job *river.Job[queue.RenderTailoredArgs]) error {
+	final := job.Attempt >= job.MaxAttempts
+	return asError(w.tailorService.Print(ctx, job.Args.UserId, job.Args.MatchId, final))
 }
 
 // asError turns an AppError into a plain error for River (nil stays nil).

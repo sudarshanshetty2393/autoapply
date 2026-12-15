@@ -336,6 +336,7 @@ function Facts({ a }: { a: ApplicationDetail }) {
           <dt className="text-muted">Resume</dt>
           <dd>
             {a.resume.name} <span className="text-faint">v{a.resume.versionNo}</span>
+            {a.resume.tailored ? <span className="text-muted"> · tailored for this job</span> : null}
           </dd>
           <dt className="text-muted">Company tier</dt>
           <dd>Tier {a.tier}</dd>

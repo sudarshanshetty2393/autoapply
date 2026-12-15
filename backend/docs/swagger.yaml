@@ -1838,6 +1838,10 @@ definitions:
         type: string
       name:
         type: string
+      tailored:
+        description: 'Tailored: the resume sent was this version tailored for the
+          job (approved by the user)'
+        type: boolean
       versionId:
         type: string
       versionNo:
@@ -1845,6 +1849,7 @@ definitions:
     required:
     - id
     - name
+    - tailored
     - versionId
     - versionNo
     type: object
@@ -3740,6 +3745,67 @@ definitions:
     - skill
     - years
     type: object
+  tailor.ApproveRequest:
+    properties:
+      template:
+        enum:
+        - CLASSIC
+        - MODERN
+        type: string
+    required:
+    - template
+    type: object
+  tailor.TailoredResponse:
+    properties:
+      changes:
+        items:
+          type: string
+        type: array
+      createdAt:
+        type: string
+      html:
+        type: string
+      missing:
+        items:
+          type: string
+        type: array
+      namedAfter:
+        items:
+          type: string
+        type: array
+      namedBefore:
+        items:
+          type: string
+        type: array
+      outdated:
+        description: 'Outdated: the match now uses another resume than the one this
+          was made from'
+        type: boolean
+      removed:
+        items:
+          $ref: '#/definitions/resumedoc.Removed'
+        type: array
+      state:
+        description: State is PROPOSED (to review), PRINTING, READY (sent for this
+          job) or FAILED
+        type: string
+      tailorsLeft:
+        type: integer
+      template:
+        type: string
+    required:
+    - changes
+    - createdAt
+    - html
+    - missing
+    - namedAfter
+    - namedBefore
+    - outdated
+    - removed
+    - state
+    - tailorsLeft
+    - template
+    type: object
   userstatusenum.UserStatus:
     enum:
     - ACTIVE
@@ -5010,6 +5076,100 @@ paths:
       summary: Reject a match
       tags:
       - Matching
+  /api/v1/jobs/matched/{id}/tailor:
+    post:
+      description: |-
+        Rewords the resume matching picked for this job (one AI call, counted against the daily limit). A fact
+        check keeps your own words wherever the rewrite adds a number, skill or name your resume doesn't have.
+        Only for matches waiting for approval; nothing is sent until you approve with it.
+      parameters:
+      - description: Match id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Tailored resume
+          schema:
+            $ref: '#/definitions/tailor.TailoredResponse'
+        "409":
+          description: Not waiting for approval
+          schema:
+            additionalProperties: true
+            type: object
+        "429":
+          description: Today's tailorings are used
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Tailor the resume for this job
+      tags:
+      - Tailoring
+  /api/v1/jobs/matched/{id}/tailor/approve:
+    post:
+      consumes:
+      - application/json
+      description: Queues the match; its tailored resume is printed first and sent
+        for this job only.
+      parameters:
+      - description: Match id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Template
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/tailor.ApproveRequest'
+      responses:
+        "204":
+          description: Approved
+      summary: Approve the match with its tailored resume
+      tags:
+      - Tailoring
+  /api/v1/jobs/matched/{id}/tailor/discard:
+    post:
+      parameters:
+      - description: Match id
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: Discarded
+      summary: Discard a match's tailored resume
+      tags:
+      - Tailoring
+  /api/v1/jobs/matched/{id}/tailored:
+    get:
+      description: |-
+        What changed, the job's must-have skills named before and after, the real gaps, and the page drawn
+        with the given template (default: the one chosen).
+      parameters:
+      - description: Match id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: CLASSIC or MODERN
+        in: query
+        name: template
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Tailored resume (state \"\" when there is none)
+          schema:
+            $ref: '#/definitions/tailor.TailoredResponse'
+      summary: Get a match's tailored resume
+      tags:
+      - Tailoring
   /api/v1/jobs/skipped:
     get:
       description: Jobs your filters rejected, with the stage and reason, to tune

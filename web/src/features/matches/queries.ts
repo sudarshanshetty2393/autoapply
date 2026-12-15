@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { api, type Schemas, unwrap } from '@/api/client'
 
@@ -84,3 +84,59 @@ export const skippedQuery = (p: { stage?: string; page?: number; pageSize?: numb
     queryKey: ['matches', 'skipped', p],
     queryFn: () => unwrap(api.GET('/api/v1/jobs/skipped', { params: { query: p } })),
   })
+
+export type Tailored = Schemas['tailor.TailoredResponse']
+
+/** The match's tailored resume, or null when it has none. */
+export const tailoredQuery = (id: string, template?: string) =>
+  queryOptions({
+    queryKey: ['tailored', id, template ?? ''],
+    queryFn: async () => {
+      const t = await unwrap(
+        api.GET('/api/v1/jobs/matched/{id}/tailored', {
+          params: { path: { id }, query: template ? { template } : {} },
+        }),
+      )
+      return t.state ? t : null
+    },
+    placeholderData: keepPreviousData,
+  })
+
+function useTailoredRefresh(id: string) {
+  const qc = useQueryClient()
+  return () => void qc.invalidateQueries({ queryKey: ['tailored', id] })
+}
+
+/** One AI tailoring (metered): the result is stored on the match for review. */
+export function useTailor(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/jobs/matched/{id}/tailor', { params: { path: { id } } })),
+    onSuccess: (t) => {
+      qc.setQueryData(['tailored', id, ''], t)
+      void qc.invalidateQueries({ queryKey: ['tailored', id] })
+    },
+  })
+}
+
+export function useDiscardTailored(id: string) {
+  const refresh = useTailoredRefresh(id)
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/jobs/matched/{id}/tailor/discard', { params: { path: { id } } })),
+    onSettled: refresh,
+  })
+}
+
+/** Approve the match with its tailored resume (printed first, then sent for this job only). */
+export function useApproveTailored(id: string) {
+  const refresh = useRefresh()
+  const refreshTailored = useTailoredRefresh(id)
+  return useMutation({
+    mutationFn: (template: 'CLASSIC' | 'MODERN') =>
+      unwrap(api.POST('/api/v1/jobs/matched/{id}/tailor/approve', { params: { path: { id } }, body: { template } })),
+    onSettled: () => {
+      refresh()
+      refreshTailored()
+    },
+  })
+}

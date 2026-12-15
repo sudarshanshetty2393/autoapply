@@ -28,6 +28,9 @@ type Settings struct {
 	TrimBatch int
 	// UsageKeep: daily feature use counts go after this
 	UsageKeep time.Duration
+	// TailoredKeep: a tailored resume of a match that was rejected, stopped or expired is deleted after this
+	TailoredKeep  time.Duration
+	TailoredBatch int
 }
 
 // Result counts what one cleanup run removed.
@@ -41,6 +44,7 @@ type Result struct {
 	Analyses      int64
 	Skips         int64
 	Usage         int64
+	Tailored      int
 	TrimmedTexts  int
 }
 
@@ -48,14 +52,20 @@ type MaintenanceService interface {
 	Cleanup(ctx context.Context) (Result, httperror.AppError)
 }
 
+// FileDeleter removes stored files.
+type FileDeleter interface {
+	Delete(ctx context.Context, key string) httperror.AppError
+}
+
 type maintenanceService struct {
 	repo     repository.Repository
+	files    FileDeleter
 	settings Settings
 	now      func() time.Time
 }
 
-func NewMaintenanceService(repo repository.Repository, settings Settings) MaintenanceService {
-	return &maintenanceService{repo: repo, settings: settings, now: time.Now}
+func NewMaintenanceService(repo repository.Repository, files FileDeleter, settings Settings) MaintenanceService {
+	return &maintenanceService{repo: repo, files: files, settings: settings, now: time.Now}
 }
 
 // Cleanup removes ended sessions, old alert logs, ended extension tokens and expired link
@@ -108,6 +118,10 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 		return result, err
 	}
 
+	if result.Tailored, err = s.sweepTailored(ctx, now.Add(-s.settings.TailoredKeep)); err != nil {
+		return result, err
+	}
+
 	if s.settings.TrimBatch > 0 {
 		if result.TrimmedTexts, err = s.repo.JobRepository.TrimTexts(ctx, s.settings.TrimBatch, source.StripFiller, nil); err != nil {
 			return result, err
@@ -115,10 +129,10 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 	}
 
 	logger.GetLogger().InfoCtx(ctx, "cleanup: %d sessions, %d notifications, %d extension tokens, %d link codes removed; "+
-		"%d queue items expired; %d closed jobs, %d unused job readings, %d skip records and %d usage days deleted; "+
-		"%d job texts trimmed",
+		"%d queue items expired; %d closed jobs, %d unused job readings, %d skip records, %d usage days and "+
+		"%d unused tailored resumes deleted; %d job texts trimmed",
 		result.Sessions, result.Notifications, result.Tokens, result.LinkCodes, result.QueueItems, result.Jobs, result.Analyses,
-		result.Skips, result.Usage, result.TrimmedTexts)
+		result.Skips, result.Usage, result.Tailored, result.TrimmedTexts)
 
 	return result, nil
 }
@@ -139,4 +153,29 @@ func (s *maintenanceService) deleteClosedJobs(ctx context.Context, closedBefore 
 			return total, nil
 		}
 	}
+}
+
+// sweepTailored deletes the tailored resumes of matches that ended without sending them (rejected, stopped or
+// expired) and haven't changed since before the cutoff. Those of applied matches stay: they are what was sent.
+func (s *maintenanceService) sweepTailored(ctx context.Context, before time.Time) (int, httperror.AppError) {
+	if s.files == nil || s.settings.TailoredBatch <= 0 {
+		return 0, nil
+	}
+	matches, err := s.repo.UserJobMatchRepository.TailoredToSweep(ctx, before, s.settings.TailoredBatch, nil)
+	if err != nil {
+		return 0, err
+	}
+
+	swept := 0
+	for _, m := range matches {
+		if err := s.repo.UserJobMatchRepository.ClearTailored(ctx, m.UserId, m.ID, nil); err != nil {
+			return swept, err
+		}
+		if err := s.files.Delete(ctx, *m.TailoredKey); err != nil {
+			logger.GetLogger().WarnCtx(ctx, "could not delete stored file %s: %s", *m.TailoredKey, err.Message)
+		}
+		swept++
+	}
+
+	return swept, nil
 }

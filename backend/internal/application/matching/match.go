@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/tailorstateenum"
+
 	"github.com/riverqueue/river"
 	"gorm.io/gorm"
 
@@ -140,13 +142,16 @@ func (s *matchingService) matchForUser(
 	// the database open
 	decisions, skips := s.decide(ctx, userId, profiles, candidates, existing, user, now, needAnalysis)
 
-	return s.repo.Transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
+	// tailored files the re-match leaves without use: deleted only once the transaction has committed
+	unused := []string{}
+	err = s.repo.Transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
+		unused = unused[:0]
 		for _, d := range decisions {
 			c, prior, hasPrior, best, bestProfile, wantsAnalysis := d.c, d.prior, d.hasPrior, d.best, d.bestProfile, d.wantsAnalysis
 
 			switch {
 			case best != nil:
-				if err := s.saveMatch(ctx, tx, c, *best, bestProfile, userId, prior, hasPrior); err != nil {
+				if err := s.saveMatch(ctx, tx, c, *best, bestProfile, userId, prior, hasPrior, &unused); err != nil {
 					return err
 				}
 				if d.wantsReview {
@@ -167,6 +172,9 @@ func (s *matchingService) matchForUser(
 				if err := s.repo.UserJobMatchRepository.Delete(ctx, prior.ID, tx); err != nil {
 					return err
 				}
+				if prior.TailoredKey != nil {
+					unused = append(unused, *prior.TailoredKey)
+				}
 				removed++
 			}
 		}
@@ -180,6 +188,11 @@ func (s *matchingService) matchForUser(
 
 		return nil
 	})
+	if err == nil {
+		s.deleteFiles(ctx, unused)
+	}
+
+	return err
 }
 
 // matchDecision is what matching decided for one job: its best outcome (nil: skipped) and what it waits for.
@@ -333,7 +346,7 @@ func (s *matchingService) bestOutcome(
 
 func (s *matchingService) saveMatch(
 	ctx context.Context, tx *gorm.DB, c *Candidate, out Outcome, p entity.SearchProfile,
-	userId string, prior entity.UserJobMatch, hasPrior bool,
+	userId string, prior entity.UserJobMatch, hasPrior bool, unused *[]string,
 ) httperror.AppError {
 	match := entity.UserJobMatch{UserId: userId, JobId: c.Job.ID}
 	if hasPrior {
@@ -377,9 +390,46 @@ func (s *matchingService) saveMatch(
 		match.Status = status
 	}
 
-	_, err := s.repo.UserJobMatchRepository.Save(ctx, match, tx)
+	if _, err := s.repo.UserJobMatchRepository.Save(ctx, match, tx); err != nil {
+		return err
+	}
+	if hasPrior && !keepsTailored(prior, match) {
+		if err := s.repo.UserJobMatchRepository.ClearTailored(ctx, userId, prior.ID, tx); err != nil {
+			return err
+		}
+		if prior.TailoredKey != nil {
+			*unused = append(*unused, *prior.TailoredKey)
+		}
+	}
 
-	return err
+	return nil
+}
+
+// keepsTailored: a re-score keeps a match's tailored resume only while it still stands for the user's choice: a
+// proposal on a match still in review, or one approved with it on a match still queued from that approval with the
+// same resume. A match brought back after a stop, a reject or an expiry, or switched to another resume, loses it.
+func keepsTailored(prior entity.UserJobMatch, now entity.UserJobMatch) bool {
+	if prior.TailoredState == nil {
+		return true
+	}
+	if *prior.TailoredState == tailorstateenum.PROPOSED {
+		return now.Status == matchstatusenum.REVIEW
+	}
+
+	return prior.Status == matchstatusenum.QUEUED && now.Status == matchstatusenum.QUEUED &&
+		prior.ResumeVersionId == now.ResumeVersionId
+}
+
+// deleteFiles removes stored files nothing points to any more; a failure only leaves a file behind.
+func (s *matchingService) deleteFiles(ctx context.Context, keys []string) {
+	if s.files == nil {
+		return
+	}
+	for _, key := range keys {
+		if err := s.files.Delete(ctx, key); err != nil {
+			logger.GetLogger().WarnCtx(ctx, "could not delete stored file %s: %s", key, err.Message)
+		}
+	}
 }
 
 // statusFor applies the apply mode: review first, full auto, or auto above a score.

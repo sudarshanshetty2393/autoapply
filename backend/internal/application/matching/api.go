@@ -150,6 +150,15 @@ func (s *matchingService) ApproveMatch(
 	if _, err := s.repo.UserJobMatchRepository.Save(ctx, *match, nil); err != nil {
 		return MatchResponse{}, err
 	}
+	// approved with the user's own resume: a tailored one made for this job is not used
+	if match.TailoredState != nil {
+		if err := s.repo.UserJobMatchRepository.ClearTailored(ctx, userId, id, nil); err != nil {
+			return MatchResponse{}, err
+		}
+		if match.TailoredKey != nil {
+			s.deleteFiles(ctx, []string{*match.TailoredKey})
+		}
+	}
 
 	logger.GetLogger().InfoCtx(ctx, "user %s approved match %s", userId, id)
 

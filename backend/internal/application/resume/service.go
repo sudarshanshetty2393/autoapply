@@ -19,6 +19,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/ats"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/pdftext"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/resumedoc"
 )
 
 type ResumeService interface {
@@ -39,6 +40,7 @@ type ResumeService interface {
 	PreviewBuilder(ctx context.Context, userId string, resumeId string, req BuilderDocRequest) (BuilderPreviewResponse, httperror.AppError)
 	SaveBuilder(ctx context.Context, userId string, resumeId string, req BuilderDocRequest) (ResumeResponse, httperror.AppError)
 	RenderVersion(ctx context.Context, versionId string, template string, final bool) httperror.AppError
+	Contact(ctx context.Context, userId string) resumedoc.Contact
 	DescribeMissing(ctx context.Context) (int, httperror.AppError)
 }
 

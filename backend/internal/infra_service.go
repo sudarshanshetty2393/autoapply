@@ -19,6 +19,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
@@ -56,6 +57,7 @@ type InfraServices struct {
 	MatchingSettings  matching.Settings
 	ApplierRegistry   *applier.Registry
 	BrowserPool       browser.Pool
+	TailorSettings    tailor.Settings
 	ApplySettings     apply.Settings
 	ApplyJobTimeout   time.Duration
 	CrawlJobTimeout   time.Duration
@@ -101,7 +103,10 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			BinPath: c.Resume.PdftotextPath,
 			Timeout: time.Duration(c.Resume.ExtractTimeoutSeconds) * time.Second,
 		},
-		ResumeSettings:  newResumeSettings(c.Resume, location),
+		ResumeSettings: newResumeSettings(c.Resume, location),
+		TailorSettings: tailor.Settings{
+			TailorsPerDay: c.Resume.TailorsPerDay, PrintMaxAttempts: c.Resume.TailorPrintMaxAttempts, Location: location,
+		},
 		MaxAnswerLength: c.Resume.MaxAnswerLength,
 		MaxSkillYears:   c.Resume.MaxSkillYears,
 		SearchSettings:  newSearchSettings(c.Search),
@@ -359,6 +364,8 @@ func newCleanupSettings(c *config.Config) maintenance.Settings {
 		SkipCountKeep:    time.Duration(c.Cleanup.SkipCountKeepDays) * 24 * time.Hour,
 		TrimBatch:        c.Cleanup.TrimBatch,
 		UsageKeep:        time.Duration(c.Cleanup.UsageKeepDays) * 24 * time.Hour,
+		TailoredKeep:     time.Duration(c.Cleanup.TailoredKeepDays) * 24 * time.Hour,
+		TailoredBatch:    c.Cleanup.TailoredBatch,
 	}
 }
 

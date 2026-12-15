@@ -38,7 +38,7 @@ func TestCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc := NewMaintenanceService(repo, Settings{SessionKeep: 7 * 24 * time.Hour, NotificationKeep: 90 * 24 * time.Hour, TokenKeep: 30 * 24 * time.Hour})
+	svc := NewMaintenanceService(repo, nil, Settings{SessionKeep: 7 * 24 * time.Hour, NotificationKeep: 90 * 24 * time.Hour, TokenKeep: 30 * 24 * time.Hour})
 	result, err := svc.Cleanup(context.Background())
 	if err != nil {
 		t.Fatal(err.Message)
@@ -103,7 +103,7 @@ func TestCleanupDeletesOldUnusedClosedJobs(t *testing.T) {
 			"VALUES (?, now(), now(), ?, 'BACKEND', '{}', '{}', 'MID', '', 'groq', 'm')", entity.NewID(), h).Error)
 	}
 
-	svc := NewMaintenanceService(repo, Settings{
+	svc := NewMaintenanceService(repo, nil, Settings{
 		SessionKeep: time.Hour, NotificationKeep: time.Hour, TokenKeep: time.Hour, ClosedJobKeep: 14 * 24 * time.Hour, JobDeleteBatch: 500,
 	})
 	result, err := svc.Cleanup(context.Background())
@@ -188,7 +188,7 @@ func TestCleanupKeepsTheSkipLogSmallAndTrimsOldJobTexts(t *testing.T) {
 		t.Fatal(err.Message)
 	}
 
-	svc := NewMaintenanceService(repo, Settings{
+	svc := NewMaintenanceService(repo, nil, Settings{
 		SessionKeep: time.Hour, NotificationKeep: time.Hour, TokenKeep: time.Hour, ClosedJobKeep: 3 * 24 * time.Hour, JobDeleteBatch: 500,
 		SkipKeep: 7 * 24 * time.Hour, TitleSkipSamples: 2, SkipCountKeep: 30 * 24 * time.Hour, TrimBatch: 100000,
 	})

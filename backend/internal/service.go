@@ -22,6 +22,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skillyear"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/browser"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
@@ -40,6 +41,7 @@ type Services struct {
 	CompanyService      company.CompanyService
 	JobService          job.JobService
 	MatchingService     matching.MatchingService
+	TailorService       tailor.TailorService
 	ApplyService        apply.ApplyService
 	HistoryService      history.HistoryService
 	NotificationService notification.NotificationService
@@ -76,13 +78,16 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 	)
 
 	// matching listens to crawls, settings and resume changes, so it is built first
-	matchingService := matching.NewMatchingService(repository, infraServices.JobQueue, infraServices.LLMRouter, infraServices.MatchingSettings)
+	matchingService := matching.NewMatchingService(repository, infraServices.JobQueue, infraServices.LLMRouter,
+		infraServices.FileStorage, infraServices.MatchingSettings)
 
 	profileService := profile.NewProfileService(repository.ProfileRepository)
 	answerService := answer.NewAnswerService(repository.AnswerRepository, infraServices.MaxAnswerLength)
 	skillYearService := skillyear.NewSkillYearService(repository.SkillYearRepository, repository.Transactor, infraServices.MaxSkillYears)
 
 	resumeService := newResumeService(repository, infraServices, matchingService)
+	tailorService := tailor.NewTailorService(repository, infraServices.JobQueue, infraServices.FileStorage, infraServices.LLMRouter,
+		resumeService, browser.PDFPrinter{Pool: infraServices.BrowserPool}, infraServices.TailorSettings)
 
 	searchService := searchprofile.NewSearchProfileService(repository.SearchProfileRepository, matchingService, infraServices.SearchSettings)
 
@@ -123,6 +128,7 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		CompanyService:   companyService,
 		JobService:       jobService,
 		MatchingService:  matchingService,
+		TailorService:    tailorService,
 		AuthSettings:     infraServices.AuthSettings,
 		ResumeSettings:   infraServices.ResumeSettings,
 		ApplyJobTimeout:  infraServices.ApplyJobTimeout,
@@ -156,7 +162,7 @@ func newApplyService(
 
 // addSupportServices adds the small services that don't depend on the others.
 func addSupportServices(s *Services, repository repository.Repository, infraServices InfraServices) {
-	s.MaintenanceService = maintenance.NewMaintenanceService(repository, infraServices.CleanupSettings)
+	s.MaintenanceService = maintenance.NewMaintenanceService(repository, infraServices.FileStorage, infraServices.CleanupSettings)
 	s.OnboardingService = onboarding.NewOnboardingService(repository)
 }
 

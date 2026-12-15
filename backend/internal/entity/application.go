@@ -40,6 +40,7 @@ type Application struct {
 	Status              applicationstatusenum.ApplicationStatus
 	StatusChangedAt     time.Time
 	AppliedAt           time.Time
+	Tailored            bool // the resume sent was tailored for this job
 }
 
 // ApplicationEvent is one status change in an application's timeline.

@@ -466,6 +466,7 @@ function Row({ a }: { a: Application }) {
       </td>
       <td className="col-start-2 truncate text-[13px] text-muted md:px-3 md:py-3.5">
         {a.resume.name} <span className="text-faint">v{a.resume.versionNo}</span>
+        {a.resume.tailored ? <span className="text-faint"> · tailored</span> : null}
       </td>
       <td className="text-right text-[13px] whitespace-nowrap text-muted tabular-nums md:py-3.5 md:pr-5 md:pl-3">
         <span title={formatDate(a.appliedAt)}>{formatWhen(a.appliedAt)}</span>

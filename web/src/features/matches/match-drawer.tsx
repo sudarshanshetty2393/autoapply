@@ -18,6 +18,7 @@ import { toast } from '@/ui/toaster'
 
 import { jobQuery, type MatchDetail, matchQuery, useApprove, useDryRunNow, useReject } from './queries'
 import { FitChip } from './match-row'
+import { Tailoring } from './tailoring'
 import { CTC_SOURCE, SPONSORSHIP, STATUS_LABEL } from './status'
 
 // outOf: the breakdown stores the first four and experience as 0–1, the quick score and AI fit out of 100;
@@ -178,6 +179,8 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
         ) : null}
         <ResumeWhy name={m.resume.name} reason={m.resume.reason} />
       </section>
+
+      <Tailoring m={m} onApproved={onClose} />
 
       <section className="flex flex-col gap-2.5">
         <h3 className="text-sm font-semibold">Job description</h3>

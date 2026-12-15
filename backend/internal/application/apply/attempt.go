@@ -201,7 +201,7 @@ func (s *applyService) start(ctx context.Context, run *attemptRun, dryRun bool) 
 func (s *applyService) fill(ctx context.Context, run *attemptRun, submit bool) (applier.ApplyResult, error) {
 	log := logger.GetLogger()
 
-	resumePath, cleanup, err := s.resumeFile(ctx, run.match.ResumeVersionId)
+	resumePath, cleanup, err := s.resumeFile(ctx, run.match)
 	if err != nil {
 		return applier.ApplyResult{}, err
 	}
@@ -225,19 +225,12 @@ func (s *applyService) fill(ctx context.Context, run *attemptRun, submit bool) (
 	})
 }
 
-// resumeFile downloads the chosen resume version to a temp folder, under its original name.
-func (s *applyService) resumeFile(ctx context.Context, versionId string) (string, func(), error) {
-	version, appErr := s.repo.ResumeVersionRepository.GetById(ctx, versionId, nil)
+// resumeFile downloads the resume to send for the match (tailored when approved with it) to a temp folder,
+// under its own name.
+func (s *applyService) resumeFile(ctx context.Context, match entity.UserJobMatch) (string, func(), error) {
+	file, appErr := s.resumeObject(ctx, match)
 	if appErr != nil {
 		return "", nil, fmt.Errorf("loading resume: %s", appErr.Message)
-	}
-	if version == nil {
-		return "", nil, fmt.Errorf("resume version %s not found", versionId)
-	}
-
-	file, appErr := s.files.Get(ctx, version.StorageKey)
-	if appErr != nil {
-		return "", nil, fmt.Errorf("downloading resume: %s", appErr.Message)
 	}
 	defer func() { _ = file.Body.Close() }()
 
@@ -247,7 +240,7 @@ func (s *applyService) resumeFile(ctx context.Context, versionId string) (string
 	}
 	cleanup := func() { _ = os.RemoveAll(dir) }
 
-	name := strings.TrimSpace(unsafeFileChars.ReplaceAllString(filepath.Base(version.FileName), ""))
+	name := strings.TrimSpace(unsafeFileChars.ReplaceAllString(filepath.Base(file.FileName), ""))
 	if name == "" || name == "." {
 		name = "resume.pdf"
 	}

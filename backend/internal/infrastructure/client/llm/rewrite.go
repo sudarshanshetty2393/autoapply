@@ -53,6 +53,11 @@ func (r *Router) RewriteResume(ctx context.Context, doc resumedoc.Doc, wanted []
 		return resumedoc.Rewrite{}, "", ErrNotConfigured
 	}
 
+	return r.rewrite(ctx, "resume rewrite", rewriteSystemPrompt, rewritePrompt(doc, wanted))
+}
+
+// rewrite runs one rewording call and reads its answer.
+func (r *Router) rewrite(ctx context.Context, what string, system string, prompt string) (resumedoc.Rewrite, string, error) {
 	var out struct {
 		Summary string   `json:"summary"`
 		Skills  []string `json:"skills"`
@@ -61,7 +66,7 @@ func (r *Router) RewriteResume(ctx context.Context, doc resumedoc.Doc, wanted []
 			Text string `json:"text"`
 		} `json:"bullets"`
 	}
-	provider, err := r.structured(ctx, "resume rewrite", rewriteSystemPrompt, rewritePrompt(doc, wanted), rewriteSchema(), &out)
+	provider, err := r.structured(ctx, what, system, prompt, rewriteSchema(), &out)
 	if err != nil {
 		return resumedoc.Rewrite{}, "", err
 	}

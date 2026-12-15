@@ -1801,6 +1801,140 @@
                 }
             }
         },
+        "/api/v1/jobs/matched/{id}/tailor": {
+            "post": {
+                "description": "Rewords the resume matching picked for this job (one AI call, counted against the daily limit). A fact\ncheck keeps your own words wherever the rewrite adds a number, skill or name your resume doesn't have.\nOnly for matches waiting for approval; nothing is sent until you approve with it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tailoring"
+                ],
+                "summary": "Tailor the resume for this job",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Tailored resume",
+                        "schema": {
+                            "$ref": "#/definitions/tailor.TailoredResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Not waiting for approval",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "429": {
+                        "description": "Today's tailorings are used",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/jobs/matched/{id}/tailor/approve": {
+            "post": {
+                "description": "Queues the match; its tailored resume is printed first and sent for this job only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tailoring"
+                ],
+                "summary": "Approve the match with its tailored resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Template",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/tailor.ApproveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Approved"
+                    }
+                }
+            }
+        },
+        "/api/v1/jobs/matched/{id}/tailor/discard": {
+            "post": {
+                "tags": [
+                    "Tailoring"
+                ],
+                "summary": "Discard a match's tailored resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Discarded"
+                    }
+                }
+            }
+        },
+        "/api/v1/jobs/matched/{id}/tailored": {
+            "get": {
+                "description": "What changed, the job's must-have skills named before and after, the real gaps, and the page drawn\nwith the given template (default: the one chosen).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tailoring"
+                ],
+                "summary": "Get a match's tailored resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "CLASSIC or MODERN",
+                        "name": "template",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Tailored resume (state \\\"\\\" when there is none)",
+                        "schema": {
+                            "$ref": "#/definitions/tailor.TailoredResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/jobs/skipped": {
             "get": {
                 "description": "Jobs your filters rejected, with the stage and reason, to tune your settings.",
@@ -6055,6 +6189,7 @@
             "required": [
                 "id",
                 "name",
+                "tailored",
                 "versionId",
                 "versionNo"
             ],
@@ -6064,6 +6199,10 @@
                 },
                 "name": {
                     "type": "string"
+                },
+                "tailored": {
+                    "description": "Tailored: the resume sent was this version tailored for the job (approved by the user)",
+                    "type": "boolean"
                 },
                 "versionId": {
                     "type": "string"
@@ -8687,6 +8826,89 @@
                     "type": "number",
                     "maximum": 40,
                     "minimum": 0
+                }
+            }
+        },
+        "tailor.ApproveRequest": {
+            "type": "object",
+            "required": [
+                "template"
+            ],
+            "properties": {
+                "template": {
+                    "type": "string",
+                    "enum": [
+                        "CLASSIC",
+                        "MODERN"
+                    ]
+                }
+            }
+        },
+        "tailor.TailoredResponse": {
+            "type": "object",
+            "required": [
+                "changes",
+                "createdAt",
+                "html",
+                "missing",
+                "namedAfter",
+                "namedBefore",
+                "outdated",
+                "removed",
+                "state",
+                "tailorsLeft",
+                "template"
+            ],
+            "properties": {
+                "changes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "html": {
+                    "type": "string"
+                },
+                "missing": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "namedAfter": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "namedBefore": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "outdated": {
+                    "description": "Outdated: the match now uses another resume than the one this was made from",
+                    "type": "boolean"
+                },
+                "removed": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resumedoc.Removed"
+                    }
+                },
+                "state": {
+                    "description": "State is PROPOSED (to review), PRINTING, READY (sent for this job) or FAILED",
+                    "type": "string"
+                },
+                "tailorsLeft": {
+                    "type": "integer"
+                },
+                "template": {
+                    "type": "string"
                 }
             }
         },

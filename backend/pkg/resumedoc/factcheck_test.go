@@ -124,3 +124,18 @@ func TestFactCheckHoles(t *testing.T) {
 		t.Errorf("non-skills kept as skills: %v", out.Skills)
 	}
 }
+
+func TestChanges(t *testing.T) {
+	before := original()
+	after := before.Clone()
+	after.Summary = "Backend developer building payment APIs."
+	after.Experience[0].Bullets[0] = "Built payment APIs handling 20,000 requests a day"
+	after.Skills = []string{"Kafka", "Java", "Spring Boot", "PostgreSQL"}
+	got := strings.Join(Changes(before, after), " | ")
+	if got != "Summary reworded | 1 of 3 bullets reworded | Skills reordered: Kafka, Java, Spring Boot, PostgreSQL first" {
+		t.Errorf("changes = %s", got)
+	}
+	if got := Changes(before, before); len(got) != 1 || !strings.HasPrefix(got[0], "No changes") {
+		t.Errorf("no-change list = %v", got)
+	}
+}

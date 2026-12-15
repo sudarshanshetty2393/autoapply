@@ -2367,6 +2367,200 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/jobs/matched/{id}/tailor': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Tailor the resume for this job
+     * @description Rewords the resume matching picked for this job (one AI call, counted against the daily limit). A fact
+     *     check keeps your own words wherever the rewrite adds a number, skill or name your resume doesn't have.
+     *     Only for matches waiting for approval; nothing is sent until you approve with it.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Match id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Tailored resume */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['tailor.TailoredResponse']
+          }
+        }
+        /** @description Not waiting for approval */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+        /** @description Today's tailorings are used */
+        429: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/jobs/matched/{id}/tailor/approve': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Approve the match with its tailored resume
+     * @description Queues the match; its tailored resume is printed first and sent for this job only.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Match id */
+          id: string
+        }
+        cookie?: never
+      }
+      /** @description Template */
+      requestBody?: {
+        content: {
+          'application/json': components['schemas']['tailor.ApproveRequest']
+        }
+      }
+      responses: {
+        /** @description Approved */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/jobs/matched/{id}/tailor/discard': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Discard a match's tailored resume */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Match id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Discarded */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/jobs/matched/{id}/tailored': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get a match's tailored resume
+     * @description What changed, the job's must-have skills named before and after, the real gaps, and the page drawn
+     *     with the given template (default: the one chosen).
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** @description CLASSIC or MODERN */
+          template?: string
+        }
+        header?: never
+        path: {
+          /** @description Match id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Tailored resume (state \"\" when there is none) */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['tailor.TailoredResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/jobs/skipped': {
     parameters: {
       query?: never
@@ -5225,6 +5419,8 @@ export interface components {
     'history.ResumeRef': {
       id: string
       name: string
+      /** @description Tailored: the resume sent was this version tailored for the job (approved by the user) */
+      tailored: boolean
       versionId: string
       versionNo: number
     }
@@ -5801,6 +5997,25 @@ export interface components {
     'skillyear.SkillYearItem': {
       skill: string
       years: number
+    }
+    'tailor.ApproveRequest': {
+      /** @enum {string} */
+      template: 'CLASSIC' | 'MODERN'
+    }
+    'tailor.TailoredResponse': {
+      changes: string[]
+      createdAt: string
+      html: string
+      missing: string[]
+      namedAfter: string[]
+      namedBefore: string[]
+      /** @description Outdated: the match now uses another resume than the one this was made from */
+      outdated: boolean
+      removed: components['schemas']['resumedoc.Removed'][]
+      /** @description State is PROPOSED (to review), PRINTING, READY (sent for this job) or FAILED */
+      state: string
+      tailorsLeft: number
+      template: string
     }
     /** @enum {string} */
     'userstatusenum.UserStatus': 'ACTIVE' | 'DISABLED'

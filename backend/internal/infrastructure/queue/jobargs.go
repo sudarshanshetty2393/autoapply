@@ -23,6 +23,16 @@ type RenderResumeArgs struct {
 
 func (RenderResumeArgs) Kind() string { return KindRenderResume }
 
+const KindRenderTailored = "render_tailored"
+
+// RenderTailoredArgs asks the worker to print a resume tailored for one match, once the user approved it.
+type RenderTailoredArgs struct {
+	UserId  string `json:"userId"`
+	MatchId string `json:"matchId"`
+}
+
+func (RenderTailoredArgs) Kind() string { return KindRenderTailored }
+
 const KindDescribeResumes = "describe_resumes"
 
 // DescribeResumesArgs has the AI read resumes it hasn't read yet (periodic catch-up).

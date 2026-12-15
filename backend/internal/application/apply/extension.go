@@ -95,6 +95,7 @@ func (s *applyService) FillData(ctx context.Context, userId string, id string) (
 type ResumeDownload struct {
 	storage.FileObject
 	FileName string
+	Tailored bool // the resume tailored for this job
 }
 
 // ResumeFile streams the exact resume version chosen for this item.
@@ -107,14 +108,39 @@ func (s *applyService) ResumeFile(ctx context.Context, userId string, id string)
 		return ResumeDownload{}, httperror.NewHTTPError(httperror.NOT_FOUND, MsgItemNotFound)
 	}
 
-	version, err := s.repo.ResumeVersionRepository.GetById(ctx, item.ResumeVersionId, nil)
+	match, err := s.repo.UserJobMatchRepository.GetById(ctx, userId, item.MatchId, nil)
+	if err != nil {
+		return ResumeDownload{}, err
+	}
+	if match == nil { // the match is gone
+		match = &entity.UserJobMatch{}
+	}
+	// the version the item lists; the match only says whether a tailored resume was approved for it
+	sent := *match
+	sent.ResumeVersionId = item.ResumeVersionId
+
+	return s.resumeObject(ctx, sent)
+}
+
+// resumeObject opens the resume file to send for a match: the one tailored for its job when the user approved the
+// match with it (READY only: a tailored resume the user didn't approve, or one still printing, is never sent),
+// otherwise the chosen resume version.
+func (s *applyService) resumeObject(ctx context.Context, match entity.UserJobMatch) (ResumeDownload, httperror.AppError) {
+	if key, name, ok := match.TailoredFile(); ok {
+		file, err := s.files.Get(ctx, key)
+		if err != nil {
+			return ResumeDownload{}, err
+		}
+		return ResumeDownload{FileObject: file, FileName: name, Tailored: true}, nil
+	}
+
+	version, err := s.repo.ResumeVersionRepository.GetById(ctx, match.ResumeVersionId, nil)
 	if err != nil {
 		return ResumeDownload{}, err
 	}
 	if version == nil {
 		return ResumeDownload{}, httperror.NewHTTPError(httperror.NOT_FOUND, MsgItemNotFound)
 	}
-
 	file, err := s.files.Get(ctx, version.StorageKey)
 	if err != nil {
 		return ResumeDownload{}, err

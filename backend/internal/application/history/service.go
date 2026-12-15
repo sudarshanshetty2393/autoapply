@@ -63,6 +63,7 @@ func (s *historyService) Record(ctx context.Context, tx *gorm.DB, in RecordInput
 		AttemptId:           in.AttemptId,
 		ResumeId:            in.Match.ResumeId,
 		ResumeVersionId:     in.Match.ResumeVersionId,
+		Tailored:            tailoredSent(in.Match),
 		CompanyName:         in.Company.Name,
 		JobTitle:            in.Job.Title,
 		Locations:           strings.Join(in.Job.Locations, " | "),
@@ -351,7 +352,9 @@ func toResponse(a entity.Application, resumeName string, versionNo int) Applicat
 	return ApplicationResponse{
 		Id: a.ID, Company: a.CompanyName, JobTitle: a.JobTitle, Locations: a.Locations, Source: string(a.Source), ApplyURL: a.ApplyURL,
 		Status: a.Status, Origin: a.Origin, IsDryRun: a.IsDryRun, MatchScore: a.MatchScore, CtcListed: a.CtcListed,
-		CtcEstimateLpa: a.CtcEstimateLpa, Resume: ResumeRef{Id: a.ResumeId, Name: resumeName, VersionId: a.ResumeVersionId, VersionNo: versionNo},
+		CtcEstimateLpa: a.CtcEstimateLpa, Resume: ResumeRef{
+			Id: a.ResumeId, Name: resumeName, VersionId: a.ResumeVersionId, VersionNo: versionNo, Tailored: a.Tailored,
+		},
 		AppliedAt: a.AppliedAt, StatusChangedAt: a.StatusChangedAt,
 	}
 }
@@ -383,4 +386,9 @@ func listedSalary(job entity.Job) *string {
 	}
 
 	return &text
+}
+
+func tailoredSent(m entity.UserJobMatch) bool {
+	_, _, ok := m.TailoredFile()
+	return ok
 }

@@ -117,11 +117,13 @@ type ResumeConfig struct {
 	AtsRecheckSeconds int     `default:"30"`  // "Check again" within this time returns the last report
 	// the shown score tops out at AtsMaxScore (no check is certain); verdicts on the shown score: strong from
 	// AtsStrongFrom, almost there from AtsAlmostFrom
-	AtsMaxScore           int `default:"86"`
-	AtsStrongFrom         int `default:"75"`
-	AtsAlmostFrom         int `default:"60"`
-	BuilderRewritesPerDay int `default:"5"`   // AI rewrites in the resume builder per user per day (per plan later)
-	BuilderMaxBodyKB      int `default:"256"` // largest builder preview or save request
+	AtsMaxScore            int `default:"86"`
+	AtsStrongFrom          int `default:"75"`
+	AtsAlmostFrom          int `default:"60"`
+	BuilderRewritesPerDay  int `default:"5"`   // AI rewrites in the resume builder per user per day (per plan later)
+	BuilderMaxBodyKB       int `default:"256"` // largest builder preview or save request
+	TailorsPerDay          int `default:"10"`  // resumes tailored for a job per user per day (per plan later)
+	TailorPrintMaxAttempts int `default:"3"`   // tries at printing an approved tailored resume
 }
 
 // WorkerConfig tunes the River job worker (the "worker" command).
@@ -389,6 +391,8 @@ type CleanupConfig struct {
 	SkipCountKeepDays    int `default:"30"`    // daily counts of title skips are kept this long
 	TrimBatch            int `default:"10000"` // job texts stored before filler stripping are stripped this many per run
 	UsageKeepDays        int `default:"60"`    // daily counts of feature use (AI rewrites…) are kept this long
+	TailoredKeepDays     int `default:"7"`     // tailored resumes of rejected, stopped or expired matches go after this
+	TailoredBatch        int `default:"200"`   // tailored resumes deleted per cleanup run
 }
 
 type DashboardConfig struct {
