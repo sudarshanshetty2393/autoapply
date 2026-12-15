@@ -62,10 +62,23 @@ export function SkillPicker({
   )
 }
 
+// the longest skill name the server keeps (resume.MaxSkillLength)
+const MAX_SKILL_LENGTH = 40
+
 function SkillSearch({ onAdd, exclude }: { onAdd: (s: string) => void; exclude: string[] }) {
   const [q, setQ] = useState('')
   const results = useQuery(skillSearchQuery(q))
   const found = (results.data ?? []).filter((s) => !exclude.includes(s.name))
+  // a skill that isn't in our list can be added as typed
+  const typed = q.trim()
+  const custom =
+    typed !== '' &&
+    !exclude.some((e) => e.toLowerCase() === typed.toLowerCase()) &&
+    !found.some((s) => s.name.toLowerCase() === typed.toLowerCase())
+  const add = (name: string) => {
+    onAdd(name)
+    setQ('')
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -73,22 +86,37 @@ function SkillSearch({ onAdd, exclude }: { onAdd: (s: string) => void; exclude: 
         <Search className="pointer-events-none absolute top-3 left-3 size-4 text-faint" aria-hidden />
         <Input
           aria-label="Add a skill"
-          placeholder="Add a skill: Kafka, Spring Boot…"
+          placeholder="Add any skill: Kafka, Spring Boot, Tally…"
           className="pl-9"
           value={q}
+          maxLength={MAX_SKILL_LENGTH}
           onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || !typed) return
+            e.preventDefault()
+            // Enter takes the exact match from our list, else the text as typed
+            const exact = found.find((s) => s.name.toLowerCase() === typed.toLowerCase())
+            if (exact) add(exact.name)
+            else if (custom) add(typed)
+          }}
         />
       </div>
-      {q && found.length ? (
+      {typed && (found.length || custom) ? (
         <div className="flex flex-wrap gap-1.5">
+          {custom ? (
+            <button
+              type="button"
+              onClick={() => add(typed)}
+              className="rounded-md border border-dashed border-accent/50 bg-surface px-2.5 py-1 text-[13px] hover:border-accent"
+            >
+              Add “{typed}”
+            </button>
+          ) : null}
           {found.map((s) => (
             <button
               key={s.name}
               type="button"
-              onClick={() => {
-                onAdd(s.name)
-                setQ('')
-              }}
+              onClick={() => add(s.name)}
               className="rounded-md border border-line bg-surface px-2.5 py-1 text-[13px] hover:border-accent/50"
             >
               {s.name} <span className="text-xs text-faint">{s.category}</span>
