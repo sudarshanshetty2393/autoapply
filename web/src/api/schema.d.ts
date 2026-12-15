@@ -4884,8 +4884,11 @@ export interface components {
       findings: components['schemas']['ats.Finding'][]
       keywords: components['schemas']['ats.Keyword'][]
       layout: components['schemas']['pdftext.Layout']
+      /** @description MaxScore and Verdict are set on the report shown to the user (Shown); Score is then the shown score */
+      maxScore?: number
       score: number
       source?: string
+      verdict?: string
     }
     /** @enum {string} */
     'atsenum.ATS':

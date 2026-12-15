@@ -74,6 +74,7 @@ type AtsSettings struct {
 	MinSkillShare  float64
 	MaxTries       int
 	RecheckAfter   time.Duration
+	Scale          ats.Scale
 }
 
 // ResumeAI turns resume text into a vector for similarity scoring and reads what the resume is aimed at

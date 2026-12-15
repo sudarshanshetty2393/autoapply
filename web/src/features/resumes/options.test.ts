@@ -17,9 +17,9 @@ describe('fileSize', () => {
 
 describe('atsVerdict', () => {
   it('reads the score in plain words', () => {
-    expect(atsVerdict(92).label).toBe('Ready for ATS')
-    expect(atsVerdict(85).label).toBe('Ready for ATS')
-    expect(atsVerdict(78).label).toBe('Almost ready')
-    expect(atsVerdict(40).label).toBe('Needs work')
+    expect(atsVerdict('STRONG').label).toBe('Strong for ATS')
+    expect(atsVerdict('ALMOST').label).toBe('Almost there')
+    expect(atsVerdict('NEEDS_WORK').label).toBe('Needs work')
+    expect(atsVerdict(undefined).label).toBe('Needs work')
   })
 })

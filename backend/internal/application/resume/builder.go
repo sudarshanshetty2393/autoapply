@@ -110,7 +110,7 @@ func (s *resumeService) PreviewBuilder(
 		in.Demand, in.Basis, in.Source = r.Keywords, r.Basis, r.Source
 	}
 
-	return BuilderPreviewResponse{Report: ats.Check(in), HTML: string(html)}, nil
+	return BuilderPreviewResponse{Report: ats.Check(in).Shown(s.settings.Ats.Scale), HTML: string(html)}, nil
 }
 
 // SaveBuilder stores the edited resume as the resume's draft version (replacing an older draft) and has the worker

@@ -50,10 +50,10 @@ export function LockMeter({ resume, className }: { resume: Resume; className?: s
   )
 }
 
-function AtsPill({ score }: { score: number }) {
-  const tone = score >= 85 ? 'good' : score >= 70 ? 'amber' : 'bad'
+function AtsPill({ score, verdict }: { score: number; verdict?: string }) {
+  const v = atsVerdict(verdict)
   return (
-    <Pill tone={tone} title={`${atsVerdict(score).label}: open details for the full check`}>
+    <Pill tone={v.pill} title={`${v.label}: open details for the full check`}>
       ATS {score}
     </Pill>
   )
@@ -110,7 +110,9 @@ export function ResumeCard({
             ) : null}
             {!confirmed ? <Pill tone="amber">Draft</Pill> : null}
             {r.draftVersion && confirmed ? <Pill tone="amber">New file waiting</Pill> : null}
-            {confirmed && r.currentVersion?.ats ? <AtsPill score={r.currentVersion.ats.score} /> : null}
+            {confirmed && r.currentVersion?.ats ? (
+              <AtsPill score={r.currentVersion.ats.score} verdict={r.currentVersion.ats.verdict} />
+            ) : null}
             {isExtracting(r) ? (
               <Pill tone="accent" live>
                 Reading

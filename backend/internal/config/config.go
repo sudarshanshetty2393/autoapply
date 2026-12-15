@@ -108,15 +108,20 @@ type ResumeConfig struct {
 	DescribeBatch         int    `default:"10"` // resumes read per run
 	// ATS check: keywords come from the skills the user's matches of the last AtsDemandDays ask for; with fewer than
 	// AtsMinMatches matches, from the newest AtsCategorySample open jobs of their search's kinds of work
-	AtsDemandDays         int     `default:"30"`
-	AtsMinMatches         int     `default:"10"`
-	AtsCategorySample     int     `default:"300"`
-	AtsKeywords           int     `default:"15"`  // skills listed at most
-	AtsMinSkillShare      float64 `default:"0.1"` // a skill asked by fewer of those jobs is left out
-	AtsMaxTries           int     `default:"3"`   // AI readings of a resume's sections tried before the catch-up gives up
-	AtsRecheckSeconds     int     `default:"30"`  // "Check again" within this time returns the last report
-	BuilderRewritesPerDay int     `default:"5"`   // AI rewrites in the resume builder per user per day (per plan later)
-	BuilderMaxBodyKB      int     `default:"256"` // largest builder preview or save request
+	AtsDemandDays     int     `default:"30"`
+	AtsMinMatches     int     `default:"10"`
+	AtsCategorySample int     `default:"300"`
+	AtsKeywords       int     `default:"15"`  // skills listed at most
+	AtsMinSkillShare  float64 `default:"0.1"` // a skill asked by fewer of those jobs is left out
+	AtsMaxTries       int     `default:"3"`   // AI readings of a resume's sections tried before the catch-up gives up
+	AtsRecheckSeconds int     `default:"30"`  // "Check again" within this time returns the last report
+	// the shown score tops out at AtsMaxScore (no check is certain); verdicts on the shown score: strong from
+	// AtsStrongFrom, almost there from AtsAlmostFrom
+	AtsMaxScore           int `default:"86"`
+	AtsStrongFrom         int `default:"75"`
+	AtsAlmostFrom         int `default:"60"`
+	BuilderRewritesPerDay int `default:"5"`   // AI rewrites in the resume builder per user per day (per plan later)
+	BuilderMaxBodyKB      int `default:"256"` // largest builder preview or save request
 }
 
 // WorkerConfig tunes the River job worker (the "worker" command).

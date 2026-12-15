@@ -17,6 +17,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/ats"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/pdftext"
 )
 
@@ -147,7 +148,7 @@ func (s *resumeService) GetResume(ctx context.Context, userId string, resumeId s
 
 	for _, v := range versions {
 		byId[v.ID] = v
-		list = append(list, toVersionResponse(v))
+		list = append(list, s.toVersionResponse(v))
 	}
 
 	return ResumeDetailResponse{ResumeResponse: s.toResponse(resume, byId), Versions: list}, nil
@@ -247,14 +248,14 @@ func (s *resumeService) toResponse(r entity.Resume, versions map[string]entity.R
 
 	if r.CurrentVersionId != nil {
 		if v, ok := versions[*r.CurrentVersionId]; ok {
-			vr := toVersionResponse(v)
+			vr := s.toVersionResponse(v)
 			resp.CurrentVersion = &vr
 		}
 	}
 
 	if r.DraftVersionId != nil {
 		if v, ok := versions[*r.DraftVersionId]; ok {
-			vr := toVersionResponse(v)
+			vr := s.toVersionResponse(v)
 			resp.DraftVersion = &vr
 		}
 	}
@@ -262,7 +263,7 @@ func (s *resumeService) toResponse(r entity.Resume, versions map[string]entity.R
 	return resp
 }
 
-func toVersionResponse(v entity.ResumeVersion) VersionResponse {
+func (s *resumeService) toVersionResponse(v entity.ResumeVersion) VersionResponse {
 	return VersionResponse{
 		Id:               v.ID,
 		VersionNo:        v.VersionNo,
@@ -278,7 +279,7 @@ func toVersionResponse(v entity.ResumeVersion) VersionResponse {
 		CreatedAt:        v.CreatedAt,
 		ViewURL:          fmt.Sprintf("/api/v1/resumes/%s/versions/%s/view", v.ResumeId, v.ID),
 		Focus:            toFocusResponse(v),
-		Ats:              v.Ats.Val,
+		Ats:              s.shownReport(v.Ats.Val),
 	}
 }
 
@@ -359,4 +360,14 @@ func nonNil(values []string) []string {
 	}
 
 	return values
+}
+
+// shownReport is the report as the user sees it (score scaled to the ceiling, verdict), or nil.
+func (s *resumeService) shownReport(r *ats.Report) *ats.Report {
+	if r == nil {
+		return nil
+	}
+	shown := r.Shown(s.settings.Ats.Scale)
+
+	return &shown
 }

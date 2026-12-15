@@ -31,6 +31,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/source"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/ats"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/crypto"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/pdftext"
 )
@@ -225,6 +226,7 @@ func newResumeSettings(c config.ResumeConfig, location *time.Location) resume.Se
 			MinSkillShare:  c.AtsMinSkillShare,
 			MaxTries:       c.AtsMaxTries,
 			RecheckAfter:   time.Duration(c.AtsRecheckSeconds) * time.Second,
+			Scale:          ats.Scale{Max: c.AtsMaxScore, StrongFrom: c.AtsStrongFrom, AlmostFrom: c.AtsAlmostFrom},
 		},
 		Builder: resume.BuilderSettings{
 			RewritesPerDay: c.BuilderRewritesPerDay,

@@ -146,7 +146,7 @@ func (s *resumeService) RecheckAts(
 	}
 	// checked moments ago: the same report (keeps repeated clicks off the database)
 	if s.now().Sub(version.Ats.Val.CheckedAt) < s.settings.Ats.RecheckAfter {
-		return toVersionResponse(*version), nil
+		return s.toVersionResponse(*version), nil
 	}
 
 	s.score(ctx, version, version.Ats.Val.Layout)
@@ -154,7 +154,7 @@ func (s *resumeService) RecheckAts(
 		return VersionResponse{}, err
 	}
 
-	return toVersionResponse(*version), nil
+	return s.toVersionResponse(*version), nil
 }
 
 // checkStored is the catch-up for a version read before the ATS check existed or whose AI reading failed: it opens

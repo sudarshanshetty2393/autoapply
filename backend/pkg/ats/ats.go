@@ -70,7 +70,10 @@ type Report struct {
 	Keywords []Keyword      `json:"keywords"`
 	Layout   pdftext.Layout `json:"layout"`
 	// Basis is how many jobs the keywords come from, and Source which jobs (SourceMatches or SourceSearch)
-	Basis     int       `json:"basis"`
+	Basis int `json:"basis"`
+	// MaxScore and Verdict are set on the report shown to the user (Shown); Score is then the shown score
+	MaxScore  int       `json:"maxScore,omitempty"`
+	Verdict   string    `json:"verdict,omitempty"`
 	Source    string    `json:"source,omitempty"`
 	CheckedAt time.Time `json:"checkedAt"`
 }

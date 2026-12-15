@@ -14,7 +14,7 @@ import {
   useRewrite,
   useSaveBuilt,
 } from '@/features/builder/queries'
-import { atsVerdict } from '@/features/resumes/options'
+import { atsScoreNote, atsVerdict } from '@/features/resumes/options'
 import { resumeQuery } from '@/features/resumes/queries'
 import { cn } from '@/lib/cn'
 import { Button } from '@/ui/button'
@@ -258,6 +258,8 @@ function Workspace({
         >
           <ScoreCard
             score={preview.data?.report.score}
+            verdict={preview.data?.report.verdict}
+            max={preview.data?.report.maxScore}
             before={before}
             findings={preview.data?.report.findings ?? []}
             updating={preview.isFetching}
@@ -271,11 +273,15 @@ function Workspace({
 
 function ScoreCard({
   score,
+  verdict,
+  max,
   before,
   findings,
   updating,
 }: {
   score?: number
+  verdict?: string
+  max?: number
   before?: number
   findings: { level: string; title: string; detail: string }[]
   updating: boolean
@@ -291,7 +297,7 @@ function ScoreCard({
         )}
         <div className="flex min-w-0 flex-col gap-0.5">
           {score !== undefined ? (
-            <p className={cn('font-medium', atsVerdict(score).tone)}>{atsVerdict(score).label}</p>
+            <p className={cn('font-medium', atsVerdict(verdict).tone)}>{atsVerdict(verdict).label}</p>
           ) : null}
           <p className="text-[13px] text-muted" aria-live="polite">
             {before !== undefined && score !== undefined
@@ -323,6 +329,7 @@ function ScoreCard({
           <ShieldCheck className="size-4" aria-hidden /> Nothing left to fix.
         </p>
       ) : null}
+      <p className="text-xs text-faint">{atsScoreNote(max)}</p>
     </Panel>
   )
 }

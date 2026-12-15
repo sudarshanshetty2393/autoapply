@@ -8,7 +8,7 @@ import { Button } from '@/ui/button'
 import { ScoreRing } from '@/ui/score-ring'
 import { toast } from '@/ui/toaster'
 
-import { atsVerdict } from './options'
+import { atsScoreNote, atsVerdict } from './options'
 import { type AtsReport, type ResumeDetail, useRecheckAts, type Version } from './queries'
 
 type Finding = AtsReport['findings'][number]
@@ -53,7 +53,7 @@ export function AtsSection({ r }: { r: ResumeDetail }) {
 
 function Report({ report, resumeId, versionId }: { report: AtsReport; resumeId: string; versionId: string }) {
   const recheck = useRecheckAts()
-  const verdict = atsVerdict(report.score)
+  const verdict = atsVerdict(report.verdict)
   const fixes = report.findings.filter((f) => f.level === 'FIX')
   const improve = report.findings.filter((f) => f.level === 'IMPROVE')
   const good = report.findings.filter((f) => f.level === 'GOOD')
@@ -102,31 +102,42 @@ function Report({ report, resumeId, versionId }: { report: AtsReport; resumeId: 
 
 function Areas({ report }: { report: AtsReport }) {
   return (
-    <ul className="flex flex-col gap-2.5">
-      {report.areas.map((a) => {
-        const share = a.max ? a.score / a.max : 0
-        return (
-          <li key={a.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-[13px]">
-            <span className={cn(!a.checked && 'text-faint')}>{a.label}</span>
-            <span className="text-xs text-muted tabular-nums">{a.checked ? `${a.score}/${a.max}` : 'Not yet'}</span>
-            <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden>
-              {a.checked ? (
-                <div
-                  className={cn(
-                    'h-full rounded-full transition-[width] duration-700',
-                    share >= 0.85 ? 'bg-good' : share >= 0.6 ? 'bg-amber' : 'bg-bad',
-                  )}
-                  style={{ width: `${share * 100}%` }}
-                />
+    <div className="flex flex-col gap-2.5">
+      <ul className="flex flex-col gap-2.5">
+        {report.areas.map((a) => {
+          const share = a.max ? a.score / a.max : 0
+          const state = !a.checked ? null : share >= 0.85 ? 'Good' : share >= 0.6 ? 'Room to improve' : 'Fix this'
+          return (
+            <li key={a.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-[13px]">
+              <span className={cn(!a.checked && 'text-faint')}>{a.label}</span>
+              <span
+                className={cn(
+                  'text-xs',
+                  !a.checked ? 'text-faint' : share >= 0.85 ? 'text-good' : share >= 0.6 ? 'text-amber' : 'text-bad',
+                )}
+              >
+                {state ?? 'Not yet'}
+              </span>
+              <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden>
+                {a.checked ? (
+                  <div
+                    className={cn(
+                      'h-full rounded-full transition-[width] duration-700',
+                      share >= 0.85 ? 'bg-good' : share >= 0.6 ? 'bg-amber' : 'bg-bad',
+                    )}
+                    style={{ width: `${share * 100}%` }}
+                  />
+                ) : null}
+              </div>
+              {!a.checked && UNCHECKED[a.key] ? (
+                <span className="col-span-2 text-xs text-faint">{UNCHECKED[a.key]}</span>
               ) : null}
-            </div>
-            {!a.checked && UNCHECKED[a.key] ? (
-              <span className="col-span-2 text-xs text-faint">{UNCHECKED[a.key]}</span>
-            ) : null}
-          </li>
-        )
-      })}
-    </ul>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="text-xs text-faint">{atsScoreNote(report.maxScore)}</p>
+    </div>
   )
 }
 

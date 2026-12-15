@@ -20,6 +20,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/testutil"
+	"github.com/sudarshanshetty2393/autoapply/backend/pkg/ats"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/pdftext"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/resumedoc"
 )
@@ -558,7 +559,10 @@ func TestUploadGetsAnAtsReportThatCanBeRechecked(t *testing.T) {
 	ctx := context.Background()
 	ai := &fakeAI{}
 	e.svc.embedder = ai
-	e.svc.settings.Ats = AtsSettings{DemandDays: 30, MinMatches: 10, CategorySample: 300, Keywords: 15, MinSkillShare: 0.1}
+	e.svc.settings.Ats = AtsSettings{
+		DemandDays: 30, MinMatches: 10, CategorySample: 300, Keywords: 15, MinSkillShare: 0.1,
+		Scale: ats.Scale{Max: 86, StrongFrom: 75, AlmostFrom: 60},
+	}
 
 	r := e.upload(t, "Java", "Experience", "Backend Developer, Acme, Jun 2024 - Present",
 		"Built payment APIs in Java handling 20,000 requests a day", "Education", "B.Tech Computer Science", "Skills",
@@ -572,6 +576,9 @@ func TestUploadGetsAnAtsReportThatCanBeRechecked(t *testing.T) {
 	report := detail.DraftVersion.Ats
 	if report == nil || report.Score <= 0 || report.Layout.Pages != 1 {
 		t.Fatalf("no ATS report after reading: %+v", detail.DraftVersion)
+	}
+	if report.Score > 86 || report.MaxScore != 86 || report.Verdict == "" {
+		t.Errorf("shown score %d of %d, verdict %q", report.Score, report.MaxScore, report.Verdict)
 	}
 	typo := false
 	for _, f := range report.Findings {

@@ -823,9 +823,15 @@ definitions:
         type: array
       layout:
         $ref: '#/definitions/pdftext.Layout'
+      maxScore:
+        description: MaxScore and Verdict are set on the report shown to the user
+          (Shown); Score is then the shown score
+        type: integer
       score:
         type: integer
       source:
+        type: string
+      verdict:
         type: string
     required:
     - areas

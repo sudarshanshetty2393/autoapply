@@ -13,9 +13,13 @@ export function timeLeft(until: number, now: number) {
 export const fileSize = (bytes: number) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
 
-/** The verdict for a score: what it means for the user in a few words. */
-export function atsVerdict(score: number) {
-  if (score >= 85) return { label: 'Ready for ATS', tone: 'text-good' }
-  if (score >= 70) return { label: 'Almost ready', tone: 'text-amber' }
-  return { label: 'Needs work', tone: 'text-bad' }
+/** The server's verdict on an ATS score, in a few plain words with its colour. */
+export function atsVerdict(verdict: string | undefined) {
+  if (verdict === 'STRONG') return { label: 'Strong for ATS', tone: 'text-good', pill: 'good' } as const
+  if (verdict === 'ALMOST') return { label: 'Almost there', tone: 'text-amber', pill: 'amber' } as const
+  return { label: 'Needs work', tone: 'text-bad', pill: 'bad' } as const
 }
+
+/** Why the score never reaches 100, shown under every score. */
+export const atsScoreNote = (max: number | undefined) =>
+  `No ATS publishes a score. We top out at ${max ?? 86} because no check can be certain; this measures what's known to trip ATS up, using your real jobs' keywords.`
