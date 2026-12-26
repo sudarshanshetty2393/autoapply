@@ -163,7 +163,7 @@ function JobsPage() {
                 value={search.days ? String(search.days) : ANY}
                 onChange={(v) => set({ days: v === ANY ? undefined : Number(v) })}
                 options={withAny(
-                  'Posted in the last month',
+                  'Last 30 days',
                   FRESHNESS.filter((f) => f.value !== '30'),
                 )}
                 className={cn(tab === 'saved' && 'hidden')}
