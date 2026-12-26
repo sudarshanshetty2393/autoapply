@@ -134,6 +134,8 @@ Go service following Clean Architecture, laid out like the cognito service.
   to move it to the resume's current version (`refreshPicked`). A second posting of the same job returns the first match.
 - `Draft` writes letters and referral messages (`llm/draft.go`), metered per day (`feature_usage`, `DISCOVER_DRAFTSPERDAY`);
   `resumedoc.CheckText` drops each sentence claiming a skill, number, name or employer the resume lacks. Nothing is sent.
+- Followed companies (`company_follows`): the `follow_alerts` job (NOTIFY_FOLLOWEDMINUTES) sends each user one Telegram message
+  about jobs that came in since the last look and fit at least NOTIFY_FOLLOWEDMINFIT.
 - A crawl refused with a human check (`source.ErrChallenged`) marks the company BLOCKED and is tried again only after
   `CRAWL_BLOCKEDRECHECKDAYS`; never work around one. A list read in part (`ErrPartialList`) doesn't close unseen jobs at once.
 

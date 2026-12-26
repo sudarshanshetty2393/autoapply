@@ -1822,6 +1822,125 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/discover/companies/{id}/follow': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Follow a company
+     * @description Follow a company: new jobs there that fit you are sent as an alert and listed under Following.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Company id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Done */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/companies/{id}/unfollow': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Stop following a company
+     * @description Stop following a company: new jobs there that fit you are sent as an alert and listed under Following.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Company id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Done */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/followed': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Companies I follow
+     * @description The ids of the companies you follow.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Company ids */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.FollowedResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/discover/jobs': {
     parameters: {
       query?: never
@@ -1842,6 +1961,8 @@ export interface paths {
           mine?: boolean
           /** @description Only saved jobs */
           saved?: boolean
+          /** @description Only at companies I follow */
+          followed?: boolean
           /** @description Job categories, comma-separated */
           kinds?: string
           /** @description City keys, comma-separated */
@@ -5883,6 +6004,9 @@ export interface components {
       removed: string[]
       subject: string
     }
+    'discover.FollowedResponse': {
+      companyIds: string[]
+    }
     'discover.JobCard': {
       applyUrl: string
       ats: components['schemas']['atsenum.ATS']
@@ -6249,6 +6373,7 @@ export interface components {
       linkedAt: string | null
       onApplied: boolean
       onFailure: boolean
+      onFollowed: boolean
       onQueue: boolean
       summaryHour: number
       telegramAvailable: boolean
@@ -6259,6 +6384,7 @@ export interface components {
       dailySummary?: boolean | null
       onApplied?: boolean | null
       onFailure?: boolean | null
+      onFollowed?: boolean | null
       onQueue?: boolean | null
       summaryHour?: number | null
     }

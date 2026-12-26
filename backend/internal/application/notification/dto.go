@@ -13,6 +13,7 @@ type Settings struct {
 	DefaultOnApplied    bool
 	DefaultOnQueue      bool
 	DefaultOnFailure    bool
+	DefaultOnFollowed   bool
 	DefaultTimezone     string
 	SummaryManualItems  int // top pending Manual apply items in the daily summary
 }
@@ -27,6 +28,7 @@ type SettingsResponse struct {
 	OnApplied         bool       `json:"onApplied"`
 	OnQueue           bool       `json:"onQueue"`
 	OnFailure         bool       `json:"onFailure"`
+	OnFollowed        bool       `json:"onFollowed"`
 }
 
 // UpdateSettingsRequest changes alert settings; send only what changes.
@@ -36,6 +38,7 @@ type UpdateSettingsRequest struct {
 	OnApplied    *bool `json:"onApplied,omitempty" extensions:"x-nullable"`
 	OnQueue      *bool `json:"onQueue,omitempty" extensions:"x-nullable"`
 	OnFailure    *bool `json:"onFailure,omitempty" extensions:"x-nullable"`
+	OnFollowed   *bool `json:"onFollowed,omitempty" extensions:"x-nullable"`
 }
 
 type LinkResponse struct {

@@ -28,8 +28,11 @@ type JobFilter struct {
 	MaxYears   *int // jobs asking for at most this many years to start
 	CompanyId  string
 	SavedBy    string // only jobs this user saved
+	FollowedBy string // only jobs at companies this user follows
 	IndiaOnly  bool
 	PostedFrom time.Time
+	NewSince   time.Time // jobs that came in after this (and, with FollowedBy, after the user followed the company)
+	NewUntil   time.Time // … and up to this
 	SeenFrom   time.Time // jobs not on their board since this are left out
 }
 
@@ -49,6 +52,20 @@ type JobBrief struct {
 	PostedAt   time.Time
 }
 
+func (f JobFilter) followed(q *gorm.DB) *gorm.DB {
+	if f.FollowedBy != "" {
+		q = q.Joins("JOIN company_follows w ON w.company_id = j.company_id AND w.user_id = ?", f.FollowedBy)
+	}
+	if !f.NewSince.IsZero() {
+		q = q.Where("j.first_seen_at > ? AND j.first_seen_at <= ?", f.NewSince, f.NewUntil)
+		if f.FollowedBy != "" { // a company's whole board isn't news the day it is followed
+			q = q.Where("j.first_seen_at > w.created_at")
+		}
+	}
+
+	return q
+}
+
 func (u jobRepository) Discover(ctx context.Context, f JobFilter, db *gorm.DB) ([]JobBrief, httperror.AppError) {
 	tx := u.DB
 	if db != nil {
@@ -63,6 +80,7 @@ func (u jobRepository) Discover(ctx context.Context, f JobFilter, db *gorm.DB) (
 	if f.SavedBy != "" {
 		q = q.Joins("JOIN saved_jobs s ON s.job_id = j.id AND s.user_id = ?", f.SavedBy)
 	}
+	q = f.followed(q)
 	if f.IndiaOnly {
 		q = q.Where("j.in_india")
 	}

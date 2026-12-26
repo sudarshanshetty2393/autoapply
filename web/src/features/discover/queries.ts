@@ -14,6 +14,7 @@ export interface JobSearch {
   q?: string
   mine?: boolean
   saved?: boolean
+  followed?: boolean
   kinds?: string
   cities?: string
   modes?: string
@@ -102,5 +103,34 @@ export function useCheckJob() {
   return useMutation({
     mutationFn: (body: { url: string; title: string; text: string }) =>
       unwrap(api.POST('/api/v1/discover/check', { body })),
+  })
+}
+
+export const followedQuery = queryOptions({
+  queryKey: ['discover', 'followed'],
+  queryFn: async () => (await unwrap(api.GET('/api/v1/discover/followed'))).companyIds,
+  staleTime: 5 * 60_000,
+})
+
+/** Follow a company or stop; it shows at once and goes back if the server refuses. */
+export function useFollow(companyId: string) {
+  const qc = useQueryClient()
+  const mark = (follow: boolean) =>
+    qc.setQueryData<string[]>(followedQuery.queryKey, (ids) =>
+      ids ? [...ids.filter((i) => i !== companyId), ...(follow ? [companyId] : [])] : ids,
+    )
+  return useMutation({
+    mutationFn: (follow: boolean) =>
+      unwrap(
+        follow
+          ? api.POST('/api/v1/discover/companies/{id}/follow', { params: { path: { id: companyId } } })
+          : api.POST('/api/v1/discover/companies/{id}/unfollow', { params: { path: { id: companyId } } }),
+      ),
+    onMutate: mark,
+    onError: (err, follow) => {
+      mark(!follow)
+      toast.error(errorMessage(err))
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['discover', 'list'] }),
   })
 }

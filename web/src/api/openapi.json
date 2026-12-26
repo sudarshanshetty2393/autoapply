@@ -1567,6 +1567,77 @@
                 }
             }
         },
+        "/api/v1/discover/companies/{id}/follow": {
+            "post": {
+                "description": "Follow a company: new jobs there that fit you are sent as an alert and listed under Following.",
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Follow a company",
+                "parameters": [
+                    {
+                        "description": "Company id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Done"
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/companies/{id}/unfollow": {
+            "post": {
+                "description": "Stop following a company: new jobs there that fit you are sent as an alert and listed under Following.",
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Stop following a company",
+                "parameters": [
+                    {
+                        "description": "Company id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Done"
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/followed": {
+            "get": {
+                "description": "The ids of the companies you follow.",
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Companies I follow",
+                "responses": {
+                    "200": {
+                        "description": "Company ids",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/discover.FollowedResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/discover/jobs": {
             "get": {
                 "description": "Every open job we read, scored for the resume in use, best first.",
@@ -1594,6 +1665,14 @@
                     {
                         "description": "Only saved jobs",
                         "name": "saved",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "description": "Only at companies I follow",
+                        "name": "followed",
                         "in": "query",
                         "schema": {
                             "type": "boolean"
@@ -7085,6 +7164,20 @@
                     }
                 }
             },
+            "discover.FollowedResponse": {
+                "type": "object",
+                "required": [
+                    "companyIds"
+                ],
+                "properties": {
+                    "companyIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
             "discover.JobCard": {
                 "type": "object",
                 "required": [
@@ -8595,6 +8688,7 @@
                     "linkedAt",
                     "onApplied",
                     "onFailure",
+                    "onFollowed",
                     "onQueue",
                     "summaryHour",
                     "telegramAvailable",
@@ -8613,6 +8707,9 @@
                         "type": "boolean"
                     },
                     "onFailure": {
+                        "type": "boolean"
+                    },
+                    "onFollowed": {
                         "type": "boolean"
                     },
                     "onQueue": {
@@ -8645,6 +8742,10 @@
                         "nullable": true
                     },
                     "onFailure": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "onFollowed": {
                         "type": "boolean",
                         "nullable": true
                     },

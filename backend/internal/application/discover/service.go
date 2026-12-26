@@ -57,6 +57,9 @@ type DiscoverService interface {
 	List(ctx context.Context, userId string, req ListRequest) (ListResponse, httperror.AppError)
 	Get(ctx context.Context, userId string, jobId string) (DetailResponse, httperror.AppError)
 	Save(ctx context.Context, userId string, jobId string, saved bool) httperror.AppError
+	Follow(ctx context.Context, userId string, companyId string, follow bool) httperror.AppError
+	Followed(ctx context.Context, userId string) (FollowedResponse, httperror.AppError)
+	SendFollowAlerts(ctx context.Context, alerts Alerts) httperror.AppError
 	Pick(ctx context.Context, userId string, jobId string) (PickResponse, httperror.AppError)
 	Review(ctx context.Context, userId string, jobId string) (DetailResponse, httperror.AppError)
 	Check(ctx context.Context, userId string, req CheckRequest) (CheckResponse, httperror.AppError)
@@ -234,6 +237,9 @@ func (s *discoverService) filter(ctx context.Context, userId string, req ListReq
 	}
 	if req.Saved { // a saved job stays listed however old it is, for as long as it is open
 		f.SavedBy, f.PostedFrom, f.SeenFrom, f.IndiaOnly = userId, time.Time{}, time.Time{}, false
+	}
+	if req.Followed {
+		f.FollowedBy = userId
 	}
 	setBand := func(b experiencebandenum.ExperienceBand) {
 		_, top := b.Years()

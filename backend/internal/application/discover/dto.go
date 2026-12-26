@@ -14,6 +14,9 @@ type Settings struct {
 	DraftsPerDay int
 	MaxTextChars int
 	FitWeight    float64 // the AI review's share of a reviewed job's score
+	WebBaseURL   string
+	AlertMinFit  int // the lowest fit an alert about a followed company names
+	AlertJobs    int // jobs named in one alert
 	Location     *time.Location
 }
 
@@ -22,6 +25,7 @@ type ListRequest struct {
 	Text      string `form:"q" validate:"omitempty,max=100"`
 	Mine      bool   `form:"mine"`
 	Saved     bool   `form:"saved"`
+	Followed  bool   `form:"followed"`                           // only at companies the user follows
 	Kinds     string `form:"kinds" validate:"omitempty,max=300"` // comma-separated job categories
 	Cities    string `form:"cities" validate:"omitempty,max=300"`
 	WorkModes string `form:"modes" validate:"omitempty,max=40"`
@@ -136,4 +140,8 @@ type DraftResponse struct {
 
 type PickResponse struct {
 	MatchId string `json:"matchId"`
+}
+
+type FollowedResponse struct {
+	CompanyIds []string `json:"companyIds"`
 }

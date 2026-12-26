@@ -22,6 +22,9 @@ type NotificationSettings struct {
 	OnQueue           bool
 	OnFailure         bool
 	LastSummaryDate   *string
+	// OnFollowed: new fitting jobs at followed companies; looked through up to FollowedCheckedAt
+	OnFollowed        bool
+	FollowedCheckedAt *time.Time `gorm:"<-:false"` // written only by CompanyFollowRepository.Checked
 }
 
 // Notification is one outgoing message (a log of what was sent).

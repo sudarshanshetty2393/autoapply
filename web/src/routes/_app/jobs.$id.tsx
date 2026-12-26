@@ -4,6 +4,7 @@ import { ArrowLeft, Check, ExternalLink, Sparkles, Wand2, X } from 'lucide-react
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { FollowButton } from '@/features/discover/follow-button'
 import { FIT, modeLabel, salaryLabel, yearsLabel } from '@/features/discover/labels'
 import { Checks, SaveButton, SkillChips } from '@/features/discover/parts'
 import { type JobDetail, jobDetailQuery, usePickJob, useReviewJob } from '@/features/discover/queries'
@@ -71,11 +72,12 @@ function Loaded({ job: j }: { job: JobDetail }) {
       <header className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-[26px] leading-tight font-bold sm:text-[32px]">{j.title}</h1>
-          <p className="text-[15px]">
+          <div className="flex flex-wrap items-center gap-3 text-[15px]">
             <Link to="/jobs" search={{ view: 'all', companyId: j.companyId }} className="font-medium hover:text-accent">
               {j.company}
             </Link>
-          </p>
+            <FollowButton companyId={j.companyId} name={j.company} />
+          </div>
           <p className="text-sm text-muted">{facts.join(' · ')}</p>
         </div>
         {j.open ? <Actions job={j} /> : <Pill className="self-start">This job has closed</Pill>}

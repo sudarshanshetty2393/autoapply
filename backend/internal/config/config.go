@@ -349,6 +349,10 @@ type NotifyConfig struct {
 	DefaultOnApplied    bool `default:"false"`
 	DefaultOnQueue      bool `default:"true"`
 	DefaultOnFailure    bool `default:"true"`
+	DefaultOnFollowed   bool `default:"true"`
+	FollowedMinutes     int  `default:"60"` // how often new jobs at followed companies are looked for
+	FollowedMinFit      int  `default:"45"` // the lowest fit worth an alert
+	FollowedJobs        int  `default:"5"`  // jobs named in one alert; the rest are counted
 	SummaryCheckMinutes int  `default:"15"`
 	SummaryManualItems  int  `default:"5"` // top pending Manual apply items listed in the daily summary
 }

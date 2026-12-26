@@ -3,6 +3,7 @@ import { Bot, ExternalLink, Hand, RefreshCw } from 'lucide-react'
 
 import { errorMessage } from '@/api/client'
 import { meQuery } from '@/features/auth/queries'
+import { FollowButton } from '@/features/discover/follow-button'
 import { formatWhen } from '@/lib/format'
 import { Button } from '@/ui/button'
 import { SheetContent } from '@/ui/dialog'
@@ -50,6 +51,7 @@ export function CompanyDrawer({ id }: { id: string }) {
             <Pill tone={CRAWL[c.crawlStatus].tone}>{CRAWL[c.crawlStatus].label}</Pill>
             {c.lastCheckedAt ? <span className="text-xs text-faint">{formatWhen(c.lastCheckedAt)}</span> : null}
             <span className="flex-1" />
+            <FollowButton companyId={c.id} name={c.name} />
             <Button asChild variant="secondary" size="sm">
               <a href={c.careersUrl} target="_blank" rel="noreferrer">
                 Careers page <ExternalLink />

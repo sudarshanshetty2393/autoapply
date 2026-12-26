@@ -112,7 +112,8 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 		},
 		DiscoverSettings: discover.Settings{
 			DefaultDays: c.Discover.DefaultDays, SeenDays: c.Discover.SeenDays, PageSize: c.Discover.PageSize,
-			DraftsPerDay: c.Discover.DraftsPerDay, FitWeight: c.Match.FitWeight, MaxTextChars: c.Discover.MaxTextChars, Location: location,
+			DraftsPerDay: c.Discover.DraftsPerDay, FitWeight: c.Match.FitWeight, WebBaseURL: c.Auth.WebBaseURL,
+			AlertMinFit: c.Notify.FollowedMinFit, AlertJobs: c.Notify.FollowedJobs, MaxTextChars: c.Discover.MaxTextChars, Location: location,
 		},
 		MaxAnswerLength: c.Resume.MaxAnswerLength,
 		MaxSkillYears:   c.Resume.MaxSkillYears,
@@ -318,6 +319,7 @@ func newNotifySettings(c *config.Config) notification.Settings {
 		DefaultOnApplied:    c.Notify.DefaultOnApplied,
 		DefaultOnQueue:      c.Notify.DefaultOnQueue,
 		DefaultOnFailure:    c.Notify.DefaultOnFailure,
+		DefaultOnFollowed:   c.Notify.DefaultOnFollowed,
 		DefaultTimezone:     c.Timezone,
 		SummaryManualItems:  c.Notify.SummaryManualItems,
 	}

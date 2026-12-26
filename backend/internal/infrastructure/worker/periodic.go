@@ -28,6 +28,7 @@ func periodicSpecs(c *config.Config) []periodicSpec {
 		{queue.KindRecheckApplyModes, time.Duration(c.Crawl.ApplyModeRecheckHours) * time.Hour, once(queue.RecheckApplyModesArgs{})},
 		{queue.KindApplyNext, time.Duration(c.Apply.SchedulerMinutes) * time.Minute, once(queue.ApplyNextArgs{})},
 		{queue.KindDailySummary, time.Duration(c.Notify.SummaryCheckMinutes) * time.Minute, once(queue.DailySummaryArgs{})},
+		{queue.KindFollowAlerts, time.Duration(c.Notify.FollowedMinutes) * time.Minute, once(queue.FollowAlertsArgs{})},
 		// so resumes uploaded before the AI read them are read soon after a deploy
 		{queue.KindDescribeResumes, time.Duration(c.Resume.DescribeMinutes) * time.Minute, once(queue.DescribeResumesArgs{})},
 		// so jobs stored before facts were kept show in Find jobs soon after a deploy

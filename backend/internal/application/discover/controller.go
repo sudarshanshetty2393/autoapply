@@ -29,6 +29,7 @@ func NewDiscoverController(discoverService DiscoverService, settings Settings) *
 // @Param q query string false "Words in the title or company"
 // @Param mine query boolean false "Narrow to my search"
 // @Param saved query boolean false "Only saved jobs"
+// @Param followed query boolean false "Only at companies I follow"
 // @Param kinds query string false "Job categories, comma-separated"
 // @Param cities query string false "City keys, comma-separated"
 // @Param modes query string false "REMOTE, HYBRID, ONSITE"
@@ -226,6 +227,65 @@ func (dc *DiscoverController) Check(c *gin.Context) httperror.AppError {
 	}
 
 	resp, err := dc.discoverService.Check(ctx, userId, req)
+	if err != nil {
+		return err
+	}
+	c.JSON(http.StatusOK, resp)
+
+	return nil
+}
+
+// @Summary Follow a company
+// @Description Follow a company: new jobs there that fit you are sent as an alert and listed under Following.
+// @Tags Find jobs
+// @Produce json
+// @Param id path string true "Company id"
+// @Success 204 "Done"
+// @Router /api/v1/discover/companies/{id}/follow [post]
+func (dc *DiscoverController) Follow(c *gin.Context) httperror.AppError {
+	return dc.follow(c, true)
+}
+
+// @Summary Stop following a company
+// @Description Stop following a company: new jobs there that fit you are sent as an alert and listed under Following.
+// @Tags Find jobs
+// @Produce json
+// @Param id path string true "Company id"
+// @Success 204 "Done"
+// @Router /api/v1/discover/companies/{id}/unfollow [post]
+func (dc *DiscoverController) Unfollow(c *gin.Context) httperror.AppError {
+	return dc.follow(c, false)
+}
+
+func (dc *DiscoverController) follow(c *gin.Context, follow bool) httperror.AppError {
+	ctx := c.Request.Context()
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	if err := dc.discoverService.Follow(ctx, userId, c.Param("id"), follow); err != nil {
+		return err
+	}
+	c.Status(http.StatusNoContent)
+
+	return nil
+}
+
+// @Summary Companies I follow
+// @Description The ids of the companies you follow.
+// @Tags Find jobs
+// @Produce json
+// @Success 200 {object} FollowedResponse "Company ids"
+// @Router /api/v1/discover/followed [get]
+func (dc *DiscoverController) Followed(c *gin.Context) httperror.AppError {
+	ctx := c.Request.Context()
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	resp, err := dc.discoverService.Followed(ctx, userId)
 	if err != nil {
 		return err
 	}

@@ -4,17 +4,19 @@ package notificationkindenum
 type NotificationKind string
 
 const (
-	APPLIED NotificationKind = "APPLIED"
-	QUEUE   NotificationKind = "QUEUE"
-	FAILED  NotificationKind = "FAILED"
-	SUMMARY NotificationKind = "SUMMARY"
-	LINKED  NotificationKind = "LINKED"
+	APPLIED  NotificationKind = "APPLIED"
+	QUEUE    NotificationKind = "QUEUE"
+	FAILED   NotificationKind = "FAILED"
+	SUMMARY  NotificationKind = "SUMMARY"
+	LINKED   NotificationKind = "LINKED"
+	FOLLOWED NotificationKind = "FOLLOWED"
 )
 
 var NotificationKindEnumMap = map[string]NotificationKind{
-	"APPLIED": APPLIED,
-	"QUEUE":   QUEUE,
-	"FAILED":  FAILED,
-	"SUMMARY": SUMMARY,
-	"LINKED":  LINKED,
+	"APPLIED":  APPLIED,
+	"QUEUE":    QUEUE,
+	"FAILED":   FAILED,
+	"SUMMARY":  SUMMARY,
+	"LINKED":   LINKED,
+	"FOLLOWED": FOLLOWED,
 }

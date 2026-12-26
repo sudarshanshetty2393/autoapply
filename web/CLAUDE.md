@@ -20,3 +20,4 @@
 - Dark is the default theme; check every screen in light too. Respect reduced motion.
 - Writes are POST (no PUT/PATCH) to match the backend. A 401 anywhere sends the user to /login.
 - Copy is plain and specific: buttons say what happens ("Approve and queue"), errors say what to do.
+- Toasts render outside the router: never put a `<Link>` in one (it crashes the page); use its `action` with `navigate`.

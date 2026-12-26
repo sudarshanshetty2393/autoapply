@@ -42,6 +42,8 @@ type NotificationService interface {
 	CompanySwitchedToManual(ctx context.Context, userIds []string, company entity.Company) httperror.AppError
 	// LiveApplyingPaused tells the user that live applying paused itself and why (apply.Notifier).
 	LiveApplyingPaused(ctx context.Context, userId string, reason string) httperror.AppError
+	// FollowedJobs queues an alert about new jobs at companies the user follows (discover.Alerts).
+	FollowedJobs(ctx context.Context, userId string, text string, tx *gorm.DB) httperror.AppError
 	// Send delivers one queued notification (notify job). retryAfter > 0 means Telegram asked us to wait.
 	Send(ctx context.Context, notificationId string, final bool) (time.Duration, httperror.AppError)
 	// SendDailySummaries queues today's summary for users whose summary hour has come.
@@ -94,6 +96,7 @@ func (s *notificationService) UpdateSettings(
 	setBool(&settings.OnApplied, req.OnApplied)
 	setBool(&settings.OnQueue, req.OnQueue)
 	setBool(&settings.OnFailure, req.OnFailure)
+	setBool(&settings.OnFollowed, req.OnFollowed)
 	if req.SummaryHour != nil {
 		settings.SummaryHour = *req.SummaryHour
 	}
@@ -316,6 +319,10 @@ func (s *notificationService) CompanySwitchedToManual(ctx context.Context, userI
 }
 
 // queue stores the message and adds a notify job (in tx when given).
+func (s *notificationService) FollowedJobs(ctx context.Context, userId string, text string, tx *gorm.DB) httperror.AppError {
+	return s.queue(ctx, userId, notificationkindenum.FOLLOWED, text, tx)
+}
+
 func (s *notificationService) queue(
 	ctx context.Context, userId string, kind notificationkindenum.NotificationKind, text string, tx *gorm.DB,
 ) httperror.AppError {
@@ -398,6 +405,7 @@ func (s *notificationService) getOrCreate(ctx context.Context, userId string) (e
 	return s.repo.NotificationSettingsRepository.Save(ctx, entity.NotificationSettings{
 		UserId: userId, DailySummary: s.settings.DefaultDailySummary, SummaryHour: s.settings.DefaultSummaryHour,
 		OnApplied: s.settings.DefaultOnApplied, OnQueue: s.settings.DefaultOnQueue, OnFailure: s.settings.DefaultOnFailure,
+		OnFollowed: s.settings.DefaultOnFollowed,
 	}, nil)
 }
 
@@ -428,7 +436,7 @@ func (s *notificationService) toResponse(settings entity.NotificationSettings) S
 		TelegramAvailable: s.telegram.IsConfigured() && s.telegram.BotUsername() != "",
 		TelegramLinked:    settings.TelegramChatId != nil, TelegramUsername: settings.TelegramUsername, LinkedAt: settings.LinkedAt,
 		DailySummary: settings.DailySummary, SummaryHour: settings.SummaryHour, OnApplied: settings.OnApplied,
-		OnQueue: settings.OnQueue, OnFailure: settings.OnFailure,
+		OnQueue: settings.OnQueue, OnFailure: settings.OnFailure, OnFollowed: settings.OnFollowed,
 	}
 }
 

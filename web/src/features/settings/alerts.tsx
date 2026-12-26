@@ -8,7 +8,12 @@ import { Select } from '@/ui/select'
 import { Switch } from '@/ui/switch'
 import { toast } from '@/ui/toaster'
 
-const KINDS: { key: 'onQueue' | 'onFailure' | 'onApplied'; label: string; hint: string }[] = [
+const KINDS: { key: 'onFollowed' | 'onQueue' | 'onFailure' | 'onApplied'; label: string; hint: string }[] = [
+  {
+    key: 'onFollowed',
+    label: 'New jobs at companies you follow',
+    hint: 'At most one message an hour, only jobs that fit your resume.',
+  },
   { key: 'onQueue', label: 'Needs you', hint: 'A CAPTCHA, a login or a new question stopped an application.' },
   { key: 'onFailure', label: 'Failures', hint: 'An application failed and was not retried.' },
   { key: 'onApplied', label: 'Each application sent', hint: 'One message per application. Noisy on busy days.' },
@@ -35,7 +40,7 @@ export function AlertSettingsPanel() {
 
       {s?.telegramLinked ? (
         <Panel>
-          <PanelHeader title="What to send" description="Alerts are only ever about your own applications." />
+          <PanelHeader title="What to send" description="About your own applications and the companies you follow." />
           <ul className="flex flex-col divide-y divide-line px-5 pb-2">
             {KINDS.map((k) => (
               <li key={k.key} className="flex items-center justify-between gap-4 py-4">

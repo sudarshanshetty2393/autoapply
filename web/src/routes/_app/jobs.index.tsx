@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { Bookmark, Link2, Search as SearchIcon, SearchX, X } from 'lucide-react'
+import { Bell, Bookmark, Link2, Search as SearchIcon, SearchX, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { errorMessage } from '@/api/client'
@@ -22,7 +22,7 @@ import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 
-type View = 'all' | 'saved'
+type View = 'all' | 'following' | 'saved'
 interface Search {
   view?: View
   q?: string
@@ -42,7 +42,7 @@ const count = (v: unknown, from: number) => (typeof v === 'number' && v >= from 
 
 export const Route = createFileRoute('/_app/jobs/')({
   validateSearch: (s: Record<string, unknown>): Search => ({
-    view: s.view === 'all' || s.view === 'saved' ? s.view : undefined,
+    view: s.view === 'all' || s.view === 'following' || s.view === 'saved' ? s.view : undefined,
     q: text(s.q),
     kind: text(s.kind),
     city: text(s.city),
@@ -75,6 +75,7 @@ function JobsPage() {
     q: search.q,
     mine: tab === 'mine' || undefined,
     saved: tab === 'saved' || undefined,
+    followed: tab === 'following' || undefined,
     kinds: search.kind,
     cities: search.city,
     modes: search.mode,
@@ -119,6 +120,7 @@ function JobsPage() {
         <TabsList>
           <TabsTrigger value="mine">For you</TabsTrigger>
           <TabsTrigger value="all">All jobs</TabsTrigger>
+          <TabsTrigger value="following">Following</TabsTrigger>
           <TabsTrigger value="saved">Saved</TabsTrigger>
         </TabsList>
 
@@ -318,6 +320,20 @@ function NoJobs({
         action={
           <Button size="sm" onClick={onClear}>
             Clear filters
+          </Button>
+        }
+      />
+    )
+  }
+  if (tab === 'following') {
+    return (
+      <EmptyState
+        icon={Bell}
+        title="No recent jobs at companies you follow"
+        description="Press Follow on a job or a company. New jobs there that fit you can also come to your Telegram."
+        action={
+          <Button asChild size="sm">
+            <Link to="/companies">Choose companies</Link>
           </Button>
         }
       />

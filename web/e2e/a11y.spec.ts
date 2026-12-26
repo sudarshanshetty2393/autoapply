@@ -8,6 +8,7 @@ const PAGES = [
   '/',
   '/jobs',
   '/jobs?view=all',
+  '/jobs?view=following',
   '/matches',
   '/manual',
   '/questions',

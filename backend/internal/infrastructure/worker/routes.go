@@ -6,6 +6,8 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/discover"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -32,7 +34,19 @@ func LoadWorkers(workers *river.Workers, s internal.Services) {
 	river.AddWorker(workers, &ApplyNowWorker{applyService: s.ApplyService, timeout: s.ApplyJobTimeout})
 	river.AddWorker(workers, &NotifyWorker{notificationService: s.NotificationService})
 	river.AddWorker(workers, &DailySummaryWorker{notificationService: s.NotificationService})
+	river.AddWorker(workers, &FollowAlertsWorker{discoverService: s.DiscoverService, notificationService: s.NotificationService})
 	river.AddWorker(workers, &CleanupWorker{maintenanceService: s.MaintenanceService})
+}
+
+// FollowAlertsWorker sends new fitting jobs at followed companies.
+type FollowAlertsWorker struct {
+	river.WorkerDefaults[queue.FollowAlertsArgs]
+	discoverService     discover.DiscoverService
+	notificationService notification.NotificationService
+}
+
+func (w *FollowAlertsWorker) Work(ctx context.Context, _ *river.Job[queue.FollowAlertsArgs]) error {
+	return asError(w.discoverService.SendFollowAlerts(ctx, w.notificationService))
 }
 
 // DescribeResumesWorker has the AI read resumes it hasn't read yet.

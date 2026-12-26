@@ -30,6 +30,13 @@ type ReadJobFactsArgs struct{}
 
 func (ReadJobFactsArgs) Kind() string { return KindReadJobFacts }
 
+const KindFollowAlerts = "follow_alerts"
+
+// FollowAlertsArgs looks for new fitting jobs at the companies users follow (periodic).
+type FollowAlertsArgs struct{}
+
+func (FollowAlertsArgs) Kind() string { return KindFollowAlerts }
+
 const KindRenderTailored = "render_tailored"
 
 // RenderTailoredArgs asks the worker to print a resume tailored for one match, once the user approved it.

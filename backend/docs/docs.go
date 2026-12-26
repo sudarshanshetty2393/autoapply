@@ -1364,6 +1364,78 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/discover/companies/{id}/follow": {
+            "post": {
+                "description": "Follow a company: new jobs there that fit you are sent as an alert and listed under Following.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Follow a company",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Done"
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/companies/{id}/unfollow": {
+            "post": {
+                "description": "Stop following a company: new jobs there that fit you are sent as an alert and listed under Following.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Stop following a company",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Done"
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/followed": {
+            "get": {
+                "description": "The ids of the companies you follow.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Companies I follow",
+                "responses": {
+                    "200": {
+                        "description": "Company ids",
+                        "schema": {
+                            "$ref": "#/definitions/discover.FollowedResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/discover/jobs": {
             "get": {
                 "description": "Every open job we read, scored for the resume in use, best first.",
@@ -1391,6 +1463,12 @@ const docTemplate = `{
                         "type": "boolean",
                         "description": "Only saved jobs",
                         "name": "saved",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only at companies I follow",
+                        "name": "followed",
                         "in": "query"
                     },
                     {
@@ -6493,6 +6571,20 @@ const docTemplate = `{
                 }
             }
         },
+        "discover.FollowedResponse": {
+            "type": "object",
+            "required": [
+                "companyIds"
+            ],
+            "properties": {
+                "companyIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "discover.JobCard": {
             "type": "object",
             "required": [
@@ -8003,6 +8095,7 @@ const docTemplate = `{
                 "linkedAt",
                 "onApplied",
                 "onFailure",
+                "onFollowed",
                 "onQueue",
                 "summaryHour",
                 "telegramAvailable",
@@ -8021,6 +8114,9 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "onFailure": {
+                    "type": "boolean"
+                },
+                "onFollowed": {
                     "type": "boolean"
                 },
                 "onQueue": {
@@ -8053,6 +8149,10 @@ const docTemplate = `{
                     "x-nullable": true
                 },
                 "onFailure": {
+                    "type": "boolean",
+                    "x-nullable": true
+                },
+                "onFollowed": {
                     "type": "boolean",
                     "x-nullable": true
                 },

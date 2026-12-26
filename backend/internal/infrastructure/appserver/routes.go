@@ -193,6 +193,9 @@ func registerDiscoverRoutes(user *gin.RouterGroup, s discover.DiscoverService, s
 	user.POST("/discover/jobs/:id/review", wrapHandler(ctrl.Review))
 	user.POST("/discover/jobs/:id/draft", wrapHandler(ctrl.Draft))
 	user.POST("/discover/check", wrapHandler(ctrl.Check))
+	user.GET("/discover/followed", wrapHandler(ctrl.Followed))
+	user.POST("/discover/companies/:id/follow", wrapHandler(ctrl.Follow))
+	user.POST("/discover/companies/:id/unfollow", wrapHandler(ctrl.Unfollow))
 }
 
 func registerSearchProfileRoutes(user *gin.RouterGroup, s searchprofile.SearchProfileService) {

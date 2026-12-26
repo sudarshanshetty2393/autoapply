@@ -81,7 +81,7 @@ func newEnv(t *testing.T) *env {
 		user: testutil.CreateUser(t, tx, "find@example.test"), other: testutil.CreateUser(t, tx, "find-other@example.test"),
 	}
 	e.svc = NewDiscoverService(repo, &queue.RecordingQueue{}, e.ai, fakeReviewer{}, fakeHandlers{}, fakeResumes{}, storagetest.NewMemoryStorage(), Settings{
-		DefaultDays: 30, SeenDays: 14, PageSize: 20, DraftsPerDay: 2, FitWeight: 0.5, MaxTextChars: 5000, Location: time.UTC,
+		DefaultDays: 30, SeenDays: 14, PageSize: 20, DraftsPerDay: 2, FitWeight: 0.5, AlertMinFit: 45, AlertJobs: 5, MaxTextChars: 5000, Location: time.UTC,
 	}).(*discoverService)
 
 	now := time.Now()
@@ -342,5 +342,62 @@ func TestALinkOnlyNamesAJobOnItsOwnSite(t *testing.T) {
 		if got != want {
 			t.Errorf("%s: job %q, want %q", link, got, want)
 		}
+	}
+}
+
+type fakeAlerts struct{ sent []string }
+
+func (f *fakeAlerts) FollowedJobs(_ context.Context, _ string, text string, _ *gorm.DB) httperror.AppError {
+	f.sent = append(f.sent, text)
+	return nil
+}
+
+func TestFollowedCompaniesAlertOnceAboutNewFittingJobs(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	chat := int64(987654321)
+	must(t, e.tx.Create(&entity.NotificationSettings{UserId: e.user.ID, TelegramChatId: &chat, OnFollowed: true}).Error)
+	ok(t, e.svc.Follow(ctx, e.user.ID, e.company.ID, true))
+	ok(t, e.svc.Follow(ctx, e.user.ID, e.company.ID, true))
+	ids, err := e.svc.Followed(ctx, e.user.ID)
+	ok(t, err)
+	if len(ids.CompanyIds) != 1 || ids.CompanyIds[0] != e.company.ID {
+		t.Fatalf("followed %v", ids)
+	}
+	if others, _ := e.svc.Followed(ctx, e.other.ID); len(others.CompanyIds) != 0 {
+		t.Errorf("another user follows %v", others)
+	}
+
+	alerts := &fakeAlerts{}
+	mine := func() int { // other users of a shared database may be alerted too
+		n := 0
+		for _, m := range alerts.sent {
+			if strings.Contains(m, "Zephyrtest") {
+				n++
+			}
+		}
+		return n
+	}
+	at := func(d time.Duration) { e.svc.now = func() time.Time { return time.Now().Add(d) } }
+	at(10 * time.Minute)
+	ok(t, e.svc.SendFollowAlerts(ctx, alerts))
+	if mine() != 0 {
+		t.Errorf("jobs from before following were sent: %v", alerts.sent)
+	}
+
+	came := time.Now().Add(time.Hour)
+	e.addJob(t, "fresh", "Java Backend Engineer", "Pune, India", "Java, Kafka and PostgreSQL. 1-2 years of experience.", came)
+	e.addJob(t, "misfit", "Regional Sales Manager", "Pune, India", "Cold calling. 9+ years of experience.", came)
+	for _, d := range []time.Duration{61 * time.Minute, 2 * time.Hour, 3 * time.Hour} { // too fresh, sent, already sent
+		at(d)
+		ok(t, e.svc.SendFollowAlerts(ctx, alerts))
+	}
+	all := strings.Join(alerts.sent, "")
+	if mine() != 1 || !strings.Contains(all, "Java Backend Engineer") || strings.Contains(all, "Sales") {
+		t.Errorf("alerts %v", alerts.sent)
+	}
+	e.svc.now = time.Now
+	if got := e.list(t, ListRequest{Followed: true, Band: "JUNIOR"}); !strings.Contains(got, "fresh") {
+		t.Errorf("following lists %q", got)
 	}
 }

@@ -1735,6 +1735,15 @@ definitions:
     - removed
     - subject
     type: object
+  discover.FollowedResponse:
+    properties:
+      companyIds:
+        items:
+          type: string
+        type: array
+    required:
+    - companyIds
+    type: object
   discover.JobCard:
     properties:
       applyUrl:
@@ -2859,6 +2868,8 @@ definitions:
         type: boolean
       onFailure:
         type: boolean
+      onFollowed:
+        type: boolean
       onQueue:
         type: boolean
       summaryHour:
@@ -2875,6 +2886,7 @@ definitions:
     - linkedAt
     - onApplied
     - onFailure
+    - onFollowed
     - onQueue
     - summaryHour
     - telegramAvailable
@@ -2890,6 +2902,9 @@ definitions:
         type: boolean
         x-nullable: true
       onFailure:
+        type: boolean
+        x-nullable: true
+      onFollowed:
         type: boolean
         x-nullable: true
       onQueue:
@@ -5201,6 +5216,55 @@ paths:
       summary: Check a job from elsewhere
       tags:
       - Find jobs
+  /api/v1/discover/companies/{id}/follow:
+    post:
+      description: 'Follow a company: new jobs there that fit you are sent as an alert
+        and listed under Following.'
+      parameters:
+      - description: Company id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Done
+      summary: Follow a company
+      tags:
+      - Find jobs
+  /api/v1/discover/companies/{id}/unfollow:
+    post:
+      description: 'Stop following a company: new jobs there that fit you are sent
+        as an alert and listed under Following.'
+      parameters:
+      - description: Company id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Done
+      summary: Stop following a company
+      tags:
+      - Find jobs
+  /api/v1/discover/followed:
+    get:
+      description: The ids of the companies you follow.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Company ids
+          schema:
+            $ref: '#/definitions/discover.FollowedResponse'
+      summary: Companies I follow
+      tags:
+      - Find jobs
   /api/v1/discover/jobs:
     get:
       description: Every open job we read, scored for the resume in use, best first.
@@ -5216,6 +5280,10 @@ paths:
       - description: Only saved jobs
         in: query
         name: saved
+        type: boolean
+      - description: Only at companies I follow
+        in: query
+        name: followed
         type: boolean
       - description: Job categories, comma-separated
         in: query
