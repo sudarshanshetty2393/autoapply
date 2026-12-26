@@ -20,5 +20,7 @@ docker compose build --pull
 docker compose stop worker
 docker compose up -d --remove-orphans
 docker image prune -f >/dev/null
+# every build leaves layers behind (21 GB in 12 days): keep the newest few GB, which make the next build fast
+docker builder prune -af --max-used-space "${BUILD_CACHE_KEEP:-4GB}" >/dev/null
 docker compose ps
 echo "Deployed $(git rev-parse --short HEAD). Logs: docker compose logs -f worker"

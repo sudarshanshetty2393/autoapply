@@ -30,7 +30,9 @@ type Settings struct {
 	UnseenKeep time.Duration
 	// BlockedInterval: a site that turned the crawler away (BLOCKED) is tried again after this long
 	BlockedInterval time.Duration
-	FactsBatch      int // stored jobs read for their facts per query
+	// FailedMaxInterval: a company whose checks keep failing is checked less and less often, but at least this often
+	FailedMaxInterval time.Duration
+	FactsBatch        int // stored jobs read for their facts per query
 }
 
 // HandlerChecker says whether the bot can fill forms on a job board (the applier registry).

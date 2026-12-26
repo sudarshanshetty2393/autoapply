@@ -118,23 +118,11 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			DraftsPerDay: c.Discover.DraftsPerDay, FitWeight: c.Match.FitWeight, WebBaseURL: c.Auth.WebBaseURL,
 			AlertMinFit: c.Notify.FollowedMinFit, AlertJobs: c.Notify.FollowedJobs, MaxTextChars: c.Discover.MaxTextChars, Location: location,
 		},
-		MaxAnswerLength: c.Resume.MaxAnswerLength,
-		MaxSkillYears:   c.Resume.MaxSkillYears,
-		SearchSettings:  newSearchSettings(c.Search),
-		SourceRegistry:  newSourceRegistry(c.Crawl),
-		CompanySettings: company.Settings{
-			Interval:          time.Duration(c.Crawl.IntervalHours) * time.Hour,
-			MaxJobsPerCompany: c.Crawl.MaxJobsPerCompany,
-			MaxAttempts:       c.Crawl.MaxAttempts,
-			DueBatchSize:      c.Crawl.DueBatchSize,
-			DetectTimeout:     time.Duration(c.Crawl.DetectTimeoutSeconds) * time.Second,
-			PacedATS:          []atsenum.ATS{atsenum.WORKDAY},
-			PacedInterval:     time.Duration(c.Crawl.WorkdayIntervalHours) * time.Hour,
-			PacedSpacing:      time.Duration(c.Crawl.WorkdaySpacingMinutes) * time.Minute,
-			FactsBatch:        c.Crawl.FactsBatch,
-			BlockedInterval:   time.Duration(c.Crawl.BlockedRecheckDays) * 24 * time.Hour,
-			UnseenKeep:        time.Duration(c.Crawl.UnseenKeepDays) * 24 * time.Hour,
-		},
+		MaxAnswerLength:  c.Resume.MaxAnswerLength,
+		MaxSkillYears:    c.Resume.MaxSkillYears,
+		SearchSettings:   newSearchSettings(c.Search),
+		SourceRegistry:   newSourceRegistry(c.Crawl),
+		CompanySettings:  newCompanySettings(c.Crawl),
 		LLMRouter:        newLLMRouter(c),
 		MatchingSettings: newMatchingSettings(c),
 
@@ -426,5 +414,22 @@ func newWriterSettings(c *config.Config, location *time.Location) writer.Setting
 		MaxDocs: c.Writer.MaxDocs, MaxSourceBytes: c.Writer.MaxSourceKB * bytesPerKB, MaxTargetChars: c.Writer.MaxTargetChars,
 		DemandFor: time.Duration(c.Writer.DemandMinutes) * time.Minute, PrintMaxAttempts: c.Writer.PrintMaxAttempts,
 		MaxNameLength: c.Resume.MaxNameLength, Scale: newResumeSettings(c.Resume, location).Ats.Scale,
+	}
+}
+
+func newCompanySettings(c config.CrawlConfig) company.Settings {
+	return company.Settings{
+		Interval:          time.Duration(c.IntervalHours) * time.Hour,
+		MaxJobsPerCompany: c.MaxJobsPerCompany,
+		MaxAttempts:       c.MaxAttempts,
+		DueBatchSize:      c.DueBatchSize,
+		DetectTimeout:     time.Duration(c.DetectTimeoutSeconds) * time.Second,
+		PacedATS:          []atsenum.ATS{atsenum.WORKDAY},
+		PacedInterval:     time.Duration(c.WorkdayIntervalHours) * time.Hour,
+		PacedSpacing:      time.Duration(c.WorkdaySpacingMinutes) * time.Minute,
+		FactsBatch:        c.FactsBatch,
+		BlockedInterval:   time.Duration(c.BlockedRecheckDays) * 24 * time.Hour,
+		FailedMaxInterval: time.Duration(c.FailedMaxHours) * time.Hour,
+		UnseenKeep:        time.Duration(c.UnseenKeepDays) * 24 * time.Hour,
 	}
 }

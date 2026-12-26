@@ -96,11 +96,14 @@ func (o *Oracle) FetchJobsKnowing(ctx context.Context, company entity.Company, k
 
 	base := o.baseURLFn(host)
 	records := []JobRecord{}
-	offset, fetched := 0, 0
+	offset, fetched, paused := 0, 0, false
 
 	for range oracleMaxPages {
 		var list oracleList
 		if err := o.fetcher.GetJSON(ctx, base+oracleAPI+"/recruitingCEJobRequisitions?"+o.listQuery(site, offset), &list); err != nil {
+			if len(records) > 0 && o.fetcher.StopsCrawl(ctx, err) {
+				return records, fmt.Errorf("%w: %d jobs listed: %w", ErrPartialList, offset, err)
+			}
 			return nil, err
 		}
 		if len(list.Items) == 0 || len(list.Items[0].RequisitionList) == 0 {
@@ -126,9 +129,13 @@ func (o *Oracle) FetchJobsKnowing(ctx context.Context, company entity.Company, k
 			switch {
 			case known[j.Id]:
 				record.KeepStoredDetails = true
-			case fetched < o.maxNew && o.fetcher.HasTimeForDetails(ctx):
+			case !paused && fetched < o.maxNew && o.fetcher.HasTimeForDetails(ctx):
 				fetched++
 				if err := o.addDetails(ctx, base, site, &record); err != nil {
+					if o.fetcher.StopsCrawl(ctx, err) {
+						paused = true
+						continue
+					}
 					return nil, err
 				}
 			default:

@@ -151,7 +151,7 @@ func (w *Workday) FetchJobsKnowing(ctx context.Context, company entity.Company, 
 		}
 
 		if list, err = w.page(ctx, api, applied, page); err != nil {
-			if len(crawl.records) > 0 && (IsBusy(err) || errors.Is(err, ErrChallenged) || !w.fetcher.HasTimeForDetails(ctx)) {
+			if len(crawl.records) > 0 && w.fetcher.StopsCrawl(ctx, err) {
 				return crawl.records, fmt.Errorf("%w: page %d: %w", ErrPartialList, page+1, err)
 			}
 			return nil, err
@@ -208,7 +208,7 @@ func (c *workdayCrawl) read(ctx context.Context, list workdayList) (bool, error)
 		case err == nil:
 			c.records = append(c.records, record)
 		case errors.Is(err, ErrNotFound): // it closed between the list and its page
-		case IsBusy(err) || errors.Is(err, ErrChallenged) || !c.w.fetcher.HasTimeForDetails(ctx):
+		case c.w.fetcher.StopsCrawl(ctx, err):
 			c.paused = true
 		default:
 			return false, err

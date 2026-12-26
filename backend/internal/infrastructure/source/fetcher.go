@@ -26,6 +26,8 @@ var (
 	// ErrChallenged: the site answers our crawler with a "prove you are human" check. That is a refusal, not a rate
 	// limit: it isn't retried or worked around, only looked at again much later.
 	ErrChallenged = errors.New("the site only lets people in, not crawlers")
+	// ErrNoTime: the crawl's time is nearly up, so the next request wasn't sent.
+	ErrNoTime = errors.New("no time left for this crawl")
 )
 
 const (
@@ -180,10 +182,16 @@ func (f *Fetcher) do(ctx context.Context, method string, rawURL string, accept s
 
 		f.halveRate(f.paceKey(u.Host))
 
+		// a wait that would use up the crawl's time ends it now, while what was read can still be saved
+		wait := f.busyWait(busy.retryAfter)
+		if deadline, ok := ctx.Deadline(); ok && time.Until(deadline)-wait < f.cfg.DetailReserve {
+			return nil, "", err
+		}
+
 		select {
 		case <-ctx.Done():
 			return nil, "", ctx.Err()
-		case <-time.After(f.busyWait(busy.retryAfter)):
+		case <-time.After(wait):
 		}
 	}
 }
@@ -210,6 +218,12 @@ func (f *Fetcher) busyWait(retryAfter string) time.Duration {
 	}
 
 	return min(max(wait, 0), f.cfg.BusyMaxWait)
+}
+
+// StopsCrawl reports whether err means this crawl should ask the site for nothing more: it is busy, wants people only,
+// or the time is up. What was read until then can be kept.
+func (f *Fetcher) StopsCrawl(ctx context.Context, err error) bool {
+	return IsBusy(err) || errors.Is(err, ErrChallenged) || errors.Is(err, ErrNoTime) || !f.HasTimeForDetails(ctx)
 }
 
 // IsBusy reports whether err is a site saying it is busy or that we are too fast (429, 503) after the retries.
@@ -249,6 +263,9 @@ func (f *Fetcher) send(
 	ctx context.Context, method string, u *url.URL, rawURL string, accept string, payload []byte,
 ) ([]byte, string, error) {
 	if err := f.limiter(f.paceKey(u.Host)).Wait(ctx); err != nil {
+		if ctx.Err() == nil { // its turn would come after the deadline
+			return nil, "", fmt.Errorf("%w: %s", ErrNoTime, rawURL)
+		}
 		return nil, "", err
 	}
 
@@ -376,6 +393,11 @@ func (f *Fetcher) fetchRobots(ctx context.Context, u *url.URL) (*robotstxt.Group
 		return nil, fmt.Errorf("fetching %s: %w", robotsURL, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
+
+	// a site too busy to show its rules hasn't allowed anything: leave it alone for now
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+		return nil, &busyError{rawURL: robotsURL, status: resp.StatusCode, retryAfter: resp.Header.Get("Retry-After")}
+	}
 
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxRobotsBytes))
 

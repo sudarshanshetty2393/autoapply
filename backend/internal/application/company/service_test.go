@@ -183,8 +183,50 @@ func TestCrawlFailures(t *testing.T) {
 	}
 
 	got, _ := repo.CompanyRepository.GetById(ctx, company.ID, nil)
-	if got.CrawlStatus != crawlstatusenum.FAILED || got.ConsecutiveFailures != 3 || got.LastError == nil {
+	if got.CrawlStatus != crawlstatusenum.FAILED || got.ConsecutiveFailures != 2 || got.LastError == nil {
 		t.Errorf("company = %+v", got)
+	}
+}
+
+func TestABusySiteIsNotAskedAgainAtOnce(t *testing.T) {
+	svc, src, _, _, repo, _ := newEnv(t)
+	_, _ = svc.SeedCompany(context.Background(), "Slow Co", "https://boards.greenhouse.io/slowco", atsenum.GREENHOUSE, "slowco", "")
+	company, _ := repo.CompanyRepository.GetByBoard(context.Background(), atsenum.GREENHOUSE, "slowco", nil)
+
+	src.err = fmt.Errorf("list: %w", source.ErrNoTime)
+	if err := svc.CrawlCompany(context.Background(), company.ID, false); err != nil {
+		t.Errorf("a crawl out of time waits for the next check, got %+v", err)
+	}
+	if got, _ := repo.CompanyRepository.GetById(context.Background(), company.ID, nil); got.ConsecutiveFailures != 1 || got.LastCheckedAt == nil {
+		t.Errorf("company = %+v, want one failure noted", got)
+	}
+}
+
+func TestMarkCrawlWorksAfterTheCrawlsTimeIsUp(t *testing.T) {
+	svc, _, _, _, repo, _ := newEnv(t)
+	_, _ = svc.SeedCompany(context.Background(), "Late Co", "https://boards.greenhouse.io/lateco", atsenum.GREENHOUSE, "lateco", "")
+	company, _ := repo.CompanyRepository.GetByBoard(context.Background(), atsenum.GREENHOUSE, "lateco", nil)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := svc.markCrawl(ctx, *company, crawlstatusenum.FAILED, "time is up"); err != nil {
+		t.Fatalf("the failure must still be saved: %+v", err)
+	}
+	if got, _ := repo.CompanyRepository.GetById(context.Background(), company.ID, nil); got.CrawlStatus != crawlstatusenum.FAILED {
+		t.Errorf("status = %v", got.CrawlStatus)
+	}
+}
+
+func TestFailedChecksGetFurtherApart(t *testing.T) {
+	svc := &companyService{settings: Settings{FailedMaxInterval: 72 * time.Hour}}
+	for failures, want := range map[int]int{0: 12, 1: 12, 2: 24, 3: 48, 4: 72, 60: 72} {
+		if got := svc.failedInterval(12*time.Hour, failures); got != time.Duration(want)*time.Hour {
+			t.Errorf("%d failures: next check after %v, want %dh", failures, got, want)
+		}
+	}
+	svc.settings.FailedMaxInterval = 0
+	if got := svc.failedInterval(12*time.Hour, 5); got != 12*time.Hour {
+		t.Errorf("no limit set: %v, want the normal interval", got)
 	}
 }
 

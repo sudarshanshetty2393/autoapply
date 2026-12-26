@@ -115,19 +115,14 @@ func (e *Eightfold) FetchJobsKnowing(ctx context.Context, company entity.Company
 
 	base := e.baseURLFn(host)
 
-	// a site answers only one of the two APIs; the newer one is tried first
-	pcsx := true
-	positions, err := e.listPcsx(ctx, base, domain)
-	if err != nil {
-		var errV2 error
-		if positions, errV2 = e.listV2(ctx, base, domain); errV2 != nil {
-			return nil, err
-		}
-		pcsx = false
+	positions, pcsx, err := e.list(ctx, base, domain)
+	partial := err != nil && len(positions) > 0
+	if err != nil && !partial {
+		return nil, err
 	}
 
 	records := []JobRecord{}
-	fetched := 0
+	fetched, paused := 0, partial // a site that stopped answering isn't asked for job pages either
 
 	for _, p := range positions {
 		record := JobRecord{
@@ -146,9 +141,13 @@ func (e *Eightfold) FetchJobsKnowing(ctx context.Context, company entity.Company
 		switch {
 		case known[p.id]:
 			record.KeepStoredDetails = true
-		case fetched < e.maxNew && e.fetcher.HasTimeForDetails(ctx):
+		case !paused && fetched < e.maxNew && e.fetcher.HasTimeForDetails(ctx):
 			fetched++
 			text, err := e.description(ctx, base, domain, p.id, pcsx)
+			if err != nil && e.fetcher.StopsCrawl(ctx, err) {
+				paused = true
+				continue
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -160,9 +159,30 @@ func (e *Eightfold) FetchJobsKnowing(ctx context.Context, company entity.Company
 		records = append(records, record)
 	}
 
+	if partial {
+		return records, fmt.Errorf("%w: %d jobs listed: %w", ErrPartialList, len(positions), err)
+	}
+
 	return records, nil
 }
 
+// list reads the jobs from the one of the two APIs the site answers; the newer one (pcsx) is tried first. Jobs that come
+// with an error are the ones read before the site stopped answering.
+func (e *Eightfold) list(ctx context.Context, base, domain string) (positions []eightfoldPosition, pcsx bool, err error) {
+	positions, err = e.listPcsx(ctx, base, domain)
+	if err == nil || len(positions) > 0 || e.fetcher.StopsCrawl(ctx, err) {
+		return positions, true, err
+	}
+
+	older, olderErr := e.listV2(ctx, base, domain)
+	if olderErr != nil {
+		return nil, true, err
+	}
+
+	return older, false, nil
+}
+
+// listPcsx reads the list. When the site stops answering part way, the jobs read until then come with the error.
 func (e *Eightfold) listPcsx(ctx context.Context, base, domain string) ([]eightfoldPosition, error) {
 	positions := []eightfoldPosition{}
 
@@ -170,6 +190,9 @@ func (e *Eightfold) listPcsx(ctx context.Context, base, domain string) ([]eightf
 		var list eightfoldPcsxList
 		query := url.Values{"domain": {domain}, "query": {""}, "location": {e.country}, "start": {strconv.Itoa(page * eightfoldPageSize)}}
 		if err := e.fetcher.GetJSON(ctx, base+"/api/pcsx/search?"+query.Encode(), &list); err != nil {
+			if e.fetcher.StopsCrawl(ctx, err) {
+				return positions, err
+			}
 			return nil, err
 		}
 

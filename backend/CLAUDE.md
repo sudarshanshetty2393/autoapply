@@ -141,6 +141,8 @@ Go service following Clean Architecture, laid out like the cognito service.
   `resumedoc.CheckText` drops each sentence claiming a skill, number, name or employer the resume lacks. Nothing is sent.
 - Followed companies (`company_follows`): the `follow_alerts` job (NOTIFY_FOLLOWEDMINUTES) sends each user one Telegram message
   about jobs that came in since the last look and fit at least NOTIFY_FOLLOWEDMINFIT.
+- A crawl the site is too busy for (429/503, also on its robots.txt) or that runs out of time isn't retried at once: what was
+  read is kept (`ErrPartialList`) and each failed check doubles the wait to the next, up to `CRAWL_FAILEDMAXHOURS`.
 - A crawl refused with a human check (`source.ErrChallenged`) marks the company BLOCKED and is tried again only after
   `CRAWL_BLOCKEDRECHECKDAYS`; never work around one. A list read in part (`ErrPartialList`) doesn't close unseen jobs at once.
 

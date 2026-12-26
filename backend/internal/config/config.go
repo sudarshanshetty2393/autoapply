@@ -221,6 +221,7 @@ type CrawlConfig struct {
 	FactsMinutes          int     `default:"60"`  // how often stored jobs without facts (kind, level, cities, skills) are read
 	FactsBatch            int     `default:"500"` // jobs read per query
 	BlockedRecheckDays    int     `default:"14"`  // a site that turns crawlers away is tried again after this long
+	FailedMaxHours        int     `default:"72"`  // a company whose checks keep failing is checked less often, down to this
 	UnseenKeepDays        int     `default:"14"`  // a job missing from a list read only in part is closed after this long
 	WorkdayMaxDetails     int     `default:"60"`  // job pages a Workday crawl reads; the rest come on later crawls
 	WorkdayIntervalHours  int     `default:"12"`  // Workday companies are crawled this often…
@@ -236,7 +237,7 @@ type LLMConfig struct {
 	MaxJdChars             int     `default:"12000"`
 	MaxResumeChars         int     `default:"12000"` // resume text sent when the AI reads a resume (contact details removed)
 	MaxRetries             int     `default:"2"`
-	Workers                int     `default:"2"` // parallel analysis jobs (River "llm" queue)
+	Workers                int     `default:"6"` // parallel AI reads (River "llm" queue); they mostly wait for the AI, so they cost little CPU
 	AnalyzeMaxAttempts     int     `default:"5"`
 	RateLimitSnoozeSec     int     `default:"60"`
 	MaxCooldownMinutes     int     `default:"60"` // a provider that says "try again in …" is skipped that long, at most this

@@ -291,7 +291,7 @@ func (s *companyService) queueCrawlAt(ctx context.Context, id string, at time.Ti
 }
 
 // QueueDueCrawls queues companies whose last check is older than the crawl interval. Companies on a paced board
-// (Workday) wait PacedInterval instead, and start PacedSpacing apart.
+// (Workday) wait PacedInterval instead, and start PacedSpacing apart. A company whose checks keep failing waits longer.
 func (s *companyService) QueueDueCrawls(ctx context.Context) (int, httperror.AppError) {
 	now := s.now()
 
@@ -307,11 +307,15 @@ func (s *companyService) QueueDueCrawls(ctx context.Context) (int, httperror.App
 			c.LastCheckedAt.After(now.Add(-s.settings.BlockedInterval)) {
 			continue
 		}
-		at := time.Time{}
-		if slices.Contains(s.settings.PacedATS, c.ATS) {
-			if c.LastCheckedAt != nil && c.LastCheckedAt.After(now.Add(-s.settings.PacedInterval)) {
-				continue
-			}
+		at, isPaced := time.Time{}, slices.Contains(s.settings.PacedATS, c.ATS)
+		interval := s.settings.Interval
+		if isPaced {
+			interval = s.settings.PacedInterval
+		}
+		if c.LastCheckedAt != nil && c.LastCheckedAt.After(now.Add(-s.failedInterval(interval, c.ConsecutiveFailures))) {
+			continue
+		}
+		if isPaced {
 			at = now.Add(time.Duration(paced) * s.settings.PacedSpacing)
 			paced++
 		}
@@ -327,6 +331,16 @@ func (s *companyService) QueueDueCrawls(ctx context.Context) (int, httperror.App
 	}
 
 	return queued, nil
+}
+
+// failedInterval doubles the time to the next check with each failed one after the first, up to FailedMaxInterval,
+// so sites that keep refusing are asked less and less.
+func (s *companyService) failedInterval(interval time.Duration, failures int) time.Duration {
+	for ; failures > 1 && interval < s.settings.FailedMaxInterval; failures-- {
+		interval = min(interval*2, s.settings.FailedMaxInterval) //nolint:mnd // doubles
+	}
+
+	return interval
 }
 
 // SeedCompany adds a company from the seed file unless the same board is already listed.

@@ -64,20 +64,7 @@ func (s *companyService) CrawlCompany(ctx context.Context, id string, finalAttem
 		fetchErr = nil
 	}
 	if fetchErr != nil {
-		permanent := errors.Is(fetchErr, source.ErrNotFound) || errors.Is(fetchErr, source.ErrRobotsDisallowed) ||
-			errors.Is(fetchErr, source.ErrChallenged)
-		status := crawlstatusenum.FAILED
-		if errors.Is(fetchErr, source.ErrChallenged) {
-			status = crawlstatusenum.BLOCKED
-		}
-		if markErr := s.markCrawl(ctx, *company, status, fetchErr.Error()); markErr != nil {
-			return markErr
-		}
-		if permanent || finalAttempt {
-			log.WarnCtx(ctx, "crawl of %s failed: %v", company.Name, fetchErr)
-			return nil
-		}
-		return httperror.NewHTTPError(httperror.BAD_GATEWAY, fetchErr.Error())
+		return s.crawlFailed(ctx, *company, fetchErr, finalAttempt)
 	}
 
 	if len(records) > s.settings.MaxJobsPerCompany {
@@ -91,6 +78,36 @@ func (s *companyService) CrawlCompany(ctx context.Context, id string, finalAttem
 
 	log.InfoCtx(ctx, "crawled %s: %d new, %d changed, %d unchanged, %d closed",
 		company.Name, result.New, result.Changed, result.Unchanged, result.Closed)
+
+	return nil
+}
+
+// crawlFailed notes why a crawl failed. An error asks River to retry; nil leaves the company to its next check, which is
+// soon enough for a site that is busy or took all the time.
+func (s *companyService) crawlFailed(
+	ctx context.Context, company entity.Company, fetchErr error, finalAttempt bool,
+) httperror.AppError {
+	status := crawlstatusenum.FAILED
+	if errors.Is(fetchErr, source.ErrChallenged) {
+		status = crawlstatusenum.BLOCKED
+	}
+
+	permanent := errors.Is(fetchErr, source.ErrNotFound) || errors.Is(fetchErr, source.ErrRobotsDisallowed) ||
+		errors.Is(fetchErr, source.ErrChallenged)
+	outOfTime := errors.Is(fetchErr, source.ErrNoTime) || ctx.Err() != nil
+	giveUp := permanent || finalAttempt || outOfTime || source.IsBusy(fetchErr)
+
+	if giveUp && status == crawlstatusenum.FAILED {
+		company.ConsecutiveFailures++
+	}
+	if err := s.markCrawl(ctx, company, status, fetchErr.Error()); err != nil {
+		return err
+	}
+	if !giveUp {
+		return httperror.NewHTTPError(httperror.BAD_GATEWAY, fetchErr.Error())
+	}
+
+	logger.GetLogger().WarnCtx(ctx, "crawl of %s failed: %v", company.Name, fetchErr)
 
 	return nil
 }
@@ -265,6 +282,9 @@ func (s *companyService) notify(ctx context.Context, newJobs []entity.Job, chang
 	return s.listener.JobsChanged(ctx, ids, tx)
 }
 
+// markTimeout: noting how a crawl ended gets its own time, since the crawl may have used all of its own.
+const markTimeout = 15 * time.Second
+
 func (s *companyService) markCrawl(
 	ctx context.Context, company entity.Company, status crawlstatusenum.CrawlStatus, reason string,
 ) httperror.AppError {
@@ -277,9 +297,9 @@ func (s *companyService) markCrawl(
 	company.CrawlStatus = status
 	company.LastCheckedAt = &now
 	company.LastError = &reason
-	if status == crawlstatusenum.FAILED {
-		company.ConsecutiveFailures++
-	}
+
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), markTimeout)
+	defer cancel()
 
 	_, err := s.companyRepo.Save(ctx, company, nil)
 
