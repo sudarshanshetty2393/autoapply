@@ -135,19 +135,19 @@ func ScoreResume(roleCategories map[string]bool, resumeSkills []string, resumeEm
 	return r
 }
 
-// Reason is the one-line explanation saved with a match.
-func (r ScoreResult) Reason(resumeName string) string {
+// Reason is the one-line explanation saved with a match (the resume it was compared with is shown beside it).
+func (r ScoreResult) Reason() string {
 	switch {
 	case r.MustTotal == 0:
-		return fmt.Sprintf("%s resume: no must-have skills listed in the JD", resumeName)
+		return "The posting lists no must-have skills"
 	case len(r.Missing) == 0:
-		return fmt.Sprintf("%s resume: all %d must-haves", resumeName, r.MustTotal)
+		return fmt.Sprintf("Has all %d must-have skills", r.MustTotal)
 	default:
 		missing := r.Missing
 		if len(missing) > maxMissingShown {
 			missing = missing[:maxMissingShown]
 		}
-		return fmt.Sprintf("%s resume: %d/%d must-haves; missing %s", resumeName, r.MustMatched, r.MustTotal, strings.Join(missing, ", "))
+		return fmt.Sprintf("Has %d of %d must-have skills; missing %s", r.MustMatched, r.MustTotal, strings.Join(missing, ", "))
 	}
 }
 

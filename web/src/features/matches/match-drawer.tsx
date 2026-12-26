@@ -6,44 +6,19 @@ import { errorMessage } from '@/api/client'
 import { resumesQuery } from '@/features/resumes/queries'
 import { categoryLabel } from '@/features/search/options'
 import { cn } from '@/lib/cn'
-import { formatLpa, formatPosted } from '@/lib/format'
+import { formatLpa, formatPostedInline } from '@/lib/format'
 import { Button } from '@/ui/button'
 import { Dialog, SheetContent } from '@/ui/dialog'
 import { ErrorState } from '@/ui/empty-state'
+import { Monogram } from '@/ui/monogram'
 import { Pill } from '@/ui/pill'
-import { ScoreRing } from '@/ui/score-ring'
 import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
 import { toast } from '@/ui/toaster'
 
 import { jobQuery, type MatchDetail, matchQuery, useApprove, useDryRunNow, useReject } from './queries'
-import { FitChip } from './match-row'
 import { Tailoring } from './tailoring'
 import { CTC_SOURCE, SPONSORSHIP, STATUS_LABEL } from './status'
-
-// outOf: the breakdown stores the first four and experience as 0–1, the quick score and AI fit out of 100;
-// optional parts only show when the match has them
-const PARTS = [
-  { key: 'role', label: 'Role fit', hint: 'Your resume tags against the role', outOf: 1 },
-  { key: 'mustHave', label: 'Must-have skills', hint: 'Share of required skills you have', outOf: 1 },
-  { key: 'niceToHave', label: 'Nice-to-have skills', hint: 'Share of bonus skills you have', outOf: 1 },
-  { key: 'similarity', label: 'Overall similarity', hint: 'How close your resume reads to the description', outOf: 1 },
-  {
-    key: 'experience',
-    label: 'Experience fit',
-    hint: 'Your years against the years the job asks for',
-    outOf: 1,
-    optional: true,
-  },
-  {
-    key: 'quick',
-    label: 'Quick score',
-    hint: 'The score before the AI read the job and your resume',
-    outOf: 100,
-    optional: true,
-  },
-  { key: 'fit', label: 'AI fit', hint: 'The AI review of your resume against this job', outOf: 100, optional: true },
-] as const
 
 export function MatchDrawer({ id, onClose }: { id: string | undefined; onClose: () => void }) {
   return (
@@ -86,16 +61,13 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
 
   return (
     <div className="flex flex-col gap-7 pb-28">
-      {/* score */}
-      <section className="flex items-center gap-5">
-        <ScoreRing score={m.score} size={76} />
+      <section className="flex items-start gap-4">
+        <Monogram name={m.job.company} className="size-14 rounded-2xl text-lg" />
         <div className="flex min-w-0 flex-col gap-1.5">
           <div className="flex flex-wrap gap-1.5">
             <Pill tone={status.tone}>{status.label}</Pill>
             <Pill>Tier {m.tier}</Pill>
-            {m.postedAt ? (
-              <Pill>Posted {formatPosted(m.postedAt).replace(/^[TYj]/, (c) => c.toLowerCase())}</Pill>
-            ) : null}
+            {m.postedAt ? <Pill>Posted {formatPostedInline(m.postedAt)}</Pill> : null}
             {m.abroad ? <Pill tone="accent">Outside India</Pill> : null}
           </div>
           <p className="text-sm text-muted">{m.reason}</p>
@@ -109,26 +81,6 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
       </section>
 
       <FitReview m={m} />
-
-      {m.scoreBreakdown.role != null ? (
-        <section className="flex flex-col gap-3">
-          <h3 className="text-sm font-semibold">How the score was made</h3>
-          {PARTS.filter((p) => !('optional' in p) || m.scoreBreakdown[p.key] != null).map((p) => {
-            const v = Number(m.scoreBreakdown[p.key] ?? 0) / p.outOf
-            return (
-              <div key={p.key} className="grid grid-cols-[150px_minmax(0,1fr)_44px] items-center gap-3 text-[13px]">
-                <span className="text-muted" title={p.hint}>
-                  {p.label}
-                </span>
-                <span className="h-1.5 overflow-hidden rounded-full bg-raised">
-                  <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(v * 100)}%` }} />
-                </span>
-                <span className="text-right font-mono tabular-nums">{Math.round(v * 100)}%</span>
-              </div>
-            )
-          })}
-        </section>
-      ) : null}
 
       {must.length ? (
         <section className="flex flex-col gap-2.5">
@@ -231,10 +183,7 @@ function FitReview({ m }: { m: MatchDetail }) {
   }
   return (
     <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface px-4 py-3.5">
-      <div className="flex items-center gap-2">
-        <h3 className="text-sm font-semibold">AI review</h3>
-        <FitChip match={m} />
-      </div>
+      <h3 className="text-sm font-semibold">AI review</h3>
       {m.fit.reasons.length ? <FitList title="Why it fits" items={m.fit.reasons} good /> : null}
       {m.fit.gaps.length ? <FitList title="Gaps" items={m.fit.gaps} /> : null}
     </section>

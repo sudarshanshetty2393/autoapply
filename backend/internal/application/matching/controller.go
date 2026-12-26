@@ -27,6 +27,7 @@ func NewMatchingController(matchingService MatchingService) *MatchingController 
 // @Param status query string false "Statuses"
 // @Param profileId query string false "Search profile id"
 // @Param minScore query number false "Minimum score"
+// @Param sort query string false "new: newest posting first (default: best first)"
 // @Param page query int false "Page"
 // @Param pageSize query int false "Page size"
 // @Success 200 {object} MatchListResponse "Matches"

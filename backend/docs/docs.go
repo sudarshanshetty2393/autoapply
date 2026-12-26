@@ -2079,6 +2079,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "new: newest posting first (default: best first)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "Page",
                         "name": "page",
@@ -4145,6 +4151,396 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/writer/preview": {
+            "post": {
+                "description": "The page as it prints, the ATS report and problems in the source. Nothing is stored and no AI is used.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume writer"
+                ],
+                "summary": "Preview while editing",
+                "parameters": [
+                    {
+                        "description": "The resume as source, or as fields",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/writer.PreviewRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Page, report and problems",
+                        "schema": {
+                            "$ref": "#/definitions/writer.PreviewResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/writer/resumes": {
+            "get": {
+                "description": "The resumes you wrote in the resume writer, last changed first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume writer"
+                ],
+                "summary": "List written resumes",
+                "responses": {
+                    "200": {
+                        "description": "Written resumes",
+                        "schema": {
+                            "$ref": "#/definitions/writer.ListResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "From an example (BLANK), one of your resumes (RESUME) or pasted LaTeX (PASTE).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume writer"
+                ],
+                "summary": "Start a written resume",
+                "parameters": [
+                    {
+                        "description": "Where to start",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/writer.CreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The new resume",
+                        "schema": {
+                            "$ref": "#/definitions/writer.DetailResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Too many, or your resume isn't read yet",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/writer/resumes/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume writer"
+                ],
+                "summary": "Get a written resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Written resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Source, settings and the state of its PDF",
+                        "schema": {
+                            "$ref": "#/definitions/writer.DetailResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/writer/resumes/{id}/copy": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume writer"
+                ],
+                "summary": "Copy a written resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Written resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The copy",
+                        "schema": {
+                            "$ref": "#/definitions/writer.DetailResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/writer/resumes/{id}/delete": {
+            "post": {
+                "description": "A resume made from it for jobs stays.",
+                "tags": [
+                    "Resume writer"
+                ],
+                "summary": "Delete a written resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Written resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Deleted"
+                    }
+                }
+            }
+        },
+        "/api/v1/writer/resumes/{id}/pdf": {
+            "get": {
+                "produces": [
+                    "application/pdf"
+                ],
+                "tags": [
+                    "Resume writer"
+                ],
+                "summary": "A written resume's PDF",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Written resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PDF",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "409": {
+                        "description": "Not printed yet",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/writer/resumes/{id}/print": {
+            "post": {
+                "description": "Prints the saved text in the background; read the resume again until printState is READY.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume writer"
+                ],
+                "summary": "Build the PDF",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Written resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The resume with its print state",
+                        "schema": {
+                            "$ref": "#/definitions/writer.DetailResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/writer/resumes/{id}/save": {
+            "post": {
+                "description": "Refused when a newer revision is stored (edited in another tab).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume writer"
+                ],
+                "summary": "Save a written resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Written resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The resume, and the revision it was edited from",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/writer.SaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The new revision",
+                        "schema": {
+                            "$ref": "#/definitions/writer.SaveResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Changed in another tab",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/writer/resumes/{id}/tex": {
+            "get": {
+                "description": "Compiles as it is on Overleaf.",
+                "produces": [
+                    "application/x-tex"
+                ],
+                "tags": [
+                    "Resume writer"
+                ],
+                "summary": "A written resume as a LaTeX file",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Written resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The .tex file",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/writer/resumes/{id}/use": {
+            "post": {
+                "description": "Makes the PDF one of your resumes (a draft to confirm), or a new version of the one it became before.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume writer"
+                ],
+                "summary": "Use it for jobs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Written resume id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The resume it became",
+                        "schema": {
+                            "$ref": "#/definitions/writer.UseResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "PDF not ready, no free slot, or the resume is locked",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/writer/reword": {
+            "post": {
+                "description": "Rewords the summary and bullets (counted against the daily rewrites). Numbers, skills and names you\ndidn't write are put back. Nothing is stored.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resume writer"
+                ],
+                "summary": "Reword with AI",
+                "parameters": [
+                    {
+                        "description": "The resume",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/writer.RewordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The reworded source",
+                        "schema": {
+                            "$ref": "#/definitions/writer.RewordResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Today's rewrites are used",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/health": {
             "get": {
                 "description": "Reports whether the API is up and the database is reachable.",
@@ -5309,7 +5705,7 @@ const docTemplate = `{
                     }
                 },
                 "basis": {
-                    "description": "Basis is how many jobs the keywords come from, and Source which jobs (SourceMatches or SourceSearch)",
+                    "description": "Basis is how many jobs the keywords come from, and Source which jobs (a Source constant)",
                     "type": "integer"
                 },
                 "checkedAt": {
@@ -8228,6 +8624,21 @@ const docTemplate = `{
                 }
             }
         },
+        "printstateenum.PrintState": {
+            "type": "string",
+            "enum": [
+                "NONE",
+                "PRINTING",
+                "READY",
+                "FAILED"
+            ],
+            "x-enum-varnames": [
+                "NONE",
+                "PRINTING",
+                "READY",
+                "FAILED"
+            ]
+        },
         "profile.CompensationSection": {
             "type": "object",
             "required": [
@@ -9229,6 +9640,12 @@ const docTemplate = `{
                         "$ref": "#/definitions/resumedoc.Role"
                     }
                 },
+                "extra": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resumedoc.Extra"
+                    }
+                },
                 "headings": {
                     "description": "Headings are the section headings as the resume writes them (\"Work Experience\", \"My Journey\"), in order",
                     "type": "array",
@@ -9249,6 +9666,13 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "skillGroups": {
+                    "description": "Only resumes written in the resume writer have these. SkillGroups shows skills under labels (Skills still has\nthem all), Titles are the user's own section headings by section key, and Extra are sections of their own\n(key ExtraKey(i) in Sections). Their text may have **bold** parts.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resumedoc.SkillGroup"
+                    }
+                },
                 "skills": {
                     "type": "array",
                     "items": {
@@ -9256,6 +9680,37 @@ const docTemplate = `{
                     }
                 },
                 "summary": {
+                    "type": "string"
+                },
+                "titles": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "resumedoc.Extra": {
+            "type": "object",
+            "required": [
+                "items",
+                "text",
+                "title"
+            ],
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "text": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "title": {
                     "type": "string"
                 }
             }
@@ -9365,6 +9820,24 @@ const docTemplate = `{
                 }
             }
         },
+        "resumedoc.SkillGroup": {
+            "type": "object",
+            "required": [
+                "label",
+                "skills"
+            ],
+            "properties": {
+                "label": {
+                    "type": "string"
+                },
+                "skills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "resumepickenum.ResumePick": {
             "type": "string",
             "enum": [
@@ -9388,6 +9861,25 @@ const docTemplate = `{
                 "DRAFT",
                 "CONFIRMED"
             ]
+        },
+        "resumetex.Problem": {
+            "type": "object",
+            "required": [
+                "level",
+                "line",
+                "message"
+            ],
+            "properties": {
+                "level": {
+                    "type": "string"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
         },
         "roleenum.Role": {
             "type": "string",
@@ -10084,6 +10576,370 @@ const docTemplate = `{
                 "CONFIRMED",
                 "SUPERSEDED"
             ]
+        },
+        "writer.Card": {
+            "type": "object",
+            "required": [
+                "id",
+                "name",
+                "resumeId",
+                "score",
+                "template",
+                "updatedAt"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "resumeId": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "score": {
+                    "description": "ATS score at the last save, as shown",
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "template": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "writer.CreateRequest": {
+            "type": "object",
+            "required": [
+                "name",
+                "resumeId",
+                "source",
+                "start"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "resumeId": {
+                    "type": "string",
+                    "maxLength": 32
+                },
+                "source": {
+                    "type": "string"
+                },
+                "start": {
+                    "type": "string",
+                    "enum": [
+                        "BLANK",
+                        "RESUME",
+                        "PASTE"
+                    ]
+                }
+            }
+        },
+        "writer.DetailResponse": {
+            "type": "object",
+            "required": [
+                "id",
+                "name",
+                "printRevision",
+                "printState",
+                "resumeId",
+                "revision",
+                "rewritesLeft",
+                "score",
+                "source",
+                "target",
+                "template",
+                "updatedAt"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "printRevision": {
+                    "type": "integer"
+                },
+                "printState": {
+                    "description": "the PDF: READY and PrintRevision == Revision when it shows this text",
+                    "enum": [
+                        "NONE",
+                        "PRINTING",
+                        "READY",
+                        "FAILED"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/printstateenum.PrintState"
+                        }
+                    ]
+                },
+                "resumeId": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "revision": {
+                    "type": "integer"
+                },
+                "rewritesLeft": {
+                    "type": "integer"
+                },
+                "score": {
+                    "description": "ATS score at the last save, as shown",
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "source": {
+                    "type": "string"
+                },
+                "target": {
+                    "type": "string"
+                },
+                "template": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "writer.ListResponse": {
+            "type": "object",
+            "required": [
+                "max",
+                "resumes"
+            ],
+            "properties": {
+                "max": {
+                    "type": "integer"
+                },
+                "resumes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/writer.Card"
+                    }
+                }
+            }
+        },
+        "writer.PreviewRequest": {
+            "type": "object",
+            "required": [
+                "contact",
+                "doc",
+                "source",
+                "target",
+                "template"
+            ],
+            "properties": {
+                "contact": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/resumedoc.Contact"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "doc": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/resumedoc.Doc"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "source": {
+                    "type": "string"
+                },
+                "target": {
+                    "type": "string"
+                },
+                "template": {
+                    "type": "string",
+                    "enum": [
+                        "LATEX",
+                        "CLASSIC",
+                        "MODERN"
+                    ]
+                }
+            }
+        },
+        "writer.PreviewResponse": {
+            "type": "object",
+            "required": [
+                "contact",
+                "doc",
+                "html",
+                "problems",
+                "report",
+                "source"
+            ],
+            "properties": {
+                "contact": {
+                    "$ref": "#/definitions/resumedoc.Contact"
+                },
+                "doc": {
+                    "$ref": "#/definitions/resumedoc.Doc"
+                },
+                "html": {
+                    "type": "string"
+                },
+                "problems": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resumetex.Problem"
+                    }
+                },
+                "report": {
+                    "$ref": "#/definitions/ats.Report"
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
+        "writer.RewordRequest": {
+            "type": "object",
+            "required": [
+                "source",
+                "target"
+            ],
+            "properties": {
+                "source": {
+                    "type": "string"
+                },
+                "target": {
+                    "type": "string"
+                }
+            }
+        },
+        "writer.RewordResponse": {
+            "type": "object",
+            "required": [
+                "changed",
+                "removed",
+                "rewritesLeft",
+                "source"
+            ],
+            "properties": {
+                "changed": {
+                    "type": "integer"
+                },
+                "removed": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resumedoc.Removed"
+                    }
+                },
+                "rewritesLeft": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
+        "writer.SaveRequest": {
+            "type": "object",
+            "required": [
+                "contact",
+                "doc",
+                "editor",
+                "name",
+                "revision",
+                "save",
+                "source",
+                "target",
+                "template"
+            ],
+            "properties": {
+                "contact": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/resumedoc.Contact"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "doc": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/resumedoc.Doc"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "editor": {
+                    "description": "Editor names the open editor and Save counts its saves, so a save whose answer got lost can be sent again",
+                    "type": "string",
+                    "maxLength": 32
+                },
+                "name": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "save": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "source": {
+                    "type": "string"
+                },
+                "target": {
+                    "type": "string"
+                },
+                "template": {
+                    "type": "string",
+                    "enum": [
+                        "LATEX",
+                        "CLASSIC",
+                        "MODERN"
+                    ]
+                }
+            }
+        },
+        "writer.SaveResponse": {
+            "type": "object",
+            "required": [
+                "revision",
+                "score",
+                "updatedAt"
+            ],
+            "properties": {
+                "revision": {
+                    "type": "integer"
+                },
+                "score": {
+                    "type": "integer"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "writer.UseResponse": {
+            "type": "object",
+            "required": [
+                "replaced",
+                "resumeId"
+            ],
+            "properties": {
+                "replaced": {
+                    "description": "a new version of the resume made from this one before",
+                    "type": "boolean"
+                },
+                "resumeId": {
+                    "type": "string"
+                }
+            }
         }
     },
     "securityDefinitions": {

@@ -138,11 +138,7 @@ func (s *notificationService) topManual(ctx context.Context, userId string) (str
 
 	lines := make([]string, 0, len(rows))
 	for _, r := range rows {
-		score := ""
-		if r.MatchScore != nil {
-			score = fmt.Sprintf(" (%.0f)", *r.MatchScore)
-		}
-		lines = append(lines, fmt.Sprintf(textManualLine, r.JobTitle, r.CompanyName, score, r.ApplyURL))
+		lines = append(lines, fmt.Sprintf(textManualLine, r.JobTitle, r.CompanyName, r.ApplyURL))
 	}
 
 	return fmt.Sprintf(textManualTop, strings.Join(lines, "\n")), nil

@@ -45,40 +45,59 @@ func (s *resumeService) StartBuilder(ctx context.Context, userId string, resumeI
 
 // RewriteForBuilder has the AI reword the resume in use (one metered call), keeping only what the fact check allows.
 func (s *resumeService) RewriteForBuilder(ctx context.Context, userId string, resumeId string) (BuilderResponse, httperror.AppError) {
-	log := logger.GetLogger()
 	resume, base, err := s.builderBase(ctx, userId, resumeId)
 	if err != nil {
 		return BuilderResponse{}, err
 	}
+	out, removed, err := s.RewriteDoc(ctx, userId, base.Structured.Val.Doc, *base.ExtractedText, wantedSkills(base.Ats.Val), resume.Skills)
+	if err != nil {
+		return BuilderResponse{}, err
+	}
+
+	return s.builderResponse(ctx, userId, base.ID, out, removed)
+}
+
+// RewriteDoc has the AI reword a resume (one of the day's metered rewrites), keeping only what the fact check allows.
+// text is the whole resume as written, wanted the skills employers ask for that it has, known the confirmed ones.
+func (s *resumeService) RewriteDoc(
+	ctx context.Context, userId string, doc resumedoc.Doc, text string, wanted []string, known []string,
+) (resumedoc.Doc, []resumedoc.Removed, httperror.AppError) {
+	log := logger.GetLogger()
 	if s.embedder == nil || !s.embedder.HasLLM() {
-		return BuilderResponse{}, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
+		return doc, nil, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
 	}
 
 	day := s.now().In(s.settings.Location)
 	limit := s.settings.Builder.RewritesPerDay
 	ok, err := s.usage.Take(ctx, userId, FeatureRewrite, day, limit, nil)
 	if err != nil {
-		return BuilderResponse{}, err
+		return doc, nil, err
 	}
 	if !ok {
-		return BuilderResponse{}, httperror.NewHTTPError(httperror.TOO_MANY_REQUESTS, fmt.Sprintf(MsgRewritesUsed, limit))
+		return doc, nil, httperror.NewHTTPError(httperror.TOO_MANY_REQUESTS, fmt.Sprintf(MsgRewritesUsed, limit))
 	}
 
-	doc := base.Structured.Val.Doc
-	rw, provider, aiErr := s.embedder.RewriteResume(ctx, doc, wantedSkills(base.Ats.Val))
+	rw, provider, aiErr := s.embedder.RewriteResume(ctx, doc, wanted)
 	if aiErr != nil {
-		log.WarnCtx(ctx, "rewriting resume version %s failed: %v", base.ID, aiErr)
+		log.WarnCtx(ctx, "rewriting a resume of user %s failed: %v", userId, aiErr)
 		// given back even when the user left the page (which may be why the call failed)
 		if err := s.usage.GiveBack(context.WithoutCancel(ctx), userId, FeatureRewrite, day, nil); err != nil {
 			log.WarnCtx(ctx, "returning a rewrite to user %s failed: %s", userId, err.Message)
 		}
-		return BuilderResponse{}, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
+		return doc, nil, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
 	}
 
-	out, removed := resumedoc.Apply(doc, *base.ExtractedText, rw, resume.Skills...)
-	log.InfoCtx(ctx, "rewrote resume version %s with %s: %d changes refused by the fact check", base.ID, provider, len(removed))
+	out, removed := resumedoc.Apply(doc, text, rw, known...)
+	log.InfoCtx(ctx, "reworded a resume of user %s with %s: %d changes refused by the fact check", userId, provider, len(removed))
 
-	return s.builderResponse(ctx, userId, base.ID, out, removed)
+	return out, removed, nil
+}
+
+// RewritesLeft is how many of today's AI rewrites the user has left.
+func (s *resumeService) RewritesLeft(ctx context.Context, userId string) (int, httperror.AppError) {
+	used, err := s.usage.Used(ctx, userId, FeatureRewrite, s.now().In(s.settings.Location), nil)
+
+	return max(0, s.settings.Builder.RewritesPerDay-used), err
 }
 
 // PreviewBuilder scores the edited resume and renders it as HTML, while the user edits. No AI, no PDF, no storage.
@@ -310,15 +329,14 @@ func (s *resumeService) builderBase(
 func (s *resumeService) builderResponse(
 	ctx context.Context, userId string, baseId string, doc resumedoc.Doc, removed []resumedoc.Removed,
 ) (BuilderResponse, httperror.AppError) {
-	day := s.now().In(s.settings.Location)
-	used, err := s.usage.Used(ctx, userId, FeatureRewrite, day, nil)
+	left, err := s.RewritesLeft(ctx, userId)
 	if err != nil {
 		return BuilderResponse{}, err
 	}
 
 	return BuilderResponse{
 		BaseVersionId: baseId, Doc: doc, Removed: removed, Contact: s.contact(ctx, userId), Templates: resumedoc.Templates,
-		RewritesLeft: max(0, s.settings.Builder.RewritesPerDay-used),
+		RewritesLeft: left,
 	}, nil
 }
 

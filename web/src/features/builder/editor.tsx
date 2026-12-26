@@ -7,7 +7,8 @@ import { Field } from '@/ui/field'
 import { Input, Textarea } from '@/ui/input'
 import { Panel } from '@/ui/panel'
 
-import type { Doc, Project, Role, School } from './queries'
+import { extraIndex, extraKey, withoutExtra } from './sections'
+import type { Doc, Extra, Project, Role, School, SkillGroup } from './queries'
 
 const SECTION_LABEL: Record<string, string> = {
   summary: 'Summary',
@@ -48,8 +49,22 @@ function useKeys(length: number) {
 }
 
 /** The whole resume as a form. Every change goes up as a new Doc. */
-export function Editor({ doc, order, onChange }: { doc: Doc; order: string[]; onChange: (d: Doc) => void }) {
+export function Editor({
+  doc,
+  order,
+  onChange,
+  grouped,
+}: {
+  doc: Doc
+  order: string[]
+  onChange: (d: Doc) => void
+  /** the resume writer: skills may be in named groups, and sections can be the user's own */
+  grouped?: boolean
+}) {
   const patch = (p: Partial<Doc>) => onChange({ ...doc, ...p })
+  const extras = doc.extra ?? []
+  const label = (key: string) =>
+    doc.titles?.[key] || SECTION_LABEL[key] || extras[extraIndex(key)]?.title || 'New section'
 
   const sections: Record<string, ReactNode> = {
     summary: (
@@ -133,7 +148,27 @@ export function Editor({ doc, order, onChange }: { doc: Doc; order: string[]; on
         )}
       />
     ),
-    skills: <Chips label="Skills" hideLabel value={doc.skills} onChange={(skills) => patch({ skills })} max={40} />,
+    skills:
+      grouped && doc.skillGroups?.length ? (
+        <SkillGroups
+          groups={doc.skillGroups}
+          onChange={(skillGroups) => patch({ skillGroups, skills: skillGroups.flatMap((g) => g.skills) })}
+        />
+      ) : (
+        <div className="flex flex-col gap-3">
+          <Chips label="Skills" hideLabel value={doc.skills} onChange={(skills) => patch({ skills })} max={40} />
+          {grouped && doc.skills.length ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start"
+              onClick={() => patch({ skillGroups: [{ label: 'Skills', skills: doc.skills }] })}
+            >
+              <Plus /> Sort them into groups
+            </Button>
+          ) : null}
+        </div>
+      ),
     certifications: (
       <Bullets
         value={doc.certifications}
@@ -145,15 +180,24 @@ export function Editor({ doc, order, onChange }: { doc: Doc; order: string[]; on
       <Bullets value={doc.achievements} onChange={(achievements) => patch({ achievements })} label="achievement" />
     ),
   }
+  extras.forEach((e, i) => {
+    sections[extraKey(i)] = (
+      <ExtraSection
+        value={e}
+        onChange={(v) => patch({ extra: set(extras, i, v) })}
+        onRemove={() => patch({ extra: drop(extras, i), sections: withoutExtra(order, i) })}
+      />
+    )
+  })
 
   return (
     <div className="flex flex-col gap-4">
       {order.map((key, i) => (
         <Panel key={key} className="flex flex-col gap-4 p-4 sm:p-5">
           <div className="flex items-center gap-2">
-            <h2 className="flex-1 text-[15px] font-semibold">{SECTION_LABEL[key]}</h2>
+            <h2 className="flex-1 text-[15px] font-semibold">{label(key)}</h2>
             <MoveButtons
-              label={SECTION_LABEL[key] ?? key}
+              label={label(key)}
               first={i === 0}
               last={i === order.length - 1}
               onMove={(d) => patch({ sections: move(order, i, d) })}
@@ -162,7 +206,67 @@ export function Editor({ doc, order, onChange }: { doc: Doc; order: string[]; on
           {sections[key]}
         </Panel>
       ))}
+      {grouped ? (
+        <Button
+          className="self-start"
+          onClick={() =>
+            patch({
+              extra: [...extras, { title: '', text: [], items: [''] }],
+              sections: [...order, extraKey(extras.length)],
+            })
+          }
+        >
+          <Plus /> Add your own section
+        </Button>
+      ) : null}
     </div>
+  )
+}
+
+function ExtraSection({
+  value: e,
+  onChange,
+  onRemove,
+}: {
+  value: Extra
+  onChange: (v: Extra) => void
+  onRemove: () => void
+}) {
+  const text = useId()
+  return (
+    <>
+      <Text label="Section title" value={e.title} onChange={(title) => onChange({ ...e, title })} />
+      <Field id={text} label="Text" optional>
+        <Textarea
+          id={text}
+          rows={2}
+          value={e.text.join('\n')}
+          onChange={(ev) => onChange({ ...e, text: ev.target.value ? ev.target.value.split('\n') : [] })}
+        />
+      </Field>
+      <Bullets value={e.items} onChange={(items) => onChange({ ...e, items })} />
+      <Button variant="ghost" size="sm" className="self-start text-muted" onClick={onRemove}>
+        <Trash2 /> Remove this section
+      </Button>
+    </>
+  )
+}
+
+function SkillGroups({ groups, onChange }: { groups: SkillGroup[]; onChange: (g: SkillGroup[]) => void }) {
+  return (
+    <Items
+      items={groups}
+      onChange={onChange}
+      blank={{ label: '', skills: [] }}
+      add="Add a group"
+      name={(g) => g.label || 'New group'}
+      render={(g, up) => (
+        <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
+          <Text label="Group" value={g.label} placeholder="Languages" onChange={(l) => up({ ...g, label: l })} />
+          <Chips label="Skills" value={g.skills} onChange={(skills) => up({ ...g, skills })} max={40} />
+        </div>
+      )}
+    />
   )
 }
 

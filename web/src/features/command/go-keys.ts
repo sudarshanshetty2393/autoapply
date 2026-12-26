@@ -9,6 +9,7 @@ export const GO_KEYS: Record<string, string> = {
   q: '/questions',
   h: '/history',
   r: '/resumes',
+  w: '/writer',
   p: '/profile',
   f: '/search',
   c: '/companies',

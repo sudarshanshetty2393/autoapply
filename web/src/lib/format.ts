@@ -38,6 +38,10 @@ export function formatPosted(iso: string | null | undefined): string {
   return format(day, 'd MMM')
 }
 
+/** The same inside a sentence: "posted today", "posted 17 Dec". */
+export const formatPostedInline = (iso: string | null | undefined) =>
+  formatPosted(iso).replace(/^(Today|Yesterday|Just)/, (w) => w.toLowerCase())
+
 /** A resume's starting name from its file: "asha-rao_backend.pdf" → "Asha Rao Backend" (typed capitals are kept). */
 export function resumeNameFromFile(fileName: string): string {
   const base = fileName

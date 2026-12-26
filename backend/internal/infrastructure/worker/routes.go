@@ -10,6 +10,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/writer"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 )
@@ -19,6 +20,7 @@ func LoadWorkers(workers *river.Workers, s internal.Services) {
 	river.AddWorker(workers, &ExtractResumeTextWorker{resumeService: s.ResumeService})
 	river.AddWorker(workers, &RenderResumeWorker{resumeService: s.ResumeService})
 	river.AddWorker(workers, &RenderTailoredWorker{tailorService: s.TailorService})
+	river.AddWorker(workers, &PrintWrittenWorker{writerService: s.WriterService})
 	river.AddWorker(workers, &DescribeResumesWorker{resumeService: s.ResumeService})
 	river.AddWorker(workers, &CrawlDueCompaniesWorker{companyService: s.CompanyService})
 	river.AddWorker(workers, &CrawlCompanyWorker{companyService: s.CompanyService, timeout: s.CrawlJobTimeout})
@@ -91,6 +93,16 @@ type RenderTailoredWorker struct {
 func (w *RenderTailoredWorker) Work(ctx context.Context, job *river.Job[queue.RenderTailoredArgs]) error {
 	final := job.Attempt >= job.MaxAttempts
 	return asError(w.tailorService.Print(ctx, job.Args.UserId, job.Args.MatchId, final))
+}
+
+// PrintWrittenWorker prints a resume from the resume writer.
+type PrintWrittenWorker struct {
+	river.WorkerDefaults[queue.PrintWrittenArgs]
+	writerService writer.WriterService
+}
+
+func (w *PrintWrittenWorker) Work(ctx context.Context, job *river.Job[queue.PrintWrittenArgs]) error {
+	return asError(w.writerService.Print(ctx, job.Args.UserId, job.Args.DocId, job.Attempt >= job.MaxAttempts))
 }
 
 // asError turns an AppError into a plain error for River (nil stays nil).

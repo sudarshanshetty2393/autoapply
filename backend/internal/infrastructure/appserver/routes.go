@@ -29,6 +29,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skill"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skillyear"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/writer"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/roleenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/errorreport"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -63,6 +64,7 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerCompanyRoutes(user, s.CompanyService)
 	registerMatchingRoutes(user, s.MatchingService)
 	registerTailorRoutes(user, s.TailorService, s.TailorSettings)
+	registerWriterRoutes(user, s.WriterService, s.WriterSettings)
 	registerJobRoutes(user, s.JobService)
 	registerDiscoverRoutes(user, s.DiscoverService, s.DiscoverSettings)
 	registerApplyRoutes(user, s.ApplyService)
@@ -146,6 +148,23 @@ func registerTailorRoutes(user *gin.RouterGroup, s tailor.TailorService, setting
 	user.POST("/jobs/matched/:id/tailor/approve", wrapHandler(ctrl.Approve))
 	user.POST("/jobs/matched/:id/tailor/preview", wrapHandler(ctrl.Preview))
 	user.POST("/jobs/matched/:id/tailor/edit", wrapHandler(ctrl.Edit))
+}
+
+func registerWriterRoutes(user *gin.RouterGroup, s writer.WriterService, settings writer.Settings) {
+	ctrl := writer.NewWriterController(s, settings)
+
+	user.GET("/writer/resumes", wrapHandler(ctrl.List))
+	user.POST("/writer/resumes", wrapHandler(ctrl.Create))
+	user.POST("/writer/preview", wrapHandler(ctrl.Preview))
+	user.POST("/writer/reword", wrapHandler(ctrl.Reword))
+	user.GET("/writer/resumes/:id", wrapHandler(ctrl.Get))
+	user.POST("/writer/resumes/:id/save", wrapHandler(ctrl.Save))
+	user.POST("/writer/resumes/:id/copy", wrapHandler(ctrl.Copy))
+	user.POST("/writer/resumes/:id/delete", wrapHandler(ctrl.Delete))
+	user.POST("/writer/resumes/:id/print", wrapHandler(ctrl.StartPrint))
+	user.GET("/writer/resumes/:id/pdf", wrapHandler(ctrl.PDF))
+	user.GET("/writer/resumes/:id/tex", wrapHandler(ctrl.Tex))
+	user.POST("/writer/resumes/:id/use", wrapHandler(ctrl.Use))
 }
 
 func registerMatchingRoutes(user *gin.RouterGroup, s matching.MatchingService) {

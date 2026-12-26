@@ -5,6 +5,7 @@ import { ArrowRight, Sparkles } from 'lucide-react'
 
 import { errorMessage } from '@/api/client'
 import { ActivityChart, NeedsYouCard, Pipeline, RecentCard, ReviewCard, SwitchPanel } from '@/features/dashboard/parts'
+import { FindJobsCard } from '@/features/dashboard/find-jobs-card'
 import { greeting, greetingName } from '@/features/dashboard/greeting'
 import { dashboardQuery } from '@/features/dashboard/queries'
 import { onboardingQuery } from '@/features/onboarding/queries'
@@ -62,6 +63,7 @@ function DashboardPage() {
       ) : (
         <div className="flex flex-col gap-5">
           <SwitchPanel data={dashboard.data} />
+          <FindJobsCard />
           <Pipeline data={dashboard.data} />
           {/* grid-cols-1 is minmax(0,1fr): long rows truncate instead of widening the column past the screen */}
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
@@ -82,6 +84,7 @@ function DashboardSkeleton() {
   return (
     <div className="flex flex-col gap-5" aria-busy aria-label="Loading the dashboard">
       <Skeleton className="h-[210px] rounded-panel" />
+      <Skeleton className="h-[330px] rounded-panel" />
       <Skeleton className="h-[150px] rounded-panel" />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Skeleton className="h-[300px] rounded-panel" />

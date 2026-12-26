@@ -93,5 +93,8 @@ func getMigrations() []*gormigrate.Migration {
 		Migration20261226100000_discover_jobs(),
 		Migration20261226110000_moved_boards(),
 		Migration20261226120000_company_follows(),
+		Migration20261226130000_written_resumes(),
+		Migration20261226140000_rematch_without_minimum(),
+		Migration20261226150000_match_approvals(),
 	}
 }

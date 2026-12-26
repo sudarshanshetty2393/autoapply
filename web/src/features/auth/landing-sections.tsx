@@ -109,7 +109,7 @@ const STEPS = [
   {
     title: 'The AI explains each match',
     body: "For every job that fits, the AI reads your resume and the job together and tells you why it fits and what's missing.",
-    meta: 'Score, reasons and gaps',
+    meta: 'Reasons and gaps',
   },
   {
     title: 'You approve, it applies',
@@ -490,7 +490,7 @@ const FAQ = [
   ],
   [
     "Will it apply to jobs I don't want?",
-    'No. Every match shows its fit score, reasons and gaps, and waits for your approval. You can also block companies and set limits per day and per company.',
+    "No. Every match shows why it fits and what's missing, and waits for your approval. You can also block companies and set limits per day and per company.",
   ],
   [
     'Which companies and sites does it cover?',

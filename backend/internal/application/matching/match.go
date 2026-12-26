@@ -259,13 +259,8 @@ func (s *matchingService) decide(
 
 		wantsReview := false
 		if best != nil {
-			s.settleResume(ctx, c, best, prior, hasPrior)
-			var skip *entity.SkippedJob
-			skip, wantsReview = s.applyFit(c, best, bestProfile, user, userId)
-			if skip != nil {
-				skips = append(skips, *skip)
-				best = nil
-			}
+			s.settleResume(ctx, c, best, prior, hasPrior, float64(bestProfile.MinMatchScore))
+			wantsReview = s.applyFit(c, best, bestProfile, user)
 		}
 
 		decisions = append(decisions, matchDecision{
@@ -365,8 +360,9 @@ func (s *matchingService) bestOutcome(
 		}
 	}
 
-	// keyword analyses are re-done by the LLM once a key is configured
-	if c.Analysis != nil && c.Analysis.Provider == llm.ProviderKeyword && s.analyzer.HasLLM() && (best != nil || wantsAnalysis) {
+	// keyword analyses are re-done by the LLM once a key is configured, for jobs that aren't a loose fit
+	if c.Analysis != nil && c.Analysis.Provider == llm.ProviderKeyword && s.analyzer.HasLLM() &&
+		(wantsAnalysis || best != nil && best.Score.Total >= float64(bestProfile.MinMatchScore)) {
 		wantsAnalysis = true
 	}
 
@@ -388,7 +384,7 @@ func (s *matchingService) saveMatch(
 	match.ResumeVersionId = out.Resume.VersionId
 	match.Score = out.Score.Total
 	match.MissingSkills = out.Score.Missing
-	match.Reason = out.Score.Reason(out.Resume.Resume.Name)
+	match.Reason = out.Score.Reason()
 	match.ResumePick = out.ResumePick
 	if match.ResumePick == "" {
 		match.ResumePick = resumepickenum.SCORE
@@ -414,9 +410,10 @@ func (s *matchingService) saveMatch(
 	}
 
 	status := statusFor(p, out)
-	// an approved (QUEUED) match stays approved when it is re-scored
-	if !hasPrior || prior.Status != matchstatusenum.QUEUED || status == matchstatusenum.QUEUED {
-		match.Status = status
+	// a match the user approved stays approved when it is re-scored; one queued automatically goes back to them when
+	// their search no longer allows that
+	if !hasPrior || prior.Status != matchstatusenum.QUEUED || !prior.ApprovedByUser {
+		match.Status, match.ApprovedByUser = status, false
 	}
 
 	if _, err := s.repo.UserJobMatchRepository.Save(ctx, match, tx); err != nil {
@@ -461,22 +458,25 @@ func (s *matchingService) deleteFiles(ctx context.Context, keys []string) {
 	}
 }
 
-// statusFor applies the apply mode: review first, full auto, or auto above a score.
+// statusFor applies the apply mode. Every job that passes the filters is a match, so automatic applying has its own
+// floor: weaker matches wait for the user, whatever the mode.
 func statusFor(p entity.SearchProfile, out Outcome) matchstatusenum.MatchStatus {
-	if out.Ctc.ForceReview {
-		return matchstatusenum.REVIEW
+	if !out.Ctc.ForceReview && queuesItself(p, out.Score.Total) {
+		return matchstatusenum.QUEUED
 	}
 
+	return matchstatusenum.REVIEW
+}
+
+// queuesItself: the search applies to a match with this score without asking.
+func queuesItself(p entity.SearchProfile, score float64) bool {
 	switch p.ApplyMode {
 	case applymodeenum.FULL_AUTO:
-		return matchstatusenum.QUEUED
+		return score >= float64(p.MinMatchScore)
 	case applymodeenum.AUTO_ABOVE_SCORE:
-		if out.Score.Total >= float64(p.AutoApplyMinScore) {
-			return matchstatusenum.QUEUED
-		}
-		return matchstatusenum.REVIEW
+		return score >= float64(p.AutoApplyMinScore)
 	default:
-		return matchstatusenum.REVIEW
+		return false
 	}
 }
 
@@ -621,8 +621,10 @@ func usableResume(r entity.Resume, v entity.ResumeVersion) UsableResume {
 
 // settleResume decides a close call between resumes. The user's own choice stays while that resume is usable;
 // an earlier AI pick is kept while it is still a close-call option; otherwise the AI picks from the resumes'
-// focus and says why. Without the AI (or when it fails) the score's pick stands.
-func (s *matchingService) settleResume(ctx context.Context, c *Candidate, out *Outcome, prior entity.UserJobMatch, hasPrior bool) {
+// focus and says why. Without the AI (or when it fails), and for loose fits (under floor), the score's pick stands.
+func (s *matchingService) settleResume(
+	ctx context.Context, c *Candidate, out *Outcome, prior entity.UserJobMatch, hasPrior bool, floor float64,
+) {
 	if hasPrior && prior.ResumePick == resumepickenum.USER {
 		if ch, ok := findChoice(out.Choices, prior.ResumeId); ok {
 			out.useChoice(ch, resumepickenum.USER, valueOr(prior.ResumeReason, ch.Resume.Resume.Name+": chosen by you"))
@@ -641,7 +643,7 @@ func (s *matchingService) settleResume(ctx context.Context, c *Candidate, out *O
 		}
 	}
 
-	if !s.analyzer.HasLLM() {
+	if !s.analyzer.HasLLM() || out.Score.Total < floor {
 		return
 	}
 

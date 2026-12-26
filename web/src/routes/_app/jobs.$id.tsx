@@ -5,13 +5,12 @@ import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
 import { FollowButton } from '@/features/discover/follow-button'
-import { FIT, modeLabel, salaryLabel, yearsLabel } from '@/features/discover/labels'
+import { FIT_VERDICT, FIT, modeLabel, salaryLabel, yearsLabel } from '@/features/discover/labels'
 import { Checks, SaveButton, SkillChips } from '@/features/discover/parts'
 import { type JobDetail, jobDetailQuery, usePickJob, useReviewJob } from '@/features/discover/queries'
 import { LettersPanel, ReferralPanel } from '@/features/discover/write-panel'
-import { FIT_VERDICT } from '@/features/matches/status'
 import { cn } from '@/lib/cn'
-import { formatPosted } from '@/lib/format'
+import { formatPostedInline } from '@/lib/format'
 import { Button } from '@/ui/button'
 import { ErrorState } from '@/ui/empty-state'
 import { Page } from '@/ui/page'
@@ -64,7 +63,7 @@ function Loaded({ job: j }: { job: JobDetail }) {
     modeLabel(j.workMode),
     yearsLabel(j.expMin, j.expMax),
     salaryLabel(j) ?? 'Salary not listed',
-    `Posted ${formatPosted(j.postedAt).replace(/^[TYj]/, (c) => c.toLowerCase())}`,
+    `Posted ${formatPostedInline(j.postedAt)}`,
   ].filter(Boolean)
 
   return (

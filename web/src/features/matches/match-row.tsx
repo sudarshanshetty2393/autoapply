@@ -3,14 +3,14 @@ import { Check, Wand2, X } from 'lucide-react'
 import { forwardRef } from 'react'
 
 import { cn } from '@/lib/cn'
-import { formatLpa, formatPosted } from '@/lib/format'
+import { formatLpa, formatPostedInline } from '@/lib/format'
 import { Button } from '@/ui/button'
 import { Pill } from '@/ui/pill'
-import { ScoreRing } from '@/ui/score-ring'
+import { Monogram } from '@/ui/monogram'
 import { Tooltip } from '@/ui/tooltip'
 
 import type { Match } from './queries'
-import { FIT_VERDICT, STATUS_LABEL } from './status'
+import { STATUS_LABEL } from './status'
 
 export const MatchRow = forwardRef<
   HTMLDivElement,
@@ -35,17 +35,16 @@ export const MatchRow = forwardRef<
       )}
     >
       {focused ? <span aria-hidden className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-accent" /> : null}
-      <ScoreRing score={m.score} size={44} />
+      <Monogram name={m.job.company} className="size-11 rounded-xl text-[15px]" />
       <button type="button" onClick={onOpen} onFocus={onFocus} className="flex min-w-0 flex-col gap-1 text-left">
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-[15px] font-medium">{m.job.title}</span>
           {!reviewing ? <Pill tone={status.tone}>{status.label}</Pill> : null}
-          <FitChip match={m} />
         </span>
         <span className="truncate text-[13px] text-muted">
           {m.job.company}
           {m.job.locations ? ` · ${m.job.locations}` : ''}
-          {m.postedAt ? ` · posted ${formatPosted(m.postedAt).toLowerCase()}` : ''}
+          {m.postedAt ? ` · posted ${formatPostedInline(m.postedAt)}` : ''}
         </span>
         <span className="line-clamp-1 text-[13px] text-faint">{m.reason}</span>
         {m.missingSkills.length ? (
@@ -111,19 +110,3 @@ export const MatchRow = forwardRef<
   )
 })
 MatchRow.displayName = 'MatchRow'
-
-/** The AI review's verdict and score; a quiet note while a match waiting for review hasn't been read yet. */
-export function FitChip({ match: m }: { match: Pick<Match, 'fit' | 'status'> }) {
-  if (!m.fit) {
-    return m.status === 'REVIEW' ? (
-      <span className="shrink-0 text-[11.5px] whitespace-nowrap text-faint">AI review pending</span>
-    ) : null
-  }
-  const v = FIT_VERDICT[m.fit.verdict]
-  if (!v) return null
-  return (
-    <Pill tone={v.tone} className="shrink-0">
-      {v.label} <span className="font-mono tabular-nums">{m.fit.score}</span>
-    </Pill>
-  )
-}

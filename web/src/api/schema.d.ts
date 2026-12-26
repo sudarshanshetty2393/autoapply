@@ -2681,6 +2681,8 @@ export interface paths {
           profileId?: string
           /** @description Minimum score */
           minScore?: number
+          /** @description new: newest posting first (default: best first) */
+          sort?: string
           /** @description Page */
           page?: number
           /** @description Page size */
@@ -5386,6 +5388,547 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/writer/preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Preview while editing
+     * @description The page as it prints, the ATS report and problems in the source. Nothing is stored and no AI is used.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      /** @description The resume as source, or as fields */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['writer.PreviewRequest']
+        }
+      }
+      responses: {
+        /** @description Page, report and problems */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['writer.PreviewResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/writer/resumes': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List written resumes
+     * @description The resumes you wrote in the resume writer, last changed first.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Written resumes */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['writer.ListResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    /**
+     * Start a written resume
+     * @description From an example (BLANK), one of your resumes (RESUME) or pasted LaTeX (PASTE).
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      /** @description Where to start */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['writer.CreateRequest']
+        }
+      }
+      responses: {
+        /** @description The new resume */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['writer.DetailResponse']
+          }
+        }
+        /** @description Too many, or your resume isn't read yet */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/writer/resumes/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get a written resume */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Written resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Source, settings and the state of its PDF */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['writer.DetailResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/writer/resumes/{id}/copy': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Copy a written resume */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Written resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description The copy */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['writer.DetailResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/writer/resumes/{id}/delete': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Delete a written resume
+     * @description A resume made from it for jobs stays.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Written resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Deleted */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/writer/resumes/{id}/pdf': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** A written resume's PDF */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Written resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description PDF */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/pdf': string
+          }
+        }
+        /** @description Not printed yet */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/pdf': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/writer/resumes/{id}/print': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Build the PDF
+     * @description Prints the saved text in the background; read the resume again until printState is READY.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Written resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description The resume with its print state */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['writer.DetailResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/writer/resumes/{id}/save': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Save a written resume
+     * @description Refused when a newer revision is stored (edited in another tab).
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Written resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      /** @description The resume, and the revision it was edited from */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['writer.SaveRequest']
+        }
+      }
+      responses: {
+        /** @description The new revision */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['writer.SaveResponse']
+          }
+        }
+        /** @description Changed in another tab */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/writer/resumes/{id}/tex': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * A written resume as a LaTeX file
+     * @description Compiles as it is on Overleaf.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Written resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description The .tex file */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/x-tex': string
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/writer/resumes/{id}/use': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Use it for jobs
+     * @description Makes the PDF one of your resumes (a draft to confirm), or a new version of the one it became before.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Written resume id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description The resume it became */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['writer.UseResponse']
+          }
+        }
+        /** @description PDF not ready, no free slot, or the resume is locked */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/writer/reword': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Reword with AI
+     * @description Rewords the summary and bullets (counted against the daily rewrites). Numbers, skills and names you
+     *     didn't write are put back. Nothing is stored.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      /** @description The resume */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['writer.RewordRequest']
+        }
+      }
+      responses: {
+        /** @description The reworded source */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['writer.RewordResponse']
+          }
+        }
+        /** @description Today's rewrites are used */
+        429: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/health': {
     parameters: {
       query?: never
@@ -5695,7 +6238,7 @@ export interface components {
     'ats.Level': 'FIX' | 'IMPROVE' | 'GOOD'
     'ats.Report': {
       areas: components['schemas']['ats.AreaScore'][]
-      /** @description Basis is how many jobs the keywords come from, and Source which jobs (SourceMatches or SourceSearch) */
+      /** @description Basis is how many jobs the keywords come from, and Source which jobs (a Source constant) */
       basis: number
       checkedAt: string
       findings: components['schemas']['ats.Finding'][]
@@ -6407,6 +6950,8 @@ export interface components {
       /** @description TwoColumns: text sits in side-by-side columns somewhere (an ATS often reads across both and mixes sections) */
       twoColumns: boolean
     }
+    /** @enum {string} */
+    'printstateenum.PrintState': 'NONE' | 'PRINTING' | 'READY' | 'FAILED'
     'profile.CompensationSection': {
       canJoinImmediately: boolean | null
       currentCtcLpa: number | null
@@ -6608,13 +7153,28 @@ export interface components {
       certifications: string[]
       education: components['schemas']['resumedoc.School'][]
       experience: components['schemas']['resumedoc.Role'][]
+      extra?: components['schemas']['resumedoc.Extra'][]
       /** @description Headings are the section headings as the resume writes them ("Work Experience", "My Journey"), in order */
       headings: string[]
       projects: components['schemas']['resumedoc.Project'][]
       /** @description Sections is the order a built resume shows its sections in (section keys); empty means DefaultSections */
       sections?: string[]
+      /**
+       * @description Only resumes written in the resume writer have these. SkillGroups shows skills under labels (Skills still has
+       *     them all), Titles are the user's own section headings by section key, and Extra are sections of their own
+       *     (key ExtraKey(i) in Sections). Their text may have **bold** parts.
+       */
+      skillGroups?: components['schemas']['resumedoc.SkillGroup'][]
       skills: string[]
       summary: string
+      titles?: {
+        [key: string]: string
+      }
+    }
+    'resumedoc.Extra': {
+      items: string[]
+      text: string[]
+      title: string
     }
     'resumedoc.Project': {
       bullets: string[]
@@ -6641,10 +7201,19 @@ export interface components {
       institution: string
       start: string
     }
+    'resumedoc.SkillGroup': {
+      label: string
+      skills: string[]
+    }
     /** @enum {string} */
     'resumepickenum.ResumePick': 'SCORE' | 'AI' | 'USER'
     /** @enum {string} */
     'resumestateenum.ResumeState': 'DRAFT' | 'CONFIRMED'
+    'resumetex.Problem': {
+      level: string
+      line: number
+      message: string
+    }
     /** @enum {string} */
     'roleenum.Role': 'ADMIN' | 'USER'
     'searchprofile.BandOption': {
@@ -6794,6 +7363,94 @@ export interface components {
     'userstatusenum.UserStatus': 'ACTIVE' | 'DISABLED'
     /** @enum {string} */
     'versionstatusenum.VersionStatus': 'DRAFT' | 'CONFIRMED' | 'SUPERSEDED'
+    'writer.Card': {
+      id: string
+      name: string
+      resumeId: string | null
+      /** @description ATS score at the last save, as shown */
+      score: number | null
+      template: string
+      updatedAt: string
+    }
+    'writer.CreateRequest': {
+      name: string
+      resumeId: string
+      source: string
+      /** @enum {string} */
+      start: 'BLANK' | 'RESUME' | 'PASTE'
+    }
+    'writer.DetailResponse': {
+      id: string
+      name: string
+      printRevision: number
+      /**
+       * @description the PDF: READY and PrintRevision == Revision when it shows this text
+       * @enum {unknown}
+       */
+      printState: 'NONE' | 'PRINTING' | 'READY' | 'FAILED'
+      resumeId: string | null
+      revision: number
+      rewritesLeft: number
+      /** @description ATS score at the last save, as shown */
+      score: number | null
+      source: string
+      target: string
+      template: string
+      updatedAt: string
+    }
+    'writer.ListResponse': {
+      max: number
+      resumes: components['schemas']['writer.Card'][]
+    }
+    'writer.PreviewRequest': {
+      contact: components['schemas']['resumedoc.Contact'] | null
+      doc: components['schemas']['resumedoc.Doc'] | null
+      source: string
+      target: string
+      /** @enum {string} */
+      template: 'LATEX' | 'CLASSIC' | 'MODERN'
+    }
+    'writer.PreviewResponse': {
+      contact: components['schemas']['resumedoc.Contact']
+      doc: components['schemas']['resumedoc.Doc']
+      html: string
+      problems: components['schemas']['resumetex.Problem'][]
+      report: components['schemas']['ats.Report']
+      source: string
+    }
+    'writer.RewordRequest': {
+      source: string
+      target: string
+    }
+    'writer.RewordResponse': {
+      changed: number
+      removed: components['schemas']['resumedoc.Removed'][]
+      rewritesLeft: number
+      source: string
+    }
+    'writer.SaveRequest': {
+      contact: components['schemas']['resumedoc.Contact'] | null
+      doc: components['schemas']['resumedoc.Doc'] | null
+      /** @description Editor names the open editor and Save counts its saves, so a save whose answer got lost can be sent again */
+      editor: string
+      name: string
+      revision: number
+      save: number
+      source: string
+      target: string
+      /** @enum {string} */
+      template: 'LATEX' | 'CLASSIC' | 'MODERN'
+    }
+    'writer.SaveResponse': {
+      revision: number
+      score: number
+      updatedAt: string
+    }
+    'writer.UseResponse': {
+      /** @description a new version of the resume made from this one before */
+      replaced: boolean
+      resumeId: string
+    }
   }
   responses: never
   parameters: never

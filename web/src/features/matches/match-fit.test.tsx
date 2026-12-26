@@ -58,22 +58,14 @@ const row = (m: Match) =>
     </TooltipProvider>,
   )
 
-describe('MatchRow fit chip', () => {
+describe('MatchRow', () => {
   afterEach(cleanup)
 
-  it('shows the verdict and the AI score', () => {
+  it('shows the job and why it is here, without a score or a verdict', () => {
     row(match)
-    expect(screen.getByText('Strong fit')).toHaveTextContent('Strong fit 88')
-  })
-
-  it('names each verdict', () => {
-    row({ ...match, fit: { ...match.fit!, verdict: 'STRETCH', score: 55 } })
-    expect(screen.getByText('Stretch')).toBeInTheDocument()
-  })
-
-  it('says the review is pending until the AI has read the match', () => {
-    row({ ...match, fit: null })
-    expect(screen.getByText('AI review pending')).toBeInTheDocument()
+    expect(screen.getByText('Backend Engineer')).toBeInTheDocument()
+    expect(screen.getByText('Strong on Go')).toBeInTheDocument()
+    expect(screen.queryByText(/82|88|Strong fit|pending/)).not.toBeInTheDocument()
   })
 })
 
@@ -114,11 +106,8 @@ describe('MatchDrawer fit review', () => {
     expect(within(screen.getByRole('list', { name: 'Gaps' })).getByText('No Kubernetes')).toBeInTheDocument()
     expect(screen.getByText('Outside India')).toBeInTheDocument()
     expect(screen.getByText(/Visa sponsorship:/)).toHaveTextContent('Visa sponsorship: not offered')
-    // the new breakdown parts show next to the old ones, on their own scale
-    expect(screen.getByText('Quick score')).toBeInTheDocument()
-    expect(screen.getByText('AI fit')).toBeInTheDocument()
-    expect(screen.getByText('76%')).toBeInTheDocument()
-    expect(screen.queryByText('Experience fit')).not.toBeInTheDocument()
+    // no numbers: whether it is worth applying is the reader's call
+    expect(screen.queryByText(/score|%|\b(82|88)\b/i)).not.toBeInTheDocument()
   })
 
   it('has no visa line for a job in India', async () => {

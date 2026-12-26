@@ -31,6 +31,8 @@ type Settings struct {
 	// TailoredKeep: a tailored resume of a match that was rejected, stopped or expired is deleted after this
 	TailoredKeep  time.Duration
 	TailoredBatch int
+	// ExpiredMatchKeep: matches of closed jobs the user never acted on go after this (and then the jobs can)
+	ExpiredMatchKeep time.Duration
 }
 
 // Result counts what one cleanup run removed.
@@ -40,6 +42,7 @@ type Result struct {
 	Tokens        int64
 	LinkCodes     int64
 	QueueItems    int64
+	Matches       int64
 	Jobs          int64
 	Analyses      int64
 	Skips         int64
@@ -100,7 +103,18 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 		return result, err
 	}
 
-	if result.Jobs, err = s.deleteClosedJobs(ctx, now.Add(-s.settings.ClosedJobKeep)); err != nil {
+	if s.settings.ExpiredMatchKeep > 0 {
+		if result.Matches, err = s.inBatches(func(batch int) (int64, httperror.AppError) {
+			return s.repo.UserJobMatchRepository.DeleteExpired(ctx, now.Add(-s.settings.ExpiredMatchKeep), batch, nil)
+		}); err != nil {
+			return result, err
+		}
+	}
+
+	closedBefore := now.Add(-s.settings.ClosedJobKeep)
+	if result.Jobs, err = s.inBatches(func(batch int) (int64, httperror.AppError) {
+		return s.repo.JobRepository.DeleteClosedUnused(ctx, closedBefore, batch, nil)
+	}); err != nil {
 		return result, err
 	}
 
@@ -129,22 +143,22 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 	}
 
 	logger.GetLogger().InfoCtx(ctx, "cleanup: %d sessions, %d notifications, %d extension tokens, %d link codes removed; "+
-		"%d queue items expired; %d closed jobs, %d unused job readings, %d skip records, %d usage days and "+
+		"%d queue items expired; %d expired matches, %d closed jobs, %d unused job readings, %d skip records, %d usage days and "+
 		"%d unused tailored resumes deleted; %d job texts trimmed",
-		result.Sessions, result.Notifications, result.Tokens, result.LinkCodes, result.QueueItems, result.Jobs, result.Analyses,
+		result.Sessions, result.Notifications, result.Tokens, result.LinkCodes, result.QueueItems, result.Matches, result.Jobs, result.Analyses,
 		result.Skips, result.Usage, result.Tailored, result.TrimmedTexts)
 
 	return result, nil
 }
 
-// deleteClosedJobs removes jobs closed before the cutoff that nothing of a user points to, a batch at a time so
-// each statement stays short. Their skip records go with them; applications keep their own copy of the job.
-func (s *maintenanceService) deleteClosedJobs(ctx context.Context, closedBefore time.Time) (int64, httperror.AppError) {
+// inBatches deletes a batch at a time so each statement stays short. Closed jobs go once nothing of a user points to
+// them, with their skip records; applications keep their own copy of the job.
+func (s *maintenanceService) inBatches(remove func(batch int) (int64, httperror.AppError)) (int64, httperror.AppError) {
 	batch := max(s.settings.JobDeleteBatch, 1)
 	var total int64
 
 	for {
-		n, err := s.repo.JobRepository.DeleteClosedUnused(ctx, closedBefore, batch, nil)
+		n, err := remove(batch)
 		if err != nil {
 			return total, err
 		}

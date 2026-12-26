@@ -39,6 +39,16 @@ func (FollowAlertsArgs) Kind() string { return KindFollowAlerts }
 
 const KindRenderTailored = "render_tailored"
 
+// KindPrintWritten prints a resume from the resume writer.
+const KindPrintWritten = "print_written"
+
+type PrintWrittenArgs struct {
+	UserId string `json:"userId"`
+	DocId  string `json:"docId"`
+}
+
+func (PrintWrittenArgs) Kind() string { return KindPrintWritten }
+
 // RenderTailoredArgs asks the worker to print a resume tailored for one match, once the user approved it.
 type RenderTailoredArgs struct {
 	UserId  string `json:"userId"`

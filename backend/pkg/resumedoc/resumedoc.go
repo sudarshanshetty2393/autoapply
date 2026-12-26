@@ -5,6 +5,7 @@ package resumedoc
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -21,6 +22,44 @@ type Doc struct {
 	Headings []string `json:"headings"`
 	// Sections is the order a built resume shows its sections in (section keys); empty means DefaultSections
 	Sections []string `json:"sections,omitempty"`
+
+	// Only resumes written in the resume writer have these. SkillGroups shows skills under labels (Skills still has
+	// them all), Titles are the user's own section headings by section key, and Extra are sections of their own
+	// (key ExtraKey(i) in Sections). Their text may have **bold** parts.
+	SkillGroups []SkillGroup      `json:"skillGroups,omitempty"`
+	Titles      map[string]string `json:"titles,omitempty"`
+	Extra       []Extra           `json:"extra,omitempty"`
+}
+
+// SkillGroup is one labelled line of skills ("Languages: Go, Java").
+type SkillGroup struct {
+	Label  string   `json:"label"`
+	Skills []string `json:"skills"`
+}
+
+// Extra is a section the usual ones don't cover ("Publications"): lines of text, then bullets.
+type Extra struct {
+	Title string   `json:"title"`
+	Text  []string `json:"text"`
+	Items []string `json:"items"`
+}
+
+const extraPrefix = "extra:"
+
+// ExtraKey is the section key of the i-th extra section.
+func ExtraKey(i int) string {
+	return extraPrefix + strconv.Itoa(i)
+}
+
+// ExtraOf is the extra section a key names, or nil.
+func (d Doc) ExtraOf(key string) *Extra {
+	n, ok := strings.CutPrefix(key, extraPrefix)
+	i, err := strconv.Atoi(n)
+	if !ok || err != nil || i < 0 || i >= len(d.Extra) || key != ExtraKey(i) { // "extra:00" isn't a second key
+		return nil
+	}
+
+	return &d.Extra[i]
 }
 
 // Section keys, for Doc.Sections.
@@ -47,16 +86,21 @@ var freshersSections = []string{
 // Order is the section order to show: the doc's own (unknown keys dropped, missing ones added at the end), or the
 // usual order for the experience: freshers (no job beyond internships, or under a year) lead with education.
 func (d Doc) Order(experienceYears *float64) []string {
-	if len(d.Sections) == 0 {
-		if len(d.Experience) == 0 || (experienceYears != nil && *experienceYears < 1) {
-			return freshersSections
-		}
-		return AllSections
+	usual := AllSections
+	if len(d.Sections) == 0 && (len(d.Experience) == 0 || (experienceYears != nil && *experienceYears < 1)) {
+		usual = freshersSections
+	}
+	if len(d.Sections) == 0 && len(d.Extra) == 0 {
+		return usual
 	}
 
+	all := append(append([]string{}, d.Sections...), usual...)
+	for i := range d.Extra {
+		all = append(all, ExtraKey(i))
+	}
 	out, seen := []string{}, map[string]bool{}
-	for _, s := range append(append([]string{}, d.Sections...), AllSections...) {
-		if !seen[s] && slices.Contains(AllSections, s) {
+	for _, s := range all {
+		if !seen[s] && (slices.Contains(AllSections, s) || d.ExtraOf(s) != nil) {
 			seen[s] = true
 			out = append(out, s)
 		}
@@ -141,6 +185,11 @@ func (d Doc) Text() string {
 	}
 	add(d.Certifications...)
 	add(d.Achievements...)
+	for _, e := range d.Extra {
+		add(e.Title)
+		add(e.Text...)
+		add(e.Items...)
+	}
 
 	return b.String()
 }

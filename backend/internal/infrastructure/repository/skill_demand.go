@@ -20,7 +20,7 @@ type SkillCount struct {
 // SkillDemandRepository answers which skills a user's jobs ask for most, for the ATS keyword check.
 type SkillDemandRepository interface {
 	// ForMatches counts must-have skills over the jobs matched to the user since a time; total is the number of
-	// those jobs with a reading
+	// those jobs with a reading. Loose fits (under the search's own score) don't count: their skills are other people's
 	ForMatches(ctx context.Context, userId string, since time.Time, limit int, db *gorm.DB) ([]SkillCount, int, httperror.AppError)
 	// ForCategories does the same over the newest open jobs of these kinds of work (for users with few matches),
 	// looking at no more than sample jobs
@@ -44,7 +44,8 @@ func (u skillDemandRepository) ForMatches(
 			FROM user_job_matches m
 			JOIN jobs j ON j.id = m.job_id AND j.deleted_at IS NULL
 			JOIN jd_analyses a ON a.jd_hash = j.jd_hash AND a.deleted_at IS NULL
-			WHERE m.user_id = ? AND m.created_at > ? AND m.deleted_at IS NULL
+			LEFT JOIN search_profiles p ON p.id = m.search_profile_id
+			WHERE m.user_id = ? AND m.created_at > ? AND m.deleted_at IS NULL AND (m.picked OR m.score >= COALESCE(p.min_match_score, 0))
 		)`, limit, userId, since)
 }
 

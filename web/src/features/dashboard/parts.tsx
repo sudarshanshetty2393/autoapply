@@ -16,9 +16,9 @@ import { formatWhen } from '@/lib/format'
 import { countdown, useNow } from '@/lib/use-now'
 import { Button } from '@/ui/button'
 import { EmptyState } from '@/ui/empty-state'
+import { Monogram } from '@/ui/monogram'
 import { Panel, PanelHeader } from '@/ui/panel'
 import { Pill } from '@/ui/pill'
-import { ScoreRing } from '@/ui/score-ring'
 import { toast } from '@/ui/toaster'
 import { Tooltip as Tip } from '@/ui/tooltip'
 import { SetupGapState } from '@/features/onboarding/setup-gap'
@@ -341,7 +341,7 @@ export function ReviewCard({ data }: { data: Dashboard }) {
             <EmptyState
               icon={Radar}
               title="Nothing to review"
-              description="New matches appear here after each crawl. Strong ones may go straight to the queue, depending on your apply mode."
+              description="New matches appear here as companies post jobs that pass your filters."
             />
           }
         />
@@ -355,7 +355,7 @@ export function ReviewCard({ data }: { data: Dashboard }) {
                 exit={reduce ? undefined : { opacity: 0, x: 24, transition: { duration: 0.18 } }}
                 className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-raised/60"
               >
-                <ScoreRing score={m.score} size={40} />
+                <Monogram name={m.company} className="size-10" />
                 <Link to="/matches" className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{m.title}</p>
                   <p className="truncate text-[12.5px] text-muted">

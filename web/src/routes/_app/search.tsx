@@ -152,9 +152,7 @@ function ProfileTab({
       >
         <span className="truncate text-sm font-medium">{p.name}</span>
         <span className="truncate text-xs text-muted">
-          {p.isEnabled
-            ? `${p.jobCategories.map(categoryLabel).join(', ') || 'No category'} · min score ${p.minMatchScore}`
-            : 'Off'}
+          {p.isEnabled ? p.jobCategories.map(categoryLabel).join(', ') || 'No category' : 'Off'}
         </span>
       </button>
       <Switch

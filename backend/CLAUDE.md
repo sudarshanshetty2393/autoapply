@@ -123,6 +123,11 @@ Go service following Clean Architecture, laid out like the cognito service.
 - Queues: `default` (crawls, matching after crawls), `llm` (AI reads, LLM_WORKERS), `apply` (browser), and `user`
   (WORKER_USERWORKERS) for work a person waits on: resume reading and re-matching after their own changes. AI reads
   for a user's re-match go in at `queue.PriorityUser`, ahead of the crawl backlog (`PriorityBackground`).
+- The score never drops a job: everything that passes the filters is a match, sorted by score. `MinMatchScore` only keeps
+  FULL_AUTO from applying to loose fits, and decides which matches are worth AI calls (review, resume pick, re-reading) and count for the ATS keywords.
+- `user_job_matches.approved_by_user` says who queued a match: a re-match keeps the user's own approval, and sends one the
+  apply mode queued back to review when the search no longer allows it. Approve only through `ApproveMatch` / `Approve`.
+- Expired matches nobody acted on are deleted after CLEANUP_EXPIREDMATCHKEEPDAYS, so their closed jobs can go too.
 - Matches in `matchstatusenum.Locked` statuses are never changed by re-matching. Skips are kept in `skipped_jobs`.
 
 ### Find jobs (`application/discover`)
@@ -138,6 +143,16 @@ Go service following Clean Architecture, laid out like the cognito service.
   about jobs that came in since the last look and fit at least NOTIFY_FOLLOWEDMINFIT.
 - A crawl refused with a human check (`source.ErrChallenged`) marks the company BLOCKED and is tried again only after
   `CRAWL_BLOCKEDRECHECKDAYS`; never work around one. A list read in part (`ErrPartialList`) doesn't close unseen jobs at once.
+
+### Resume writer (`application/writer`)
+- Resumes written as LaTeX-style source, on their own (`written_resumes`) until `Use` uploads the printed PDF as a resume.
+  `pkg/resumetex` reads the source into a `resumedoc.Doc` (also common Overleaf templates) and writes it back; it never runs
+  TeX. What it can't read is a `Problem` with its line. `Standalone` is the file for Overleaf (`preamble.tex`: check it with a
+  real TeX after changing it). `Write` then `Parse` must give back the same text (`faithful_test.go`); a section of the
+  user's own whose title sounds like a usual one is written as `\ownsection`.
+- Saves carry the open editor's id and save number, so a save whose answer got lost can be sent again without a conflict.
+- `Preview` is stateless and uses no AI: page HTML, ATS report and problems. Rewording goes through
+  `resume.RewriteDoc` (metered, fact-checked, contact details never sent). PDFs print in the worker (`print_written`).
 
 ### Applying (B7)
 - `infrastructure/browser` is a lazy go-rod Chrome pool (`BROWSER_MAXPAGES`); `infrastructure/applier` has one handler per

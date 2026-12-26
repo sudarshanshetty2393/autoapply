@@ -10,7 +10,7 @@ export function Monogram({ name, className }: { name: string; className?: string
       aria-hidden
       style={{ '--m': `var(--mono-${hueOf(name)})` } as CSSProperties}
       className={cn(
-        'grid size-9 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--m)_16%,transparent)] font-display text-[13px] font-bold tracking-tight text-(--m)',
+        'grid size-9 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--m)_14%,var(--surface))] font-display text-[13px] font-bold tracking-tight text-(--m)',
         className,
       )}
     >

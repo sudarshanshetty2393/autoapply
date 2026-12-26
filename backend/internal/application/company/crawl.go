@@ -311,8 +311,10 @@ func toJob(company entity.Company, r source.JobRecord, now time.Time) entity.Job
 	setOptional(&job.Department, r.Department)
 	setOptional(&job.WorkMode, r.WorkMode)
 	setOptional(&job.ExperienceText, r.ExperienceText)
-	setOptional(&job.SalaryCurrency, r.SalaryCurrency)
-	setOptional(&job.SalaryPeriod, r.SalaryPeriod)
+	if len(r.SalaryCurrency) == 3 { //nolint:mnd // a currency code
+		setOptional(&job.SalaryCurrency, r.SalaryCurrency)
+	}
+	setOptional(&job.SalaryPeriod, source.SalaryPeriod(r.SalaryPeriod))
 
 	return job
 }

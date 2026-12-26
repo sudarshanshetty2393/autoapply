@@ -53,6 +53,7 @@ type AreaScore struct {
 const (
 	SourceMatches = "MATCHES" // the jobs matched to the user
 	SourceSearch  = "SEARCH"  // recent open jobs of the kinds of work the user searches for (too few matches yet)
+	SourceJob     = "JOB"     // one job description the user pasted
 )
 
 // Keyword is a skill the user's jobs ask for, with how often, and whether the resume shows it.
@@ -69,7 +70,7 @@ type Report struct {
 	Findings []Finding      `json:"findings"`
 	Keywords []Keyword      `json:"keywords"`
 	Layout   pdftext.Layout `json:"layout"`
-	// Basis is how many jobs the keywords come from, and Source which jobs (SourceMatches or SourceSearch)
+	// Basis is how many jobs the keywords come from, and Source which jobs (a Source constant)
 	Basis int `json:"basis"`
 	// MaxScore and Verdict are set on the report shown to the user (Shown); Score is then the shown score
 	MaxScore  int       `json:"maxScore,omitempty"`

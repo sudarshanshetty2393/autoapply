@@ -65,7 +65,7 @@ func (s *resumeService) score(ctx context.Context, version *entity.ResumeVersion
 	if st := version.Structured.Val; st != nil {
 		in.Doc, in.Typos = &st.Doc, st.Typos
 	}
-	in.Demand, in.Basis, in.Source = s.skillDemand(ctx, version.UserId)
+	in.Demand, in.Basis, in.Source = s.SkillDemand(ctx, version.UserId)
 
 	report := ats.Check(in)
 	version.Ats.Val = &report
@@ -75,9 +75,9 @@ func (s *resumeService) score(ctx context.Context, version *entity.ResumeVersion
 		version.ID, report.Score, len(report.Findings), report.Basis)
 }
 
-// skillDemand is how often each skill is a must-have in the user's recent matches, or, with too few matches, in the
+// SkillDemand is how often each skill is a must-have in the user's recent matches, or, with too few matches, in the
 // newest open jobs of the kinds of work their searches pick. Skills asked by few jobs are left out.
-func (s *resumeService) skillDemand(ctx context.Context, userId string) ([]ats.Keyword, int, string) {
+func (s *resumeService) SkillDemand(ctx context.Context, userId string) ([]ats.Keyword, int, string) {
 	log := logger.GetLogger()
 	cfg := s.settings.Ats
 	if s.demand == nil || cfg.Keywords <= 0 {

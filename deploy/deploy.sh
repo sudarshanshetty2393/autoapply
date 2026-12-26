@@ -16,6 +16,8 @@ fi
 
 git pull --ff-only
 docker compose build --pull
+# the old worker must not pick up jobs the new release's migrations queue
+docker compose stop worker
 docker compose up -d --remove-orphans
 docker image prune -f >/dev/null
 docker compose ps

@@ -2,6 +2,7 @@ package resumedoc
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"strings"
 	"unicode"
@@ -310,6 +311,17 @@ func (d Doc) Clone() Doc {
 		c.Projects[i] = p
 	}
 	c.Education = append([]School{}, d.Education...)
+	c.SkillGroups = nil
+	for _, g := range d.SkillGroups {
+		g.Skills = append([]string{}, g.Skills...)
+		c.SkillGroups = append(c.SkillGroups, g)
+	}
+	c.Titles = maps.Clone(d.Titles)
+	c.Extra = nil
+	for _, e := range d.Extra {
+		e.Text, e.Items = append([]string{}, e.Text...), append([]string{}, e.Items...)
+		c.Extra = append(c.Extra, e)
+	}
 
 	return c
 }

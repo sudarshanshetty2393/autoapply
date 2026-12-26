@@ -3,9 +3,7 @@ package matching
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
-	"strings"
 	"time"
 
 	"github.com/riverqueue/river"
@@ -13,7 +11,6 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
-	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/skipstageenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
@@ -21,34 +18,26 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 )
 
-// applyFit blends the job's fit review (for the picked resume) into the match's score. A match the review puts
-// below the search's minimum score becomes a skip that says why. With no review yet it asks for one while the
-// user's monthly reviews last.
-func (s *matchingService) applyFit(
-	c *Candidate, out *Outcome, p entity.SearchProfile, u *UserData, userId string,
-) (*entity.SkippedJob, bool) {
+// applyFit blends the job's fit review (for the picked resume) into the match's score, which only orders matches and
+// guards automatic applying. With no review yet it reports whether to ask for one: only for jobs whose quick score
+// reaches the search's minimum, and while the user's monthly reviews last.
+func (s *matchingService) applyFit(c *Candidate, out *Outcome, p entity.SearchProfile, u *UserData) bool {
 	out.QuickScore = out.Score.Total
 
 	review, ok := u.Reviews[repository.FitKey(c.Job.ID, out.Resume.VersionId)]
 	if !ok {
-		if u.ReviewsLeft <= 0 {
-			return nil, false
+		if u.ReviewsLeft <= 0 || out.QuickScore < float64(p.MinMatchScore) {
+			return false
 		}
 		u.ReviewsLeft--
 
-		return nil, true
+		return true
 	}
 
 	out.Fit = &review
 	out.Score.Total = blendFit(out.QuickScore, review.Score, s.settings.FitWeight)
-	if out.Score.Total >= float64(p.MinMatchScore) {
-		return nil, false
-	}
 
-	return &entity.SkippedJob{
-		UserId: userId, JobId: c.Job.ID, SearchProfileId: p.ID, Stage: string(skipstageenum.SCORE),
-		Reason: fitSkipReason(review, out.Score.Total, p.MinMatchScore),
-	}, false
+	return false
 }
 
 // blendFit: the review's share of the score is weight, the quick score has the rest.
@@ -56,15 +45,6 @@ func blendFit(quick float64, fit int, weight float64) float64 {
 	weight = math.Min(1, math.Max(0, weight))
 
 	return math.Round((quick*(1-weight)+float64(fit)*weight)*tenths) / tenths
-}
-
-func fitSkipReason(r entity.FitReview, total float64, minScore int) string {
-	reason := fmt.Sprintf("AI review: %s fit, score %.1f is below your minimum %d", strings.ToLower(r.Verdict), total, minScore)
-	if len(r.Gaps) > 0 {
-		reason += " (" + r.Gaps[0] + ")"
-	}
-
-	return reason
 }
 
 func (s *matchingService) queueReview(ctx context.Context, tx *gorm.DB, userId, jobId, versionId string) httperror.AppError {

@@ -29,36 +29,60 @@ func TestBlendFit(t *testing.T) {
 	}
 }
 
-func TestApplyFitSkipsWeakFitsAndCountsReviews(t *testing.T) {
+func TestApplyFitScoresWithoutDroppingAndCountsReviews(t *testing.T) {
 	s := &matchingService{settings: Settings{FitWeight: 0.5}}
 	c := candidate()
 	c.Job.ID = "J1"
 	p := profile()
 	u := user()
-	out := &Outcome{Passed: true, Resume: &u.Resumes[0], Score: ScoreResult{Total: 70}}
-
-	// no review yet: ask for one while the month's reviews last
-	u.Reviews, u.ReviewsLeft = map[string]entity.FitReview{}, 1
-	if skip, want := s.applyFit(c, out, p, u, "U1"); skip != nil || !want || u.ReviewsLeft != 0 {
-		t.Fatalf("first job: skip %v, wants review %v, left %d", skip, want, u.ReviewsLeft)
+	scored := func(total float64) *Outcome {
+		return &Outcome{Passed: true, Resume: &u.Resumes[0], Score: ScoreResult{Total: total}}
 	}
-	if _, want := s.applyFit(c, &Outcome{Resume: &u.Resumes[0], Score: ScoreResult{Total: 70}}, p, u, "U1"); want {
+
+	// a job far from the resume stays a match but doesn't spend one of the month's reviews
+	u.Reviews, u.ReviewsLeft = map[string]entity.FitReview{}, 1
+	if s.applyFit(c, scored(20), p, u) || u.ReviewsLeft != 1 {
+		t.Fatalf("a weak job asked for a review (left %d)", u.ReviewsLeft)
+	}
+	// a closer one asks for a review while they last
+	if !s.applyFit(c, scored(70), p, u) || u.ReviewsLeft != 0 {
+		t.Fatalf("no review asked, left %d", u.ReviewsLeft)
+	}
+	if s.applyFit(c, scored(70), p, u) {
 		t.Error("asked for a review with none left this month")
 	}
 
-	// a weak review pulls the score below the minimum (60): the job is skipped and the reason says why
-	u.Reviews["J1/V1"] = entity.FitReview{Score: 30, Verdict: llm.FitWeak, Gaps: []string{"Asks for 5 years of Java"}}
-	out = &Outcome{Passed: true, Resume: &u.Resumes[0], Score: ScoreResult{Total: 70}}
-	skip, _ := s.applyFit(c, out, p, u, "U1")
-	if skip == nil || !strings.Contains(skip.Reason, "weak fit") || !strings.Contains(skip.Reason, "5 years of Java") {
-		t.Fatalf("skip = %+v", skip)
+	// a review moves the score, down or up, and is kept on the outcome
+	for review, want := range map[int]float64{30: 50, 90: 80} {
+		u.Reviews["J1/V1"] = entity.FitReview{Score: review, Verdict: llm.FitWeak}
+		out := scored(70)
+		if s.applyFit(c, out, p, u) || out.Score.Total != want || out.QuickScore != 70 || out.Fit == nil || !out.Passed {
+			t.Errorf("review %d: outcome %+v", review, out)
+		}
 	}
+}
 
-	// a strong one lifts it and is kept on the outcome
-	u.Reviews["J1/V1"] = entity.FitReview{Score: 90, Verdict: llm.FitStrong}
-	out = &Outcome{Passed: true, Resume: &u.Resumes[0], Score: ScoreResult{Total: 70}}
-	if skip, _ := s.applyFit(c, out, p, u, "U1"); skip != nil || out.Score.Total != 80 || out.QuickScore != 70 || out.Fit == nil {
-		t.Errorf("strong review: skip %v, outcome %+v", skip, out)
+func TestOnlyStrongEnoughMatchesQueueThemselves(t *testing.T) {
+	p := entity.SearchProfile{MinMatchScore: 60, AutoApplyMinScore: 80}
+	for _, tc := range []struct {
+		mode  applymodeenum.ApplyMode
+		score float64
+		want  matchstatusenum.MatchStatus
+	}{
+		{applymodeenum.REVIEW_FIRST, 99, matchstatusenum.REVIEW},
+		{applymodeenum.FULL_AUTO, 60, matchstatusenum.QUEUED},
+		{applymodeenum.FULL_AUTO, 59, matchstatusenum.REVIEW},
+		{applymodeenum.AUTO_ABOVE_SCORE, 80, matchstatusenum.QUEUED},
+		{applymodeenum.AUTO_ABOVE_SCORE, 79, matchstatusenum.REVIEW},
+	} {
+		p.ApplyMode = tc.mode
+		if got := statusFor(p, Outcome{Score: ScoreResult{Total: tc.score}}); got != tc.want {
+			t.Errorf("%s at %.0f: %s, want %s", tc.mode, tc.score, got, tc.want)
+		}
+	}
+	p.ApplyMode = applymodeenum.FULL_AUTO
+	if got := statusFor(p, Outcome{Score: ScoreResult{Total: 90}, Ctc: CtcResult{ForceReview: true}}); got != matchstatusenum.REVIEW {
+		t.Errorf("an unknown salary the user wants to see: %s", got)
 	}
 }
 

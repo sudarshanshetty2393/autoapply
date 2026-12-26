@@ -30,6 +30,8 @@ import { Route as AppHistoryIndexRouteImport } from './routes/_app/history.index
 import { Route as AppHistoryIdRouteImport } from './routes/_app/history.$id'
 import { Route as AppJobsIndexRouteImport } from './routes/_app/jobs.index'
 import { Route as AppJobsIdRouteImport } from './routes/_app/jobs.$id'
+import { Route as AppWriterIndexRouteImport } from './routes/_app/writer.index'
+import { Route as AppWriterIdRouteImport } from './routes/_app/writer.$id'
 import { Route as AppMatchesIdTailorRouteImport } from './routes/_app/matches_.$id.tailor'
 import { Route as AppResumesIdBuildRouteImport } from './routes/_app/resumes_.$id.build'
 
@@ -137,6 +139,16 @@ const AppJobsIdRoute = AppJobsIdRouteImport.update({
   path: '/jobs/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppWriterIndexRoute = AppWriterIndexRouteImport.update({
+  id: '/writer/',
+  path: '/writer/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWriterIdRoute = AppWriterIdRouteImport.update({
+  id: '/writer/$id',
+  path: '/writer/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMatchesIdTailorRoute = AppMatchesIdTailorRouteImport.update({
   id: '/matches_/$id/tailor',
   path: '/matches/$id/tailor',
@@ -167,8 +179,10 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRoute
   '/history/$id': typeof AppHistoryIdRoute
   '/jobs/$id': typeof AppJobsIdRoute
+  '/writer/$id': typeof AppWriterIdRoute
   '/history/': typeof AppHistoryIndexRoute
   '/jobs/': typeof AppJobsIndexRoute
+  '/writer/': typeof AppWriterIndexRoute
   '/matches/$id/tailor': typeof AppMatchesIdTailorRoute
   '/resumes/$id/build': typeof AppResumesIdBuildRoute
 }
@@ -191,8 +205,10 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/history/$id': typeof AppHistoryIdRoute
   '/jobs/$id': typeof AppJobsIdRoute
+  '/writer/$id': typeof AppWriterIdRoute
   '/history': typeof AppHistoryIndexRoute
   '/jobs': typeof AppJobsIndexRoute
+  '/writer': typeof AppWriterIndexRoute
   '/matches/$id/tailor': typeof AppMatchesIdTailorRoute
   '/resumes/$id/build': typeof AppResumesIdBuildRoute
 }
@@ -217,8 +233,10 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/history/$id': typeof AppHistoryIdRoute
   '/_app/jobs/$id': typeof AppJobsIdRoute
+  '/_app/writer/$id': typeof AppWriterIdRoute
   '/_app/history/': typeof AppHistoryIndexRoute
   '/_app/jobs/': typeof AppJobsIndexRoute
+  '/_app/writer/': typeof AppWriterIndexRoute
   '/_app/matches_/$id/tailor': typeof AppMatchesIdTailorRoute
   '/_app/resumes_/$id/build': typeof AppResumesIdBuildRoute
 }
@@ -243,8 +261,10 @@ export interface FileRouteTypes {
     | '/settings'
     | '/history/$id'
     | '/jobs/$id'
+    | '/writer/$id'
     | '/history/'
     | '/jobs/'
+    | '/writer/'
     | '/matches/$id/tailor'
     | '/resumes/$id/build'
   fileRoutesByTo: FileRoutesByTo
@@ -267,8 +287,10 @@ export interface FileRouteTypes {
     | '/'
     | '/history/$id'
     | '/jobs/$id'
+    | '/writer/$id'
     | '/history'
     | '/jobs'
+    | '/writer'
     | '/matches/$id/tailor'
     | '/resumes/$id/build'
   id:
@@ -292,8 +314,10 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/history/$id'
     | '/_app/jobs/$id'
+    | '/_app/writer/$id'
     | '/_app/history/'
     | '/_app/jobs/'
+    | '/_app/writer/'
     | '/_app/matches_/$id/tailor'
     | '/_app/resumes_/$id/build'
   fileRoutesById: FileRoutesById
@@ -456,6 +480,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppJobsIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/writer/': {
+      id: '/_app/writer/'
+      path: '/writer'
+      fullPath: '/writer/'
+      preLoaderRoute: typeof AppWriterIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/writer/$id': {
+      id: '/_app/writer/$id'
+      path: '/writer/$id'
+      fullPath: '/writer/$id'
+      preLoaderRoute: typeof AppWriterIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/matches_/$id/tailor': {
       id: '/_app/matches_/$id/tailor'
       path: '/matches/$id/tailor'
@@ -487,8 +525,10 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppHistoryIdRoute: typeof AppHistoryIdRoute
   AppJobsIdRoute: typeof AppJobsIdRoute
+  AppWriterIdRoute: typeof AppWriterIdRoute
   AppHistoryIndexRoute: typeof AppHistoryIndexRoute
   AppJobsIndexRoute: typeof AppJobsIndexRoute
+  AppWriterIndexRoute: typeof AppWriterIndexRoute
   AppMatchesIdTailorRoute: typeof AppMatchesIdTailorRoute
   AppResumesIdBuildRoute: typeof AppResumesIdBuildRoute
 }
@@ -507,8 +547,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppHistoryIdRoute: AppHistoryIdRoute,
   AppJobsIdRoute: AppJobsIdRoute,
+  AppWriterIdRoute: AppWriterIdRoute,
   AppHistoryIndexRoute: AppHistoryIndexRoute,
   AppJobsIndexRoute: AppJobsIndexRoute,
+  AppWriterIndexRoute: AppWriterIndexRoute,
   AppMatchesIdTailorRoute: AppMatchesIdTailorRoute,
   AppResumesIdBuildRoute: AppResumesIdBuildRoute,
 }

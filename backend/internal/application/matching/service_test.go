@@ -156,8 +156,12 @@ func TestMatchFlowWithAnalysis(t *testing.T) {
 	}
 
 	matches, err := f.svc.ListMatches(ctx, f.user.ID, ListMatchesRequest{})
-	if err != nil || matches.Total != 1 {
+	if err != nil || matches.Total != 2 {
 		t.Fatalf("matches = %+v %+v", matches, err)
+	}
+	// a job of the right kind the resume barely fits is a match too, after the closer one, saying what is missing
+	if weak := matches.Matches[1]; weak.Job.Title != "Software Engineer" || weak.Score >= 50 || len(weak.MissingSkills) != 4 {
+		t.Errorf("weak match = %+v", weak)
 	}
 
 	m := matches.Matches[0]
@@ -165,13 +169,13 @@ func TestMatchFlowWithAnalysis(t *testing.T) {
 		m.CtcEstimateLpa == nil || *m.CtcEstimateLpa != 22 || m.CtcSource != "BAND" || m.Resume.VersionNo != 1 {
 		t.Errorf("match = %+v", m)
 	}
-	if !strings.Contains(m.Reason, "all 3 must-haves") {
+	if !strings.Contains(m.Reason, "all 3 must-have skills") {
 		t.Errorf("reason = %q", m.Reason)
 	}
 
 	skipped, _ = f.svc.ListSkipped(ctx, f.user.ID, ListSkippedRequest{Stage: "SCORE"})
-	if skipped.Total != 1 || skipped.Skipped[0].JobTitle != "Software Engineer" {
-		t.Errorf("java job should be skipped on score: %+v", skipped)
+	if skipped.Total != 0 {
+		t.Errorf("skipped for its score: %+v", skipped)
 	}
 
 	detail, err := f.svc.GetMatch(ctx, f.user.ID, m.Id)
@@ -281,5 +285,42 @@ func TestTitleSkipExamplesStayCappedAcrossRuns(t *testing.T) {
 	}
 	if total != 2 {
 		t.Errorf("counted title skips = %d, want 2", total)
+	}
+}
+
+func TestCleanupDropsOnlyUntouchedExpiredMatches(t *testing.T) {
+	f := setup(t, applymodeenum.REVIEW_FIRST)
+	ctx := context.Background()
+	_ = f.svc.AnalyzeJob(ctx, f.jobs["good"].ID)
+	_ = f.svc.MatchJobs(ctx, f.ids(), f.user.ID)
+	matches, _ := f.svc.ListMatches(ctx, f.user.ID, ListMatchesRequest{Status: "REVIEW"})
+	if matches.Total == 0 {
+		t.Fatal("nothing matched")
+	}
+	id := matches.Matches[0].Id
+	repo := repository.NewUserJobMatchRepository(f.tx)
+	left := func() (n int64) {
+		if _, err := repo.DeleteExpired(ctx, time.Now().Add(-14*24*time.Hour), 100, nil); err != nil {
+			t.Fatal(err)
+		}
+		f.tx.Raw("SELECT count(*) FROM user_job_matches WHERE id = ?", id).Scan(&n)
+		return n
+	}
+	set := func(sql string) {
+		if err := f.tx.Exec("UPDATE user_job_matches SET "+sql+" WHERE id = ?", id).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("updated_at = now() - interval '30 days'")
+	if left() != 1 {
+		t.Error("a match still in review was deleted")
+	}
+	set("status = 'EXPIRED', picked = true")
+	if left() != 1 {
+		t.Error("a job the user picked was deleted")
+	}
+	set("picked = false")
+	if left() != 0 {
+		t.Error("an old expired match nobody touched should go")
 	}
 }

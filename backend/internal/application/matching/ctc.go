@@ -20,6 +20,8 @@ const (
 	sde2MaxYears  = 4
 	monthsPerYear = 12
 	hoursPerYear  = 2080
+	weeksPerYear  = 52
+	daysPerYear   = 260
 )
 
 var (
@@ -101,6 +103,12 @@ func ListedLpa(job entity.Job, usdToInr float64) (low float64, high float64, ok 
 		perYear = monthsPerYear
 	case strings.Contains(period, "HOUR"):
 		perYear = hoursPerYear
+	case strings.Contains(period, "WEEK"):
+		perYear = weeksPerYear
+	case strings.Contains(period, "DAY"):
+		perYear = daysPerYear
+	case period != "" && !strings.Contains(period, "YEAR"): // one-time, per quarter…
+		return 0, 0, false
 	}
 
 	convert := func(v *float64) float64 {

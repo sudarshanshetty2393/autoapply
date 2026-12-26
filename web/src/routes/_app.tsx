@@ -36,7 +36,7 @@ function AppLayout() {
 
   return (
     <div className="flex min-h-dvh">
-      <Sidebar badges={badges} isAdmin={me.role === 'ADMIN'} />
+      <Sidebar badges={badges} isAdmin={me.role === 'ADMIN'} controls={dashboard.data?.controls} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar
           me={me}
@@ -53,7 +53,7 @@ function AppLayout() {
           <Outlet />
         </main>
       </div>
-      <MobileNav badges={badges} />
+      <MobileNav badges={badges} isAdmin={me.role === 'ADMIN'} />
     </div>
   )
 }

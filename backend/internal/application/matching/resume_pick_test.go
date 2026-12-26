@@ -132,7 +132,7 @@ func TestCloseCallGoesToTheAI(t *testing.T) {
 
 	ai := &fakeAnalyzer{pick: 1}
 	s := &matchingService{analyzer: ai}
-	s.settleResume(context.Background(), c, &out, entity.UserJobMatch{}, false)
+	s.settleResume(context.Background(), c, &out, entity.UserJobMatch{}, false, 0)
 	if ai.calls != 1 || out.Resume.Resume.ID != out.Close[1].Resume.Resume.ID || out.ResumePick != resumepickenum.AI ||
 		!strings.HasSuffix(out.ResumeReason, ": the job's main stack") {
 		t.Fatalf("after AI pick: resume %s, pick %s, reason %q, calls %d", out.Resume.Resume.ID, out.ResumePick, out.ResumeReason, ai.calls)
@@ -144,7 +144,7 @@ func TestCloseCallGoesToTheAI(t *testing.T) {
 	// a re-match keeps the earlier AI pick without asking again
 	prior := entity.UserJobMatch{ResumeId: out.Resume.Resume.ID, ResumePick: resumepickenum.AI, ResumeReason: &out.ResumeReason}
 	again := pickEval(c, profile(), u)
-	s.settleResume(context.Background(), c, &again, prior, true)
+	s.settleResume(context.Background(), c, &again, prior, true, 0)
 	if ai.calls != 1 || again.Resume.Resume.ID != prior.ResumeId {
 		t.Errorf("re-match asked the AI again (%d calls) or changed the resume to %s", ai.calls, again.Resume.Resume.ID)
 	}
@@ -153,7 +153,7 @@ func TestCloseCallGoesToTheAI(t *testing.T) {
 	failing := &fakeAnalyzer{err: errors.New("busy")}
 	third := pickEval(c, profile(), u)
 	first := third.Resume.Resume.ID
-	(&matchingService{analyzer: failing}).settleResume(context.Background(), c, &third, entity.UserJobMatch{}, false)
+	(&matchingService{analyzer: failing}).settleResume(context.Background(), c, &third, entity.UserJobMatch{}, false, 0)
 	if third.Resume.Resume.ID != first || third.ResumePick != resumepickenum.SCORE {
 		t.Errorf("a failed AI pick changed the resume: %s, %s", third.Resume.Resume.ID, third.ResumePick)
 	}
@@ -168,7 +168,7 @@ func TestUsersOwnResumeChoiceStays(t *testing.T) {
 	reason := "ResumeBD: chosen by you"
 	prior := entity.UserJobMatch{ResumeId: "BD", ResumePick: resumepickenum.USER, ResumeReason: &reason}
 	ai := &fakeAnalyzer{}
-	(&matchingService{analyzer: ai}).settleResume(context.Background(), c, &out, prior, true)
+	(&matchingService{analyzer: ai}).settleResume(context.Background(), c, &out, prior, true, 0)
 
 	if out.Resume.Resume.ID != "BD" || out.ResumePick != resumepickenum.USER || out.ResumeReason != reason || ai.calls != 0 {
 		t.Errorf("user's choice: resume %s, pick %s, reason %q, AI calls %d", out.Resume.Resume.ID, out.ResumePick, out.ResumeReason, ai.calls)

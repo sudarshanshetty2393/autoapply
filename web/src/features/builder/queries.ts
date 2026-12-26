@@ -7,6 +7,8 @@ export type Doc = Schemas['resumedoc.Doc']
 export type Role = Schemas['resumedoc.Role']
 export type Project = Schemas['resumedoc.Project']
 export type School = Schemas['resumedoc.School']
+export type SkillGroup = Schemas['resumedoc.SkillGroup']
+export type Extra = Schemas['resumedoc.Extra']
 export type Builder = Schemas['resume.BuilderResponse']
 export type Template = 'CLASSIC' | 'MODERN'
 
@@ -56,7 +58,7 @@ export function useSaveBuilt(id: string) {
   })
 }
 
-function useDebounced<T>(value: T, ms: number) {
+export function useDebounced<T>(value: T, ms: number) {
   const [v, setV] = useState(value)
   useEffect(() => {
     const t = setTimeout(() => setV(value), ms)

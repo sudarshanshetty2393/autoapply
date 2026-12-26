@@ -180,8 +180,8 @@ export function SearchEditor({ profile }: { profile: SearchProfile }) {
         </Section>
 
         <Section
-          title="Scoring"
-          description="Each match gets a score out of 100. These weights decide what counts most; they always add up to 100."
+          title="What counts most"
+          description="Every job that passes your filters is a match. These weights decide which come first and which resume is sent; they always add up to 100."
         >
           <div className="flex flex-col gap-5 sm:col-span-2">
             <div className="flex h-3 overflow-hidden rounded-full bg-raised" aria-hidden>
@@ -220,12 +220,6 @@ export function SearchEditor({ profile }: { profile: SearchProfile }) {
               </p>
             ) : null}
           </div>
-          <ScoreField
-            label="Lowest score that counts as a match"
-            hint="Jobs below it are skipped."
-            value={d.minMatchScore}
-            onChange={(v) => set('minMatchScore', v)}
-          />
         </Section>
 
         <Section title="Applying" description="What happens to a match once it is found.">
@@ -253,19 +247,29 @@ export function SearchEditor({ profile }: { profile: SearchProfile }) {
             ))}
           </fieldset>
           <AnimatePresence initial={false}>
-            {d.applyMode === 'AUTO_ABOVE_SCORE' ? (
+            {d.applyMode !== 'REVIEW_FIRST' ? (
               <motion.div
+                key={d.applyMode}
                 initial={reduce ? false : { opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={reduce ? undefined : { opacity: 0, height: 0 }}
                 className="overflow-hidden sm:col-span-2"
               >
-                <ScoreField
-                  label="Apply without asking at or above"
-                  hint="Matches below it wait for your review."
-                  value={d.autoApplyMinScore}
-                  onChange={(v) => set('autoApplyMinScore', v)}
-                />
+                {d.applyMode === 'AUTO_ABOVE_SCORE' ? (
+                  <ScoreField
+                    label="Apply without asking when the fit is at least"
+                    hint="Out of 100. Looser fits wait for your review."
+                    value={d.autoApplyMinScore}
+                    onChange={(v) => set('autoApplyMinScore', v)}
+                  />
+                ) : (
+                  <ScoreField
+                    label="Never apply on its own below a fit of"
+                    hint="Out of 100. Looser fits still show in Matches and wait for your review."
+                    value={d.minMatchScore}
+                    onChange={(v) => set('minMatchScore', v)}
+                  />
+                )}
               </motion.div>
             ) : null}
           </AnimatePresence>

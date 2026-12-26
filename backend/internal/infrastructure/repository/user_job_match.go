@@ -21,6 +21,7 @@ type MatchFilter struct {
 	Statuses        []matchstatusenum.MatchStatus
 	SearchProfileId string
 	MinScore        float64
+	Newest          bool // newest posting first instead of best first
 	MatchId         string
 	Limit           int
 	Offset          int
@@ -57,6 +58,11 @@ type UserJobMatchRepository interface {
 	CountCreatedSince(ctx context.Context, userId string, since time.Time, db *gorm.DB) (int64, httperror.AppError)
 	NextQueued(ctx context.Context, userId string, excludeCompanyIds []string, excludeIds []string, db *gorm.DB) (
 		*entity.UserJobMatch, httperror.AppError)
+	// Approve queues a match in review as the user's own decision; false when it isn't in review any more
+	Approve(ctx context.Context, userId string, id string, reason *string, db *gorm.DB) (bool, httperror.AppError)
+	// DeleteExpired deletes up to limit matches of closed jobs that ended before the cutoff without being used: not
+	// picked, never attempted, applied to or listed to apply by hand, and without a tailored resume
+	DeleteExpired(ctx context.Context, before time.Time, limit int, db *gorm.DB) (int64, httperror.AppError)
 	UpdateStatus(ctx context.Context, id string, from []matchstatusenum.MatchStatus, to matchstatusenum.MatchStatus,
 		reason *string, db *gorm.DB) (bool, httperror.AppError)
 	// SetTailored stores (or with nil clears) the tailored resume of a match waiting for review; with onlyProposed,
@@ -256,11 +262,16 @@ func (u userJobMatchRepository) List(ctx context.Context, filter MatchFilter, db
 		return nil, 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "listing matches failed")
 	}
 
+	order := "m.tier asc, m.score desc, m.job_posted_at desc nulls last, m.id"
+	if filter.Newest {
+		order = "coalesce(m.job_posted_at, m.created_at) desc, m.id"
+	}
+
 	var rows []MatchRow
 	err := query.Select(`m.*, j.title AS job_title, c.name AS company_name, j.apply_url AS apply_url,
 			array_to_string(j.locations, ' | ') AS job_locations, j.work_mode AS job_work_mode,
 			r.name AS resume_name, v.version_no AS version_no`).
-		Order("m.tier asc, m.score desc, m.job_posted_at desc nulls last").
+		Order(order).
 		Limit(filter.Limit).Offset(filter.Offset).Scan(&rows).Error
 	if err != nil {
 		logger.GetLogger().ErrorCtx(ctx, "listing matches failed: %v", err)
@@ -402,6 +413,46 @@ func (u userJobMatchRepository) QueuedByHand(
 	}
 
 	return matches, nil
+}
+
+func (u userJobMatchRepository) Approve(
+	ctx context.Context, userId string, id string, reason *string, db *gorm.DB,
+) (bool, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	result := tx.WithContext(ctx).Model(&entity.UserJobMatch{}).
+		Where("id = ? AND user_id = ? AND status = ?", id, userId, matchstatusenum.REVIEW).
+		Updates(map[string]interface{}{"status": matchstatusenum.QUEUED, "status_reason": reason, "approved_by_user": true})
+	if result.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "approving match %s failed: %v", id, result.Error)
+		return false, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "approving match failed")
+	}
+
+	return result.RowsAffected == 1, nil
+}
+
+func (u userJobMatchRepository) DeleteExpired(ctx context.Context, before time.Time, limit int, db *gorm.DB) (int64, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	res := tx.WithContext(ctx).Exec(`DELETE FROM user_job_matches WHERE id IN (
+		SELECT m.id FROM user_job_matches m
+		WHERE m.status = ? AND m.updated_at < ? AND NOT m.picked AND m.tailored_state IS NULL AND m.tailored_key IS NULL
+		  AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.job_id = m.job_id AND a.user_id = m.user_id)
+		  AND NOT EXISTS (SELECT 1 FROM manual_apply_items i WHERE i.match_id = m.id)
+		  AND NOT EXISTS (SELECT 1 FROM apply_attempts t WHERE t.match_id = m.id)
+		LIMIT ?)`, matchstatusenum.EXPIRED, before, limit)
+	if res.Error != nil {
+		logger.GetLogger().ErrorCtx(ctx, "deleting expired matches failed: %v", res.Error)
+		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "deleting expired matches failed")
+	}
+
+	return res.RowsAffected, nil
 }
 
 // UpdateStatus moves a match to a new status only from one of the given statuses (race-safe).

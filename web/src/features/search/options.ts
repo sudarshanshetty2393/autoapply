@@ -728,6 +728,6 @@ export const UNKNOWN_SALARY = [
 ]
 export const APPLY_MODES = [
   { value: 'REVIEW_FIRST', label: 'I approve each one', hint: 'Recommended to start' },
-  { value: 'AUTO_ABOVE_SCORE', label: 'Auto above a score', hint: 'Strong matches go straight to the queue' },
-  { value: 'FULL_AUTO', label: 'Fully automatic', hint: 'Every match that passes is applied to' },
+  { value: 'AUTO_ABOVE_SCORE', label: 'Automatic for close fits', hint: 'The rest wait for your review' },
+  { value: 'FULL_AUTO', label: 'Fully automatic', hint: 'All but the loosest fits are applied to' },
 ]

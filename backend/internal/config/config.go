@@ -37,6 +37,7 @@ type Config struct {
 	Cleanup               CleanupConfig
 	Dashboard             DashboardConfig
 	Discover              DiscoverConfig
+	Writer                WriterConfig
 }
 
 type DBConfig struct {
@@ -403,6 +404,7 @@ type CleanupConfig struct {
 	UsageKeepDays        int `default:"60"`    // daily counts of feature use (AI rewrites…) are kept this long
 	TailoredKeepDays     int `default:"7"`     // tailored resumes of rejected, stopped or expired matches go after this
 	TailoredBatch        int `default:"200"`   // tailored resumes deleted per cleanup run
+	ExpiredMatchKeepDays int `default:"14"`    // matches of closed jobs the user never acted on are deleted after this
 }
 
 // DiscoverConfig tunes Find jobs.
@@ -412,6 +414,15 @@ type DiscoverConfig struct {
 	PageSize     int `default:"20"`    // jobs per page
 	DraftsPerDay int `default:"15"`    // AI cover letters, answers and messages per user per day (per plan later)
 	MaxTextChars int `default:"20000"` // longest pasted job description that is read
+}
+
+// WriterConfig limits the resume writer (its AI rewords count as RESUME_BUILDERREWRITESPERDAY).
+type WriterConfig struct {
+	MaxDocs          int `default:"20"`    // resumes a user can write
+	MaxSourceKB      int `default:"64"`    // longest source of one
+	MaxTargetChars   int `default:"20000"` // longest pasted job description to score against
+	DemandMinutes    int `default:"10"`    // how long the skills a user's jobs ask for are reused between previews
+	PrintMaxAttempts int `default:"3"`
 }
 
 type DashboardConfig struct {

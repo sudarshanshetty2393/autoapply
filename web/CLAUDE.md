@@ -12,7 +12,15 @@
   `api` client and `unwrap()`, which throws `ApiError`. Features never call `fetch` directly.
 - `src/app/` – query client, app shell (sidebar, top bar, phone bottom bar).
 
+- `src/app/shell/nav.ts` – every page once, grouped; the sidebar, the phone's Menu sheet and ⌘K read it. An item with
+  `search` is a view of a page (Saved jobs); `isCurrent` decides which one item is lit.
+- `src/features/writer/` – the resume writer (`/writer`): the text is the user's source, or the form's fields once one is
+  changed (`Content`). `use-autosave.ts` saves one at a time with a revision (409 = changed in another tab) and flushes on
+  leaving (a toast offers to try again if that fails). The editor is `inert` while the AI rewords; `code-editor.tsx` (CodeMirror) is loaded only there.
+
 ## Rules
+- Matches, History and Apply by hand never show a score: every job that passes the filters is listed and the user
+  decides. Find jobs shows fit scores, and resumes show ATS scores.
 - Every list has loading (Skeleton shaped like rows), empty (EmptyState saying what to do) and error (ErrorState
   with retry) states.
 - Mutations that change a list update it optimistically and roll back on error, with a toast.

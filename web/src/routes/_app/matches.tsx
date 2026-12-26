@@ -23,6 +23,7 @@ import { Pager } from '@/ui/pager'
 import { Panel } from '@/ui/panel'
 import { Pill } from '@/ui/pill'
 import { Segmented } from '@/ui/segmented'
+import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { toast } from '@/ui/toaster'
@@ -35,6 +36,7 @@ interface Search {
   page?: number
   id?: string
   stage?: string
+  sort?: 'new'
 }
 
 export const Route = createFileRoute('/_app/matches')({
@@ -43,6 +45,7 @@ export const Route = createFileRoute('/_app/matches')({
     page: typeof s.page === 'number' && s.page > 1 ? s.page : undefined,
     id: typeof s.id === 'string' ? s.id : undefined,
     stage: typeof s.stage === 'string' && s.stage ? s.stage : undefined,
+    sort: s.sort === 'new' ? 'new' : undefined,
   }),
   component: MatchesPage,
 })
@@ -64,7 +67,7 @@ function MatchesPage() {
     <Page>
       <PageHeader
         title="Matches"
-        description="Jobs that passed your filters, scored against your resumes. Review decides what goes to the apply queue."
+        description="Every open job that passes your filters, even a loose fit. You decide which ones go to the apply queue."
         actions={
           <>
             <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={() => setHelp(true)}>
@@ -104,6 +107,8 @@ function MatchesPage() {
               key={tab}
               tab={tab}
               page={search.page ?? 1}
+              sort={search.sort}
+              onSort={(sort) => set({ sort, page: undefined })}
               onPage={(page) => set({ page })}
               onOpen={(id) => set({ id })}
               onHelp={() => setHelp(true)}
@@ -154,6 +159,8 @@ function useDecide(listKey: readonly unknown[]) {
 function MatchList({
   tab,
   page,
+  sort,
+  onSort,
   onPage,
   onOpen,
   onHelp,
@@ -161,13 +168,15 @@ function MatchList({
 }: {
   tab: Exclude<MatchTab, 'skipped'>
   page: number
+  sort?: 'new'
+  onSort: (s: 'new' | undefined) => void
   onPage: (p: number) => void
   onOpen: (id: string) => void
   onHelp: () => void
   drawerOpen: boolean
 }) {
   const statuses = TABS.find((t) => t.key === tab)!.statuses
-  const q = matchesQuery({ status: statuses, page, pageSize: PAGE_SIZE })
+  const q = matchesQuery({ status: statuses, sort, page, pageSize: PAGE_SIZE })
   const list = useQuery({ ...q, placeholderData: keepPreviousData })
   const decide = useDecide(q.queryKey)
   const reviewing = tab === 'review'
@@ -237,12 +246,26 @@ function MatchList({
 
   return (
     <div className="flex flex-col gap-3">
-      {reviewing ? (
+      <div className="flex items-center justify-between gap-4">
         <p className="hidden items-center gap-1.5 text-[13px] text-faint sm:flex">
-          <Kbd>j</Kbd>
-          <Kbd>k</Kbd> to move, <Kbd>a</Kbd> to approve, <Kbd>r</Kbd> to reject, <Kbd>↵</Kbd> to open
+          {reviewing ? (
+            <>
+              <Kbd>j</Kbd>
+              <Kbd>k</Kbd> to move, <Kbd>a</Kbd> to approve, <Kbd>r</Kbd> to reject, <Kbd>↵</Kbd> to open
+            </>
+          ) : null}
         </p>
-      ) : null}
+        <Select
+          aria-label="Order"
+          className="h-8 w-auto text-[13px]"
+          value={sort ?? 'close'}
+          onChange={(v) => onSort(v === 'new' ? 'new' : undefined)}
+          options={[
+            { value: 'close', label: 'Closest to my resume first' },
+            { value: 'new', label: 'Newest first' },
+          ]}
+        />
+      </div>
       <Panel className="p-1.5">
         <ul aria-label="Matches" className="flex flex-col">
           <AnimatePresence initial={false}>
@@ -378,7 +401,7 @@ function ListSkeleton() {
     <Panel className="flex flex-col gap-1 p-1.5" aria-busy aria-label="Loading">
       {Array.from({ length: 6 }, (_, i) => (
         <div key={i} className="flex items-center gap-4 px-4 py-3.5">
-          <Skeleton className="size-11 rounded-full" />
+          <Skeleton className="size-11 rounded-xl" />
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-2/5" />
             <Skeleton className="h-3 w-3/5" />

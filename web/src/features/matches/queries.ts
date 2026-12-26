@@ -9,7 +9,7 @@ export type MatchDetail = Schemas['matching.MatchDetailResponse']
 export interface MatchListParams {
   status?: string
   profileId?: string
-  minScore?: number
+  sort?: 'new'
   page?: number
   pageSize?: number
 }

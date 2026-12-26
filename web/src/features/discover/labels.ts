@@ -9,6 +9,14 @@ export const FIT: Record<string, { label: string; tone: PillProps['tone'] }> = {
   LOW: { label: 'Low fit', tone: 'neutral' },
 }
 
+/** The AI's verdict after reading the resume and the job together. */
+export const FIT_VERDICT: Record<string, { label: string; tone: PillProps['tone'] }> = {
+  STRONG: { label: 'Strong fit', tone: 'good' },
+  GOOD: { label: 'Good fit', tone: 'good' },
+  STRETCH: { label: 'Stretch', tone: 'amber' },
+  WEAK: { label: 'Weak fit', tone: 'bad' },
+}
+
 export const CHECKS: Record<string, string> = {
   TITLE: 'Kind of work',
   SKILLS: 'Skills',

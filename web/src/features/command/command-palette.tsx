@@ -5,7 +5,7 @@ import { Command } from 'cmdk'
 import { Building2, Clock, Keyboard, Moon, Pause, Play, Search, Square, Sun, Upload } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 
-import { adminNav, type NavItem, setupNav, systemNav, workNav } from '@/app/shell/nav'
+import { navGroups } from '@/app/shell/nav'
 import { companyDirectoryQuery } from '@/features/companies/queries'
 import { startBlocked } from '@/features/controls/start-gate'
 import { useMasterSwitch } from '@/features/controls/use-master-switch'
@@ -41,7 +41,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
     setQ('')
     fn()
   }
-  const pages: NavItem[] = [...workNav, ...setupNav, ...systemNav, ...(isAdmin ? [adminNav] : [])]
+  const pages = navGroups(isAdmin).flatMap((g) => g.items)
   const controls = dashboard.data?.controls
   const state = controls?.state
   const dark = choice === 'dark' || (choice === 'system' && document.documentElement.dataset.theme === 'dark')
@@ -76,9 +76,13 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
 
                 <Group heading="Go to">
                   {pages.map((p) => {
-                    const key = goKeyFor(p.to)
+                    const key = p.search ? undefined : goKeyFor(p.to)
                     return (
-                      <Item key={p.to} value={`go ${p.label}`} onSelect={() => run(() => void navigate({ to: p.to }))}>
+                      <Item
+                        key={p.label}
+                        value={`go ${p.label}`}
+                        onSelect={() => run(() => void navigate({ to: p.to, search: p.search }))}
+                      >
                         <p.icon className="size-4 text-muted" aria-hidden />
                         <span className="flex-1">{p.label}</span>
                         {key ? (
@@ -100,7 +104,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                         value={`review ${m.title} ${m.company}`}
                         onSelect={() => run(() => void navigate({ to: '/matches', search: { id: m.id } }))}
                       >
-                        <span className="w-7 font-mono text-xs text-accent tabular-nums">{Math.round(m.score)}</span>
+                        <Monogram name={m.company} className="size-5 rounded text-[9px]" />
                         <span className="flex-1 truncate">
                           {m.title} <span className="text-muted">· {m.company}</span>
                         </span>
@@ -227,7 +231,11 @@ const SHORTCUTS: [string[], string][] = [
   [['⌘', 'K'], 'Open the command menu'],
   ...Object.entries(GO_KEYS).map(([k, to]): [string[], string] => [
     ['G', k.toUpperCase()],
-    `Go to ${[...workNav, ...setupNav, ...systemNav].find((n) => n.to === to)?.label ?? to}`,
+    `Go to ${
+      navGroups(false)
+        .flatMap((g) => g.items)
+        .find((n) => n.to === to && !n.search)?.label ?? to
+    }`,
   ]),
   [['J', 'K'], 'Move through matches'],
   [['A'], 'Approve the selected match'],

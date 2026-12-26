@@ -100,7 +100,7 @@ function Report({ report, resumeId, versionId }: { report: AtsReport; resumeId: 
   )
 }
 
-function Areas({ report }: { report: AtsReport }) {
+export function Areas({ report }: { report: AtsReport }) {
   return (
     <div className="flex flex-col gap-2.5">
       <ul className="flex flex-col gap-2.5">
@@ -141,7 +141,7 @@ function Areas({ report }: { report: AtsReport }) {
   )
 }
 
-function FindingList({ title, items, tone }: { title: string; items: Finding[]; tone: 'bad' | 'amber' }) {
+export function FindingList({ title, items, tone }: { title: string; items: Finding[]; tone: 'bad' | 'amber' }) {
   const Icon = tone === 'bad' ? AlertTriangle : Sparkles
   return (
     <div className="flex flex-col gap-2">
@@ -176,10 +176,13 @@ function FindingList({ title, items, tone }: { title: string; items: Finding[]; 
   )
 }
 
-function Keywords({ report }: { report: AtsReport }) {
+export function Keywords({ report }: { report: AtsReport }) {
+  const oneJob = report.source === 'JOB'
   return (
     <div className="flex flex-col gap-2">
-      <h4 className="text-xs font-semibold tracking-wide text-faint uppercase">Skills your jobs ask for</h4>
+      <h4 className="text-xs font-semibold tracking-wide text-faint uppercase">
+        {oneJob ? 'Skills this job asks for' : 'Skills your jobs ask for'}
+      </h4>
       <ul className="flex flex-wrap gap-1.5">
         {report.keywords.map((k) => (
           <li
@@ -188,25 +191,28 @@ function Keywords({ report }: { report: AtsReport }) {
               'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs',
               k.have ? 'border-good/30 bg-good-soft text-good' : 'border-dashed border-line-strong text-muted',
             )}
-            title={`${Math.round(k.share * 100)}% of the jobs ask for it`}
+            title={oneJob ? undefined : `${Math.round(k.share * 100)}% of the jobs ask for it`}
           >
             {k.have ? <Check className="size-3" aria-hidden /> : <X className="size-3" aria-hidden />}
             {k.skill}
-            <span className="tabular-nums opacity-70">{Math.round(k.share * 100)}%</span>
+            {oneJob ? null : <span className="tabular-nums opacity-70">{Math.round(k.share * 100)}%</span>}
+            <span className="sr-only">{k.have ? '(on your resume)' : '(missing)'}</span>
           </li>
         ))}
       </ul>
       <p className="text-xs text-faint">
-        {report.source === 'SEARCH'
-          ? `From ${report.basis} recent open job${report.basis === 1 ? '' : 's'} like the ones you search for, until you have more matches.`
-          : `From ${report.basis} job${report.basis === 1 ? '' : 's'} matched to you.`}{' '}
+        {oneJob
+          ? 'From the job description you pasted.'
+          : report.source === 'SEARCH'
+            ? `From ${report.basis} recent open job${report.basis === 1 ? '' : 's'} like the ones you search for, until you have more matches.`
+            : `From ${report.basis} job${report.basis === 1 ? '' : 's'} matched to you.`}{' '}
         Only add skills you really have.
       </p>
     </div>
   )
 }
 
-function Working({ items }: { items: Finding[] }) {
+export function Working({ items }: { items: Finding[] }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="flex flex-col gap-2">

@@ -24,6 +24,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skillyear"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/writer"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/browser"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
@@ -43,6 +44,7 @@ type Services struct {
 	JobService          job.JobService
 	MatchingService     matching.MatchingService
 	TailorService       tailor.TailorService
+	WriterService       writer.WriterService
 	ApplyService        apply.ApplyService
 	HistoryService      history.HistoryService
 	NotificationService notification.NotificationService
@@ -54,6 +56,7 @@ type Services struct {
 	AuthSettings     auth.Settings
 	ResumeSettings   resume.Settings
 	TailorSettings   tailor.Settings
+	WriterSettings   writer.Settings
 	DiscoverService  discover.DiscoverService
 	DiscoverSettings discover.Settings
 	ApplyJobTimeout  time.Duration
@@ -147,6 +150,9 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 	}
 	addApplyServices(&services, repository, infraServices, controlService)
 	addSupportServices(&services, repository, infraServices)
+	services.WriterSettings = infraServices.WriterSettings
+	services.WriterService = writer.NewWriterService(repository.WrittenResumeRepository, infraServices.JobQueue, infraServices.FileStorage,
+		resumeService, browser.PDFPrinter{Pool: infraServices.BrowserPool}, infraServices.WriterSettings)
 	services.DashboardService = dashboard.NewDashboardService(repository, controlService, infraServices.DashboardSettings)
 
 	return services

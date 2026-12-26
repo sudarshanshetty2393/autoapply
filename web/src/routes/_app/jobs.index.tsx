@@ -35,6 +35,8 @@ interface Search {
   companyId?: string
   sort?: 'new'
   page?: number
+  /** the Check a job dialog is open */
+  check?: boolean
 }
 
 const text = (v: unknown) => (typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : undefined)
@@ -53,6 +55,7 @@ export const Route = createFileRoute('/_app/jobs/')({
     companyId: text(s.companyId),
     sort: s.sort === 'new' ? 'new' : undefined,
     page: count(s.page, 2),
+    check: s.check === true || undefined,
   }),
   component: JobsPage,
 })
@@ -63,13 +66,15 @@ const withAny = (label: string, options: { value: string; label: string }[]) => 
 function JobsPage() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: '/jobs/' })
-  const [checking, setChecking] = useState(false)
   const options = useQuery(searchOptionsQuery)
   const tab = search.view ?? 'mine'
   const page = search.page ?? 1
 
   const set = (next: Partial<Search>) =>
     void navigate({ search: (prev) => ({ ...prev, page: undefined, ...next }), replace: true })
+
+  const check = (open: boolean) =>
+    void navigate({ search: (prev) => ({ ...prev, check: open || undefined }), replace: true })
 
   const params: JobSearch = {
     q: search.q,
@@ -106,7 +111,7 @@ function JobsPage() {
         title="Find jobs"
         description="Every open job we read from company career pages, scored against your resume."
         actions={
-          <Button size="sm" onClick={() => setChecking(true)}>
+          <Button size="sm" onClick={() => check(true)}>
             <Link2 /> Check a job you found
           </Button>
         }
@@ -255,7 +260,7 @@ function JobsPage() {
           )}
         </TabsContent>
       </Tabs>
-      <CheckDialog open={checking} onOpenChange={setChecking} />
+      <CheckDialog open={!!search.check} onOpenChange={check} />
     </Page>
   )
 }

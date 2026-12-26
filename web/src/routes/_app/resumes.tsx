@@ -51,7 +51,7 @@ function ResumesPage() {
     <Page>
       <PageHeader
         title="Resumes"
-        description="One resume per kind of role. Each job is scored against all the ones switched on, and the best fit is the one that gets sent."
+        description="One resume per kind of role. Each job is compared with all the ones switched on, and the closest is the one that gets sent."
         actions={
           <Button variant="primary" onClick={() => setUploading(true)} disabled={full}>
             <Upload /> Upload resume

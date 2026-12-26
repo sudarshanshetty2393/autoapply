@@ -328,8 +328,7 @@ func (s *tailorService) Approve(ctx context.Context, userId string, matchId stri
 			return firstErr(err, conflict)
 		}
 		reason := MsgApprovedTailored
-		ok, err := s.repo.UserJobMatchRepository.UpdateStatus(ctx, matchId, []matchstatusenum.MatchStatus{matchstatusenum.REVIEW},
-			matchstatusenum.QUEUED, &reason, tx)
+		ok, err := s.repo.UserJobMatchRepository.Approve(ctx, userId, matchId, &reason, tx)
 		if err != nil || !ok {
 			return firstErr(err, conflict)
 		}

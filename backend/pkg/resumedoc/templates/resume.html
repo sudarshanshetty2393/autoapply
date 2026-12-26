@@ -29,6 +29,17 @@ h1, h2 { font-family: "Liberation Serif", "Times New Roman", Times, serif; }
 h1 { font-size: 23pt; text-align: center; }
 .contact { text-align: center; }
 h2 { font-size: 11.4pt; border-bottom-color: #1a1d24; }
+{{else if eq .Template "LATEX"}}
+body { font: 10.6pt/1.32 "Latin Modern Roman", "Liberation Serif", "Times New Roman", Times, serif; color: #000; }
+h1 { font-size: 24pt; font-weight: 700; text-align: center; font-variant: small-caps; }
+.contact { text-align: center; color: #000; font-size: 9.8pt; }
+.contact span + span::before { content: " | "; color: #000; }
+section { margin-top: 9pt; }
+h2 { font-size: 12.4pt; font-weight: 400; font-variant: small-caps; text-transform: none; padding-bottom: 1pt; margin-bottom: 4pt; border-bottom: .6pt solid #000; }
+.when, .sub { color: #000; }
+.sub { font-style: italic; }
+p.summary { color: #000; }
+.skills { line-height: 1.36; }
 {{else}}
 h1 { color: #141b2d; }
 h2 { color: #141b2d; border-bottom: 1.4pt solid #141b2d; font-size: 9.8pt; }
@@ -41,33 +52,37 @@ h2 { color: #141b2d; border-bottom: 1.4pt solid #141b2d; font-size: 9.8pt; }
   <p class="contact">{{with .Contact.Email}}<span><a href="mailto:{{.}}">{{.}}</a></span>{{end}}{{with .Contact.Phone}}<span>{{.}}</span>{{end}}{{with .Contact.Location}}<span>{{.}}</span>{{end}}{{range .Contact.Links}}<span><a href="https://{{.}}">{{.}}</a></span>{{end}}</p>
 </header>
 {{range .Sections}}{{if eq . "summary"}}{{with $.Doc.Summary}}
-<section><h2>Summary</h2><p class="summary">{{.}}</p></section>
+<section><h2>{{$.Doc.Heading "summary"}}</h2><p class="summary">{{rich .}}</p></section>
 {{end}}{{else if eq . "experience"}}{{with $.Doc.Experience}}
-<section><h2>Experience</h2>{{range .}}
+<section><h2>{{$.Doc.Heading "experience"}}</h2>{{range .}}
   <div class="item">
     <div class="row"><span><b>{{.Title}}</b>{{with .Company}}, {{.}}{{end}}{{with .Location}}<span class="sub"> · {{.}}</span>{{end}}</span><span class="when">{{dates .Start .End}}</span></div>
-    {{with .Bullets}}<ul>{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+    {{with .Bullets}}<ul>{{range .}}<li>{{rich .}}</li>{{end}}</ul>{{end}}
   </div>{{end}}
 </section>
 {{end}}{{else if eq . "projects"}}{{with $.Doc.Projects}}
-<section><h2>Projects</h2>{{range .}}
+<section><h2>{{$.Doc.Heading "projects"}}</h2>{{range .}}
   <div class="item">
     <div class="row"><span><b>{{.Name}}</b>{{with .Tech}}<span class="sub"> · {{join . ", "}}</span>{{end}}</span><span class="when">{{.Date}}</span></div>
-    {{with .Bullets}}<ul>{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+    {{with .Bullets}}<ul>{{range .}}<li>{{rich .}}</li>{{end}}</ul>{{end}}
   </div>{{end}}
 </section>
 {{end}}{{else if eq . "education"}}{{with $.Doc.Education}}
-<section><h2>Education</h2>{{range .}}
+<section><h2>{{$.Doc.Heading "education"}}</h2>{{range .}}
   <div class="item">
     <div class="row"><span><b>{{.Degree}}</b>{{with .Institution}}, {{.}}{{end}}</span><span class="when">{{dates .Start .End}}</span></div>
     {{with .Grade}}<p class="sub">{{.}}</p>{{end}}
   </div>{{end}}
 </section>
-{{end}}{{else if eq . "skills"}}{{with $.Doc.Skills}}
-<section><h2>Skills</h2><p class="skills">{{join . ", "}}</p></section>
-{{end}}{{else if eq . "certifications"}}{{with $.Doc.Certifications}}
-<section><h2>Certifications</h2><ul>{{range .}}<li>{{.}}</li>{{end}}</ul></section>
+{{end}}{{else if eq . "skills"}}{{if $.Doc.SkillGroups}}
+<section><h2>{{$.Doc.Heading "skills"}}</h2>{{range $.Doc.SkillGroups}}<p class="skills">{{with .Label}}<b>{{.}}:</b> {{end}}{{join .Skills ", "}}</p>{{end}}</section>
+{{else}}{{with $.Doc.Skills}}
+<section><h2>{{$.Doc.Heading "skills"}}</h2><p class="skills">{{join . ", "}}</p></section>
+{{end}}{{end}}{{else if eq . "certifications"}}{{with $.Doc.Certifications}}
+<section><h2>{{$.Doc.Heading "certifications"}}</h2><ul>{{range .}}<li>{{rich .}}</li>{{end}}</ul></section>
 {{end}}{{else if eq . "achievements"}}{{with $.Doc.Achievements}}
-<section><h2>Achievements</h2><ul>{{range .}}<li>{{.}}</li>{{end}}</ul></section>
+<section><h2>{{$.Doc.Heading "achievements"}}</h2><ul>{{range .}}<li>{{rich .}}</li>{{end}}</ul></section>
+{{end}}{{else}}{{with $.Doc.ExtraOf .}}
+<section><h2>{{.Title}}</h2>{{range .Text}}<p class="summary">{{rich .}}</p>{{end}}{{with .Items}}<ul>{{range .}}<li>{{rich .}}</li>{{end}}</ul>{{end}}</section>
 {{end}}{{end}}{{end}}
 </div></body></html>

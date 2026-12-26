@@ -43,7 +43,7 @@ func (s *matchingService) ListMatches(ctx context.Context, userId string, req Li
 	}
 
 	rows, total, err := s.repo.UserJobMatchRepository.List(ctx, repository.MatchFilter{
-		UserId: userId, Statuses: statuses, SearchProfileId: req.SearchProfileId, MinScore: req.MinScore,
+		UserId: userId, Statuses: statuses, SearchProfileId: req.SearchProfileId, MinScore: req.MinScore, Newest: req.Sort == SortNewest,
 		Limit: size, Offset: (page - 1) * size,
 	}, nil)
 	if err != nil {
@@ -146,7 +146,7 @@ func (s *matchingService) ApproveMatch(
 		match.ResumePick, match.ResumeReason = resumepickenum.USER, &reason
 	}
 
-	match.Status = matchstatusenum.QUEUED
+	match.Status, match.ApprovedByUser = matchstatusenum.QUEUED, true
 	if _, err := s.repo.UserJobMatchRepository.Save(ctx, *match, nil); err != nil {
 		return MatchResponse{}, err
 	}

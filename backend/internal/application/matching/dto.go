@@ -44,10 +44,14 @@ type Analyzer interface {
 	Embed(ctx context.Context, text string) ([]float32, error)
 }
 
+// SortNewest lists the newest postings first.
+const SortNewest = "new"
+
 type ListMatchesRequest struct {
 	Status          string  `form:"status" validate:"omitempty,max=60"`
 	SearchProfileId string  `form:"profileId" validate:"omitempty,max=32"`
 	MinScore        float64 `form:"minScore" validate:"omitempty,gte=0,lte=100"`
+	Sort            string  `form:"sort" validate:"omitempty,oneof=new"`
 	Page            int     `form:"page" validate:"omitempty,gte=1"`
 	PageSize        int     `form:"pageSize" validate:"omitempty,gte=1,lte=200"`
 }

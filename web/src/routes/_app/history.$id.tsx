@@ -18,7 +18,6 @@ import { Textarea } from '@/ui/input'
 import { Page } from '@/ui/page'
 import { Panel, PanelHeader } from '@/ui/panel'
 import { Pill } from '@/ui/pill'
-import { ScoreRing } from '@/ui/score-ring'
 import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
 import { toast } from '@/ui/toaster'
@@ -326,12 +325,7 @@ function Facts({ a }: { a: ApplicationDetail }) {
     <Panel>
       <PanelHeader title="Details" />
       <div className="flex flex-col gap-4 p-5">
-        {a.matchScore != null ? (
-          <div className="flex items-center gap-3">
-            <ScoreRing score={a.matchScore} size={48} />
-            <p className="text-[13px] text-muted">{a.matchReason ?? 'Match score when it was applied to.'}</p>
-          </div>
-        ) : null}
+        {a.matchReason ? <p className="text-[13px] text-muted">{a.matchReason}</p> : null}
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px]">
           <dt className="text-muted">Resume</dt>
           <dd>

@@ -37,7 +37,6 @@ import { Page, PageHeader } from '@/ui/page'
 import { Pager } from '@/ui/pager'
 import { Panel } from '@/ui/panel'
 import { Pill } from '@/ui/pill'
-import { ScoreRing } from '@/ui/score-ring'
 import { Skeleton } from '@/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { toast } from '@/ui/toaster'
@@ -159,13 +158,9 @@ function ItemRow({ item, onOpen }: { item: ManualItem; onOpen: () => void }) {
 
   return (
     <li className="relative flex items-center gap-4 px-5 py-4 transition-colors hover:bg-raised/50">
-      {item.matchScore != null ? (
-        <ScoreRing score={item.matchScore} size={44} />
-      ) : (
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-raised text-muted">
-          <Icon className="size-5" aria-hidden />
-        </span>
-      )}
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-raised text-muted">
+        <Icon className="size-5" aria-hidden />
+      </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <button
           type="button"
@@ -273,8 +268,7 @@ function Details({ d, onClose }: { d: ManualDetails; onClose: () => void }) {
         </Button>
       </div>
       <p className="-mt-4 text-[13px] text-muted">
-        Upload {it.resume.name} v{it.resume.versionNo}: the resume that matched this job best
-        {it.matchScore != null ? ` (score ${Math.round(it.matchScore)})` : ''}.
+        Upload {it.resume.name} v{it.resume.versionNo}: the resume closest to this job.
         {it.matchReason ? ` ${it.matchReason}.` : ''}
       </p>
 

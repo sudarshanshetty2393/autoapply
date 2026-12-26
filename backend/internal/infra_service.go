@@ -21,6 +21,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/writer"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
@@ -59,6 +60,7 @@ type InfraServices struct {
 	ApplierRegistry   *applier.Registry
 	BrowserPool       browser.Pool
 	TailorSettings    tailor.Settings
+	WriterSettings    writer.Settings
 	DiscoverSettings  discover.Settings
 	ApplySettings     apply.Settings
 	ApplyJobTimeout   time.Duration
@@ -110,6 +112,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			TailorsPerDay: c.Resume.TailorsPerDay, PrintMaxAttempts: c.Resume.TailorPrintMaxAttempts, Location: location,
 			MaxBodyBytes: int64(c.Resume.BuilderMaxBodyKB) * bytesPerKB,
 		},
+		WriterSettings: newWriterSettings(c, location),
 		DiscoverSettings: discover.Settings{
 			DefaultDays: c.Discover.DefaultDays, SeenDays: c.Discover.SeenDays, PageSize: c.Discover.PageSize,
 			DraftsPerDay: c.Discover.DraftsPerDay, FitWeight: c.Match.FitWeight, WebBaseURL: c.Auth.WebBaseURL,
@@ -378,6 +381,7 @@ func newCleanupSettings(c *config.Config) maintenance.Settings {
 		UsageKeep:        time.Duration(c.Cleanup.UsageKeepDays) * 24 * time.Hour,
 		TailoredKeep:     time.Duration(c.Cleanup.TailoredKeepDays) * 24 * time.Hour,
 		TailoredBatch:    c.Cleanup.TailoredBatch,
+		ExpiredMatchKeep: time.Duration(c.Cleanup.ExpiredMatchKeepDays) * 24 * time.Hour,
 	}
 }
 
@@ -415,4 +419,12 @@ func splitList(raw string) []string {
 	}
 
 	return items
+}
+
+func newWriterSettings(c *config.Config, location *time.Location) writer.Settings {
+	return writer.Settings{
+		MaxDocs: c.Writer.MaxDocs, MaxSourceBytes: c.Writer.MaxSourceKB * bytesPerKB, MaxTargetChars: c.Writer.MaxTargetChars,
+		DemandFor: time.Duration(c.Writer.DemandMinutes) * time.Minute, PrintMaxAttempts: c.Writer.PrintMaxAttempts,
+		MaxNameLength: c.Resume.MaxNameLength, Scale: newResumeSettings(c.Resume, location).Ats.Scale,
+	}
 }

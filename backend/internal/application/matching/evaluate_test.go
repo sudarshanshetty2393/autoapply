@@ -72,7 +72,7 @@ func TestHappyPathPicksBestResume(t *testing.T) {
 	if out.Score.Total != 66.7 {
 		t.Errorf("total = %v", out.Score.Total)
 	}
-	if got := out.Score.Reason("Backend"); got != "Backend resume: 2/3 must-haves; missing PostgreSQL" {
+	if got := out.Score.Reason(); got != "Has 2 of 3 must-have skills; missing PostgreSQL" {
 		t.Errorf("reason = %q", got)
 	}
 }
@@ -120,7 +120,6 @@ func TestEachStageRejects(t *testing.T) {
 		{"only excluded", func(c *Candidate, p *entity.SearchProfile, _ *UserData) {
 			c.Analysis.MustHaveSkills, p.ExcludedSkills = pq.StringArray{"PHP"}, pq.StringArray{"PHP"}
 		}, skipstageenum.SKILLS, "only excluded"},
-		{"low score", func(_ *Candidate, p *entity.SearchProfile, _ *UserData) { p.MinMatchScore = 90 }, skipstageenum.SCORE, "below your minimum 90"},
 		{"no resume", func(_ *Candidate, _ *entity.SearchProfile, u *UserData) { u.Resumes = nil }, skipstageenum.SCORE, "no confirmed"},
 	}
 

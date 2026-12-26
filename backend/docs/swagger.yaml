@@ -809,7 +809,7 @@ definitions:
         type: array
       basis:
         description: Basis is how many jobs the keywords come from, and Source which
-          jobs (SourceMatches or SourceSearch)
+          jobs (a Source constant)
         type: integer
       checkedAt:
         type: string
@@ -2963,6 +2963,18 @@ definitions:
     - pages
     - twoColumns
     type: object
+  printstateenum.PrintState:
+    enum:
+    - NONE
+    - PRINTING
+    - READY
+    - FAILED
+    type: string
+    x-enum-varnames:
+    - NONE
+    - PRINTING
+    - READY
+    - FAILED
   profile.CompensationSection:
     properties:
       canJoinImmediately:
@@ -3663,6 +3675,10 @@ definitions:
         items:
           $ref: '#/definitions/resumedoc.Role'
         type: array
+      extra:
+        items:
+          $ref: '#/definitions/resumedoc.Extra'
+        type: array
       headings:
         description: Headings are the section headings as the resume writes them ("Work
           Experience", "My Journey"), in order
@@ -3679,12 +3695,24 @@ definitions:
         items:
           type: string
         type: array
+      skillGroups:
+        description: |-
+          Only resumes written in the resume writer have these. SkillGroups shows skills under labels (Skills still has
+          them all), Titles are the user's own section headings by section key, and Extra are sections of their own
+          (key ExtraKey(i) in Sections). Their text may have **bold** parts.
+        items:
+          $ref: '#/definitions/resumedoc.SkillGroup'
+        type: array
       skills:
         items:
           type: string
         type: array
       summary:
         type: string
+      titles:
+        additionalProperties:
+          type: string
+        type: object
     required:
     - achievements
     - certifications
@@ -3694,6 +3722,23 @@ definitions:
     - projects
     - skills
     - summary
+    type: object
+  resumedoc.Extra:
+    properties:
+      items:
+        items:
+          type: string
+        type: array
+      text:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+    required:
+    - items
+    - text
+    - title
     type: object
   resumedoc.Project:
     properties:
@@ -3768,6 +3813,18 @@ definitions:
     - institution
     - start
     type: object
+  resumedoc.SkillGroup:
+    properties:
+      label:
+        type: string
+      skills:
+        items:
+          type: string
+        type: array
+    required:
+    - label
+    - skills
+    type: object
   resumepickenum.ResumePick:
     enum:
     - SCORE
@@ -3786,6 +3843,19 @@ definitions:
     x-enum-varnames:
     - DRAFT
     - CONFIRMED
+  resumetex.Problem:
+    properties:
+      level:
+        type: string
+      line:
+        type: integer
+      message:
+        type: string
+    required:
+    - level
+    - line
+    - message
+    type: object
   roleenum.Role:
     enum:
     - ADMIN
@@ -4282,6 +4352,262 @@ definitions:
     - DRAFT
     - CONFIRMED
     - SUPERSEDED
+  writer.Card:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+      resumeId:
+        type: string
+        x-nullable: true
+      score:
+        description: ATS score at the last save, as shown
+        type: integer
+        x-nullable: true
+      template:
+        type: string
+      updatedAt:
+        type: string
+    required:
+    - id
+    - name
+    - resumeId
+    - score
+    - template
+    - updatedAt
+    type: object
+  writer.CreateRequest:
+    properties:
+      name:
+        type: string
+      resumeId:
+        maxLength: 32
+        type: string
+      source:
+        type: string
+      start:
+        enum:
+        - BLANK
+        - RESUME
+        - PASTE
+        type: string
+    required:
+    - name
+    - resumeId
+    - source
+    - start
+    type: object
+  writer.DetailResponse:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+      printRevision:
+        type: integer
+      printState:
+        allOf:
+        - $ref: '#/definitions/printstateenum.PrintState'
+        description: 'the PDF: READY and PrintRevision == Revision when it shows this
+          text'
+        enum:
+        - NONE
+        - PRINTING
+        - READY
+        - FAILED
+      resumeId:
+        type: string
+        x-nullable: true
+      revision:
+        type: integer
+      rewritesLeft:
+        type: integer
+      score:
+        description: ATS score at the last save, as shown
+        type: integer
+        x-nullable: true
+      source:
+        type: string
+      target:
+        type: string
+      template:
+        type: string
+      updatedAt:
+        type: string
+    required:
+    - id
+    - name
+    - printRevision
+    - printState
+    - resumeId
+    - revision
+    - rewritesLeft
+    - score
+    - source
+    - target
+    - template
+    - updatedAt
+    type: object
+  writer.ListResponse:
+    properties:
+      max:
+        type: integer
+      resumes:
+        items:
+          $ref: '#/definitions/writer.Card'
+        type: array
+    required:
+    - max
+    - resumes
+    type: object
+  writer.PreviewRequest:
+    properties:
+      contact:
+        allOf:
+        - $ref: '#/definitions/resumedoc.Contact'
+        x-nullable: true
+      doc:
+        allOf:
+        - $ref: '#/definitions/resumedoc.Doc'
+        x-nullable: true
+      source:
+        type: string
+      target:
+        type: string
+      template:
+        enum:
+        - LATEX
+        - CLASSIC
+        - MODERN
+        type: string
+    required:
+    - contact
+    - doc
+    - source
+    - target
+    - template
+    type: object
+  writer.PreviewResponse:
+    properties:
+      contact:
+        $ref: '#/definitions/resumedoc.Contact'
+      doc:
+        $ref: '#/definitions/resumedoc.Doc'
+      html:
+        type: string
+      problems:
+        items:
+          $ref: '#/definitions/resumetex.Problem'
+        type: array
+      report:
+        $ref: '#/definitions/ats.Report'
+      source:
+        type: string
+    required:
+    - contact
+    - doc
+    - html
+    - problems
+    - report
+    - source
+    type: object
+  writer.RewordRequest:
+    properties:
+      source:
+        type: string
+      target:
+        type: string
+    required:
+    - source
+    - target
+    type: object
+  writer.RewordResponse:
+    properties:
+      changed:
+        type: integer
+      removed:
+        items:
+          $ref: '#/definitions/resumedoc.Removed'
+        type: array
+      rewritesLeft:
+        type: integer
+      source:
+        type: string
+    required:
+    - changed
+    - removed
+    - rewritesLeft
+    - source
+    type: object
+  writer.SaveRequest:
+    properties:
+      contact:
+        allOf:
+        - $ref: '#/definitions/resumedoc.Contact'
+        x-nullable: true
+      doc:
+        allOf:
+        - $ref: '#/definitions/resumedoc.Doc'
+        x-nullable: true
+      editor:
+        description: Editor names the open editor and Save counts its saves, so a
+          save whose answer got lost can be sent again
+        maxLength: 32
+        type: string
+      name:
+        type: string
+      revision:
+        minimum: 1
+        type: integer
+      save:
+        minimum: 0
+        type: integer
+      source:
+        type: string
+      target:
+        type: string
+      template:
+        enum:
+        - LATEX
+        - CLASSIC
+        - MODERN
+        type: string
+    required:
+    - contact
+    - doc
+    - editor
+    - name
+    - revision
+    - save
+    - source
+    - target
+    - template
+    type: object
+  writer.SaveResponse:
+    properties:
+      revision:
+        type: integer
+      score:
+        type: integer
+      updatedAt:
+        type: string
+    required:
+    - revision
+    - score
+    - updatedAt
+    type: object
+  writer.UseResponse:
+    properties:
+      replaced:
+        description: a new version of the resume made from this one before
+        type: boolean
+      resumeId:
+        type: string
+    required:
+    - replaced
+    - resumeId
+    type: object
 info:
   contact: {}
   description: 'Backend API for JobStride: profile, resumes, search profiles, matched
@@ -5712,6 +6038,10 @@ paths:
         in: query
         name: minScore
         type: number
+      - description: 'new: newest posting first (default: best first)'
+        in: query
+        name: sort
+        type: string
       - description: Page
         in: query
         name: page
@@ -7116,6 +7446,268 @@ paths:
       summary: Search the skills dictionary
       tags:
       - Skills
+  /api/v1/writer/preview:
+    post:
+      consumes:
+      - application/json
+      description: The page as it prints, the ATS report and problems in the source.
+        Nothing is stored and no AI is used.
+      parameters:
+      - description: The resume as source, or as fields
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/writer.PreviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Page, report and problems
+          schema:
+            $ref: '#/definitions/writer.PreviewResponse'
+      summary: Preview while editing
+      tags:
+      - Resume writer
+  /api/v1/writer/resumes:
+    get:
+      description: The resumes you wrote in the resume writer, last changed first.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Written resumes
+          schema:
+            $ref: '#/definitions/writer.ListResponse'
+      summary: List written resumes
+      tags:
+      - Resume writer
+    post:
+      consumes:
+      - application/json
+      description: From an example (BLANK), one of your resumes (RESUME) or pasted
+        LaTeX (PASTE).
+      parameters:
+      - description: Where to start
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/writer.CreateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The new resume
+          schema:
+            $ref: '#/definitions/writer.DetailResponse'
+        "409":
+          description: Too many, or your resume isn't read yet
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Start a written resume
+      tags:
+      - Resume writer
+  /api/v1/writer/resumes/{id}:
+    get:
+      parameters:
+      - description: Written resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Source, settings and the state of its PDF
+          schema:
+            $ref: '#/definitions/writer.DetailResponse'
+      summary: Get a written resume
+      tags:
+      - Resume writer
+  /api/v1/writer/resumes/{id}/copy:
+    post:
+      parameters:
+      - description: Written resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The copy
+          schema:
+            $ref: '#/definitions/writer.DetailResponse'
+      summary: Copy a written resume
+      tags:
+      - Resume writer
+  /api/v1/writer/resumes/{id}/delete:
+    post:
+      description: A resume made from it for jobs stays.
+      parameters:
+      - description: Written resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: Deleted
+      summary: Delete a written resume
+      tags:
+      - Resume writer
+  /api/v1/writer/resumes/{id}/pdf:
+    get:
+      parameters:
+      - description: Written resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/pdf
+      responses:
+        "200":
+          description: PDF
+          schema:
+            type: file
+        "409":
+          description: Not printed yet
+          schema:
+            additionalProperties: true
+            type: object
+      summary: A written resume's PDF
+      tags:
+      - Resume writer
+  /api/v1/writer/resumes/{id}/print:
+    post:
+      description: Prints the saved text in the background; read the resume again
+        until printState is READY.
+      parameters:
+      - description: Written resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The resume with its print state
+          schema:
+            $ref: '#/definitions/writer.DetailResponse'
+      summary: Build the PDF
+      tags:
+      - Resume writer
+  /api/v1/writer/resumes/{id}/save:
+    post:
+      consumes:
+      - application/json
+      description: Refused when a newer revision is stored (edited in another tab).
+      parameters:
+      - description: Written resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The resume, and the revision it was edited from
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/writer.SaveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The new revision
+          schema:
+            $ref: '#/definitions/writer.SaveResponse'
+        "409":
+          description: Changed in another tab
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Save a written resume
+      tags:
+      - Resume writer
+  /api/v1/writer/resumes/{id}/tex:
+    get:
+      description: Compiles as it is on Overleaf.
+      parameters:
+      - description: Written resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/x-tex
+      responses:
+        "200":
+          description: The .tex file
+          schema:
+            type: file
+      summary: A written resume as a LaTeX file
+      tags:
+      - Resume writer
+  /api/v1/writer/resumes/{id}/use:
+    post:
+      description: Makes the PDF one of your resumes (a draft to confirm), or a new
+        version of the one it became before.
+      parameters:
+      - description: Written resume id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The resume it became
+          schema:
+            $ref: '#/definitions/writer.UseResponse'
+        "409":
+          description: PDF not ready, no free slot, or the resume is locked
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Use it for jobs
+      tags:
+      - Resume writer
+  /api/v1/writer/reword:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Rewords the summary and bullets (counted against the daily rewrites). Numbers, skills and names you
+        didn't write are put back. Nothing is stored.
+      parameters:
+      - description: The resume
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/writer.RewordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The reworded source
+          schema:
+            $ref: '#/definitions/writer.RewordResponse'
+        "429":
+          description: Today's rewrites are used
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Reword with AI
+      tags:
+      - Resume writer
   /health:
     get:
       description: Reports whether the API is up and the database is reachable.

@@ -41,6 +41,10 @@ type ResumeService interface {
 	SaveBuilder(ctx context.Context, userId string, resumeId string, req BuilderDocRequest) (ResumeResponse, httperror.AppError)
 	RenderVersion(ctx context.Context, versionId string, template string, final bool) httperror.AppError
 	Contact(ctx context.Context, userId string) resumedoc.Contact
+	RewriteDoc(ctx context.Context, userId string, doc resumedoc.Doc, text string, wanted []string,
+		known []string) (resumedoc.Doc, []resumedoc.Removed, httperror.AppError)
+	RewritesLeft(ctx context.Context, userId string) (int, httperror.AppError)
+	SkillDemand(ctx context.Context, userId string) ([]ats.Keyword, int, string)
 	DescribeMissing(ctx context.Context) (int, httperror.AppError)
 }
 

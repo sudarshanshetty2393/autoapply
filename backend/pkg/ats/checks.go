@@ -322,22 +322,30 @@ func (c *checker) keywords() []Keyword {
 		if k.Have {
 			covered += k.Share
 		} else if len(missing) < maxMissingSkills {
-			missing = append(missing, fmt.Sprintf("%s (%d%% %s)", k.Skill, int(math.Round(k.Share*percent)), jobs))
+			if c.in.Source == SourceJob {
+				missing = append(missing, k.Skill)
+			} else {
+				missing = append(missing, fmt.Sprintf("%s (%d%% %s)", k.Skill, int(math.Round(k.Share*percent)), jobs))
+			}
 		}
 		out = append(out, k)
 	}
 	if total > 0 {
 		c.scores[Keywords] = -int(math.Round(keywordsMax * (1 - covered/total)))
 	}
+	title, covers := "Skills your jobs ask for that the resume doesn't show", "Covers what your jobs ask for"
+	if c.in.Source == SourceJob {
+		title, covers = "Skills this job asks for that the resume doesn't show", "Covers what this job asks for"
+	}
 	if len(missing) > 0 {
 		c.findings = append(c.findings, Finding{
-			Area: Keywords, Level: IMPROVE, Title: "Skills your jobs ask for that the resume doesn't show",
+			Area: Keywords, Level: IMPROVE, Title: title,
 			Detail: "If you have these skills, name them in your skills and in the bullet where you used them. " +
 				"Only add skills you really have.",
 			Examples: missing,
 		})
 	} else {
-		c.add(Keywords, GOOD, 0, "Covers what your jobs ask for", "Your resume names the skills these jobs ask for most.")
+		c.add(Keywords, GOOD, 0, covers, "Your resume names the skills asked for most.")
 	}
 
 	return out

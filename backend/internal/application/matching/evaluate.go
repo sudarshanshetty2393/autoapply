@@ -1,7 +1,6 @@
 package matching
 
 import (
-	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -488,6 +487,7 @@ func (e Evaluator) checkSkills(c *Candidate, p entity.SearchProfile) string {
 // pickResume scores every usable resume and ranks them by score plus focus fit (the resume aimed at the job's
 // main stack gets up to FocusPoints more); within TieMargin the default resume (or one tagged for the job's role)
 // wins. Resumes within PickMargin of the best are a close call, returned in Close for the AI to decide.
+// The score only ranks: every job that passes the person's filters is a match, however weak, for them to decide on.
 func (e Evaluator) pickResume(c *Candidate, p entity.SearchProfile, u *UserData, tier int, ctc CtcResult) Outcome {
 	if len(u.Resumes) == 0 {
 		return Outcome{Stage: skipstageenum.SCORE, Reason: "no confirmed, active resume with skills"}
@@ -519,34 +519,23 @@ func (e Evaluator) pickResume(c *Candidate, p entity.SearchProfile, u *UserData,
 		}
 	})
 
-	// only resumes that reach the minimum can be picked: a resume ranked first for its focus but scoring below the
-	// minimum must not hide another that scores above it
-	eligible := slices.DeleteFunc(slices.Clone(choices), func(ch ResumeChoice) bool { return ch.Score.Total < float64(p.MinMatchScore) })
-	if len(eligible) == 0 {
-		top := slices.MaxFunc(choices, func(a, b ResumeChoice) int { return cmp.Compare(a.Score.Total, b.Score.Total) })
-		return Outcome{
-			Stage:  skipstageenum.SCORE,
-			Reason: fmt.Sprintf("best score %.1f is below your minimum %d (%s)", top.Score.Total, p.MinMatchScore, top.Resume.Resume.Name),
-		}
-	}
-
 	best := 0
-	for i := 1; i < len(eligible); i++ {
-		if eligible[0].Rank-eligible[i].Rank > e.TieMargin {
+	for i := 1; i < len(choices); i++ {
+		if choices[0].Rank-choices[i].Rank > e.TieMargin {
 			break
 		}
-		if preferOnTie(eligible[i].Resume, eligible[best].Resume, c.Analysis.RoleCategory) {
+		if preferOnTie(choices[i].Resume, choices[best].Resume, c.Analysis.RoleCategory) {
 			best = i
 		}
 	}
 	if best != 0 {
-		eligible[0], eligible[best] = eligible[best], eligible[0]
+		choices[0], choices[best] = choices[best], choices[0]
 	}
 
-	top := eligible[0]
+	top := choices[0]
 
 	var close []ResumeChoice
-	for _, ch := range eligible {
+	for _, ch := range choices {
 		if top.Rank-ch.Rank <= e.PickMargin && len(close) < max(e.PickMax, 1) {
 			close = append(close, ch)
 		}

@@ -37,6 +37,8 @@ type UserJobMatch struct {
 	ResumeReason    *string
 	// Picked: the user put this job in their matches themselves (Find jobs); a re-match leaves it alone
 	Picked bool
+	// ApprovedByUser: the user approved it, so a re-match keeps it queued; one queued by the apply mode has to earn it again
+	ApprovedByUser bool
 
 	// a resume tailored for this job (nil: none); written only by the tailoring, never by a re-match
 	Tailored      JSON[TailoredResume] `gorm:"type:jsonb"`

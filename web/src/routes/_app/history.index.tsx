@@ -24,7 +24,6 @@ import { Page, PageHeader } from '@/ui/page'
 import { Pager } from '@/ui/pager'
 import { Panel } from '@/ui/panel'
 import { Pill } from '@/ui/pill'
-import { ScoreRing } from '@/ui/score-ring'
 import { Segmented } from '@/ui/segmented'
 import { Select } from '@/ui/select'
 import { Skeleton } from '@/ui/skeleton'
@@ -448,11 +447,7 @@ function Row({ a }: { a: Application }) {
     <tr className="group relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3.5 transition-colors hover:bg-raised/50 md:table-row md:p-0">
       <td className="row-span-2 md:py-3.5 md:pr-3 md:pl-5">
         <div className="flex items-center gap-3">
-          {a.matchScore != null ? (
-            <ScoreRing score={a.matchScore} size={36} />
-          ) : (
-            <Monogram name={a.company} className="rounded-full" />
-          )}
+          <Monogram name={a.company} />
           <div className="hidden min-w-0 flex-col md:flex">
             <RoleLink a={a} />
           </div>
