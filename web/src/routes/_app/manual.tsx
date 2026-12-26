@@ -26,6 +26,7 @@ import {
   useSkip,
   useSnooze,
 } from '@/features/manual/queries'
+import { JobReferral } from '@/features/discover/write-panel'
 import { isWorkday, MANUAL_TABS, type ManualTab, REASONS } from '@/features/manual/reasons'
 import { cn } from '@/lib/cn'
 import { formatLpa, formatWhen } from '@/lib/format'
@@ -272,6 +273,8 @@ function Details({ d, onClose }: { d: ManualDetails; onClose: () => void }) {
         {it.matchReason ? ` ${it.matchReason}.` : ''}
       </p>
 
+      {waiting ? <JobReferral jobId={it.job.id} /> : null}
+
       <CopyPanel d={d} />
 
       {it.reason === 'NEEDS_INPUT' && it.questions?.length ? (
@@ -346,12 +349,19 @@ function CopyPanel({ d }: { d: ManualDetails }) {
 
 function CopyRow({ label, value, long }: { label: string; value: string; long?: boolean }) {
   return (
-    <div className="flex items-center gap-3 py-1.5 pr-1.5 pl-4">
-      <div className={cn('flex min-w-0 flex-1 gap-1', long ? 'flex-col py-1' : 'items-baseline gap-4')}>
-        <dt className={cn('shrink-0 text-[13px] text-muted', !long && 'w-28')}>{label}</dt>
-        <dd className={cn('min-w-0 text-sm', long ? 'break-words' : 'truncate')}>{value}</dd>
-      </div>
-      <CopyButton value={value} label={label} />
+    <div
+      className={cn(
+        'relative flex min-h-11 py-2.5 pr-12 pl-4',
+        long ? 'flex-col justify-center gap-1' : 'items-center gap-4',
+      )}
+    >
+      <dt className={cn('shrink-0 text-[13px] text-muted', !long && 'w-28')}>{label}</dt>
+      <dd className="min-w-0 text-sm">
+        <span className={cn('block', long ? 'break-words' : 'truncate')}>{value}</span>
+        <span className="absolute top-1/2 right-1.5 -translate-y-1/2">
+          <CopyButton value={value} label={label} />
+        </span>
+      </dd>
     </div>
   )
 }

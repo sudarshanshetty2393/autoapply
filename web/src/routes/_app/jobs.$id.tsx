@@ -8,7 +8,7 @@ import { FollowButton } from '@/features/discover/follow-button'
 import { FIT_VERDICT, FIT, modeLabel, salaryLabel, yearsLabel } from '@/features/discover/labels'
 import { Checks, SaveButton, SkillChips } from '@/features/discover/parts'
 import { type JobDetail, jobDetailQuery, usePickJob, useReviewJob } from '@/features/discover/queries'
-import { LettersPanel, ReferralPanel } from '@/features/discover/write-panel'
+import { LettersPanel, ReferralCard } from '@/features/discover/write-panel'
 import { cn } from '@/lib/cn'
 import { formatPostedInline } from '@/lib/format'
 import { Button } from '@/ui/button'
@@ -83,9 +83,9 @@ function Loaded({ job: j }: { job: JobDetail }) {
       </header>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-        {/* one column on a phone (fit, posting, referral, letters); on a wide screen two that fill up on their own */}
+        {/* one column on a phone (referral, fit, posting, letters); on a wide screen two that fill up on their own */}
         <div className="flex flex-col gap-6 max-lg:contents">
-          <div className="max-lg:order-2">
+          <div className="max-lg:order-3">
             <Description text={j.jdText} />
           </div>
           {j.open && j.resumeName ? (
@@ -95,14 +95,14 @@ function Loaded({ job: j }: { job: JobDetail }) {
           ) : null}
         </div>
         <div className="flex flex-col gap-6 max-lg:contents">
-          <div className="max-lg:order-1">
-            <FitPanel job={j} />
-          </div>
           {j.open && j.resumeName ? (
-            <div className="max-lg:order-3">
-              <ReferralPanel job={j} />
+            <div className="max-lg:order-1">
+              <ReferralCard job={j} />
             </div>
           ) : null}
+          <div className="max-lg:order-2">
+            <FitPanel job={j} />
+          </div>
         </div>
       </div>
     </>

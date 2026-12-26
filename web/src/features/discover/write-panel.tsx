@@ -1,4 +1,5 @@
-import { ExternalLink, Mail, PenLine } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { ExternalLink, Mail, PenLine, Users } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
@@ -8,14 +9,15 @@ import { Field } from '@/ui/field'
 import { Input, Textarea } from '@/ui/input'
 import { Panel, PanelHeader } from '@/ui/panel'
 import { Segmented } from '@/ui/segmented'
+import { Skeleton } from '@/ui/skeleton'
 
 import { gmailLink } from './labels'
-import { type Draft, type DraftKind, type JobDetail, useDraft } from './queries'
+import { type Draft, type DraftKind, type JobDetail, jobDetailQuery, useDraft } from './queries'
 
 const REFERRAL = [
   { value: 'LINKEDIN_NOTE', label: 'LinkedIn note' },
-  { value: 'REFERRAL_EMAIL', label: 'Message or email' },
-  { value: 'RECRUITER_EMAIL', label: 'To a recruiter' },
+  { value: 'REFERRAL_EMAIL', label: 'Message' },
+  { value: 'RECRUITER_EMAIL', label: 'Recruiter' },
 ]
 const LETTERS = [
   { value: 'COVER_LETTER', label: 'Cover letter' },
@@ -23,42 +25,83 @@ const LETTERS = [
 ]
 const NOTE_LIMIT = 300
 
-/** Who to ask at the company and what to write. The searches open LinkedIn as the user; nothing is sent for them. */
-export function ReferralPanel({ job }: { job: JobDetail }) {
+/**
+ * Asking for a referral: who to look for at the company and what to write. One card, the same wherever a job is open.
+ * The links open LinkedIn as the user; nothing is sent for them.
+ */
+export function ReferralCard({ job }: { job: JobDetail }) {
+  const [writing, setWriting] = useState(false)
   return (
-    <Panel className="flex flex-col gap-5 pb-5">
-      <PanelHeader
-        title="Ask for a referral"
-        description="Find someone on LinkedIn, then send them a short message. You send it yourself."
-      />
-      <ul className="flex flex-col divide-y divide-line border-y border-line">
+    <section
+      aria-labelledby={`referral-${job.id}`}
+      className="@container flex flex-col gap-4 rounded-panel border border-accent/40 bg-accent-soft/50 p-4 sm:p-5"
+    >
+      <div className="flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-ink">
+          <Users className="size-5" aria-hidden />
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 id={`referral-${job.id}`} className="text-[15px] leading-snug font-semibold">
+            Ask for a referral
+          </h3>
+          <p className="text-[13px] text-muted">
+            Find someone at {job.company} on LinkedIn and message them before you apply.
+          </p>
+        </div>
+      </div>
+      <ul aria-label="Who to ask, on LinkedIn" className="grid gap-2 @md:grid-cols-2">
         {job.people.map((p) => (
           <li key={p.label}>
             <a
               href={p.url}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-raised/50"
+              title={p.why}
+              className="flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-[13.5px] font-medium transition-colors hover:border-line-strong hover:bg-raised"
             >
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-sm font-medium">{p.label}</span>
-                <span className="text-[12.5px] text-muted">{p.why}</span>
-              </span>
-              <ExternalLink className="size-4 shrink-0 text-faint" aria-label="Opens LinkedIn" />
+              <span className="min-w-0 flex-1 truncate">{p.label}</span>
+              <ExternalLink className="size-3.5 shrink-0 text-faint" aria-label="Opens LinkedIn" />
             </a>
           </li>
         ))}
       </ul>
-      <Writer job={job} options={REFERRAL} withPerson />
-    </Panel>
+      {writing ? (
+        <div className="border-t border-line pt-4">
+          <Writer job={job} options={REFERRAL} withPerson />
+        </div>
+      ) : (
+        <Button variant="primary" className="self-start max-sm:w-full" onClick={() => setWriting(true)}>
+          <PenLine /> Write my message
+        </Button>
+      )}
+    </section>
   )
+}
+
+/** The referral card for a job known only by its id (a match, a job to apply to by hand). */
+export function JobReferral({ jobId }: { jobId: string }) {
+  const job = useQuery(jobDetailQuery(jobId))
+  if (job.isPending) return <Skeleton className="h-52 w-full rounded-panel" />
+  if (job.isError) {
+    return (
+      <p className="rounded-xl border border-line bg-surface px-3.5 py-3 text-[13px] text-muted">
+        Referral help couldn't be loaded.{' '}
+        <button type="button" className="text-accent underline" onClick={() => void job.refetch()}>
+          Try again
+        </button>
+      </p>
+    )
+  }
+  return job.data.open && job.data.resumeName && job.data.people.length ? <ReferralCard job={job.data} /> : null
 }
 
 export function LettersPanel({ job }: { job: JobDetail }) {
   return (
     <Panel className="flex flex-col gap-5 pb-5">
       <PanelHeader title="Cover letter and answers" description="Written from your resume, for this job." />
-      <Writer job={job} options={LETTERS} />
+      <div className="px-5">
+        <Writer job={job} options={LETTERS} />
+      </div>
     </Panel>
   )
 }
@@ -82,7 +125,7 @@ function Writer({
   const id = `draft-${options[0]!.value.toLowerCase()}`
 
   return (
-    <div className="flex flex-col gap-4 px-5">
+    <div className="flex flex-col gap-4">
       <Segmented
         label="What to write"
         value={kind}

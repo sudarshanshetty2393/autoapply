@@ -3,6 +3,7 @@ import { Check, ExternalLink, FlaskConical, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { JobReferral } from '@/features/discover/write-panel'
 import { resumesQuery } from '@/features/resumes/queries'
 import { categoryLabel } from '@/features/search/options'
 import { cn } from '@/lib/cn'
@@ -60,7 +61,7 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
   const [showAll, setShowAll] = useState(false)
 
   return (
-    <div className="flex flex-col gap-7 pb-28">
+    <div className="flex flex-col gap-7 pb-40 sm:pb-28">
       <section className="flex items-start gap-4">
         <Monogram name={m.job.company} className="size-14 rounded-2xl text-lg" />
         <div className="flex min-w-0 flex-col gap-1.5">
@@ -79,6 +80,8 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
           {m.statusReason ? <p className="text-[13px] text-faint">{m.statusReason}</p> : null}
         </div>
       </section>
+
+      {['REJECTED', 'EXPIRED', 'CANCELLED'].includes(m.status) ? null : <JobReferral jobId={m.job.id} />}
 
       <FitReview m={m} />
 
@@ -281,9 +284,9 @@ function Actions({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
             <FlaskConical /> Dry run now
           </Button>
         ) : null}
-        <span className="flex-1" />
         {reviewing ? (
-          <>
+          // on a phone the two decisions share a row of their own
+          <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1 sm:ml-auto">
             <Button
               variant="secondary"
               loading={reject.isPending}
@@ -317,7 +320,7 @@ function Actions({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
             >
               <Check /> Approve and queue
             </Button>
-          </>
+          </div>
         ) : null}
       </div>
     </div>
