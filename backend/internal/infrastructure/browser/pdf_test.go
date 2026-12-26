@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -60,6 +61,26 @@ func TestPrintedResumesReadCleanly(t *testing.T) {
 			if !bytes.Contains([]byte(text), []byte(want)) {
 				t.Errorf("%s: %q not read back from the PDF", tmpl, want)
 			}
+		}
+	}
+}
+
+func TestAPageAFewLinesTooLongStaysOnePage(t *testing.T) {
+	if os.Getenv("TEST_BROWSER") != "1" {
+		t.Skip("set TEST_BROWSER=1 to print with a real browser")
+	}
+	pool := NewPool(config.BrowserConfig{MaxPages: 1, Headless: true, BinPath: os.Getenv("BROWSER_BINPATH")})
+	defer pool.Close()
+	printer := PDFPrinter{Pool: pool}
+	for lines, want := range map[int]int{40: 1, 56: 1, 90: 2} { // 52 lines fill a page
+		html := `<style>@page{size:A4;margin:14mm 15mm} p{margin:0;font:10.2pt/1.42 Arial}</style>` +
+			strings.Repeat("<p>Built a service</p>", lines)
+		out, err := printer.PDF(context.Background(), []byte(html))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := len(pageMark.FindAllIndex(out, -1)); got != want {
+			t.Errorf("%d lines: %d pages, want %d", lines, got, want)
 		}
 	}
 }
