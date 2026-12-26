@@ -52,15 +52,24 @@ func TestASecondHeadingOfAKind(t *testing.T) {
 	}
 }
 
+// reading time must grow with the length, not its square; measured as a ratio, so a slow machine doesn't matter
 func TestBrokenNestingStaysCheap(t *testing.T) {
-	const size = 64 << 10
+	const small, times = 8 << 10, 8
+	fastest := func(part string, size int) time.Duration {
+		source, best := strings.Repeat(part, size/len(part)), time.Hour
+		for range 3 {
+			start := time.Now()
+			Parse(source)
+			best = min(best, time.Since(start))
+		}
+		return best
+	}
 	for _, part := range []string{`\x{`, `\textbf{`, `\\[`, `\item[`, `\'{`, `\href{a}{`} {
-		start := time.Now()
-		Parse(strings.Repeat(part, size/len(part)))
-		if took := time.Since(start); took > 500*time.Millisecond {
-			t.Errorf("%q took %s", part, took)
+		// 8 times the length: about 8 times as long when linear, 64 when quadratic
+		if ratio := float64(fastest(part, small*times)) / float64(fastest(part, small)); ratio > 3*times {
+			t.Errorf("%q: %d times the length took %.0f times as long", part, times, ratio)
 		} else {
-			t.Logf("%q took %s", part, took)
+			t.Logf("%q: %.1f", part, ratio)
 		}
 	}
 }
