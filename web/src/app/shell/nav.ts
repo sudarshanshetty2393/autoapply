@@ -1,5 +1,6 @@
 import {
   Building2,
+  Compass,
   FileText,
   History,
   Hand,
@@ -25,6 +26,7 @@ export interface NavItem {
 
 export const workNav: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+  { to: '/jobs', label: 'Find jobs', icon: Compass },
   { to: '/matches', label: 'Matches', icon: Radar, badge: 'review' },
   { to: '/manual', label: 'Apply by hand', icon: Hand, badge: 'queue' },
   { to: '/questions', label: 'Questions', icon: MessageCircleQuestion, badge: 'questions' },

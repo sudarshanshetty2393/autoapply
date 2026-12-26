@@ -1330,6 +1330,326 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/discover/check": {
+            "post": {
+                "description": "By its link when we have the job, else by its pasted description.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Check a job from elsewhere",
+                "parameters": [
+                    {
+                        "description": "The job",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/discover.CheckRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "How it fits",
+                        "schema": {
+                            "$ref": "#/definitions/discover.CheckResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs": {
+            "get": {
+                "description": "Every open job we read, scored for the resume in use, best first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Find jobs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Words in the title or company",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Narrow to my search",
+                        "name": "mine",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only saved jobs",
+                        "name": "saved",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Job categories, comma-separated",
+                        "name": "kinds",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "City keys, comma-separated",
+                        "name": "cities",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "REMOTE, HYBRID, ONSITE",
+                        "name": "modes",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "FRESHER, JUNIOR, MID or SENIOR",
+                        "name": "band",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "A skill the job mentions",
+                        "name": "skill",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Company id",
+                        "name": "companyId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Also jobs outside India",
+                        "name": "abroad",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Posted within days",
+                        "name": "days",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Lowest fit",
+                        "name": "minFit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "fit or new",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Jobs",
+                        "schema": {
+                            "$ref": "#/definitions/discover.ListResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}": {
+            "get": {
+                "description": "The posting, the parts of its score, and people searches for a referral.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Get a job with how well it fits",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Job",
+                        "schema": {
+                            "$ref": "#/definitions/discover.DetailResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/draft": {
+            "post": {
+                "description": "Written from the resume; sentences it does not support are taken out. Nothing is sent or stored.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Draft a cover letter, answer or message",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to write",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/discover.DraftRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Draft",
+                        "schema": {
+                            "$ref": "#/definitions/discover.DraftResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/pick": {
+            "post": {
+                "description": "Puts the job in review, whatever the search says about it; it can then be tailored for and approved.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Add a job to my matches",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The match",
+                        "schema": {
+                            "$ref": "#/definitions/discover.PickResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/review": {
+            "post": {
+                "description": "Counted in the monthly fit reviews.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Have the AI read my resume against the job",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Job with its review",
+                        "schema": {
+                            "$ref": "#/definitions/discover.DetailResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/save": {
+            "post": {
+                "description": "Save a job for later.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Save a job for later",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Done"
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/unsave": {
+            "post": {
+                "description": "Remove a saved job.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Remove a saved job",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Done"
+                    }
+                }
+            }
+        },
         "/api/v1/extension/lookup": {
             "get": {
                 "security": [
@@ -2019,6 +2339,42 @@ const docTemplate = `{
                         "description": "Tailored resume (state \\\"\\\" when there is none)",
                         "schema": {
                             "$ref": "#/definitions/tailor.TailoredResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/jobs/matched/{id}/tailored/pdf": {
+            "get": {
+                "description": "The file sent for this job, once the match was approved with it.",
+                "produces": [
+                    "application/pdf"
+                ],
+                "tags": [
+                    "Tailoring"
+                ],
+                "summary": "The tailored resume's PDF",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PDF",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
                         }
                     }
                 }
@@ -5580,13 +5936,25 @@ const docTemplate = `{
                 "NEVER",
                 "OK",
                 "FAILED",
-                "UNSUPPORTED"
+                "UNSUPPORTED",
+                "BLOCKED"
+            ],
+            "x-enum-comments": {
+                "BLOCKED": "the site lets people in but not crawlers"
+            },
+            "x-enum-descriptions": [
+                "",
+                "",
+                "",
+                "",
+                "the site lets people in but not crawlers"
             ],
             "x-enum-varnames": [
                 "NEVER",
                 "OK",
                 "FAILED",
-                "UNSUPPORTED"
+                "UNSUPPORTED",
+                "BLOCKED"
             ]
         },
         "ctcsourceenum.CtcSource": {
@@ -5820,6 +6188,528 @@ const docTemplate = `{
                 "DONE",
                 "FAILED"
             ]
+        },
+        "discover.Check": {
+            "type": "object",
+            "required": [
+                "key",
+                "note",
+                "score"
+            ],
+            "properties": {
+                "key": {
+                    "description": "TITLE, SKILLS or EXPERIENCE",
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "score": {
+                    "type": "integer"
+                }
+            }
+        },
+        "discover.CheckRequest": {
+            "type": "object",
+            "required": [
+                "text",
+                "title",
+                "url"
+            ],
+            "properties": {
+                "text": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string",
+                    "maxLength": 200
+                },
+                "url": {
+                    "type": "string",
+                    "maxLength": 1000
+                }
+            }
+        },
+        "discover.CheckResponse": {
+            "type": "object",
+            "required": [
+                "checks",
+                "fit",
+                "fitLabel",
+                "have",
+                "jobId",
+                "missing",
+                "resumeName"
+            ],
+            "properties": {
+                "checks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/discover.Check"
+                    }
+                },
+                "fit": {
+                    "type": "integer"
+                },
+                "fitLabel": {
+                    "type": "string"
+                },
+                "have": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "jobId": {
+                    "description": "set when it is a job we have: open its page",
+                    "type": "string"
+                },
+                "missing": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "resumeName": {
+                    "type": "string"
+                }
+            }
+        },
+        "discover.DetailResponse": {
+            "type": "object",
+            "required": [
+                "applyUrl",
+                "ats",
+                "botCanFill",
+                "canReview",
+                "checks",
+                "company",
+                "companyId",
+                "contactName",
+                "draftsLeft",
+                "expMax",
+                "expMin",
+                "fit",
+                "fitLabel",
+                "have",
+                "id",
+                "jdText",
+                "locations",
+                "matchId",
+                "matchStatus",
+                "missing",
+                "open",
+                "people",
+                "postedAt",
+                "resumeName",
+                "review",
+                "salaryCurrency",
+                "salaryMax",
+                "salaryMin",
+                "salaryPeriod",
+                "saved",
+                "title",
+                "workMode"
+            ],
+            "properties": {
+                "applyUrl": {
+                    "type": "string"
+                },
+                "ats": {
+                    "$ref": "#/definitions/atsenum.ATS"
+                },
+                "botCanFill": {
+                    "description": "the bot can fill this job's form",
+                    "type": "boolean"
+                },
+                "canReview": {
+                    "type": "boolean"
+                },
+                "checks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/discover.Check"
+                    }
+                },
+                "company": {
+                    "type": "string"
+                },
+                "companyId": {
+                    "type": "string"
+                },
+                "contactName": {
+                    "type": "string"
+                },
+                "draftsLeft": {
+                    "type": "integer"
+                },
+                "expMax": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "expMin": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "fit": {
+                    "description": "quick score, 0-100",
+                    "type": "integer"
+                },
+                "fitLabel": {
+                    "type": "string"
+                },
+                "have": {
+                    "description": "skills the job asks for that the resume shows",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "jdText": {
+                    "type": "string"
+                },
+                "locations": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "matchId": {
+                    "description": "the user's match for this job, \"\" when none",
+                    "type": "string"
+                },
+                "matchStatus": {
+                    "type": "string"
+                },
+                "missing": {
+                    "description": "… and that it doesn't",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "open": {
+                    "type": "boolean"
+                },
+                "people": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/discover.PeopleLink"
+                    }
+                },
+                "postedAt": {
+                    "type": "string"
+                },
+                "resumeName": {
+                    "type": "string"
+                },
+                "review": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/discover.Review"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "salaryCurrency": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "salaryMax": {
+                    "type": "number",
+                    "x-nullable": true
+                },
+                "salaryMin": {
+                    "type": "number",
+                    "x-nullable": true
+                },
+                "salaryPeriod": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "saved": {
+                    "type": "boolean"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "workMode": {
+                    "type": "string",
+                    "x-nullable": true
+                }
+            }
+        },
+        "discover.DraftRequest": {
+            "type": "object",
+            "required": [
+                "kind",
+                "person"
+            ],
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "COVER_LETTER",
+                        "WHY_ROLE",
+                        "LINKEDIN_NOTE",
+                        "REFERRAL_EMAIL",
+                        "RECRUITER_EMAIL"
+                    ]
+                },
+                "person": {
+                    "description": "Person is who it is written to (their first name), for messages",
+                    "type": "string",
+                    "maxLength": 60
+                }
+            }
+        },
+        "discover.DraftResponse": {
+            "type": "object",
+            "required": [
+                "body",
+                "draftsLeft",
+                "removed",
+                "subject"
+            ],
+            "properties": {
+                "body": {
+                    "type": "string"
+                },
+                "draftsLeft": {
+                    "type": "integer"
+                },
+                "removed": {
+                    "description": "sentences the fact check took out",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "subject": {
+                    "type": "string"
+                }
+            }
+        },
+        "discover.JobCard": {
+            "type": "object",
+            "required": [
+                "applyUrl",
+                "ats",
+                "company",
+                "companyId",
+                "expMax",
+                "expMin",
+                "fit",
+                "fitLabel",
+                "have",
+                "id",
+                "locations",
+                "matchId",
+                "matchStatus",
+                "missing",
+                "postedAt",
+                "salaryCurrency",
+                "salaryMax",
+                "salaryMin",
+                "salaryPeriod",
+                "saved",
+                "title",
+                "workMode"
+            ],
+            "properties": {
+                "applyUrl": {
+                    "type": "string"
+                },
+                "ats": {
+                    "$ref": "#/definitions/atsenum.ATS"
+                },
+                "company": {
+                    "type": "string"
+                },
+                "companyId": {
+                    "type": "string"
+                },
+                "expMax": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "expMin": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "fit": {
+                    "description": "quick score, 0-100",
+                    "type": "integer"
+                },
+                "fitLabel": {
+                    "type": "string"
+                },
+                "have": {
+                    "description": "skills the job asks for that the resume shows",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "locations": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "matchId": {
+                    "description": "the user's match for this job, \"\" when none",
+                    "type": "string"
+                },
+                "matchStatus": {
+                    "type": "string"
+                },
+                "missing": {
+                    "description": "… and that it doesn't",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "postedAt": {
+                    "type": "string"
+                },
+                "salaryCurrency": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "salaryMax": {
+                    "type": "number",
+                    "x-nullable": true
+                },
+                "salaryMin": {
+                    "type": "number",
+                    "x-nullable": true
+                },
+                "salaryPeriod": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "saved": {
+                    "type": "boolean"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "workMode": {
+                    "type": "string",
+                    "x-nullable": true
+                }
+            }
+        },
+        "discover.ListResponse": {
+            "type": "object",
+            "required": [
+                "fair",
+                "good",
+                "jobs",
+                "page",
+                "pageSize",
+                "resumeName",
+                "strong",
+                "total"
+            ],
+            "properties": {
+                "fair": {
+                    "type": "integer"
+                },
+                "good": {
+                    "type": "integer"
+                },
+                "jobs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/discover.JobCard"
+                    }
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "pageSize": {
+                    "type": "integer"
+                },
+                "resumeName": {
+                    "description": "ResumeName is the resume jobs are scored against; \"\" when the user has none ready (then nothing is scored)",
+                    "type": "string"
+                },
+                "strong": {
+                    "description": "how many of Total are strong, good and fair fits",
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "discover.PeopleLink": {
+            "type": "object",
+            "required": [
+                "label",
+                "url",
+                "why"
+            ],
+            "properties": {
+                "label": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "why": {
+                    "type": "string"
+                }
+            }
+        },
+        "discover.PickResponse": {
+            "type": "object",
+            "required": [
+                "matchId"
+            ],
+            "properties": {
+                "matchId": {
+                    "type": "string"
+                }
+            }
+        },
+        "discover.Review": {
+            "type": "object",
+            "required": [
+                "gaps",
+                "reasons",
+                "score",
+                "verdict"
+            ],
+            "properties": {
+                "gaps": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "score": {
+                    "type": "integer"
+                },
+                "verdict": {
+                    "type": "string"
+                }
+            }
         },
         "entity.FilledAnswer": {
             "type": "object",

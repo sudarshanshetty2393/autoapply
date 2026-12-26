@@ -46,6 +46,7 @@ type CompanyService interface {
 	RecheckApplyModes(ctx context.Context) (RecheckResult, httperror.AppError)
 	QueueCrawl(ctx context.Context, id string) httperror.AppError
 	QueueDueCrawls(ctx context.Context) (int, httperror.AppError)
+	ReadMissingFacts(ctx context.Context) (int, httperror.AppError)
 	CrawlCompany(ctx context.Context, id string, finalAttempt bool) httperror.AppError
 	SeedCompany(
 		ctx context.Context, name string, careersURL string, ats atsenum.ATS, boardToken string, companyType string,
@@ -301,6 +302,11 @@ func (s *companyService) QueueDueCrawls(ctx context.Context) (int, httperror.App
 
 	queued, paced := 0, 0
 	for _, c := range due {
+		// a site that turns crawlers away is only looked at again now and then
+		if c.CrawlStatus == crawlstatusenum.BLOCKED && c.LastCheckedAt != nil &&
+			c.LastCheckedAt.After(now.Add(-s.settings.BlockedInterval)) {
+			continue
+		}
 		at := time.Time{}
 		if slices.Contains(s.settings.PacedATS, c.ATS) {
 			if c.LastCheckedAt != nil && c.LastCheckedAt.After(now.Add(-s.settings.PacedInterval)) {

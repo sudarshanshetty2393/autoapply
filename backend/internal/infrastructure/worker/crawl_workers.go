@@ -21,6 +21,17 @@ func (w *CrawlDueCompaniesWorker) Work(ctx context.Context, _ *river.Job[queue.C
 	return asError(err)
 }
 
+// ReadJobFactsWorker reads the facts of stored jobs that have none yet.
+type ReadJobFactsWorker struct {
+	river.WorkerDefaults[queue.ReadJobFactsArgs]
+	companyService company.CompanyService
+}
+
+func (w *ReadJobFactsWorker) Work(ctx context.Context, _ *river.Job[queue.ReadJobFactsArgs]) error {
+	_, err := w.companyService.ReadMissingFacts(ctx)
+	return asError(err)
+}
+
 // CrawlCompanyWorker fetches one company's job board.
 type CrawlCompanyWorker struct {
 	river.WorkerDefaults[queue.CrawlCompanyArgs]

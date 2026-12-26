@@ -6,6 +6,8 @@ import { signIn, E2E_ADMIN_EMAIL, settled, skipSetup } from './helpers'
 // Every page, in both themes, checked against WCAG 2.1 A and AA. The admin user sees every page (Admin too).
 const PAGES = [
   '/',
+  '/jobs',
+  '/jobs?view=all',
   '/matches',
   '/manual',
   '/questions',

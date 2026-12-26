@@ -12,6 +12,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/dashboard"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/discover"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/extension"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/maintenance"
@@ -58,6 +59,7 @@ type InfraServices struct {
 	ApplierRegistry   *applier.Registry
 	BrowserPool       browser.Pool
 	TailorSettings    tailor.Settings
+	DiscoverSettings  discover.Settings
 	ApplySettings     apply.Settings
 	ApplyJobTimeout   time.Duration
 	CrawlJobTimeout   time.Duration
@@ -108,6 +110,10 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			TailorsPerDay: c.Resume.TailorsPerDay, PrintMaxAttempts: c.Resume.TailorPrintMaxAttempts, Location: location,
 			MaxBodyBytes: int64(c.Resume.BuilderMaxBodyKB) * bytesPerKB,
 		},
+		DiscoverSettings: discover.Settings{
+			DefaultDays: c.Discover.DefaultDays, SeenDays: c.Discover.SeenDays, PageSize: c.Discover.PageSize,
+			DraftsPerDay: c.Discover.DraftsPerDay, FitWeight: c.Match.FitWeight, MaxTextChars: c.Discover.MaxTextChars, Location: location,
+		},
 		MaxAnswerLength: c.Resume.MaxAnswerLength,
 		MaxSkillYears:   c.Resume.MaxSkillYears,
 		SearchSettings:  newSearchSettings(c.Search),
@@ -121,6 +127,9 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			PacedATS:          []atsenum.ATS{atsenum.WORKDAY},
 			PacedInterval:     time.Duration(c.Crawl.WorkdayIntervalHours) * time.Hour,
 			PacedSpacing:      time.Duration(c.Crawl.WorkdaySpacingMinutes) * time.Minute,
+			FactsBatch:        c.Crawl.FactsBatch,
+			BlockedInterval:   time.Duration(c.Crawl.BlockedRecheckDays) * 24 * time.Hour,
+			UnseenKeep:        time.Duration(c.Crawl.UnseenKeepDays) * 24 * time.Hour,
 		},
 		LLMRouter:        newLLMRouter(c),
 		MatchingSettings: newMatchingSettings(c),
@@ -389,7 +398,8 @@ func newSourceRegistry(c config.CrawlConfig) *source.Registry {
 	})
 
 	return source.NewRegistry(fetcher, source.Settings{
-		MaxDetailsPerCrawl: c.MaxDetailsPerCrawl, WorkdayMaxDetails: c.WorkdayMaxDetails, Country: c.OwnSiteCountry,
+		MaxDetailsPerCrawl: c.MaxDetailsPerCrawl, WorkdayMaxDetails: c.WorkdayMaxDetails,
+		WorkdayMaxPages: c.WorkdayMaxPages, Country: c.OwnSiteCountry,
 	})
 }
 

@@ -3,6 +3,7 @@ package matching
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/pgvector/pgvector-go"
@@ -55,6 +56,7 @@ type matchingService struct {
 	analyzer  Analyzer
 	evaluator Evaluator
 	settings  Settings
+	reviewing sync.Map // fit reviews being asked right now, by user, job and version
 	now       func() time.Time
 }
 
@@ -135,6 +137,10 @@ func (s *matchingService) RematchUser(ctx context.Context, userId string) httper
 	}
 
 	if err := s.repo.SkippedJobRepository.DeleteAllForUser(ctx, userId, nil); err != nil {
+		return err
+	}
+
+	if err := s.refreshPicked(ctx, userId); err != nil {
 		return err
 	}
 

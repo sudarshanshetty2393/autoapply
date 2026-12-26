@@ -20,8 +20,9 @@ type Repository struct {
 	SearchProfileRepository SearchProfileRepository
 	UserControlsRepository  UserControlsRepository
 
-	CompanyRepository CompanyRepository
-	JobRepository     JobRepository
+	CompanyRepository  CompanyRepository
+	JobRepository      JobRepository
+	SavedJobRepository SavedJobRepository
 
 	JDAnalysisRepository   JDAnalysisRepository
 	SalaryBandRepository   SalaryBandRepository
@@ -61,8 +62,9 @@ func NewRepository(db *gorm.DB) Repository {
 		SearchProfileRepository: NewSearchProfileRepository(db),
 		UserControlsRepository:  NewUserControlsRepository(db),
 
-		CompanyRepository: NewCompanyRepository(db),
-		JobRepository:     NewJobRepository(db),
+		CompanyRepository:  NewCompanyRepository(db),
+		JobRepository:      NewJobRepository(db),
+		SavedJobRepository: NewSavedJobRepository(db),
 
 		JDAnalysisRepository:   NewJDAnalysisRepository(db),
 		SalaryBandRepository:   NewSalaryBandRepository(db),

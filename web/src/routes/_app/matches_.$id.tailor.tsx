@@ -26,6 +26,7 @@ import {
   useTailor,
   useTailorPreview,
 } from '@/features/matches/queries'
+import { TailoredPdfLink } from '@/features/matches/tailoring'
 import { cn } from '@/lib/cn'
 import { Button } from '@/ui/button'
 import { ErrorState } from '@/ui/empty-state'
@@ -157,7 +158,8 @@ function Review({ id, title, t, editable }: { id: string; title: string; t: Tail
   const navigate = useNavigate()
   const [doc, setDoc] = useState<TailoredDoc>(t.doc)
   const [template, setTemplate] = useState<Template>(t.template as Template)
-  const edited = JSON.stringify(doc) !== JSON.stringify(t.doc) || template !== t.template
+  const textEdited = JSON.stringify(doc) !== JSON.stringify(t.doc)
+  const edited = textEdited || template !== t.template
   const preview = useTailorPreview(id, edited ? doc : undefined, template)
   const edit = useEditTailored(id)
   const approve = useApproveTailored(id)
@@ -179,6 +181,21 @@ function Review({ id, title, t, editable }: { id: string; title: string; t: Tail
     if (!dirty) return
     const saved = await edit.mutateAsync({ createdAt: t.createdAt, doc, template })
     setDoc(saved.doc) // as stored (trimmed), so it no longer reads as unsaved
+  }
+  // the look alone is saved as it is picked; with edits waiting, it is saved with them
+  const pickTemplate = (next: Template) => {
+    const before = template
+    setTemplate(next)
+    if (textEdited) return
+    edit.mutate(
+      { createdAt: t.createdAt, doc: t.doc, template: next },
+      {
+        onError: (e) => {
+          setTemplate(before)
+          toast.error(errorMessage(e))
+        },
+      },
+    )
   }
   const onApprove = async () => {
     try {
@@ -214,7 +231,7 @@ function Review({ id, title, t, editable }: { id: string; title: string; t: Tail
               >
                 Discard
               </Button>
-              {dirty ? (
+              {dirty && textEdited ? (
                 <Button
                   variant="secondary"
                   disabled={busy}
@@ -237,12 +254,13 @@ function Review({ id, title, t, editable }: { id: string; title: string; t: Tail
       />
 
       {!editable ? (
-        <p className="rounded-xl border border-line bg-surface px-4 py-3 text-[13px] text-muted">
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-surface px-4 py-3 text-[13px] text-muted">
           {t.state === 'READY'
             ? 'This job was approved with this resume; it is the one sent for it.'
             : t.state === 'PRINTING'
               ? 'Approved: the PDF is being built, then the job is applied to with it.'
               : 'This job has moved on, so the tailored resume can no longer be changed.'}
+          {t.state === 'READY' ? <TailoredPdfLink id={id} /> : null}
         </p>
       ) : null}
 
@@ -260,7 +278,7 @@ function Review({ id, title, t, editable }: { id: string; title: string; t: Tail
                 <Segmented
                   label="Template"
                   value={template}
-                  onChange={(v) => setTemplate(v as Template)}
+                  onChange={(v) => pickTemplate(v as Template)}
                   options={[
                     { value: 'MODERN', label: 'Modern' },
                     { value: 'CLASSIC', label: 'Classic' },

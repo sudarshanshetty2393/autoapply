@@ -2,6 +2,8 @@ package skills
 
 import (
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -81,5 +83,21 @@ func TestSearch(t *testing.T) {
 	got := Default().Search("spr", 5)
 	if len(got) == 0 || got[0].Name != "Spring Boot" {
 		t.Errorf("Search(spr) = %+v", got)
+	}
+}
+
+func TestSuggestIgnoresLettersAndWordsThatAreNotSkills(t *testing.T) {
+	d := Default()
+	for text, want := range map[string]string{
+		"You will make sure our R&D team at a Series C startup reports to the C-level.": "",
+		"C, C++ and R":                          "C,C++,R",
+		"C":                                     "C",
+		"Built with Make, golang; Node.JS too.": "Go,Make,Node.js",
+	} {
+		got := d.Suggest(text, 0)
+		slices.Sort(got)
+		if strings.Join(got, ",") != want {
+			t.Errorf("%q: %v, want %s", text, got, want)
+		}
 	}
 }

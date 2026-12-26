@@ -8,7 +8,7 @@ import (
 var (
 	rangeYears   = regexp.MustCompile(`(?i)(\d{1,2})\s*(?:-|–|to)\s*(\d{1,2})\s*\+?\s*(?:years?|yrs?)`)
 	plusYears    = regexp.MustCompile(`(?i)(\d{1,2})\s*\+\s*(?:years?|yrs?)`)
-	minimumYears = regexp.MustCompile(`(?i)(?:minimum|at least|min\.?|over)\s*(?:of\s*)?(\d{1,2})\s*(?:years?|yrs?)`)
+	minimumYears = regexp.MustCompile(`(?i)(?:minimum|at least|min\.?|over|more than)\s*(?:of\s*)?(\d{1,2})\s*(?:years?|yrs?)`)
 	plainYears   = regexp.MustCompile(`(?i)(\d{1,2})\s*(?:years?|yrs?)\s+(?:of\s+)?(?:\w+\s+){0,3}experience`)
 )
 

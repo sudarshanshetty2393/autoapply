@@ -146,7 +146,18 @@ func (s *matchingService) matchForUser(
 	unused := []string{}
 	err = s.repo.Transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
 		unused = unused[:0]
+		// the AI may have taken a while: a match the user picked, approved or rejected meanwhile stays as they left it
+		if err := s.repo.UserRepository.LockById(ctx, userId, tx); err != nil {
+			return err
+		}
+		current, err := s.repo.UserJobMatchRepository.GetByUserJobs(ctx, userId, jobIds, tx)
+		if err != nil {
+			return err
+		}
 		for _, d := range decisions {
+			if d.overtaken(current) {
+				continue
+			}
 			c, prior, hasPrior, best, bestProfile, wantsAnalysis := d.c, d.prior, d.hasPrior, d.best, d.bestProfile, d.wantsAnalysis
 
 			switch {
@@ -163,10 +174,8 @@ func (s *matchingService) matchForUser(
 				if !hasPrior {
 					created++
 				}
-				for _, p := range profiles {
-					if err := s.repo.SkippedJobRepository.DeleteForJob(ctx, userId, c.Job.ID, p.ID, tx); err != nil {
-						return err
-					}
+				if err := s.clearSkips(ctx, tx, userId, c.Job.ID, profiles); err != nil {
+					return err
 				}
 			case hasPrior && !wantsAnalysis:
 				if err := s.repo.UserJobMatchRepository.Delete(ctx, prior.ID, tx); err != nil {
@@ -206,6 +215,25 @@ type matchDecision struct {
 	wantsReview   bool
 }
 
+// overtaken: the match changed since it was read (picked, approved, rejected…), so the decision no longer holds.
+func (d matchDecision) overtaken(current map[string]entity.UserJobMatch) bool {
+	now, has := current[d.c.Job.ID]
+
+	return has != d.hasPrior || has && (now.Picked != d.prior.Picked || now.Status != d.prior.Status)
+}
+
+func (s *matchingService) clearSkips(
+	ctx context.Context, tx *gorm.DB, userId string, jobId string, profiles []entity.SearchProfile,
+) httperror.AppError {
+	for _, p := range profiles {
+		if err := s.repo.SkippedJobRepository.DeleteForJob(ctx, userId, jobId, p.ID, tx); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // decide runs every job through the user's profiles, settles close calls between resumes and blends in fit reviews.
 // Jobs whose match the user has acted on (Locked statuses) are left alone.
 func (s *matchingService) decide(
@@ -218,7 +246,8 @@ func (s *matchingService) decide(
 	)
 	for _, c := range candidates {
 		prior, hasPrior := existing[c.Job.ID]
-		if hasPrior && slices.Contains(matchstatusenum.Locked, prior.Status) {
+		// a job the user picked is theirs to decide on, whatever their search says
+		if hasPrior && (prior.Picked || slices.Contains(matchstatusenum.Locked, prior.Status)) {
 			continue
 		}
 
@@ -657,4 +686,46 @@ func valueOr(v *string, fallback string) string {
 	}
 
 	return *v
+}
+
+// refreshPicked moves the jobs the user picked, which re-matching leaves alone, to the resume in use: the same
+// resume's current version, or the default one when that resume is gone. One approved with a tailored file keeps it.
+func (s *matchingService) refreshPicked(ctx context.Context, userId string) httperror.AppError {
+	resumes, err := s.repo.ResumeRepository.GetUsableByUserId(ctx, userId, nil)
+	if err != nil {
+		return err
+	}
+	resumes = slices.DeleteFunc(resumes, func(r entity.Resume) bool { return r.CurrentVersionId == nil })
+	if len(resumes) == 0 {
+		return nil
+	}
+
+	return s.repo.Transactor.WithTransaction(ctx, func(tx *gorm.DB) httperror.AppError {
+		if err := s.repo.UserRepository.LockById(ctx, userId, tx); err != nil {
+			return err
+		}
+		picked, err := s.repo.UserJobMatchRepository.PickedWaiting(ctx, userId, tx)
+		if err != nil {
+			return err
+		}
+		for _, m := range picked {
+			use := resumes[0]
+			if i := slices.IndexFunc(resumes, func(r entity.Resume) bool { return r.ID == m.ResumeId }); i >= 0 {
+				use = resumes[i]
+			}
+			if m.ResumeVersionId == *use.CurrentVersionId {
+				continue
+			}
+			if m.ResumeId != use.ID {
+				reason := use.Name + ": the resume you had picked is gone"
+				m.ResumePick, m.ResumeReason = resumepickenum.SCORE, &reason
+			}
+			m.ResumeId, m.ResumeVersionId = use.ID, *use.CurrentVersionId
+			if _, err := s.repo.UserJobMatchRepository.Save(ctx, m, tx); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
 }

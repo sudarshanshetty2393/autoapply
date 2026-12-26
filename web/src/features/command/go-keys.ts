@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 /** "g" then a letter jumps to a page, like Gmail and GitHub. */
 export const GO_KEYS: Record<string, string> = {
   d: '/',
+  j: '/jobs',
   m: '/matches',
   l: '/manual',
   q: '/questions',

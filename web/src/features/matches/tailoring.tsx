@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, Sparkles, Wand2 } from 'lucide-react'
+import { ArrowRight, ExternalLink, Sparkles, Wand2 } from 'lucide-react'
 
 import { Button } from '@/ui/button'
 import { Skeleton } from '@/ui/skeleton'
@@ -21,13 +21,19 @@ export function Tailoring({ m }: { m: MatchDetail }) {
   if (tailored.isPending) return reviewing ? <Skeleton className="h-20 w-full" /> : null
 
   if (!reviewing) {
-    if (!t || t.state === 'PROPOSED' || !['QUEUED', 'APPLYING'].includes(m.status)) return null
+    const applying = ['QUEUED', 'APPLYING'].includes(m.status)
+    if (!t || !(t.state === 'READY' || (t.state === 'PRINTING' && applying))) return null
     return (
       <p className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-3 text-[13px]">
         <Wand2 className="size-4 shrink-0 text-gold" aria-hidden />
-        {t.state === 'READY'
-          ? 'Applying with your resume tailored for this job.'
-          : 'Building your tailored resume; applying waits for it.'}
+        <span className="flex-1">
+          {t.state !== 'READY'
+            ? 'Building your tailored resume; applying waits for it.'
+            : applying
+              ? 'Applying with your resume tailored for this job.'
+              : 'This job has its own tailored resume.'}
+        </span>
+        {t.state === 'READY' ? <TailoredPdfLink id={m.id} /> : null}
       </p>
     )
   }
@@ -58,5 +64,19 @@ export function Tailoring({ m }: { m: MatchDetail }) {
         </Link>
       </Button>
     </section>
+  )
+}
+
+/** Opens the printed PDF: the exact file this job gets. */
+export function TailoredPdfLink({ id }: { id: string }) {
+  return (
+    <a
+      href={`/api/v1/jobs/matched/${id}/tailored/pdf`}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+    >
+      View the PDF <ExternalLink className="size-3.5" aria-hidden />
+    </a>
   )
 }

@@ -23,6 +23,9 @@ import (
 var (
 	ErrRobotsDisallowed = errors.New("blocked by robots.txt")
 	ErrNotFound         = errors.New("board not found")
+	// ErrChallenged: the site answers our crawler with a "prove you are human" check. That is a refusal, not a rate
+	// limit: it isn't retried or worked around, only looked at again much later.
+	ErrChallenged = errors.New("the site only lets people in, not crawlers")
 )
 
 const (
@@ -272,6 +275,10 @@ func (f *Fetcher) send(
 
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, "", fmt.Errorf("%w: %s", ErrNotFound, rawURL)
+	}
+
+	if strings.EqualFold(resp.Header.Get("Cf-Mitigated"), "challenge") {
+		return nil, "", fmt.Errorf("%w: %s", ErrChallenged, rawURL)
 	}
 
 	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {

@@ -23,6 +23,13 @@ type JobRepository interface {
 	GetAllByCompanyId(ctx context.Context, companyId string, db *gorm.DB) ([]entity.Job, httperror.AppError)
 	GetOpenByCompanyId(ctx context.Context, companyId string, limit int, db *gorm.DB) ([]entity.Job, httperror.AppError)
 	GetOpenIds(ctx context.Context, postedAfter time.Time, db *gorm.DB) ([]string, httperror.AppError)
+	// GetWithoutFacts returns open jobs whose facts haven't been read; SaveFacts stores the facts of these jobs
+	GetWithoutFacts(ctx context.Context, limit int, db *gorm.DB) ([]entity.Job, httperror.AppError)
+	SaveFacts(ctx context.Context, jobs []entity.Job, db *gorm.DB) httperror.AppError
+	// Discover returns the jobs a Find jobs search covers, with only what scoring needs
+	Discover(ctx context.Context, f JobFilter, db *gorm.DB) ([]JobBrief, httperror.AppError)
+	// FindOpenByURL returns the open job a posting's link belongs to, "" when we don't have it
+	FindOpenByURL(ctx context.Context, rawURL string, db *gorm.DB) (string, httperror.AppError)
 	TouchSeen(ctx context.Context, ids []string, now time.Time, db *gorm.DB) httperror.AppError
 	CloseByIds(ctx context.Context, ids []string, now time.Time, db *gorm.DB) httperror.AppError
 	CountOpenByCompanyId(ctx context.Context, companyId string, db *gorm.DB) (int64, httperror.AppError)
@@ -121,7 +128,7 @@ func (u jobRepository) GetAllByCompanyId(ctx context.Context, companyId string, 
 
 	var jobs []entity.Job
 
-	err := tx.WithContext(ctx).Select("id", "external_id", "jd_hash", "status", "title", "first_seen_at").
+	err := tx.WithContext(ctx).Select("id", "external_id", "jd_hash", "status", "title", "first_seen_at", "last_seen_at").
 		Where("company_id = ?", companyId).Find(&jobs).Error
 	if err != nil {
 		logger.GetLogger().ErrorCtx(ctx, "getting jobs of company %s failed: %v", companyId, err)
@@ -264,4 +271,46 @@ func (u jobRepository) DeleteClosedUnused(ctx context.Context, closedBefore time
 	}
 
 	return res.RowsAffected, nil
+}
+
+func (u jobRepository) GetWithoutFacts(ctx context.Context, limit int, db *gorm.DB) ([]entity.Job, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var jobs []entity.Job
+	err := tx.WithContext(ctx).Select("id", "title", "locations", "work_mode", "experience_text", "jd_text").
+		Where("status = ? AND NOT facts_read", jobstatusenum.OPEN).Limit(limit).Find(&jobs).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting jobs without facts failed: %v", err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting jobs failed")
+	}
+
+	return jobs, nil
+}
+
+func (u jobRepository) SaveFacts(ctx context.Context, jobs []entity.Job, db *gorm.DB) httperror.AppError {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	err := tx.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, j := range jobs {
+			err := tx.Exec(`UPDATE jobs SET kinds = ?, software = ?, level = ?, in_india = ?, cities = ?, exp_min = ?, exp_max = ?,
+				skills = ?, facts_read = true WHERE id = ?`, j.Kinds, j.Software, j.Level, j.InIndia, j.Cities, j.ExpMin, j.ExpMax,
+				j.Skills, j.ID).Error
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "saving job facts failed: %v", err)
+		return httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "saving jobs failed")
+	}
+
+	return nil
 }

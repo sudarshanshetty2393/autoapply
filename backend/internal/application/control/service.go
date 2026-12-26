@@ -230,7 +230,7 @@ func (s *controlService) GetOrCreate(ctx context.Context, userId string) (entity
 
 	d := s.settings
 
-	return s.controlsRepo.Save(ctx, entity.UserControls{
+	created, err := s.controlsRepo.Save(ctx, entity.UserControls{
 		UserId:                 userId,
 		State:                  controlstateenum.STOPPED,
 		DryRun:                 d.DefaultDryRun,
@@ -241,6 +241,15 @@ func (s *controlService) GetOrCreate(ctx context.Context, userId string) (entity
 		ActiveHoursEnd:         d.DefaultActiveHoursEnd,
 		Timezone:               d.DefaultTimezone,
 	}, nil)
+	if err == nil {
+		return created, nil
+	}
+	// a new user's first page asks for them several times at once: another request made them
+	if made, getErr := s.controlsRepo.GetByUserId(ctx, userId, nil); getErr == nil && made != nil {
+		return *made, nil
+	}
+
+	return entity.UserControls{}, err
 }
 
 func (s *controlService) apply(c *entity.UserControls, req UpdateControlsRequest) httperror.AppError {

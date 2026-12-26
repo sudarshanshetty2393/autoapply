@@ -23,6 +23,13 @@ type RenderResumeArgs struct {
 
 func (RenderResumeArgs) Kind() string { return KindRenderResume }
 
+const KindReadJobFacts = "read_job_facts"
+
+// ReadJobFactsArgs reads the facts of stored jobs that have none yet (periodic catch-up after a deploy).
+type ReadJobFactsArgs struct{}
+
+func (ReadJobFactsArgs) Kind() string { return KindReadJobFacts }
+
 const KindRenderTailored = "render_tailored"
 
 // RenderTailoredArgs asks the worker to print a resume tailored for one match, once the user approved it.

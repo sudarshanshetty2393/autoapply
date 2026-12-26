@@ -32,3 +32,6 @@ var MatchStatusEnumMap = map[string]MatchStatus{
 
 // Locked statuses are past the decision point: re-matching never changes them.
 var Locked = []MatchStatus{APPLYING, APPLIED, DRY_RUN, NEEDS_INPUT, BLOCKED, FAILED, REJECTED, EXPIRED}
+
+// Unsent statuses ended with nothing sent: the job can be brought back to review.
+var Unsent = []MatchStatus{REJECTED, CANCELLED, EXPIRED}

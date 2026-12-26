@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -26,14 +27,15 @@ type Skill struct {
 }
 
 type Dictionary struct {
-	skills   []Skill
-	byLookup map[string]string
-	patterns []pattern
+	skills    []Skill
+	byLookup  map[string]string
+	oneLetter []pattern
+	byStart   map[string][]pattern // by the term's first two letters, lower case
 }
 
 type pattern struct {
 	name   string
-	re     *regexp.Regexp
+	term   string // lower case, unless strict
 	strict bool
 }
 
@@ -56,38 +58,88 @@ func Default() *Dictionary {
 }
 
 func New(list []Skill) *Dictionary {
-	d := &Dictionary{skills: list, byLookup: map[string]string{}}
+	d := &Dictionary{skills: list, byLookup: map[string]string{}, byStart: map[string][]pattern{}}
 
 	for _, s := range list {
 		d.byLookup[strings.ToLower(s.Name)] = s.Name
 
 		// a skill with strict spellings (Go, C, R) matches its name only strictly
 		if len(s.Strict) == 0 {
-			d.patterns = append(d.patterns, pattern{name: s.Name, re: wordPattern(s.Name, false)})
+			d.add(pattern{name: s.Name, term: asciiLower(s.Name)})
 		}
 
 		for _, a := range s.Aliases {
 			d.byLookup[strings.ToLower(a)] = s.Name
-			d.patterns = append(d.patterns, pattern{name: s.Name, re: wordPattern(a, false)})
+			d.add(pattern{name: s.Name, term: asciiLower(a)})
 		}
 
 		for _, st := range s.Strict {
-			d.patterns = append(d.patterns, pattern{name: s.Name, re: wordPattern(st, true), strict: true})
+			d.add(pattern{name: s.Name, term: st, strict: true})
 		}
 	}
 
 	return d
 }
 
-// wordPattern finds term; whole-word boundaries are checked by isWholeWord.
-func wordPattern(term string, caseSensitive bool) *regexp.Regexp {
-	flags := "(?i)"
-	if caseSensitive {
-		flags = ""
+func (d *Dictionary) add(p pattern) {
+	// a one-letter term is compared at every word that starts with its letter
+	key := startKey(asciiLower(p.term))
+	d.byStart[key] = append(d.byStart[key], p)
+	if len(p.term) == 1 {
+		d.oneLetter = append(d.oneLetter, p)
+	}
+}
+
+// startingAt lists the terms that may start this text.
+func (d *Dictionary) startingAt(lower string) []pattern {
+	found := d.byStart[startKey(lower)]
+	for _, p := range d.oneLetter {
+		if len(lower) > 1 && lower[0] == asciiLower(p.term)[0] {
+			return append(slices.Clone(found), d.oneLetter...)
+		}
 	}
 
-	return regexp.MustCompile(flags + regexp.QuoteMeta(term))
+	return found
 }
+
+// startKey is the first two bytes of a lower-case text.
+func startKey(lower string) string {
+	return lower[:min(len(lower), startKeyLen)]
+}
+
+const startKeyLen = 2
+
+// asciiLower lower-cases A-Z only, so every byte keeps its place.
+func asciiLower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			b[i] = c + ('a' - 'A')
+		}
+	}
+
+	return string(b)
+}
+
+// partOfAnotherTerm: the letter of a one-letter skill belongs to something else: "R&D", "C-level", "C.V.", "Series C".
+func partOfAnotherTerm(text string, start int, end int) bool {
+	if end-start != 1 {
+		return false
+	}
+	before, after := text[:start], text[end:]
+	if strings.HasPrefix(after, "&") || strings.HasSuffix(before, "&") || joinedLetter.MatchString(after) {
+		return true
+	}
+
+	return lettered.MatchString(before[max(0, len(before)-letteredLen):])
+}
+
+const letteredLen = 12
+
+var (
+	joinedLetter = regexp.MustCompile(`^[-.’'][A-Za-z]`)
+	lettered     = regexp.MustCompile(`(?i)\b(series|grade|tier|class|category|type|level|vitamin|plan|group|part|round|[a-z]\.)\s?$`)
+)
 
 // isWholeWord reports whether text[start:end] is not part of a longer word, so
 // "java" does not match inside "javascript" and "c" not inside "c++".
@@ -127,24 +179,7 @@ func (d *Dictionary) Normalize(skill string) string {
 // Suggest returns the skills mentioned in text, most frequent first. When matches
 // overlap ("Spring Boot" and "Spring"), only the longest one counts.
 func (d *Dictionary) Suggest(text string, limit int) []string {
-	type span struct {
-		start, end int
-		name       string
-	}
-
-	var spans []span
-
-	for _, p := range d.patterns {
-		for _, m := range p.re.FindAllStringIndex(text, -1) {
-			if !isWholeWord(text, m[0], m[1]) {
-				continue
-			}
-			if p.strict && followedByLowercaseWord(text, m[1]) {
-				continue
-			}
-			spans = append(spans, span{start: m[0], end: m[1], name: p.name})
-		}
-	}
+	spans := d.find(text)
 
 	sort.SliceStable(spans, func(i, j int) bool {
 		return spans[i].end-spans[i].start > spans[j].end-spans[j].start
@@ -236,4 +271,38 @@ func followedByLowercaseWord(text string, pos int) bool {
 	}
 
 	return unicode.IsLower(rest[1])
+}
+
+// span is one place a skill is named.
+type span struct {
+	start, end int
+	name       string
+}
+
+func (d *Dictionary) find(text string) []span {
+	// One pass over the text: a term can only start where a word does, and only the terms with the same first
+	// two letters are compared there.
+	var spans []span
+	lower := asciiLower(text)
+	afterWord := false
+
+	for i, r := range text {
+		starts := !afterWord
+		afterWord = isWordRune(r)
+		if !starts {
+			continue
+		}
+		for _, p := range d.startingAt(lower[i:]) {
+			end := i + len(p.term)
+			if p.strict && !strings.HasPrefix(text[i:], p.term) || !p.strict && !strings.HasPrefix(lower[i:], p.term) {
+				continue
+			}
+			if !isWholeWord(text, i, end) || p.strict && (followedByLowercaseWord(text, end) || partOfAnotherTerm(text, i, end)) {
+				continue
+			}
+			spans = append(spans, span{start: i, end: end, name: p.name})
+		}
+	}
+
+	return spans
 }

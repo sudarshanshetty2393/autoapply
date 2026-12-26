@@ -8,6 +8,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodeenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 )
@@ -144,5 +145,25 @@ func TestFitReviewFlow(t *testing.T) {
 	other := queue.FitReviewArgs{UserId: f.user.ID, JobId: f.jobs["java"].ID, ResumeVersionId: args.ResumeVersionId}
 	if err := f.svc.ReviewFit(ctx, other); err != nil || ai.calls != 1 {
 		t.Errorf("over the limit: err %v, AI calls %d", err, ai.calls)
+	}
+}
+
+func TestAPickedJobFollowsTheResume(t *testing.T) {
+	f := setup(t, applymodeenum.REVIEW_FIRST)
+	ctx := context.Background()
+	var resume entity.Resume
+	must(t, f.tx.Where("user_id = ?", f.user.ID).First(&resume).Error)
+	m := entity.UserJobMatch{
+		UserId: f.user.ID, JobId: f.jobs["good"].ID, CompanyId: f.jobs["good"].CompanyId, ResumeId: resume.ID,
+		ResumeVersionId: *resume.CurrentVersionId, Status: matchstatusenum.REVIEW, Picked: true, DedupHash: "picked",
+	}
+	must(t, f.tx.Create(&m).Error)
+	must(t, f.tx.Model(&m).Update("resume_version_id", "old-version").Error)
+	if err := f.svc.RematchUser(ctx, f.user.ID); err != nil {
+		t.Fatal(err.Message)
+	}
+	must(t, f.tx.First(&m, "id = ?", m.ID).Error)
+	if m.ResumeVersionId != *resume.CurrentVersionId || m.Status != matchstatusenum.REVIEW {
+		t.Errorf("version %s, status %s", m.ResumeVersionId, m.Status)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/dashboard"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/discover"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/extension"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
@@ -50,12 +51,14 @@ type Services struct {
 	OnboardingService   onboarding.OnboardingService
 	DashboardService    dashboard.DashboardService
 
-	AuthSettings    auth.Settings
-	ResumeSettings  resume.Settings
-	TailorSettings  tailor.Settings
-	ApplyJobTimeout time.Duration
-	CrawlJobTimeout time.Duration
-	RateLimit       config.RateLimitConfig
+	AuthSettings     auth.Settings
+	ResumeSettings   resume.Settings
+	TailorSettings   tailor.Settings
+	DiscoverService  discover.DiscoverService
+	DiscoverSettings discover.Settings
+	ApplyJobTimeout  time.Duration
+	CrawlJobTimeout  time.Duration
+	RateLimit        config.RateLimitConfig
 }
 
 func NewServices(repository repository.Repository, infraServices InfraServices) Services {
@@ -89,6 +92,9 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 	resumeService := newResumeService(repository, infraServices, matchingService)
 	tailorService := tailor.NewTailorService(repository, infraServices.JobQueue, infraServices.FileStorage, infraServices.LLMRouter,
 		resumeService, browser.PDFPrinter{Pool: infraServices.BrowserPool}, infraServices.TailorSettings)
+
+	discoverService := discover.NewDiscoverService(repository, infraServices.JobQueue, infraServices.LLMRouter, matchingService,
+		infraServices.ApplierRegistry, resumeService, infraServices.FileStorage, infraServices.DiscoverSettings)
 
 	searchService := searchprofile.NewSearchProfileService(repository.SearchProfileRepository, matchingService, infraServices.SearchSettings)
 
@@ -133,6 +139,8 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		AuthSettings:     infraServices.AuthSettings,
 		ResumeSettings:   infraServices.ResumeSettings,
 		TailorSettings:   infraServices.TailorSettings,
+		DiscoverService:  discoverService,
+		DiscoverSettings: infraServices.DiscoverSettings,
 		ApplyJobTimeout:  infraServices.ApplyJobTimeout,
 		CrawlJobTimeout:  infraServices.CrawlJobTimeout,
 		RateLimit:        infraServices.RateLimit,

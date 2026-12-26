@@ -35,6 +35,8 @@ type UserJobMatch struct {
 	StatusReason    *string
 	ResumePick      resumepickenum.ResumePick
 	ResumeReason    *string
+	// Picked: the user put this job in their matches themselves (Find jobs); a re-match leaves it alone
+	Picked bool
 
 	// a resume tailored for this job (nil: none); written only by the tailoring, never by a re-match
 	Tailored      JSON[TailoredResume] `gorm:"type:jsonb"`

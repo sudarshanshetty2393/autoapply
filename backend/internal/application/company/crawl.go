@@ -57,9 +57,20 @@ func (s *companyService) CrawlCompany(ctx context.Context, id string, finalAttem
 	} else {
 		records, fetchErr = src.FetchJobs(ctx, *company)
 	}
+	// a list read in part is saved like a whole one, except that unseen jobs stay open
+	partial := errors.Is(fetchErr, source.ErrPartialList)
+	if partial {
+		log.InfoCtx(ctx, "crawl of %s: %v", company.Name, fetchErr)
+		fetchErr = nil
+	}
 	if fetchErr != nil {
-		permanent := errors.Is(fetchErr, source.ErrNotFound) || errors.Is(fetchErr, source.ErrRobotsDisallowed)
-		if markErr := s.markCrawl(ctx, *company, crawlstatusenum.FAILED, fetchErr.Error()); markErr != nil {
+		permanent := errors.Is(fetchErr, source.ErrNotFound) || errors.Is(fetchErr, source.ErrRobotsDisallowed) ||
+			errors.Is(fetchErr, source.ErrChallenged)
+		status := crawlstatusenum.FAILED
+		if errors.Is(fetchErr, source.ErrChallenged) {
+			status = crawlstatusenum.BLOCKED
+		}
+		if markErr := s.markCrawl(ctx, *company, status, fetchErr.Error()); markErr != nil {
 			return markErr
 		}
 		if permanent || finalAttempt {
@@ -73,7 +84,7 @@ func (s *companyService) CrawlCompany(ctx context.Context, id string, finalAttem
 		records = records[:s.settings.MaxJobsPerCompany]
 	}
 
-	result, err := s.syncJobs(ctx, *company, records, existing)
+	result, err := s.syncJobs(ctx, *company, records, existing, partial)
 	if err != nil {
 		return err
 	}
@@ -109,10 +120,13 @@ func classify(
 
 		switch {
 		case !found:
-			job.ID = entity.NewID()
+			job.ID, job.JobFacts = entity.NewID(), ReadFacts(job)
 			newJobs = append(newJobs, job)
 		case old.JdHash != job.JdHash || old.Status != jobstatusenum.OPEN || old.Title != job.Title:
 			job.ID, job.FirstSeenAt = old.ID, old.FirstSeenAt
+			if !kept[old.ID] { // a kept job takes its stored facts (fillKept)
+				job.JobFacts = ReadFacts(job)
+			}
 			changed = append(changed, job)
 		default:
 			unchangedIds = append(unchangedIds, old.ID)
@@ -128,14 +142,14 @@ func keepStoredDetails(job *entity.Job, old entity.Job) {
 	job.Locations, job.JdText, job.JdHash, job.JdTrimmed = old.Locations, old.JdText, old.JdHash, old.JdTrimmed
 	job.Department, job.WorkMode, job.ExperienceText = old.Department, old.WorkMode, old.ExperienceText
 	job.SalaryMin, job.SalaryMax, job.SalaryCurrency, job.SalaryPeriod = old.SalaryMin, old.SalaryMax, old.SalaryCurrency, old.SalaryPeriod
-	job.DedupHash = old.DedupHash
+	job.DedupHash, job.JobFacts = old.DedupHash, old.JobFacts
 	if job.PostedAt == nil {
 		job.PostedAt = old.PostedAt
 	}
 }
 
 func (s *companyService) syncJobs(
-	ctx context.Context, company entity.Company, records []source.JobRecord, existing []entity.Job,
+	ctx context.Context, company entity.Company, records []source.JobRecord, existing []entity.Job, partial bool,
 ) (CrawlResult, httperror.AppError) {
 	byExternal := map[string]entity.Job{}
 	for _, j := range existing {
@@ -151,10 +165,17 @@ func (s *companyService) syncJobs(
 	}
 
 	var closeIds []string
+	stillOpen := len(seen)
 	for _, j := range existing {
-		if !seen[j.ExternalId] && j.Status == jobstatusenum.OPEN {
-			closeIds = append(closeIds, j.ID)
+		if seen[j.ExternalId] || j.Status != jobstatusenum.OPEN {
+			continue
 		}
+		// not on a list read in part: open until it has been missing for UnseenKeep
+		if partial && now.Sub(j.LastSeenAt) < s.settings.UnseenKeep {
+			stillOpen++
+			continue
+		}
+		closeIds = append(closeIds, j.ID)
 	}
 
 	result.New, result.Changed, result.Unchanged, result.Closed = len(newJobs), len(changed), len(unchangedIds), len(closeIds)
@@ -184,7 +205,7 @@ func (s *companyService) syncJobs(
 		company.LastCheckedAt, company.LastSuccessAt = &now, &now
 		company.LastError = nil
 		company.ConsecutiveFailures = 0
-		company.OpenJobs = len(seen)
+		company.OpenJobs = stillOpen
 
 		if _, err := s.companyRepo.Save(ctx, company, tx); err != nil {
 			return err
@@ -221,6 +242,7 @@ func (s *companyService) fillKept(ctx context.Context, changed []entity.Job, kep
 	for i := range changed {
 		if stored, ok := byId[changed[i].ID]; ok && kept[changed[i].ID] {
 			keepStoredDetails(&changed[i], stored)
+			changed[i].JobFacts = ReadFacts(changed[i]) // its title may be new
 		}
 	}
 

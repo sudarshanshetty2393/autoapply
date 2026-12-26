@@ -26,6 +26,11 @@ type Settings struct {
 	PacedATS      []atsenum.ATS
 	PacedInterval time.Duration
 	PacedSpacing  time.Duration
+	// UnseenKeep: when a board's list was read only in part, a job missing from it is closed after this long unseen
+	UnseenKeep time.Duration
+	// BlockedInterval: a site that turned the crawler away (BLOCKED) is tried again after this long
+	BlockedInterval time.Duration
+	FactsBatch      int // stored jobs read for their facts per query
 }
 
 // HandlerChecker says whether the bot can fill forms on a job board (the applier registry).

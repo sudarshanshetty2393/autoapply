@@ -2,6 +2,7 @@ package tailor
 
 import (
 	"context"
+	"mime"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -173,6 +174,36 @@ func (tc *TailorController) edit(
 		return err
 	}
 	c.JSON(http.StatusOK, resp)
+
+	return nil
+}
+
+// @Summary The tailored resume's PDF
+// @Description The file sent for this job, once the match was approved with it.
+// @Tags Tailoring
+// @Produce application/pdf
+// @Param id path string true "Match id"
+// @Success 200 {file} file "PDF"
+// @Failure 404 {object} map[string]interface{} "Not found"
+// @Router /api/v1/jobs/matched/{id}/tailored/pdf [get]
+func (tc *TailorController) PDF(c *gin.Context) httperror.AppError {
+	ctx := c.Request.Context()
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	file, name, err := tc.tailorService.File(ctx, userId, c.Param("id"))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = file.Body.Close() }()
+
+	c.DataFromReader(http.StatusOK, file.SizeBytes, "application/pdf", file.Body, map[string]string{
+		"Content-Disposition":    mime.FormatMediaType("inline", map[string]string{"filename": name}),
+		"Cache-Control":          "private, no-store",
+		"X-Content-Type-Options": "nosniff",
+	})
 
 	return nil
 }

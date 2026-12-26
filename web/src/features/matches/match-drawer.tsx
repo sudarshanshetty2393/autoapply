@@ -93,7 +93,9 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
           <div className="flex flex-wrap gap-1.5">
             <Pill tone={status.tone}>{status.label}</Pill>
             <Pill>Tier {m.tier}</Pill>
-            {m.postedAt ? <Pill>Posted {formatPosted(m.postedAt).toLowerCase()}</Pill> : null}
+            {m.postedAt ? (
+              <Pill>Posted {formatPosted(m.postedAt).replace(/^[TYj]/, (c) => c.toLowerCase())}</Pill>
+            ) : null}
             {m.abroad ? <Pill tone="accent">Outside India</Pill> : null}
           </div>
           <p className="text-sm text-muted">{m.reason}</p>
@@ -108,23 +110,25 @@ function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
 
       <FitReview m={m} />
 
-      <section className="flex flex-col gap-3">
-        <h3 className="text-sm font-semibold">How the score was made</h3>
-        {PARTS.filter((p) => !('optional' in p) || m.scoreBreakdown[p.key] != null).map((p) => {
-          const v = Number(m.scoreBreakdown[p.key] ?? 0) / p.outOf
-          return (
-            <div key={p.key} className="grid grid-cols-[150px_minmax(0,1fr)_44px] items-center gap-3 text-[13px]">
-              <span className="text-muted" title={p.hint}>
-                {p.label}
-              </span>
-              <span className="h-1.5 overflow-hidden rounded-full bg-raised">
-                <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(v * 100)}%` }} />
-              </span>
-              <span className="text-right font-mono tabular-nums">{Math.round(v * 100)}%</span>
-            </div>
-          )
-        })}
-      </section>
+      {m.scoreBreakdown.role != null ? (
+        <section className="flex flex-col gap-3">
+          <h3 className="text-sm font-semibold">How the score was made</h3>
+          {PARTS.filter((p) => !('optional' in p) || m.scoreBreakdown[p.key] != null).map((p) => {
+            const v = Number(m.scoreBreakdown[p.key] ?? 0) / p.outOf
+            return (
+              <div key={p.key} className="grid grid-cols-[150px_minmax(0,1fr)_44px] items-center gap-3 text-[13px]">
+                <span className="text-muted" title={p.hint}>
+                  {p.label}
+                </span>
+                <span className="h-1.5 overflow-hidden rounded-full bg-raised">
+                  <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(v * 100)}%` }} />
+                </span>
+                <span className="text-right font-mono tabular-nums">{Math.round(v * 100)}%</span>
+              </div>
+            )
+          })}
+        </section>
+      ) : null}
 
       {must.length ? (
         <section className="flex flex-col gap-2.5">

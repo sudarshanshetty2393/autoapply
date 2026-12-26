@@ -1778,6 +1778,371 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/discover/check': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Check a job from elsewhere
+     * @description By its link when we have the job, else by its pasted description.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      /** @description The job */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['discover.CheckRequest']
+        }
+      }
+      responses: {
+        /** @description How it fits */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.CheckResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/jobs': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Find jobs
+     * @description Every open job we read, scored for the resume in use, best first.
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** @description Words in the title or company */
+          q?: string
+          /** @description Narrow to my search */
+          mine?: boolean
+          /** @description Only saved jobs */
+          saved?: boolean
+          /** @description Job categories, comma-separated */
+          kinds?: string
+          /** @description City keys, comma-separated */
+          cities?: string
+          /** @description REMOTE, HYBRID, ONSITE */
+          modes?: string
+          /** @description FRESHER, JUNIOR, MID or SENIOR */
+          band?: string
+          /** @description A skill the job mentions */
+          skill?: string
+          /** @description Company id */
+          companyId?: string
+          /** @description Also jobs outside India */
+          abroad?: boolean
+          /** @description Posted within days */
+          days?: number
+          /** @description Lowest fit */
+          minFit?: number
+          /** @description fit or new */
+          sort?: string
+          /** @description Page */
+          page?: number
+        }
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Jobs */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.ListResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/jobs/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get a job with how well it fits
+     * @description The posting, the parts of its score, and people searches for a referral.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Job id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Job */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.DetailResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/jobs/{id}/draft': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Draft a cover letter, answer or message
+     * @description Written from the resume; sentences it does not support are taken out. Nothing is sent or stored.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Job id */
+          id: string
+        }
+        cookie?: never
+      }
+      /** @description What to write */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['discover.DraftRequest']
+        }
+      }
+      responses: {
+        /** @description Draft */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.DraftResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/jobs/{id}/pick': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Add a job to my matches
+     * @description Puts the job in review, whatever the search says about it; it can then be tailored for and approved.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Job id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description The match */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.PickResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/jobs/{id}/review': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Have the AI read my resume against the job
+     * @description Counted in the monthly fit reviews.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Job id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Job with its review */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.DetailResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/jobs/{id}/save': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Save a job for later
+     * @description Save a job for later.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Job id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Done */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/jobs/{id}/unsave': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Remove a saved job
+     * @description Remove a saved job.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Job id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Done */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/extension/lookup': {
     parameters: {
       query?: never
@@ -2633,6 +2998,59 @@ export interface paths {
           }
           content: {
             'application/json': components['schemas']['tailor.TailoredResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/jobs/matched/{id}/tailored/pdf': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The tailored resume's PDF
+     * @description The file sent for this job, once the match was approved with it.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Match id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description PDF */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/pdf': string
+          }
+        }
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/pdf': {
+              [key: string]: unknown
+            }
           }
         }
       }
@@ -5337,7 +5755,7 @@ export interface components {
     /** @enum {string} */
     'controlstateenum.ControlState': 'RUNNING' | 'PAUSED' | 'STOPPED'
     /** @enum {string} */
-    'crawlstatusenum.CrawlStatus': 'NEVER' | 'OK' | 'FAILED' | 'UNSUPPORTED'
+    'crawlstatusenum.CrawlStatus': 'NEVER' | 'OK' | 'FAILED' | 'UNSUPPORTED' | 'BLOCKED'
     /** @enum {string} */
     'ctcsourceenum.CtcSource': 'LISTED' | 'BAND' | 'UNKNOWN'
     'dashboard.DashboardResponse': {
@@ -5392,6 +5810,133 @@ export interface components {
     }
     /** @enum {string} */
     'detectstatusenum.DetectStatus': 'PENDING' | 'DONE' | 'FAILED'
+    'discover.Check': {
+      /** @description TITLE, SKILLS or EXPERIENCE */
+      key: string
+      note: string
+      score: number
+    }
+    'discover.CheckRequest': {
+      text: string
+      title: string
+      url: string
+    }
+    'discover.CheckResponse': {
+      checks: components['schemas']['discover.Check'][]
+      fit: number
+      fitLabel: string
+      have: string[]
+      /** @description set when it is a job we have: open its page */
+      jobId: string
+      missing: string[]
+      resumeName: string
+    }
+    'discover.DetailResponse': {
+      applyUrl: string
+      ats: components['schemas']['atsenum.ATS']
+      /** @description the bot can fill this job's form */
+      botCanFill: boolean
+      canReview: boolean
+      checks: components['schemas']['discover.Check'][]
+      company: string
+      companyId: string
+      contactName: string
+      draftsLeft: number
+      expMax: number | null
+      expMin: number | null
+      /** @description quick score, 0-100 */
+      fit: number
+      fitLabel: string
+      /** @description skills the job asks for that the resume shows */
+      have: string[]
+      id: string
+      jdText: string
+      locations: string[]
+      /** @description the user's match for this job, "" when none */
+      matchId: string
+      matchStatus: string
+      /** @description … and that it doesn't */
+      missing: string[]
+      open: boolean
+      people: components['schemas']['discover.PeopleLink'][]
+      postedAt: string
+      resumeName: string
+      review: components['schemas']['discover.Review'] | null
+      salaryCurrency: string | null
+      salaryMax: number | null
+      salaryMin: number | null
+      salaryPeriod: string | null
+      saved: boolean
+      title: string
+      workMode: string | null
+    }
+    'discover.DraftRequest': {
+      /** @enum {string} */
+      kind: 'COVER_LETTER' | 'WHY_ROLE' | 'LINKEDIN_NOTE' | 'REFERRAL_EMAIL' | 'RECRUITER_EMAIL'
+      /** @description Person is who it is written to (their first name), for messages */
+      person: string
+    }
+    'discover.DraftResponse': {
+      body: string
+      draftsLeft: number
+      /** @description sentences the fact check took out */
+      removed: string[]
+      subject: string
+    }
+    'discover.JobCard': {
+      applyUrl: string
+      ats: components['schemas']['atsenum.ATS']
+      company: string
+      companyId: string
+      expMax: number | null
+      expMin: number | null
+      /** @description quick score, 0-100 */
+      fit: number
+      fitLabel: string
+      /** @description skills the job asks for that the resume shows */
+      have: string[]
+      id: string
+      locations: string[]
+      /** @description the user's match for this job, "" when none */
+      matchId: string
+      matchStatus: string
+      /** @description … and that it doesn't */
+      missing: string[]
+      postedAt: string
+      salaryCurrency: string | null
+      salaryMax: number | null
+      salaryMin: number | null
+      salaryPeriod: string | null
+      saved: boolean
+      title: string
+      workMode: string | null
+    }
+    'discover.ListResponse': {
+      fair: number
+      good: number
+      jobs: components['schemas']['discover.JobCard'][]
+      page: number
+      pageSize: number
+      /** @description ResumeName is the resume jobs are scored against; "" when the user has none ready (then nothing is scored) */
+      resumeName: string
+      /** @description how many of Total are strong, good and fair fits */
+      strong: number
+      total: number
+    }
+    'discover.PeopleLink': {
+      label: string
+      url: string
+      why: string
+    }
+    'discover.PickResponse': {
+      matchId: string
+    }
+    'discover.Review': {
+      gaps: string[]
+      reasons: string[]
+      score: number
+      verdict: string
+    }
     'entity.FilledAnswer': {
       label: string
       required: boolean

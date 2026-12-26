@@ -3,6 +3,7 @@ package source
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -15,7 +16,7 @@ import (
 )
 
 func TestWorkdayDetect(t *testing.T) {
-	w := NewWorkday(nil, 5)
+	w := NewWorkday(nil, 5, 150, "")
 	for u, want := range map[string]string{
 		"https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite":  "nvidia.wd5/NVIDIAExternalCareerSite",
 		"https://Salesforce.wd12.myworkdayjobs.com/External_Career_Site/job/x": "salesforce.wd12/External_Career_Site",
@@ -69,7 +70,7 @@ func TestWorkdayFetchesDetailsOnlyForNewJobs(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	wd := NewWorkday(testFetcher(), 1)
+	wd := NewWorkday(testFetcher(), 1, 150, "")
 	wd.baseURLFn = func(string, string) string { return srv.URL }
 	token := "nvidia.wd5/NVIDIAExternalCareerSite"
 	company := entity.Company{BoardToken: &token}
@@ -125,7 +126,7 @@ func TestWorkdayPagesPastTheFirst(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	wd := NewWorkday(testFetcher(), 0)
+	wd := NewWorkday(testFetcher(), 0, 150, "")
 	wd.baseURLFn = func(string, string) string { return srv.URL }
 	token := "acme.wd1/Careers"
 
@@ -169,7 +170,7 @@ func TestWorkdayKeepsTheListWhenJobPagesAreBusyOrGone(t *testing.T) {
 	wd := NewWorkday(NewFetcher(FetcherConfig{
 		UserAgent: "test", Timeout: 5 * time.Second, HostRatePerSecond: 100, HostBurst: 10, MaxBodyBytes: 5 << 20,
 		BusyRetries: 0, BusyMinRate: 50,
-	}), 10)
+	}), 10, 150, "")
 	wd.baseURLFn = func(string, string) string { return srv.URL }
 	token := "nvidia.wd5/NVIDIAExternalCareerSite"
 
@@ -198,12 +199,118 @@ func TestWorkdayListErrorsStillFailTheCrawl(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	wd := NewWorkday(testFetcher(), 10)
+	wd := NewWorkday(testFetcher(), 10, 150, "")
 	wd.baseURLFn = func(string, string) string { return srv.URL }
 	token := "nvidia.wd5/NVIDIAExternalCareerSite"
 
 	// a list read only in part would make unseen jobs look closed, so it must fail instead
 	if _, err := wd.FetchJobsKnowing(context.Background(), entity.Company{BoardToken: &token}, nil); !IsBusy(err) {
 		t.Errorf("err = %v, want the busy answer", err)
+	}
+}
+
+func TestWorkdayCountryFilter(t *testing.T) {
+	read := func(raw string) []workdayFacet {
+		var f []workdayFacet
+		if err := json.Unmarshal([]byte(raw), &f); err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	cases := map[string]struct {
+		facets  string
+		want    string
+		located bool
+	}{
+		"the country itself, inside a group": {
+			`[{"facetParameter":"jobFamilyGroup","values":[{"descriptor":"India","id":"x"}]},
+			{"facetParameter":"locationMainGroup","values":[
+				{"facetParameter":"locations","values":[{"descriptor":"India, Pune","id":"p"}]},
+				{"facetParameter":"locationHierarchy1","values":[{"descriptor":"United States","id":"us"},{"descriptor":"India","id":"in"}]}]}]`,
+			"map[locationHierarchy1:[in]]", true,
+		},
+		"an office called just India is one office": {
+			`[{"facetParameter":"locations","values":[{"descriptor":"India","id":"o"},{"descriptor":"Bengaluru, India","id":"b"}]},
+			{"facetParameter":"locationCountry","values":[{"descriptor":"India","id":"in"}]}]`,
+			"map[locationCountry:[in]]", true,
+		},
+		"every office in it": {
+			`[{"facetParameter":"locationMainGroup","values":[{"facetParameter":"locations","values":[
+			{"descriptor":"Pune, India","id":"p"},{"descriptor":"Bengaluru","id":"b"},{"descriptor":"Indianapolis, Indiana","id":"i"}]}]}]`,
+			"map[locations:[p b]]", true,
+		},
+		"none in it":          {`[{"facetParameter":"locations","values":[{"descriptor":"Austin, Texas","id":"a"}]}]`, "map[]", true},
+		"no location filters": {`[{"facetParameter":"timeType","values":[{"descriptor":"Full time","id":"f"}]}]`, "map[]", false},
+	}
+	for name, c := range cases {
+		got, located := workdayCountryFilter(read(c.facets), "India")
+		if fmt.Sprint(got) != c.want || located != c.located {
+			t.Errorf("%s: %v %v, want %s %v", name, got, located, c.want, c.located)
+		}
+	}
+}
+
+// Asked to slow down in the middle of a long list, the jobs read so far come back, marked as a part of the list.
+func TestWorkdayKeepsWhatItReadWhenTheListIsCutShort(t *testing.T) {
+	pages := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			http.NotFound(w, r)
+			return
+		}
+		if pages++; pages > 1 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		jobs := []string{}
+		for i := range workdayPageSize {
+			jobs = append(jobs, fmt.Sprintf(`{"title":"Engineer","externalPath":"/job/%d","postedOn":"Posted Today"}`, i))
+		}
+		_, _ = fmt.Fprintf(w, `{"total":60,"jobPostings":[%s]}`, strings.Join(jobs, ","))
+	}))
+	defer srv.Close()
+
+	known := map[string]bool{}
+	for i := range workdayPageSize {
+		known[fmt.Sprintf("/job/%d", i)] = true
+	}
+	token := "nvidia.wd5/NVIDIAExternalCareerSite"
+	wd := NewWorkday(testFetcher(), 0, 10, "")
+	wd.baseURLFn = func(string, string) string { return srv.URL }
+	records, err := wd.FetchJobsKnowing(context.Background(), entity.Company{BoardToken: &token}, known)
+	if !errors.Is(err, ErrPartialList) || len(records) != workdayPageSize {
+		t.Errorf("records %d, err %v; want the first page and a partial list", len(records), err)
+	}
+
+	// a page limit cuts the list the same way
+	pages = 0
+	wd = NewWorkday(testFetcher(), 0, 1, "")
+	wd.baseURLFn = func(string, string) string { return srv.URL }
+	if records, err = wd.FetchJobsKnowing(context.Background(), entity.Company{BoardToken: &token}, known); !errors.Is(err, ErrPartialList) ||
+		len(records) != workdayPageSize {
+		t.Errorf("page limit: records %d, err %v", len(records), err)
+	}
+}
+
+// A "prove you are human" answer is a refusal: one request, no retries.
+func TestAHumanCheckIsNotRetried(t *testing.T) {
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			http.NotFound(w, r)
+			return
+		}
+		asked++
+		w.Header().Set("Cf-Mitigated", "challenge")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+
+	f := NewFetcher(FetcherConfig{UserAgent: "test", Timeout: 5 * time.Second, HostRatePerSecond: 100, HostBurst: 10, MaxBodyBytes: 1 << 20, BusyRetries: 3})
+	wd := NewWorkday(f, 1, 10, "India")
+	wd.baseURLFn = func(string, string) string { return srv.URL }
+	token := "nvidia.wd5/NVIDIAExternalCareerSite"
+	if _, err := wd.FetchJobsKnowing(context.Background(), entity.Company{BoardToken: &token}, nil); !errors.Is(err, ErrChallenged) || asked != 1 {
+		t.Errorf("err %v after %d requests, want ErrChallenged after 1", err, asked)
 	}
 }

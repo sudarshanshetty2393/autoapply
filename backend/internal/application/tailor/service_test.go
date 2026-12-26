@@ -219,6 +219,13 @@ func TestTailorReviewApprovePrint(t *testing.T) {
 	if !ok || !e.store.Has(key) || name != "Arjun-Mehta-Associate-SDE.pdf" {
 		t.Fatalf("printed: %q %q %v", key, name, ok)
 	}
+	file, shown, err := e.svc.File(ctx, e.user.ID, e.match.ID)
+	if err != nil || shown != name || file.SizeBytes == 0 {
+		t.Errorf("the PDF to view: %q, %d bytes, %v", shown, file.SizeBytes, err)
+	}
+	if _, _, err := e.svc.File(ctx, e.other.ID, e.match.ID); err == nil || err.Code != httperror.NOT_FOUND {
+		t.Errorf("another user opened the PDF: %v", err)
+	}
 	if next, _ := e.repo.UserJobMatchRepository.NextQueued(ctx, e.user.ID, nil, nil, nil); next == nil || next.ID != e.match.ID {
 		t.Error("the printed match isn't picked for applying")
 	}

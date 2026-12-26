@@ -30,6 +30,8 @@ func periodicSpecs(c *config.Config) []periodicSpec {
 		{queue.KindDailySummary, time.Duration(c.Notify.SummaryCheckMinutes) * time.Minute, once(queue.DailySummaryArgs{})},
 		// so resumes uploaded before the AI read them are read soon after a deploy
 		{queue.KindDescribeResumes, time.Duration(c.Resume.DescribeMinutes) * time.Minute, once(queue.DescribeResumesArgs{})},
+		// so jobs stored before facts were kept show in Find jobs soon after a deploy
+		{queue.KindReadJobFacts, time.Duration(c.Crawl.FactsMinutes) * time.Minute, once(queue.ReadJobFactsArgs{})},
 		{queue.KindCleanup, time.Duration(c.Cleanup.IntervalHours) * time.Hour, once(queue.CleanupArgs{})},
 	}
 }

@@ -36,6 +36,7 @@ type Config struct {
 	Sentry                SentryConfig
 	Cleanup               CleanupConfig
 	Dashboard             DashboardConfig
+	Discover              DiscoverConfig
 }
 
 type DBConfig struct {
@@ -214,10 +215,15 @@ type CrawlConfig struct {
 	JobTimeoutSeconds     int     `default:"900"`   // a crawl job may run this long (Workday reads many pages, one per second)
 	// Sites under these domains share one pace (Workday limits requests per visitor across all its companies)
 	SharedPaceDomains     string  `default:"myworkdayjobs.com,myworkdaysite.com"`
-	SharedRatePerSecond   float64 `default:"1"`  // requests per second for all of a shared domain's sites together
-	WorkdayMaxDetails     int     `default:"25"` // job pages a Workday crawl reads; the rest come on later crawls
-	WorkdayIntervalHours  int     `default:"12"` // Workday companies are crawled this often…
-	WorkdaySpacingMinutes int     `default:"4"`  // …and start this many minutes apart
+	SharedRatePerSecond   float64 `default:"0.5"` // requests per second for all of a shared domain's sites together
+	WorkdayMaxPages       int     `default:"25"`  // list pages (20 jobs each, newest first) a Workday crawl reads
+	FactsMinutes          int     `default:"60"`  // how often stored jobs without facts (kind, level, cities, skills) are read
+	FactsBatch            int     `default:"500"` // jobs read per query
+	BlockedRecheckDays    int     `default:"14"`  // a site that turns crawlers away is tried again after this long
+	UnseenKeepDays        int     `default:"14"`  // a job missing from a list read only in part is closed after this long
+	WorkdayMaxDetails     int     `default:"60"`  // job pages a Workday crawl reads; the rest come on later crawls
+	WorkdayIntervalHours  int     `default:"12"`  // Workday companies are crawled this often…
+	WorkdaySpacingMinutes int     `default:"4"`   // …and start this many minutes apart
 }
 
 // LLMConfig: providers for JD analysis, embeddings and form-label mapping. Without any
@@ -393,6 +399,15 @@ type CleanupConfig struct {
 	UsageKeepDays        int `default:"60"`    // daily counts of feature use (AI rewrites…) are kept this long
 	TailoredKeepDays     int `default:"7"`     // tailored resumes of rejected, stopped or expired matches go after this
 	TailoredBatch        int `default:"200"`   // tailored resumes deleted per cleanup run
+}
+
+// DiscoverConfig tunes Find jobs.
+type DiscoverConfig struct {
+	DefaultDays  int `default:"30"`    // posted within this many days unless the user picks another
+	SeenDays     int `default:"14"`    // jobs their board hasn't shown for this long are left out
+	PageSize     int `default:"20"`    // jobs per page
+	DraftsPerDay int `default:"15"`    // AI cover letters, answers and messages per user per day (per plan later)
+	MaxTextChars int `default:"20000"` // longest pasted job description that is read
 }
 
 type DashboardConfig struct {

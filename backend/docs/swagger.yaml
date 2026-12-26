@@ -1332,12 +1332,22 @@ definitions:
     - OK
     - FAILED
     - UNSUPPORTED
+    - BLOCKED
     type: string
+    x-enum-comments:
+      BLOCKED: the site lets people in but not crawlers
+    x-enum-descriptions:
+    - ""
+    - ""
+    - ""
+    - ""
+    - the site lets people in but not crawlers
     x-enum-varnames:
     - NEVER
     - OK
     - FAILED
     - UNSUPPORTED
+    - BLOCKED
   ctcsourceenum.CtcSource:
     enum:
     - LISTED
@@ -1503,6 +1513,388 @@ definitions:
     - PENDING
     - DONE
     - FAILED
+  discover.Check:
+    properties:
+      key:
+        description: TITLE, SKILLS or EXPERIENCE
+        type: string
+      note:
+        type: string
+      score:
+        type: integer
+    required:
+    - key
+    - note
+    - score
+    type: object
+  discover.CheckRequest:
+    properties:
+      text:
+        type: string
+      title:
+        maxLength: 200
+        type: string
+      url:
+        maxLength: 1000
+        type: string
+    required:
+    - text
+    - title
+    - url
+    type: object
+  discover.CheckResponse:
+    properties:
+      checks:
+        items:
+          $ref: '#/definitions/discover.Check'
+        type: array
+      fit:
+        type: integer
+      fitLabel:
+        type: string
+      have:
+        items:
+          type: string
+        type: array
+      jobId:
+        description: 'set when it is a job we have: open its page'
+        type: string
+      missing:
+        items:
+          type: string
+        type: array
+      resumeName:
+        type: string
+    required:
+    - checks
+    - fit
+    - fitLabel
+    - have
+    - jobId
+    - missing
+    - resumeName
+    type: object
+  discover.DetailResponse:
+    properties:
+      applyUrl:
+        type: string
+      ats:
+        $ref: '#/definitions/atsenum.ATS'
+      botCanFill:
+        description: the bot can fill this job's form
+        type: boolean
+      canReview:
+        type: boolean
+      checks:
+        items:
+          $ref: '#/definitions/discover.Check'
+        type: array
+      company:
+        type: string
+      companyId:
+        type: string
+      contactName:
+        type: string
+      draftsLeft:
+        type: integer
+      expMax:
+        type: integer
+        x-nullable: true
+      expMin:
+        type: integer
+        x-nullable: true
+      fit:
+        description: quick score, 0-100
+        type: integer
+      fitLabel:
+        type: string
+      have:
+        description: skills the job asks for that the resume shows
+        items:
+          type: string
+        type: array
+      id:
+        type: string
+      jdText:
+        type: string
+      locations:
+        items:
+          type: string
+        type: array
+      matchId:
+        description: the user's match for this job, "" when none
+        type: string
+      matchStatus:
+        type: string
+      missing:
+        description: … and that it doesn't
+        items:
+          type: string
+        type: array
+      open:
+        type: boolean
+      people:
+        items:
+          $ref: '#/definitions/discover.PeopleLink'
+        type: array
+      postedAt:
+        type: string
+      resumeName:
+        type: string
+      review:
+        allOf:
+        - $ref: '#/definitions/discover.Review'
+        x-nullable: true
+      salaryCurrency:
+        type: string
+        x-nullable: true
+      salaryMax:
+        type: number
+        x-nullable: true
+      salaryMin:
+        type: number
+        x-nullable: true
+      salaryPeriod:
+        type: string
+        x-nullable: true
+      saved:
+        type: boolean
+      title:
+        type: string
+      workMode:
+        type: string
+        x-nullable: true
+    required:
+    - applyUrl
+    - ats
+    - botCanFill
+    - canReview
+    - checks
+    - company
+    - companyId
+    - contactName
+    - draftsLeft
+    - expMax
+    - expMin
+    - fit
+    - fitLabel
+    - have
+    - id
+    - jdText
+    - locations
+    - matchId
+    - matchStatus
+    - missing
+    - open
+    - people
+    - postedAt
+    - resumeName
+    - review
+    - salaryCurrency
+    - salaryMax
+    - salaryMin
+    - salaryPeriod
+    - saved
+    - title
+    - workMode
+    type: object
+  discover.DraftRequest:
+    properties:
+      kind:
+        enum:
+        - COVER_LETTER
+        - WHY_ROLE
+        - LINKEDIN_NOTE
+        - REFERRAL_EMAIL
+        - RECRUITER_EMAIL
+        type: string
+      person:
+        description: Person is who it is written to (their first name), for messages
+        maxLength: 60
+        type: string
+    required:
+    - kind
+    - person
+    type: object
+  discover.DraftResponse:
+    properties:
+      body:
+        type: string
+      draftsLeft:
+        type: integer
+      removed:
+        description: sentences the fact check took out
+        items:
+          type: string
+        type: array
+      subject:
+        type: string
+    required:
+    - body
+    - draftsLeft
+    - removed
+    - subject
+    type: object
+  discover.JobCard:
+    properties:
+      applyUrl:
+        type: string
+      ats:
+        $ref: '#/definitions/atsenum.ATS'
+      company:
+        type: string
+      companyId:
+        type: string
+      expMax:
+        type: integer
+        x-nullable: true
+      expMin:
+        type: integer
+        x-nullable: true
+      fit:
+        description: quick score, 0-100
+        type: integer
+      fitLabel:
+        type: string
+      have:
+        description: skills the job asks for that the resume shows
+        items:
+          type: string
+        type: array
+      id:
+        type: string
+      locations:
+        items:
+          type: string
+        type: array
+      matchId:
+        description: the user's match for this job, "" when none
+        type: string
+      matchStatus:
+        type: string
+      missing:
+        description: … and that it doesn't
+        items:
+          type: string
+        type: array
+      postedAt:
+        type: string
+      salaryCurrency:
+        type: string
+        x-nullable: true
+      salaryMax:
+        type: number
+        x-nullable: true
+      salaryMin:
+        type: number
+        x-nullable: true
+      salaryPeriod:
+        type: string
+        x-nullable: true
+      saved:
+        type: boolean
+      title:
+        type: string
+      workMode:
+        type: string
+        x-nullable: true
+    required:
+    - applyUrl
+    - ats
+    - company
+    - companyId
+    - expMax
+    - expMin
+    - fit
+    - fitLabel
+    - have
+    - id
+    - locations
+    - matchId
+    - matchStatus
+    - missing
+    - postedAt
+    - salaryCurrency
+    - salaryMax
+    - salaryMin
+    - salaryPeriod
+    - saved
+    - title
+    - workMode
+    type: object
+  discover.ListResponse:
+    properties:
+      fair:
+        type: integer
+      good:
+        type: integer
+      jobs:
+        items:
+          $ref: '#/definitions/discover.JobCard'
+        type: array
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      resumeName:
+        description: ResumeName is the resume jobs are scored against; "" when the
+          user has none ready (then nothing is scored)
+        type: string
+      strong:
+        description: how many of Total are strong, good and fair fits
+        type: integer
+      total:
+        type: integer
+    required:
+    - fair
+    - good
+    - jobs
+    - page
+    - pageSize
+    - resumeName
+    - strong
+    - total
+    type: object
+  discover.PeopleLink:
+    properties:
+      label:
+        type: string
+      url:
+        type: string
+      why:
+        type: string
+    required:
+    - label
+    - url
+    - why
+    type: object
+  discover.PickResponse:
+    properties:
+      matchId:
+        type: string
+    required:
+    - matchId
+    type: object
+  discover.Review:
+    properties:
+      gaps:
+        items:
+          type: string
+        type: array
+      reasons:
+        items:
+          type: string
+        type: array
+      score:
+        type: integer
+      verdict:
+        type: string
+    required:
+    - gaps
+    - reasons
+    - score
+    - verdict
+    type: object
   entity.FilledAnswer:
     properties:
       label:
@@ -4787,6 +5179,219 @@ paths:
       summary: Dashboard
       tags:
       - Dashboard
+  /api/v1/discover/check:
+    post:
+      consumes:
+      - application/json
+      description: By its link when we have the job, else by its pasted description.
+      parameters:
+      - description: The job
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/discover.CheckRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: How it fits
+          schema:
+            $ref: '#/definitions/discover.CheckResponse'
+      summary: Check a job from elsewhere
+      tags:
+      - Find jobs
+  /api/v1/discover/jobs:
+    get:
+      description: Every open job we read, scored for the resume in use, best first.
+      parameters:
+      - description: Words in the title or company
+        in: query
+        name: q
+        type: string
+      - description: Narrow to my search
+        in: query
+        name: mine
+        type: boolean
+      - description: Only saved jobs
+        in: query
+        name: saved
+        type: boolean
+      - description: Job categories, comma-separated
+        in: query
+        name: kinds
+        type: string
+      - description: City keys, comma-separated
+        in: query
+        name: cities
+        type: string
+      - description: REMOTE, HYBRID, ONSITE
+        in: query
+        name: modes
+        type: string
+      - description: FRESHER, JUNIOR, MID or SENIOR
+        in: query
+        name: band
+        type: string
+      - description: A skill the job mentions
+        in: query
+        name: skill
+        type: string
+      - description: Company id
+        in: query
+        name: companyId
+        type: string
+      - description: Also jobs outside India
+        in: query
+        name: abroad
+        type: boolean
+      - description: Posted within days
+        in: query
+        name: days
+        type: integer
+      - description: Lowest fit
+        in: query
+        name: minFit
+        type: integer
+      - description: fit or new
+        in: query
+        name: sort
+        type: string
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Jobs
+          schema:
+            $ref: '#/definitions/discover.ListResponse'
+      summary: Find jobs
+      tags:
+      - Find jobs
+  /api/v1/discover/jobs/{id}:
+    get:
+      description: The posting, the parts of its score, and people searches for a
+        referral.
+      parameters:
+      - description: Job id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Job
+          schema:
+            $ref: '#/definitions/discover.DetailResponse'
+      summary: Get a job with how well it fits
+      tags:
+      - Find jobs
+  /api/v1/discover/jobs/{id}/draft:
+    post:
+      consumes:
+      - application/json
+      description: Written from the resume; sentences it does not support are taken
+        out. Nothing is sent or stored.
+      parameters:
+      - description: Job id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: What to write
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/discover.DraftRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Draft
+          schema:
+            $ref: '#/definitions/discover.DraftResponse'
+      summary: Draft a cover letter, answer or message
+      tags:
+      - Find jobs
+  /api/v1/discover/jobs/{id}/pick:
+    post:
+      description: Puts the job in review, whatever the search says about it; it can
+        then be tailored for and approved.
+      parameters:
+      - description: Job id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The match
+          schema:
+            $ref: '#/definitions/discover.PickResponse'
+      summary: Add a job to my matches
+      tags:
+      - Find jobs
+  /api/v1/discover/jobs/{id}/review:
+    post:
+      description: Counted in the monthly fit reviews.
+      parameters:
+      - description: Job id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Job with its review
+          schema:
+            $ref: '#/definitions/discover.DetailResponse'
+      summary: Have the AI read my resume against the job
+      tags:
+      - Find jobs
+  /api/v1/discover/jobs/{id}/save:
+    post:
+      description: Save a job for later.
+      parameters:
+      - description: Job id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Done
+      summary: Save a job for later
+      tags:
+      - Find jobs
+  /api/v1/discover/jobs/{id}/unsave:
+    post:
+      description: Remove a saved job.
+      parameters:
+      - description: Job id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Done
+      summary: Remove a saved job
+      tags:
+      - Find jobs
   /api/v1/extension/lookup:
     get:
       description: |-
@@ -5275,6 +5880,30 @@ paths:
           schema:
             $ref: '#/definitions/tailor.TailoredResponse'
       summary: Get a match's tailored resume
+      tags:
+      - Tailoring
+  /api/v1/jobs/matched/{id}/tailored/pdf:
+    get:
+      description: The file sent for this job, once the match was approved with it.
+      parameters:
+      - description: Match id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/pdf
+      responses:
+        "200":
+          description: PDF
+          schema:
+            type: file
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: The tailored resume's PDF
       tags:
       - Tailoring
   /api/v1/jobs/skipped:

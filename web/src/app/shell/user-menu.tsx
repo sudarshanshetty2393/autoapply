@@ -1,7 +1,7 @@
 import * as Avatar from '@radix-ui/react-avatar'
 import * as ToggleGroup from '@radix-ui/react-toggle-group'
 import { Link } from '@tanstack/react-router'
-import { LogOut, Monitor, Moon, Settings, Sun } from 'lucide-react'
+import { History, LogOut, Monitor, Moon, Settings, Sun } from 'lucide-react'
 
 import { type Me, useLogout } from '@/features/auth/queries'
 import { cn } from '@/lib/cn'
@@ -70,6 +70,12 @@ export function UserMenu({ me }: { me: Me }) {
           ))}
         </ToggleGroup.Root>
         <DropdownMenuSeparator />
+        {/* the phone's bottom bar has no room for it */}
+        <Link to="/history" className="contents lg:hidden">
+          <DropdownMenuItem>
+            <History /> History
+          </DropdownMenuItem>
+        </Link>
         <Link to="/settings" className="contents">
           <DropdownMenuItem>
             <Settings /> Settings

@@ -333,3 +333,58 @@ func hasUpper(w string) bool {
 
 	return false
 }
+
+// CheckText fact-checks prose about the candidate (a letter, a message) sentence by sentence: one that claims a
+// number, skill, name or employer the resume doesn't have is taken out. known are skills the user confirmed. It
+// returns the text left and what went.
+func CheckText(orig Doc, origText string, text string, known []string, about About) (string, []string) {
+	check := newProse(orig, origText, known, about)
+	removed, paragraphs := []string{}, []string{}
+	text = spacedThousands.ReplaceAllString(text, "$1,$2")
+	for _, p := range strings.Split(text, "\n") {
+		kept := []string{}
+		for _, sentence := range sentences(p) {
+			if check.supported(sentence) {
+				kept = append(kept, sentence)
+			} else {
+				removed = append(removed, sentence)
+			}
+		}
+		if line := strings.Join(kept, " "); line != "" {
+			paragraphs = append(paragraphs, line)
+		}
+	}
+
+	return strings.Join(paragraphs, "\n\n"), removed
+}
+
+const maxFactDigits = 7
+
+// "20 000" is 20,000
+var spacedThousands = regexp.MustCompile(`\b(\d{1,3})[ \x{202f}\x{2009}\x{00a0}](\d{3})\b`)
+
+// proseWords are capitalised in prose by grammar, not because they name something.
+var proseWords = strings.Fields(`I I'm I've I'd I'll I’m I’ve I’d I’ll My Me We Our You Your They Their It It's It’s Its This
+	That These Those The A An In At On For From With Without As By To Of And But So Or If When While Where Since After Before
+	During Through Over Across Both Each Most Much Many Some One Beyond Alongside Outside Within Before Because Although Though
+	Even Still Also Here There What Which Who How Why Would Could Can Is Are Was Were Do Does Did Have Has Had Not No Yes
+	Happy Glad Please Thank Thanks Currently Recently Previously Today Now Then Earlier Lately Along Working Being Having
+	Doing Seeing Moving Learning Applying Hoping Looking Open Either Any All More Alternatively Otherwise LinkedIn India`)
+
+var sentenceEnd = regexp.MustCompile(`[.!?]\s+`)
+
+// sentences splits a paragraph into its sentences, punctuation kept.
+func sentences(p string) []string {
+	out := []string{}
+	p = strings.TrimSpace(p)
+	for p != "" {
+		at := sentenceEnd.FindStringIndex(p)
+		if at == nil {
+			return append(out, p)
+		}
+		out = append(out, p[:at[0]+1])
+		p = p[at[1]:]
+	}
+
+	return out
+}

@@ -18,6 +18,8 @@ type FitReviewRepository interface {
 	Save(ctx context.Context, review entity.FitReview, db *gorm.DB) httperror.AppError
 	// ForJobs returns the user's reviews of these jobs, keyed by FitKey(jobId, resumeVersionId)
 	ForJobs(ctx context.Context, userId string, jobIds []string, db *gorm.DB) (map[string]entity.FitReview, httperror.AppError)
+	// Scores returns the user's review scores for a resume version, by job
+	Scores(ctx context.Context, userId string, resumeVersionId string, db *gorm.DB) (map[string]int, httperror.AppError)
 	Get(ctx context.Context, userId string, jobId string, resumeVersionId string, db *gorm.DB) (*entity.FitReview, httperror.AppError)
 	// CountSince counts the user's reviews made since a time (the monthly limit)
 	CountSince(ctx context.Context, userId string, since time.Time, db *gorm.DB) (int64, httperror.AppError)
@@ -107,4 +109,28 @@ func (u fitReviewRepository) CountSince(ctx context.Context, userId string, sinc
 	}
 
 	return n, nil
+}
+
+func (u fitReviewRepository) Scores(
+	ctx context.Context, userId string, resumeVersionId string, db *gorm.DB,
+) (map[string]int, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var rows []entity.FitReview
+	err := tx.WithContext(ctx).Select("job_id", "score").Where("user_id = ? AND resume_version_id = ?", userId, resumeVersionId).
+		Find(&rows).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting review scores for user %s failed: %v", userId, err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting fit reviews failed")
+	}
+
+	out := make(map[string]int, len(rows))
+	for _, r := range rows {
+		out[r.JobId] = r.Score
+	}
+
+	return out, nil
 }

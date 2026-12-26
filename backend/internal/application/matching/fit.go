@@ -2,6 +2,7 @@ package matching
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -75,6 +76,11 @@ func (s *matchingService) queueReview(ctx context.Context, tx *gorm.DB, userId, 
 	}, tx)
 }
 
+var errReviewRunning = errors.New("this job is already being reviewed")
+
+// FeatureFitReview is the metered name of one fit review, counted per calendar month.
+const FeatureFitReview = "fit_review"
+
 // ReviewFit has the AI read the user's resume version (contact details and name removed) against the job, saves
 // the review and re-matches the job for the user so the review counts. Nothing happens when the job closed, the
 // resume can't be read, a review exists, or the month's reviews are used up.
@@ -82,6 +88,13 @@ func (s *matchingService) ReviewFit(ctx context.Context, args queue.FitReviewArg
 	if !s.analyzer.HasLLM() {
 		return nil
 	}
+
+	// two clicks on one job ask once
+	key := args.UserId + "/" + repository.FitKey(args.JobId, args.ResumeVersionId)
+	if _, busy := s.reviewing.LoadOrStore(key, true); busy {
+		return errReviewRunning
+	}
+	defer s.reviewing.Delete(key)
 
 	existing, appErr := s.repo.FitReviewRepository.Get(ctx, args.UserId, args.JobId, args.ResumeVersionId, nil)
 	if appErr != nil || existing != nil {
@@ -106,30 +119,19 @@ func (s *matchingService) ReviewFit(ctx context.Context, args queue.FitReviewArg
 		return asErr(appErr)
 	}
 
-	company := ""
-	if c, err := s.repo.CompanyRepository.GetById(ctx, job.CompanyId, nil); err == nil && c != nil {
-		company = c.Name
-	}
-	names := []string{}
-	if user, err := s.repo.UserRepository.GetById(ctx, args.UserId, nil); err == nil && user != nil && user.Name != nil {
-		names = append(names, *user.Name)
-	}
-
-	review, err := s.analyzer.ReviewFit(ctx, job.Title, company, job.JdText, llm.RedactContacts(*version.ExtractedText, names...))
-	if err != nil {
+	review, err := s.askReview(ctx, args, *job, *version.ExtractedText)
+	if err != nil || review == nil {
 		return err
-	}
-
-	if appErr := s.repo.FitReviewRepository.Save(ctx, entity.FitReview{
-		UserId: args.UserId, JobId: args.JobId, ResumeVersionId: args.ResumeVersionId, Score: review.Score,
-		Verdict: review.Verdict, Reasons: review.Reasons, Gaps: review.Gaps, Provider: review.Provider,
-	}, nil); appErr != nil {
-		return asErr(appErr)
 	}
 	logger.GetLogger().InfoCtx(ctx, "fit review for user %s, job %s: %s %d by %s",
 		args.UserId, args.JobId, review.Verdict, review.Score, review.Provider)
 
-	return asErr(s.MatchJobs(ctx, []string{args.JobId}, args.UserId))
+	// the review is saved and counted: a failed re-match only delays it showing in the match's score
+	if err := s.MatchJobs(ctx, []string{args.JobId}, args.UserId); err != nil {
+		logger.GetLogger().WarnCtx(ctx, "re-matching job %s after its review failed: %s", args.JobId, err.Message)
+	}
+
+	return nil
 }
 
 // monthStart is the first moment of now's calendar month (in now's location): the review limit resets then.
@@ -144,4 +146,46 @@ func asErr(err httperror.AppError) error {
 	}
 
 	return (*httperror.HTTPError)(err)
+}
+
+// askReview takes one of the month's reviews, asks the AI and saves its answer; nil when none are left.
+func (s *matchingService) askReview(
+	ctx context.Context, args queue.FitReviewArgs, job entity.Job, resumeText string,
+) (*llm.FitReview, error) {
+	company := ""
+	if c, err := s.repo.CompanyRepository.GetById(ctx, job.CompanyId, nil); err == nil && c != nil {
+		company = c.Name
+	}
+	names := []string{}
+	if user, err := s.repo.UserRepository.GetById(ctx, args.UserId, nil); err == nil && user != nil && user.Name != nil {
+		names = append(names, *user.Name)
+	}
+
+	// reserved before the AI is asked, so requests at the same time can't go over the month's limit
+	month := monthStart(s.now())
+	ok, appErr := s.repo.FeatureUsageRepository.Take(ctx, args.UserId, FeatureFitReview, month, s.settings.FitReviewsPerMonth, nil)
+	if appErr != nil || !ok {
+		return nil, asErr(appErr)
+	}
+	giveBack := func() {
+		if err := s.repo.FeatureUsageRepository.GiveBack(context.WithoutCancel(ctx), args.UserId, FeatureFitReview, month, nil); err != nil {
+			logger.GetLogger().WarnCtx(ctx, "returning a fit review to user %s failed: %s", args.UserId, err.Message)
+		}
+	}
+
+	review, err := s.analyzer.ReviewFit(ctx, job.Title, company, job.JdText, llm.RedactContacts(resumeText, names...))
+	if err != nil {
+		giveBack()
+		return nil, err
+	}
+
+	if appErr := s.repo.FitReviewRepository.Save(ctx, entity.FitReview{
+		UserId: args.UserId, JobId: args.JobId, ResumeVersionId: args.ResumeVersionId, Score: review.Score,
+		Verdict: review.Verdict, Reasons: review.Reasons, Gaps: review.Gaps, Provider: review.Provider,
+	}, nil); appErr != nil {
+		giveBack()
+		return nil, asErr(appErr)
+	}
+
+	return &review, nil
 }

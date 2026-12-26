@@ -125,6 +125,18 @@ Go service following Clean Architecture, laid out like the cognito service.
   for a user's re-match go in at `queue.PriorityUser`, ahead of the crawl backlog (`PriorityBackground`).
 - Matches in `matchstatusenum.Locked` statuses are never changed by re-matching. Skips are kept in `skipped_jobs`.
 
+### Find jobs (`application/discover`)
+- Every open job, scored in memory against the resume in use (kind of work 35, skills 45, experience 20), without AI; an
+  AI fit review is blended in with `MATCH_FITWEIGHT`. Filters run in SQL on the **job facts** (`entity.JobFacts` on
+  `jobs`: kinds, level, cities, in_india, exp_min/max, skills), read from each posting by `company.ReadFacts` when it is
+  crawled. After changing how facts are read, set `facts_read = false`: the `read_job_facts` job fills them again.
+- `Pick` puts any job into the user's matches (`user_job_matches.picked`): re-matching never changes a picked match except
+  to move it to the resume's current version (`refreshPicked`). A second posting of the same job returns the first match.
+- `Draft` writes letters and referral messages (`llm/draft.go`), metered per day (`feature_usage`, `DISCOVER_DRAFTSPERDAY`);
+  `resumedoc.CheckText` drops each sentence claiming a skill, number, name or employer the resume lacks. Nothing is sent.
+- A crawl refused with a human check (`source.ErrChallenged`) marks the company BLOCKED and is tried again only after
+  `CRAWL_BLOCKEDRECHECKDAYS`; never work around one. A list read in part (`ErrPartialList`) doesn't close unseen jobs at once.
+
 ### Applying (B7)
 - `infrastructure/browser` is a lazy go-rod Chrome pool (`BROWSER_MAXPAGES`); `infrastructure/applier` has one handler per
   ATS form (Greenhouse, Lever) on a shared engine: scan fields (`scan.js`), upload resume, fill, verify, screenshot.

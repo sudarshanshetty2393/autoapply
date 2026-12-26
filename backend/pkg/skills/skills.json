@@ -324,14 +324,17 @@
 "aliases":[]
 },
 {
-"name":"REST APIs",
-"category":"Backend",
-"aliases":[
-"rest api",
-"restful",
-"restful apis",
-"rest"
-]
+  "name": "REST APIs",
+  "category": "Backend",
+  "aliases": [
+    "rest api",
+    "restful",
+    "restful apis",
+    "rest apis"
+  ],
+  "strict": [
+    "REST"
+  ]
 },
 {
 "name":"Microservices",
@@ -1143,8 +1146,13 @@
 "name":"Make",
 "category":"DevOps",
 "aliases":[
-"makefile"
-]
+"makefile",
+      "makefiles",
+      "gnu make"
+],
+    "strict": [
+      "Make"
+    ]
 },
 {
 "name":"Kafka",
@@ -1631,11 +1639,14 @@
 "aliases":[]
 },
 {
-"name":"SOLID",
-"category":"Practices",
-"aliases":[
-"solid principles"
-]
+  "name": "SOLID",
+  "category": "Practices",
+  "aliases": [
+    "solid principles"
+  ],
+  "strict": [
+    "SOLID"
+  ]
 },
 {
 "name":"Networking",

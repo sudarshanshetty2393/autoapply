@@ -15,6 +15,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/dashboard"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/discover"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/extension"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/health"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/history"
@@ -63,6 +64,7 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerMatchingRoutes(user, s.MatchingService)
 	registerTailorRoutes(user, s.TailorService, s.TailorSettings)
 	registerJobRoutes(user, s.JobService)
+	registerDiscoverRoutes(user, s.DiscoverService, s.DiscoverSettings)
 	registerApplyRoutes(user, s.ApplyService)
 	registerHistoryRoutes(user, s.HistoryService)
 	user.GET("/dashboard", wrapHandler(dashboard.NewDashboardController(s.DashboardService).Get))
@@ -138,6 +140,7 @@ func registerTailorRoutes(user *gin.RouterGroup, s tailor.TailorService, setting
 	ctrl := tailor.NewTailorController(s, settings)
 
 	user.GET("/jobs/matched/:id/tailored", wrapHandler(ctrl.Get))
+	user.GET("/jobs/matched/:id/tailored/pdf", wrapHandler(ctrl.PDF))
 	user.POST("/jobs/matched/:id/tailor", wrapHandler(ctrl.Tailor))
 	user.POST("/jobs/matched/:id/tailor/discard", wrapHandler(ctrl.Discard))
 	user.POST("/jobs/matched/:id/tailor/approve", wrapHandler(ctrl.Approve))
@@ -177,6 +180,19 @@ func registerJobRoutes(user *gin.RouterGroup, s job.JobService) {
 	ctrl := job.NewJobController(s)
 
 	user.GET("/jobs/:id", wrapHandler(ctrl.GetJob))
+}
+
+func registerDiscoverRoutes(user *gin.RouterGroup, s discover.DiscoverService, settings discover.Settings) {
+	ctrl := discover.NewDiscoverController(s, settings)
+
+	user.GET("/discover/jobs", wrapHandler(ctrl.List))
+	user.GET("/discover/jobs/:id", wrapHandler(ctrl.Get))
+	user.POST("/discover/jobs/:id/save", wrapHandler(ctrl.Save))
+	user.POST("/discover/jobs/:id/unsave", wrapHandler(ctrl.Unsave))
+	user.POST("/discover/jobs/:id/pick", wrapHandler(ctrl.Pick))
+	user.POST("/discover/jobs/:id/review", wrapHandler(ctrl.Review))
+	user.POST("/discover/jobs/:id/draft", wrapHandler(ctrl.Draft))
+	user.POST("/discover/check", wrapHandler(ctrl.Check))
 }
 
 func registerSearchProfileRoutes(user *gin.RouterGroup, s searchprofile.SearchProfileService) {

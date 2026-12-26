@@ -95,6 +95,7 @@ export const CRAWL: Record<Company['crawlStatus'], { label: string; tone: 'neutr
   OK: { label: 'Checked', tone: 'good' },
   FAILED: { label: 'Check failed', tone: 'bad' },
   UNSUPPORTED: { label: 'Job board not supported', tone: 'amber' },
+  BLOCKED: { label: 'Site doesn’t allow job readers', tone: 'amber' },
 }
 
 /** Your own apply mode for a company; empty goes back to the company's. */

@@ -38,6 +38,7 @@ type TailorService interface {
 	Approve(ctx context.Context, userId string, matchId string, req ApproveRequest) httperror.AppError
 	Preview(ctx context.Context, userId string, matchId string, req EditRequest) (PreviewResponse, httperror.AppError)
 	Edit(ctx context.Context, userId string, matchId string, req EditRequest) (TailoredResponse, httperror.AppError)
+	File(ctx context.Context, userId string, matchId string) (storage.FileObject, string, httperror.AppError)
 	Print(ctx context.Context, userId string, matchId string, final bool) httperror.AppError
 }
 
@@ -521,4 +522,22 @@ func proposed(t *entity.TailoredResume) resumedoc.Doc {
 	}
 
 	return t.Proposed
+}
+
+// File is the printed tailored resume and its file name.
+func (s *tailorService) File(ctx context.Context, userId string, matchId string) (storage.FileObject, string, httperror.AppError) {
+	match, err := s.repo.UserJobMatchRepository.GetById(ctx, userId, matchId, nil)
+	if err != nil {
+		return storage.FileObject{}, "", err
+	}
+	if match == nil {
+		return storage.FileObject{}, "", httperror.NewHTTPError(httperror.NOT_FOUND, MsgMatchNotFound)
+	}
+	key, name, ok := match.TailoredFile()
+	if !ok {
+		return storage.FileObject{}, "", httperror.NewHTTPError(httperror.NOT_FOUND, MsgNoTailored)
+	}
+	file, err := s.files.Get(ctx, key)
+
+	return file, name, err
 }

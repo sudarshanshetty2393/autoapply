@@ -42,6 +42,10 @@ type UserJobMatchRepository interface {
 	Save(ctx context.Context, match entity.UserJobMatch, db *gorm.DB) (entity.UserJobMatch, httperror.AppError)
 	GetById(ctx context.Context, userId string, id string, db *gorm.DB) (*entity.UserJobMatch, httperror.AppError)
 	GetByUserJob(ctx context.Context, userId string, jobId string, db *gorm.DB) (*entity.UserJobMatch, httperror.AppError)
+	// SentOrActive returns the user's match for another posting of the same job, unless it ended with nothing sent
+	SentOrActive(ctx context.Context, userId string, dedupHash string, db *gorm.DB) (*entity.UserJobMatch, httperror.AppError)
+	// PickedWaiting lists the jobs the user picked that still wait (review or queue) without an approved tailored file
+	PickedWaiting(ctx context.Context, userId string, db *gorm.DB) ([]entity.UserJobMatch, httperror.AppError)
 	UserIdsWaitingAt(ctx context.Context, companyId string, db *gorm.DB) ([]string, httperror.AppError)
 	GetByUserJobs(ctx context.Context, userId string, jobIds []string, db *gorm.DB) (map[string]entity.UserJobMatch, httperror.AppError)
 	GetDedupHashes(ctx context.Context, userId string, excludeJobIds []string, db *gorm.DB) (map[string]bool, httperror.AppError)
@@ -107,6 +111,31 @@ func (u userJobMatchRepository) GetByUserJob(
 	ctx context.Context, userId string, jobId string, db *gorm.DB,
 ) (*entity.UserJobMatch, httperror.AppError) {
 	return u.getOne(ctx, db, "user_id = ? AND job_id = ?", userId, jobId)
+}
+
+func (u userJobMatchRepository) SentOrActive(
+	ctx context.Context, userId string, dedupHash string, db *gorm.DB,
+) (*entity.UserJobMatch, httperror.AppError) {
+	return u.getOne(ctx, db, "user_id = ? AND dedup_hash = ? AND status NOT IN ?", userId, dedupHash, matchstatusenum.Unsent)
+}
+
+func (u userJobMatchRepository) PickedWaiting(
+	ctx context.Context, userId string, db *gorm.DB,
+) ([]entity.UserJobMatch, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var list []entity.UserJobMatch
+	err := tx.WithContext(ctx).Where("user_id = ? AND picked", userId).
+		Where("status = ? OR status = ? AND tailored_state IS NULL", matchstatusenum.REVIEW, matchstatusenum.QUEUED).Find(&list).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting picked matches of user %s failed: %v", userId, err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting matches failed")
+	}
+
+	return list, nil
 }
 
 func (u userJobMatchRepository) GetByUserJobs(
