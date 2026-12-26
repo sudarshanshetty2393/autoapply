@@ -18,6 +18,21 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       proxy: { '/api': { target: api, changeOrigin: false } },
     },
-    build: { sourcemap: true },
+    build: {
+      sourcemap: true,
+      rolldownOptions: {
+        output: {
+          // the resume writer's code editor: its core is a file of its own, loaded beside the rest and cached longer
+          codeSplitting: {
+            groups: [
+              {
+                name: 'editor-core',
+                test: /node_modules[\\/](@codemirror[\\/](state|view)|style-mod|w3c-keyname|crelt)[\\/]/,
+              },
+            ],
+          },
+        },
+      },
+    },
   }
 })

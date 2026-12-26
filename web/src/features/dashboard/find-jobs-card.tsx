@@ -114,7 +114,7 @@ export function FindJobsCard() {
       ) : (
         <p className="px-5 pt-1 pb-6 text-sm text-muted">
           Nothing open for your search right now.{' '}
-          <Link to="/jobs" search={{ view: 'all' }} className="text-accent underline-offset-4 hover:underline">
+          <Link to="/jobs" search={{ view: 'all' }} className="text-accent underline underline-offset-4">
             See all jobs
           </Link>
         </p>
