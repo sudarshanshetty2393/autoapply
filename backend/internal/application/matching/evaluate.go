@@ -182,7 +182,7 @@ func (e Evaluator) Evaluate(c *Candidate, p entity.SearchProfile, u *UserData, n
 		return Outcome{NeedsAnalysis: true, Tier: tier, Ctc: ctc}
 	}
 
-	if reason := checkCategory(c.Analysis.RoleCategory, p.JobCategories); reason != "" {
+	if reason := checkCategory(c, p); reason != "" {
 		return Outcome{Stage: skipstageenum.CATEGORY, Reason: reason}
 	}
 
@@ -415,11 +415,20 @@ var categoryLabels = map[string]string{
 }
 
 // checkCategory skips a job whose category isn't one the search asks for. A job the reader couldn't place
-// (OTHER) is let through for the title and score to decide; a related category (jobcategoryenum.Related, e.g.
-// full stack next to backend) counts as asked for.
-func checkCategory(jobCategory string, wanted []string) string {
-	if jobCategory == "" || jobCategory == llm.RoleOther || len(wanted) == 0 || acceptsCategory(wanted, jobCategory) {
+// (OTHER) passes only when its title names a kind of work or a role the search asks for; a related category
+// (jobcategoryenum.Related, e.g. full stack next to backend) counts as asked for.
+func checkCategory(c *Candidate, p entity.SearchProfile) string {
+	jobCategory, wanted := c.Analysis.RoleCategory, p.JobCategories
+	if jobCategory == "" || len(wanted) == 0 || acceptsCategory(wanted, jobCategory) {
 		return ""
+	}
+	if jobCategory == llm.RoleOther {
+		if kindWanted(c.Title(), wanted) || slices.ContainsFunc(p.TargetRoles, func(role string) bool {
+			return jobtitle.Matches(c.Job.Title, role)
+		}) {
+			return ""
+		}
+		return "neither the title nor the duties are " + categoryNames(wanted) + " work"
 	}
 
 	return fmt.Sprintf("this is a %s job; your categories are %s", categoryName(jobCategory), categoryNames(wanted))

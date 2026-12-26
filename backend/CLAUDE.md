@@ -113,7 +113,7 @@ Go service following Clean Architecture, laid out like the cognito service.
   then LLM analysis (cached per `jd_hash`, `analyze_jd` on the `llm` queue), then job category, skills and score.
 - Job categories (`jobcategoryenum`, 43 kinds of work in 7 groups) are the analysis's `roleCategory`; each search
   picks some from `jobcategoryenum.Selectable`, which the web picker (`web/src/features/search/options.ts`) must
-  mirror (a test checks). OTHER passes; `jobcategoryenum.Related` pairs (full stack with backend/frontend, …) pass
+  mirror (a test checks). OTHER passes only when the title names a wanted kind or target role; `jobcategoryenum.Related` pairs (full stack with backend/frontend, …) pass
   both ways at a lower role score. A new category also needs: the reader prompt, a `titleRoles` pattern, resume
   tag words, a skip-reason label, and its titles in the web options.
   A resume with no category-naming role tags scores the role part against the search's categories.

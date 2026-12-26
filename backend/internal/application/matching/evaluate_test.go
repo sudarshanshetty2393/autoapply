@@ -251,7 +251,6 @@ func TestJobCategoryMustBeOneTheSearchAsksFor(t *testing.T) {
 		{"BACKEND", []string{"FULL_STACK"}, true}, // full stack sits next to backend and frontend
 		{"FULL_STACK", []string{"FRONTEND"}, true},
 		{"MOBILE", []string{"FULL_STACK"}, false},
-		{"OTHER", []string{"FINANCE"}, true},     // not placed: the title and score decide
 		{"HARDWARE", []string{"EMBEDDED"}, true}, // related pairs pass both ways
 		{"EMBEDDED", []string{"HARDWARE"}, true},
 		{"SOLUTIONS", []string{"SALES"}, true},
@@ -267,6 +266,38 @@ func TestJobCategoryMustBeOneTheSearchAsksFor(t *testing.T) {
 		if c.passes == (out.Stage == skipstageenum.CATEGORY) {
 			t.Errorf("%s job for %v: stage %s %q", c.job, c.wanted, out.Stage, out.Reason)
 		}
+	}
+}
+
+// a job the reader couldn't place needs a title that says it is the user's kind of work
+func TestAnUnplacedJobNeedsATitleOfTheKind(t *testing.T) {
+	for title, passes := range map[string]bool{
+		"Software Development Engineer II, AB ESI":                true,
+		"Software Development Engineer II, EU INTech PGX":         true,
+		"Software Development Engg II, Project Tez":               true,
+		"Golang Developer":                                        true,
+		"Rigging Artist":                                          false,
+		"Audio Data Annotators":                                   false,
+		"Vigilance- Forensic Investigation":                       false,
+		"SaaS Co-Founder / CMO (100 % remote) (m/f/d)":            false,
+		"Applied AI Co-Founder / CPTO (100 % remote) (m/f/d)":     false,
+		"Talent Network - General Application (BrandStory Group)": false,
+		"Don't see a fit? Fill out a general application!":        false,
+		"Coder - Professional (Bhatti GI)":                        false,
+		"System Engineering I":                                    false,
+	} {
+		cand, p := candidate(), profile()
+		cand.Job.Title, cand.Analysis.RoleCategory = title, "OTHER"
+		p.JobCategories, p.TargetRoles = []string{"BACKEND", "FULL_STACK"}, []string{"Software Engineer", "SDE-2", "Golang Developer"}
+		if reason := checkCategory(cand, p); passes != (reason == "") {
+			t.Errorf("%q: %q", title, reason)
+		}
+	}
+	// any kind of work, not just software
+	cand, p := candidate(), profile()
+	cand.Job.Title, cand.Analysis.RoleCategory, p.JobCategories, p.TargetRoles = "Finance Executive", "OTHER", []string{"FINANCE"}, nil
+	if reason := checkCategory(cand, p); reason != "" {
+		t.Errorf("finance: %q", reason)
 	}
 }
 
