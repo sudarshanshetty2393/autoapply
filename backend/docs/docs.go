@@ -5758,6 +5758,9 @@ const docTemplate = `{
                 "AMAZON",
                 "EIGHTFOLD",
                 "ORACLE_HCM",
+                "PHENOM",
+                "CAREERS_SITE",
+                "JOB_FEED",
                 "UNKNOWN"
             ],
             "x-enum-varnames": [
@@ -5775,6 +5778,9 @@ const docTemplate = `{
                 "AMAZON",
                 "EIGHTFOLD",
                 "ORACLE_HCM",
+                "PHENOM",
+                "CAREERS_SITE",
+                "JOB_FEED",
                 "UNKNOWN"
             ]
         },

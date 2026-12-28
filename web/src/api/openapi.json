@@ -6392,6 +6392,9 @@
                     "AMAZON",
                     "EIGHTFOLD",
                     "ORACLE_HCM",
+                    "PHENOM",
+                    "CAREERS_SITE",
+                    "JOB_FEED",
                     "UNKNOWN"
                 ],
                 "x-enum-varnames": [
@@ -6409,6 +6412,9 @@
                     "AMAZON",
                     "EIGHTFOLD",
                     "ORACLE_HCM",
+                    "PHENOM",
+                    "CAREERS_SITE",
+                    "JOB_FEED",
                     "UNKNOWN"
                 ]
             },

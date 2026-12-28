@@ -35,7 +35,7 @@ type JobRecord struct {
 	JdText         string
 	ApplyURL       string
 	// KeepStoredDetails: the adapter didn't fetch this job's page again (one request per job is expensive),
-	// so the crawl keeps the description, locations, work mode, experience and salary it already has.
+	// so the crawl keeps the description, locations, work mode, experience and salary it already has (and the title, when Title is empty).
 	KeepStoredDetails bool
 }
 

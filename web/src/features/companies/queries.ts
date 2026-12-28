@@ -87,6 +87,9 @@ export const ATS_LABEL: Record<string, string> = {
   AMAZON: 'Amazon Jobs',
   EIGHTFOLD: 'Eightfold',
   ORACLE_HCM: 'Oracle Recruiting',
+  PHENOM: 'Phenom',
+  CAREERS_SITE: 'Own careers site',
+  JOB_FEED: 'Own job feed',
   UNKNOWN: 'Unknown',
 }
 

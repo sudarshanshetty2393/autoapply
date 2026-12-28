@@ -119,6 +119,9 @@ function CompaniesPage() {
               'KEKA',
               'EIGHTFOLD',
               'ORACLE_HCM',
+              'PHENOM',
+              'CAREERS_SITE',
+              'JOB_FEED',
               'AMAZON',
               'SMARTRECRUITERS',
             ].map((a) => ({

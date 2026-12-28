@@ -858,6 +858,9 @@ definitions:
     - AMAZON
     - EIGHTFOLD
     - ORACLE_HCM
+    - PHENOM
+    - CAREERS_SITE
+    - JOB_FEED
     - UNKNOWN
     type: string
     x-enum-varnames:
@@ -875,6 +878,9 @@ definitions:
     - AMAZON
     - EIGHTFOLD
     - ORACLE_HCM
+    - PHENOM
+    - CAREERS_SITE
+    - JOB_FEED
     - UNKNOWN
   auth.ConfigResponse:
     properties:

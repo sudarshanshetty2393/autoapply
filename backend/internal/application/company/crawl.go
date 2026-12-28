@@ -163,6 +163,9 @@ func keepStoredDetails(job *entity.Job, old entity.Job) {
 	if job.PostedAt == nil {
 		job.PostedAt = old.PostedAt
 	}
+	if job.Title == "" { // a sitemap lists only links
+		job.Title = old.Title
+	}
 }
 
 func (s *companyService) syncJobs(

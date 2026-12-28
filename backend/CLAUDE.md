@@ -105,6 +105,10 @@ Go service following Clean Architecture, laid out like the cognito service.
   and `ORACLE_HCM` (Oracle Recruiting Cloud, token `host/siteNumber`). They list jobs worldwide, so only
   CRAWL_OWNSITECOUNTRY's are read; Eightfold and Oracle are incremental like Workday. None has a form handler,
   so their companies are MANUAL. A site answering 429/503 is retried after Retry-After (CRAWL_BUSY*) and slowed down.
+  Workday turns our crawler away at many companies (429), so those that publish the same jobs on a careers site that allows
+  crawlers are read there: `PHENOM` (token `host/country/language`; its own search at `/widgets`), `CAREERS_SITE` (token
+  `host/sitemap path`; links that name India or a city, then each page's JobPosting data) and `JOB_FEED` (an XML feed, token = its
+  address). They can't be recognised from a link: add them in the seed file. For a new company check its own robots.txt first.
   All Workday sites share one pace (`CRAWL_SHAREDPACEDOMAINS`, `CRAWL_SHAREDRATEPERSECOND`): Workday limits per visitor
   across companies. Workday crawls run every `CRAWL_WORKDAYINTERVALHOURS`, start `CRAWL_WORKDAYSPACINGMINUTES` apart and read
   `CRAWL_WORKDAYMAXDETAILS` job pages; a busy or missing job page skips the rest, but a failed list still fails the crawl.

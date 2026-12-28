@@ -97,5 +97,6 @@ func getMigrations() []*gormigrate.Migration {
 		Migration20261226140000_rematch_without_minimum(),
 		Migration20261226150000_match_approvals(),
 		Migration20261226160000_rematch_unplaced(),
+		Migration20261228160000_own_careers_sites(),
 	}
 }

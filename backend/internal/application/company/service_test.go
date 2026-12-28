@@ -429,7 +429,7 @@ func TestCrawlKeepsStoredDetailsOfKnownJobs(t *testing.T) {
 	// third crawl: one job was renamed, so it is saved; its details must survive that
 	incremental.records = []source.JobRecord{
 		{ExternalId: "a", Title: "Backend Engineer II", KeepStoredDetails: true},
-		{ExternalId: "b", Title: "SRE", KeepStoredDetails: true},
+		{ExternalId: "b", KeepStoredDetails: true}, // a sitemap has no titles: the stored one stays
 	}
 	must(t, svc.CrawlCompany(ctx, company.ID, false))
 	if len(listener.ids) != 1 {
@@ -446,7 +446,7 @@ func TestCrawlKeepsStoredDetailsOfKnownJobs(t *testing.T) {
 		t.Fatalf("jobs = %d, want 2", len(jobs))
 	}
 	for _, j := range jobs {
-		if j.JdText == "" || j.Status != jobstatusenum.OPEN || len(j.Locations) == 0 || j.PostedAt == nil {
+		if j.Title == "" || j.JdText == "" || j.Status != jobstatusenum.OPEN || len(j.Locations) == 0 || j.PostedAt == nil {
 			t.Errorf("job %s (%s) lost its stored details: jd %q locations %v", j.ExternalId, j.Title, j.JdText, j.Locations)
 		}
 	}

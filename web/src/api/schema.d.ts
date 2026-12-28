@@ -6266,6 +6266,9 @@ export interface components {
       | 'AMAZON'
       | 'EIGHTFOLD'
       | 'ORACLE_HCM'
+      | 'PHENOM'
+      | 'CAREERS_SITE'
+      | 'JOB_FEED'
       | 'UNKNOWN'
     'auth.ConfigResponse': {
       googleEnabled: boolean
