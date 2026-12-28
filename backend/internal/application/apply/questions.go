@@ -12,6 +12,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/answertypeenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualreasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/questionstatusenum"
@@ -200,6 +201,15 @@ func (s *applyService) requeueWaiting(ctx context.Context, tx *gorm.DB, userId s
 		}
 
 		if slices.ContainsFunc(questions, func(q entity.UnansweredQuestion) bool { return q.Status != questionstatusenum.ANSWERED }) {
+			continue
+		}
+
+		if !s.settings.BotEnabled {
+			// no bot to try again: the job stays in the list, its answers ready for the extension
+			item.Reason, item.Detail = manualreasonenum.APPROVED, detailApproved
+			if _, err := s.repo.ManualApplyRepository.Save(ctx, item, tx); err != nil {
+				return 0, err
+			}
 			continue
 		}
 

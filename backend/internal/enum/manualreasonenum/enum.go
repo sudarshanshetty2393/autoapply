@@ -4,6 +4,7 @@ package manualreasonenum
 type ManualReason string
 
 const (
+	APPROVED       ManualReason = "APPROVED"       // the user approved it while the bot is off (APPLY_BOTENABLED)
 	MANUAL_COMPANY ManualReason = "MANUAL_COMPANY" // the company (or the user's override) is set to apply by hand
 	NO_HANDLER     ManualReason = "NO_HANDLER"     // the bot has no form handler for this job board yet
 	CAPTCHA        ManualReason = "CAPTCHA"
@@ -15,6 +16,7 @@ const (
 )
 
 var ManualReasonEnumMap = map[string]ManualReason{
+	"APPROVED":       APPROVED,
 	"MANUAL_COMPANY": MANUAL_COMPANY,
 	"NO_HANDLER":     NO_HANDLER,
 	"CAPTCHA":        CAPTCHA,

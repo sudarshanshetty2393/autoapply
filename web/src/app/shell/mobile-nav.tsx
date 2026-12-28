@@ -2,6 +2,7 @@ import { Link, useLocation } from '@tanstack/react-router'
 import { Menu } from 'lucide-react'
 import { useState } from 'react'
 
+import { useBot } from '@/features/bot/use-bot'
 import { cn } from '@/lib/cn'
 import { Dialog, DialogTrigger, SheetContent } from '@/ui/dialog'
 
@@ -21,6 +22,7 @@ function Count({ n }: { n?: number }) {
 /** Bottom bar on phones: the daily pages with waiting counts, and every other page behind Menu. */
 export function MobileNav({ badges, isAdmin }: { badges: Badges; isAdmin: boolean }) {
   const { pathname } = useLocation()
+  const bot = useBot()
   const [open, setOpen] = useState(false)
   const inBar = mobileNav.some((i) => isCurrent(i, pathname, {}))
   return (
@@ -44,7 +46,7 @@ export function MobileNav({ badges, isAdmin }: { badges: Badges; isAdmin: boolea
         <DialogTrigger className={cn(item, inBar ? 'text-muted' : 'text-accent')}>
           <Menu className="size-5" aria-hidden />
           Menu
-          <Count n={badges.questions} />
+          <Count n={bot ? badges.questions : undefined} />
         </DialogTrigger>
         <SheetContent title="Menu" className="max-w-[340px]">
           <nav aria-label="All pages" className="-mt-3 flex flex-col">

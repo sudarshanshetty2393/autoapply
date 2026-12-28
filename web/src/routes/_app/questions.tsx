@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { useBot } from '@/features/bot/use-bot'
 import { type Question, questionsQuery, useAnswerQuestion } from '@/features/questions/queries'
 import { formatWhen } from '@/lib/format'
 import { Button } from '@/ui/button'
@@ -29,6 +30,7 @@ export const Route = createFileRoute('/_app/questions')({
 })
 
 function QuestionsPage() {
+  const bot = useBot()
   const { tab = 'OPEN' } = Route.useSearch()
   const navigate = useNavigate({ from: '/questions' })
   const list = useQuery(questionsQuery(tab))
@@ -38,7 +40,7 @@ function QuestionsPage() {
     <Page className="max-w-[880px]">
       <PageHeader
         title="Questions"
-        description="Form questions the bot couldn't answer from your profile. Answer once: the answer is saved and reused on every form that asks it."
+        description={`Form questions ${bot ? "the bot couldn't answer" : 'with no answer in'} ${bot ? 'from your profile' : 'your profile yet'}. Answer once: the answer is saved and reused on every form that asks it.`}
       />
       <Tabs
         className="flex flex-col gap-6"

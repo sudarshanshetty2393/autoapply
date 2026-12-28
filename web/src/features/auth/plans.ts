@@ -1,7 +1,13 @@
+/**
+ * Whether the landing page sells the bot (filling and sending by itself) as a feature that works. While false it is shown
+ * as "Coming soon". The app itself follows the server's APPLY_BOTENABLED: turn both on together.
+ */
+export const BOT_LIVE: boolean = false
+
 /** The plans on the landing page. Change prices and features here; the pricing section renders from this list. */
 export interface PlanFeature {
   text: string
-  /** on the way, not live yet: shown with a "Soon" tag */
+  /** on the way, not live yet: shown with a "Coming soon" tag */
   soon?: boolean
 }
 
@@ -23,51 +29,40 @@ export const PLANS: Plan[] = [
     priceInr: 0,
     who: 'Try it on your own job search.',
     features: [
-      { text: 'Matches from 200+ companies' },
-      { text: 'AI fit reviews on your matches' },
-      { text: 'Dry runs: see forms filled, nothing sent' },
-      { text: '3 real applications a month' },
+      { text: '50 jobs a month in Find jobs' },
+      { text: '10 matches a month, with the reasons' },
+      { text: '3 resumes tailored to a job a month' },
+      { text: 'Write 1 resume, with ATS check and PDF' },
     ],
     cta: 'Start free',
   },
   {
     name: 'Pro',
-    priceInr: 699,
-    launchPrice: true,
+    priceInr: 499,
     popular: true,
     who: 'For an active job search.',
     features: [
-      { text: 'Everything in Free' },
-      { text: '150 applications a month' },
-      { text: 'The extension on every careers site' },
-      { text: 'A resume tailored for each job', soon: true },
+      { text: 'Every job and every match' },
+      { text: 'The extension fills forms on every careers site' },
+      { text: '30 tailored resumes a month' },
+      { text: '10 referral messages and cover letters a month' },
+      { text: 'Write 5 resumes, with AI rewording' },
+      { text: 'Auto-apply bot: 30 a month, after you approve', soon: !BOT_LIVE },
     ],
     cta: 'Choose Pro',
   },
   {
     name: 'Pro+',
-    priceInr: 999,
-    launchPrice: true,
+    priceInr: 899,
     who: 'For applying at full speed.',
     features: [
       { text: 'Everything in Pro' },
-      { text: 'Applies by itself on supported sites after you approve' },
-      { text: 'AI answers and cover letters' },
-      { text: 'Result tracking and a weekly report', soon: true },
-      { text: 'Priority checks for new jobs' },
+      { text: '85 tailored resumes a month' },
+      { text: '30 referral messages and cover letters a month' },
+      { text: 'Compare your resume with a job, side by side', soon: true },
+      { text: 'Auto-apply bot: no monthly limit', soon: !BOT_LIVE },
     ],
     cta: 'Choose Pro+',
-  },
-  {
-    name: 'Premium',
-    priceInr: 1499,
-    who: 'For getting referred.',
-    features: [
-      { text: 'Everything in Pro+' },
-      { text: 'Referral assistant: AI-written referral emails with your tailored resume', soon: true },
-      { text: 'Sent from your own Gmail, only after you approve' },
-    ],
-    cta: 'Choose Premium',
   },
 ]
 

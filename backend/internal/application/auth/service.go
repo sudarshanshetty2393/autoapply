@@ -200,7 +200,7 @@ func (s *authService) GetMe(ctx context.Context, userId string) (UserResponse, h
 		return UserResponse{}, httperror.NewHTTPError(httperror.NOT_FOUND, "user not found")
 	}
 
-	return toUserResponse(*user), nil
+	return s.toUserResponse(*user), nil
 }
 
 // login runs the access check, user upsert, invite acceptance and session
@@ -251,7 +251,7 @@ func (s *authService) login(
 		result = LoginResult{
 			SessionToken: token,
 			ExpiresAt:    session.ExpiresAt,
-			User:         toUserResponse(savedUser),
+			User:         s.toUserResponse(savedUser),
 		}
 
 		return nil
@@ -418,7 +418,7 @@ func (s *authService) readOAuthState(cookie string) (oauthState, httperror.AppEr
 	return st, nil
 }
 
-func toUserResponse(user entity.User) UserResponse {
+func (s *authService) toUserResponse(user entity.User) UserResponse {
 	return UserResponse{
 		Id:          user.ID,
 		Email:       user.Email,
@@ -427,6 +427,7 @@ func toUserResponse(user entity.User) UserResponse {
 		Role:        user.Role,
 		Status:      user.Status,
 		LastLoginAt: user.LastLoginAt,
+		BotEnabled:  s.settings.BotEnabled,
 	}
 }
 

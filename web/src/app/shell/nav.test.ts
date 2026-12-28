@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { isCurrent, navGroups } from './nav'
 
 const on = (path: string, search: Record<string, unknown> = {}) =>
-  navGroups(true)
+  navGroups(true, true)
     .flatMap((g) => g.items)
     .filter((i) => isCurrent(i, path, search))
     .map((i) => i.label)
@@ -22,7 +22,13 @@ describe('the current page in the menu', () => {
   })
 
   it('shows Admin only to admins', () => {
-    const labels = navGroups(false).flatMap((g) => g.items.map((i) => i.label))
+    const labels = navGroups(false, true).flatMap((g) => g.items.map((i) => i.label))
     expect(labels).not.toContain('Admin')
+  })
+
+  it("leaves out the bot's pages while the bot is off", () => {
+    const labels = (bot: boolean) => navGroups(true, bot).flatMap((g) => g.items.map((i) => i.label))
+    expect(labels(true)).toContain('Questions')
+    expect(labels(false)).toEqual(labels(true).filter((l) => l !== 'Questions'))
   })
 })

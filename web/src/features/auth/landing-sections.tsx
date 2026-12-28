@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Activity, Check, File, Globe, House, IndianRupee, List, Plus } from 'lucide-react'
+import { Activity, Bot, Check, File, Globe, House, IndianRupee, List, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { Logo, LogoMark } from '@/app/shell/logo'
@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn'
 
 import { PillArrow, PillLink } from './landing-nav'
 import { MENU } from './landing-scroll'
-import { formatInr, PLANS, pricePeriod } from './plans'
+import { BOT_LIVE, formatInr, PLANS, pricePeriod } from './plans'
 import { Reveal } from './reveal'
 import { useReveal } from './use-reveal'
 
@@ -112,8 +112,10 @@ const STEPS = [
     meta: 'Reasons and gaps',
   },
   {
-    title: 'You approve, it applies',
-    body: 'Approve the ones you like. JobStride fills the form with your best resume; on other sites the extension fills it for you.',
+    title: BOT_LIVE ? 'You approve, it applies' : 'You approve, the form fills itself',
+    body: BOT_LIVE
+      ? 'Approve the ones you like. JobStride fills the form with your best resume; on other sites the extension fills it for you.'
+      : 'Approve the ones you like. Open the form and the extension fills it with your details and best resume. You check it and click Submit.',
     meta: 'Nothing sent without you',
   },
 ]
@@ -309,7 +311,7 @@ export function ExtensionSection() {
           id="extension-title"
           kicker="Chrome extension"
           title="Help on every careers site, even Workday"
-          lede="Some sites can't be applied to by a bot, like Workday's long multi-step forms. The JobStride extension sits on the page and fills each step for you, in your own browser."
+          lede="Application forms are long, and Workday's have many steps. The JobStride extension sits on the page and fills each step for you, in your own browser."
         >
           <Ticks
             items={[
@@ -322,7 +324,29 @@ export function ExtensionSection() {
           />
         </Head>
       </div>
+      {BOT_LIVE ? null : <BotSoon />}
     </Section>
+  )
+}
+
+function BotSoon() {
+  return (
+    <Reveal
+      className={cn(card, 'flex flex-col gap-4 rounded-[18px] p-6 min-[561px]:flex-row min-[561px]:items-center')}
+    >
+      <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-amber-soft text-amber">
+        <Bot className="size-6" aria-hidden />
+      </span>
+      <div className="flex flex-col gap-1">
+        <h3 className="flex flex-wrap items-center gap-2 font-sans text-[18px] font-semibold tracking-normal text-fg">
+          The auto-apply bot <Soon />
+        </h3>
+        <p className="max-w-[70ch] text-[14.5px] leading-[1.6] text-muted">
+          You approve a job, and JobStride fills the form and sends it by itself, on sites like Greenhouse and Lever. It
+          will be part of Pro and Pro+ when it arrives.
+        </p>
+      </div>
+    </Reveal>
   )
 }
 
@@ -391,7 +415,7 @@ export function Freshers() {
 function Soon() {
   return (
     <span className="ml-1 rounded-[5px] bg-amber-soft px-[5px] py-px font-mono text-[10px] tracking-[0.06em] whitespace-nowrap text-amber uppercase">
-      Soon
+      Coming soon
     </span>
   )
 }
@@ -406,7 +430,7 @@ export function Pricing({ signUpHref }: { signUpHref: string }) {
         title="Start free. Upgrade when it's working for you."
         lede="Every plan includes the AI fit review and full control: nothing is sent without your approval. Cancel any time."
       />
-      <ul className="grid grid-cols-1 items-stretch gap-4 min-[561px]:grid-cols-2 min-[1061px]:grid-cols-4">
+      <ul className="grid grid-cols-1 items-stretch gap-4 min-[961px]:grid-cols-3">
         {PLANS.map((p) => (
           <Reveal
             as="li"
@@ -446,8 +470,8 @@ export function Pricing({ signUpHref }: { signUpHref: string }) {
         ))}
       </ul>
       <p className="text-center text-[13px] text-faint">
-        Prices in Indian rupees. Pay with UPI, cards or netbanking. Features marked “Soon” are on the way and included
-        when they arrive.
+        Prices in Indian rupees. Pay with UPI, cards or netbanking. Features marked “Coming soon” are on the way and
+        included when they arrive.
       </p>
     </Section>
   )
@@ -457,12 +481,14 @@ export function Pricing({ signUpHref }: { signUpHref: string }) {
 
 const TRUST = [
   ['You approve every application', 'Matches wait for you. Nothing is submitted until you say so.'],
-  [
-    "Dry run until you're ready",
-    'See every form filled and checked, with a screenshot, before you switch on real applying.',
-  ],
+  BOT_LIVE
+    ? [
+        "Dry run until you're ready",
+        'See every form filled and checked, with a screenshot, before you switch on real applying.',
+      ]
+    : ['You click Submit', 'The extension only fills the form. It never submits and never ticks consent boxes.'],
   ['Contact details hidden from AI', 'Your name, email and phone are removed before the AI reads your resume.'],
-  ['Delete everything any time', 'Download your data or delete your account from Settings, in one click.'],
+  ['Delete everything any time', 'Ask us, and your account and everything in it is removed within 30 days.'],
 ]
 
 export function Trust() {
@@ -486,11 +512,13 @@ export function Trust() {
 const FAQ = [
   [
     'Does JobStride apply to jobs on its own?',
-    "Only after you approve them. On sites JobStride can fill itself (like Greenhouse and Lever) it fills the form and, once you've switched dry run off, sends it. On other sites, like Workday, the Chrome extension fills each step and you click Submit.",
+    BOT_LIVE
+      ? "Only after you approve them. On sites JobStride can fill itself (like Greenhouse and Lever) it fills the form and, once you've switched dry run off, sends it. On other sites, like Workday, the Chrome extension fills each step and you click Submit."
+      : 'Not yet. Today you open the form, the Chrome extension fills it, and you check it and click Submit. A bot that fills and sends the jobs you approve is coming soon.',
   ],
   [
     "Will it apply to jobs I don't want?",
-    "No. Every match shows why it fits and what's missing, and waits for your approval. You can also block companies and set limits per day and per company.",
+    "No. Every match shows why it fits and what's missing, and waits for your approval. You can also block companies.",
   ],
   [
     'Which companies and sites does it cover?',
@@ -498,11 +526,11 @@ const FAQ = [
   ],
   [
     'Is my data safe?',
-    'Your resume and answers are only used for your job search. Contact details are removed before anything reaches the AI, and you can download or delete all your data from Settings at any time.',
+    'Your resume and answers are only used for your job search. Contact details are removed before anything reaches the AI, and you can edit or delete it in the app, or ask us to remove your whole account.',
   ],
   [
     'Do I need the Chrome extension?',
-    "No, it's optional. It helps with sites the bot can't fill, like Workday. Everything else works from the website on your phone or laptop.",
+    "No, it's optional. It saves you typing the same details into every form, even on Workday. Everything else works from the website on your phone or laptop.",
   ],
   [
     'Can I cancel any time?',
@@ -542,7 +570,7 @@ export function FinalCta({ signUpHref }: { signUpHref: string }) {
         id="final-title"
         center
         title="Your next job is already posted somewhere."
-        lede="Let JobStride find it, explain it and fill it in. Free to start, no card needed."
+        lede="Let JobStride find it, explain it and help you fill it in. Free to start, no card needed."
       />
       <Reveal className="flex flex-wrap justify-center gap-3">
         <PillLink href={signUpHref} ink className="px-[26px] py-[13px] text-base">

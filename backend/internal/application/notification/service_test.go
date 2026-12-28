@@ -73,7 +73,7 @@ func TestLinkAlertsAndSummary(t *testing.T) {
 	user := testutil.CreateUser(t, tx, "notify@example.test")
 
 	svc := NewNotificationService(repo, q, tg, Settings{
-		LinkCodeTTL: 10 * time.Minute, SendMaxAttempts: 5, DefaultDailySummary: true, DefaultSummaryHour: 21,
+		BotEnabled: true, LinkCodeTTL: 10 * time.Minute, SendMaxAttempts: 5, DefaultDailySummary: true, DefaultSummaryHour: 21,
 		DefaultOnQueue: true, DefaultOnFailure: true, DefaultTimezone: "Asia/Kolkata",
 	}).(*notificationService)
 

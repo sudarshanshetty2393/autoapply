@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Check, Wand2, X } from 'lucide-react'
 import { forwardRef } from 'react'
 
+import { approveLabel, useBot } from '@/features/bot/use-bot'
 import { cn } from '@/lib/cn'
 import { formatLpa, formatPostedInline } from '@/lib/format'
 import { Button } from '@/ui/button'
@@ -10,7 +11,7 @@ import { Monogram } from '@/ui/monogram'
 import { Tooltip } from '@/ui/tooltip'
 
 import type { Match } from './queries'
-import { STATUS_LABEL } from './status'
+import { matchStatus } from './status'
 
 export const MatchRow = forwardRef<
   HTMLDivElement,
@@ -24,7 +25,8 @@ export const MatchRow = forwardRef<
     onFocus: () => void
   }
 >(({ match: m, focused, reviewing, onOpen, onApprove, onReject, onFocus }, ref) => {
-  const status = STATUS_LABEL[m.status]
+  const bot = useBot()
+  const status = matchStatus(m.status, bot)
 
   return (
     <div
@@ -93,7 +95,7 @@ export const MatchRow = forwardRef<
                 <X />
               </Button>
             </Tooltip>
-            <Tooltip content="Approve and queue (a)">
+            <Tooltip content={`${approveLabel(bot)} (a)`}>
               <Button
                 variant="good"
                 size="icon"

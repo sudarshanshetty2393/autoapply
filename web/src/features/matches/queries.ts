@@ -32,6 +32,7 @@ function useRefresh() {
   return () => {
     void qc.invalidateQueries({ queryKey: ['matches'] })
     void qc.invalidateQueries({ queryKey: ['dashboard'] })
+    void qc.invalidateQueries({ queryKey: ['manual'] })
   }
 }
 

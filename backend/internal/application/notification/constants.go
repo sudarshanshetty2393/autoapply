@@ -29,9 +29,11 @@ const (
 	textFailed        = "❌ Couldn't fill %s at %s: %s"
 	textSummary       = "📊 JobStride today\nApplied: %d (%d dry runs)\n" +
 		"Waiting for you: %d to apply by hand, %d open questions\nFailed: %d\nNew matches: %d\nApplying is %s"
-	textManualTop  = "\n\n✋ Apply by hand next:\n%s"
-	textManualLine = "• %s at %s\n  %s"
-	textManualMode = "✋ %s now needs applying by hand: its forms hit a login wall or CAPTCHA %d times in a row. " +
+	// while the bot is off (APPLY_BOTENABLED)
+	textSummaryByHand = "📊 JobStride today\nApplied: %d\nTo apply by hand: %d\nNew matches: %d"
+	textManualTop     = "\n\n✋ Apply by hand next:\n%s"
+	textManualLine    = "• %s at %s\n  %s"
+	textManualMode    = "✋ %s now needs applying by hand: its forms hit a login wall or CAPTCHA %d times in a row. " +
 		"Its jobs go to your Manual apply list. You can switch it back in Companies."
 	commandStart = "/start"
 	commandStop  = "/stop"

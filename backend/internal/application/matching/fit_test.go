@@ -63,6 +63,7 @@ func TestApplyFitScoresWithoutDroppingAndCountsReviews(t *testing.T) {
 }
 
 func TestOnlyStrongEnoughMatchesQueueThemselves(t *testing.T) {
+	bot := &matchingService{settings: Settings{BotEnabled: true}}
 	p := entity.SearchProfile{MinMatchScore: 60, AutoApplyMinScore: 80}
 	for _, tc := range []struct {
 		mode  applymodeenum.ApplyMode
@@ -76,13 +77,17 @@ func TestOnlyStrongEnoughMatchesQueueThemselves(t *testing.T) {
 		{applymodeenum.AUTO_ABOVE_SCORE, 79, matchstatusenum.REVIEW},
 	} {
 		p.ApplyMode = tc.mode
-		if got := statusFor(p, Outcome{Score: ScoreResult{Total: tc.score}}); got != tc.want {
+		if got := bot.statusFor(p, Outcome{Score: ScoreResult{Total: tc.score}}); got != tc.want {
 			t.Errorf("%s at %.0f: %s, want %s", tc.mode, tc.score, got, tc.want)
 		}
 	}
 	p.ApplyMode = applymodeenum.FULL_AUTO
-	if got := statusFor(p, Outcome{Score: ScoreResult{Total: 90}, Ctc: CtcResult{ForceReview: true}}); got != matchstatusenum.REVIEW {
+	if got := bot.statusFor(p, Outcome{Score: ScoreResult{Total: 90}, Ctc: CtcResult{ForceReview: true}}); got != matchstatusenum.REVIEW {
 		t.Errorf("an unknown salary the user wants to see: %s", got)
+	}
+	off := &matchingService{}
+	if got := off.statusFor(p, Outcome{Score: ScoreResult{Total: 90}}); got != matchstatusenum.REVIEW {
+		t.Errorf("with the bot off = %s, want every match to wait for the user", got)
 	}
 }
 

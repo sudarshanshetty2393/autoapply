@@ -4,6 +4,7 @@ import { Bot, Building2, CheckCircle2, Hand, Link2, Plus, Search } from 'lucide-
 import { useEffect, useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { useBot } from '@/features/bot/use-bot'
 import { CompanyDrawer } from '@/features/companies/company-drawer'
 import {
   appliesByHand,
@@ -185,6 +186,7 @@ function CompaniesPage() {
 }
 
 function CompanyRow({ c, onOpen }: { c: Company; onOpen: () => void }) {
+  const bot = useBot()
   const crawl = CRAWL[c.crawlStatus]
   const type = COMPANY_TYPES.find((t) => t.value === c.companyType)?.label
   return (
@@ -209,7 +211,7 @@ function CompanyRow({ c, onOpen }: { c: Company; onOpen: () => void }) {
             <Pill>Finding job board…</Pill>
           ) : c.detectStatus === 'FAILED' ? (
             <Pill tone="bad">Couldn’t open</Pill>
-          ) : appliesByHand(c) ? (
+          ) : !bot ? null : appliesByHand(c) ? (
             <Pill tone="amber">
               <Hand className="size-3" aria-hidden /> By hand
             </Pill>

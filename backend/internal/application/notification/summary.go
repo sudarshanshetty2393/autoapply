@@ -114,6 +114,9 @@ func (s *notificationService) summaryText(ctx context.Context, userId string, si
 	}
 
 	text := fmt.Sprintf(textSummary, real+dry, dry, waiting, len(questions), failed, matches, state)
+	if !s.settings.BotEnabled {
+		text = fmt.Sprintf(textSummaryByHand, real, waiting, matches)
+	}
 
 	top, err := s.topManual(ctx, userId)
 	if err != nil {

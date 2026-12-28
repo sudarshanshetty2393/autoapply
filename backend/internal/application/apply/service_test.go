@@ -140,7 +140,7 @@ func setup(t *testing.T) *fixture {
 		DefaultTimezone: "Asia/Kolkata",
 	})
 	f.svc = NewApplyService(repo, f.q, f.controls, applier.NewRegistryWith(f.form), fakePool{}, f.files, nil, recorder, nil, Settings{
-		MinGap: time.Minute, MaxGap: 3 * time.Minute, MaxAttempts: 3, StaleAfter: 20 * time.Minute, CompanyLimitWindow: 30 * 24 * time.Hour,
+		BotEnabled: true, MinGap: time.Minute, MaxGap: 3 * time.Minute, MaxAttempts: 3, StaleAfter: 20 * time.Minute, CompanyLimitWindow: 30 * 24 * time.Hour,
 		AnswerMatchThreshold: 0.75, MaxQuestionLength: 500, MaxListItems: 100, UnsupportedPerTick: 5, ManualParkPerTick: 50, MaxNewAnswers: 50,
 	}, 5000).(*applyService)
 

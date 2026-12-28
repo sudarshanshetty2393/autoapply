@@ -5,6 +5,7 @@ import { MobileNav } from '@/app/shell/mobile-nav'
 import { Sidebar } from '@/app/shell/sidebar'
 import { TopBar } from '@/app/shell/top-bar'
 import { requireMe } from '@/features/auth/guard'
+import { useBot } from '@/features/bot/use-bot'
 import { CommandPalette } from '@/features/command/command-palette'
 import { TopBarSwitch } from '@/features/controls/master-switch'
 import { dashboardQuery } from '@/features/dashboard/queries'
@@ -30,6 +31,7 @@ export const Route = createFileRoute('/_app')({
 
 function AppLayout() {
   const { me } = Route.useRouteContext()
+  const bot = useBot()
   const dashboard = useQuery(dashboardQuery)
   const w = dashboard.data?.waiting
   const badges = { review: w?.review, queue: w?.queue, questions: w?.questions }
@@ -42,7 +44,7 @@ function AppLayout() {
           me={me}
           center={
             <>
-              {dashboard.data ? <TopBarSwitch controls={dashboard.data.controls} /> : null}
+              {bot && dashboard.data ? <TopBarSwitch controls={dashboard.data.controls} /> : null}
               <span className="flex-1" />
               <CommandPalette isAdmin={me.role === 'ADMIN'} />
             </>

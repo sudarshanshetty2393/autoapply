@@ -389,7 +389,8 @@ func (u userJobMatchRepository) NextQueued(
 }
 
 // QueuedByHand returns queued matches, of every user, that the bot won't fill: the job board has no form handler,
-// or the company applies by hand (the user's own setting first, then the company's apply mode). Oldest first.
+// or the company applies by hand (the user's own setting first, then the company's apply mode); with no
+// appliable boards (the bot is off), every queued match. Oldest first.
 func (u userJobMatchRepository) QueuedByHand(
 	ctx context.Context, appliable []atsenum.ATS, limit int, db *gorm.DB,
 ) ([]entity.UserJobMatch, httperror.AppError) {
@@ -400,13 +401,16 @@ func (u userJobMatchRepository) QueuedByHand(
 
 	var matches []entity.UserJobMatch
 
-	err := tx.WithContext(ctx).Table("user_job_matches AS m").Select("m.*").
+	query := tx.WithContext(ctx).Table("user_job_matches AS m").Select("m.*").
 		Joins("JOIN companies c ON c.id = m.company_id").
-		Joins("LEFT JOIN user_company_prefs p ON p.user_id = m.user_id AND p.company_id = m.company_id AND p.deleted_at IS NULL").
 		Where("m.status = ? AND m.deleted_at IS NULL", matchstatusenum.QUEUED).
-		Where("m.tailored_state IS DISTINCT FROM ?", tailorstateenum.PRINTING).
-		Where("c.ats NOT IN ? OR COALESCE(p.apply_mode, c.apply_mode) = ?", appliable, companyapplymodeenum.MANUAL).
-		Order("m.created_at ASC").Limit(limit).Find(&matches).Error
+		Where("m.tailored_state IS DISTINCT FROM ?", tailorstateenum.PRINTING)
+	if len(appliable) > 0 {
+		query = query.
+			Joins("LEFT JOIN user_company_prefs p ON p.user_id = m.user_id AND p.company_id = m.company_id AND p.deleted_at IS NULL").
+			Where("c.ats NOT IN ? OR COALESCE(p.apply_mode, c.apply_mode) = ?", appliable, companyapplymodeenum.MANUAL)
+	}
+	err := query.Order("m.created_at ASC").Limit(limit).Find(&matches).Error
 	if err != nil {
 		logger.GetLogger().ErrorCtx(ctx, "getting queued matches to apply by hand failed: %v", err)
 		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting apply queue failed")

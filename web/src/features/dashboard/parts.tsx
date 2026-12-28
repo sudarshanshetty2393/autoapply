@@ -7,10 +7,11 @@ import { useEffect, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import { api, errorMessage, unwrap } from '@/api/client'
+import { approveLabel, useApprovedToast, useBot } from '@/features/bot/use-bot'
 import { DryRunBadge } from '@/features/controls/master-switch'
 import { startBlocked } from '@/features/controls/start-gate'
 import { useMasterSwitch } from '@/features/controls/use-master-switch'
-import { REASONS } from '@/features/manual/reasons'
+import { reasonOf } from '@/features/manual/reasons'
 import { cn } from '@/lib/cn'
 import { formatWhen } from '@/lib/format'
 import { countdown, useNow } from '@/lib/use-now'
@@ -232,11 +233,19 @@ export function SwitchPanel({ data }: { data: Dashboard }) {
 }
 
 export function Pipeline({ data }: { data: Dashboard }) {
+  const bot = useBot()
   const stages = [
     { label: 'Matched today', value: data.today.matched, tone: 'bg-faint', to: '/matches' },
     { label: 'Waiting for review', value: data.waiting.review, tone: 'bg-accent', to: '/matches' },
-    { label: 'In the apply queue', value: data.waiting.queued, tone: 'bg-amber', to: '/matches' },
-    { label: 'Applied today', value: data.today.applied + data.today.dryRuns, tone: 'bg-good', to: '/history' },
+    bot
+      ? { label: 'In the apply queue', value: data.waiting.queued, tone: 'bg-amber', to: '/matches' }
+      : { label: 'To apply by hand', value: data.waiting.queue, tone: 'bg-amber', to: '/manual' },
+    {
+      label: 'Applied today',
+      value: data.today.applied + (bot ? data.today.dryRuns : 0),
+      tone: 'bg-good',
+      to: '/history',
+    },
   ] as const
   const total = Math.max(
     1,
@@ -247,7 +256,7 @@ export function Pipeline({ data }: { data: Dashboard }) {
     <Panel className="flex flex-col gap-4 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-[15px] font-semibold">Today's pipeline</h2>
-        {data.today.dryRuns ? (
+        {bot && data.today.dryRuns ? (
           <span className="text-xs text-muted">{data.today.dryRuns} of today's were dry runs</span>
         ) : null}
       </div>
@@ -283,6 +292,8 @@ export function Pipeline({ data }: { data: Dashboard }) {
 /** Approve or reject straight from the dashboard; the row disappears at once and comes back if the server refuses. */
 function useReviewDecision() {
   const qc = useQueryClient()
+  const bot = useBot()
+  const approved = useApprovedToast()
   return useMutation({
     mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>
       approve
@@ -298,7 +309,7 @@ function useReviewDecision() {
           waiting: {
             ...before.waiting,
             review: Math.max(0, before.waiting.review - 1),
-            queued: before.waiting.queued + (approve ? 1 : 0),
+            [bot ? 'queued' : 'queue']: before.waiting[bot ? 'queued' : 'queue'] + (approve ? 1 : 0),
           },
         })
       }
@@ -308,15 +319,17 @@ function useReviewDecision() {
       if (ctx?.before) qc.setQueryData(dashboardQuery.queryKey, ctx.before)
       toast.error(errorMessage(err))
     },
-    onSuccess: (_d, { approve }) => toast.success(approve ? 'Approved and queued' : 'Rejected'),
+    onSuccess: (_d, { approve }) => (approve ? approved() : toast.success('Rejected')),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['dashboard'] })
       void qc.invalidateQueries({ queryKey: ['matches'] })
+      void qc.invalidateQueries({ queryKey: ['manual'] })
     },
   })
 }
 
 export function ReviewCard({ data }: { data: Dashboard }) {
+  const bot = useBot()
   const decide = useReviewDecision()
   const reduce = useReducedMotion()
 
@@ -373,7 +386,7 @@ export function ReviewCard({ data }: { data: Dashboard }) {
                       <X />
                     </Button>
                   </Tip>
-                  <Tip content="Approve and queue">
+                  <Tip content={approveLabel(bot)}>
                     <Button
                       variant="good"
                       size="icon-sm"
@@ -394,30 +407,42 @@ export function ReviewCard({ data }: { data: Dashboard }) {
 }
 
 export function NeedsYouCard({ data }: { data: Dashboard }) {
-  const nothing = data.waiting.queue === 0 && data.waiting.questions === 0
+  const bot = useBot()
+  const questions = bot ? data.waiting.questions : 0
+  const nothing = data.waiting.queue === 0 && questions === 0
 
   return (
     <Panel className="flex flex-col">
       <PanelHeader
-        title="Needs you"
-        description={nothing ? undefined : 'Jobs to apply to by hand, and questions only you can answer'}
+        title={bot ? 'Needs you' : 'Apply by hand'}
+        description={
+          nothing
+            ? undefined
+            : bot
+              ? 'Jobs to apply to by hand, and questions only you can answer'
+              : 'Jobs you approved, with your resume and answers ready'
+        }
       />
       {nothing ? (
         <EmptyState
           icon={Inbox}
           title="All clear"
-          description="Jobs the bot can't submit itself land here, along with questions it couldn't answer."
+          description={
+            bot
+              ? "Jobs the bot can't submit itself land here, along with questions it couldn't answer."
+              : 'Approve a job in Matches and it lands here, ready to apply to.'
+          }
         />
       ) : (
         <div className="flex flex-col gap-1 px-2 pt-3 pb-2">
-          {data.waiting.questions ? (
+          {questions ? (
             <Link to="/questions" className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-raised/60">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-soft text-amber">
                 <MessageCircleQuestion className="size-[18px]" aria-hidden />
               </span>
               <span className="min-w-0 flex-1 text-sm">
                 <span className="font-medium">
-                  {data.waiting.questions} question{data.waiting.questions === 1 ? '' : 's'} to answer
+                  {questions} question{questions === 1 ? '' : 's'} to answer
                 </span>
                 <span className="block text-[12.5px] text-muted">Each answer is reused on every future form.</span>
               </span>
@@ -440,7 +465,7 @@ export function NeedsYouCard({ data }: { data: Dashboard }) {
                   {q.company} · {formatWhen(q.at)}
                 </span>
               </span>
-              <Pill tone="amber">{REASONS[q.reason]?.label ?? q.reason}</Pill>
+              {bot ? <Pill tone="amber">{reasonOf(q.reason, bot)?.label ?? q.reason}</Pill> : null}
             </Link>
           ))}
         </div>
@@ -450,7 +475,8 @@ export function NeedsYouCard({ data }: { data: Dashboard }) {
 }
 
 export function ActivityChart({ data }: { data: Dashboard }) {
-  const rows = data.days.map((d) => ({ ...d, label: format(parseISO(d.date), 'd MMM') }))
+  const bot = useBot()
+  const rows = data.days.map((d) => ({ ...d, dryRuns: bot ? d.dryRuns : 0, label: format(parseISO(d.date), 'd MMM') }))
   const total = rows.reduce((n, d) => n + d.applied + d.dryRuns, 0)
 
   return (
@@ -487,38 +513,44 @@ export function ActivityChart({ data }: { data: Dashboard }) {
               }}
               labelStyle={{ color: 'var(--muted)' }}
             />
-            <Bar
-              dataKey="dryRuns"
-              name="Dry runs"
-              stackId="a"
-              fill="var(--accent-soft)"
-              stroke="var(--accent)"
-              strokeOpacity={0.5}
-              radius={[0, 0, 3, 3]}
-            />
+            {bot ? (
+              <Bar
+                dataKey="dryRuns"
+                name="Dry runs"
+                stackId="a"
+                fill="var(--accent-soft)"
+                stroke="var(--accent)"
+                strokeOpacity={0.5}
+                radius={[0, 0, 3, 3]}
+              />
+            ) : null}
             <Bar dataKey="applied" name="Applied" stackId="a" fill="var(--accent)" radius={[3, 3, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </figure>
-      <div className="flex gap-4 px-5 text-xs text-muted">
-        <span className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2.5 rounded-sm bg-accent" /> Applied
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2.5 rounded-sm border border-accent/50 bg-accent-soft" /> Dry runs
-        </span>
-      </div>
+      {bot ? (
+        <div className="flex gap-4 px-5 text-xs text-muted">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 rounded-sm bg-accent" /> Applied
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 rounded-sm border border-accent/50 bg-accent-soft" /> Dry runs
+          </span>
+        </div>
+      ) : null}
     </Panel>
   )
 }
 
 export function RecentCard({ data }: { data: Dashboard }) {
+  const bot = useBot()
+  const recent = data.recent.filter((a) => bot || !a.isDryRun)
   return (
     <Panel className="flex flex-col">
       <PanelHeader
         title="Recent applications"
         action={
-          data.recent.length ? (
+          recent.length ? (
             <Button asChild variant="ghost" size="sm">
               <Link to="/history">
                 History <ArrowRight />
@@ -527,15 +559,19 @@ export function RecentCard({ data }: { data: Dashboard }) {
           ) : null
         }
       />
-      {data.recent.length === 0 ? (
+      {recent.length === 0 ? (
         <EmptyState
           icon={Check}
           title="No applications yet"
-          description="Dry runs and real applications show up here with their screenshots and answers."
+          description={
+            bot
+              ? 'Dry runs and real applications show up here with their screenshots and answers.'
+              : 'Jobs you apply to show up here, with the resume and answers you used.'
+          }
         />
       ) : (
         <ul className="flex flex-col px-2 pt-3 pb-2">
-          {data.recent.map((a) => (
+          {recent.map((a) => (
             <li key={a.id}>
               <Link to="/history" className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-raised/60">
                 <span className="min-w-0 flex-1">

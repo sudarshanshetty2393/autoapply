@@ -12,6 +12,7 @@ import (
 
 // Settings come from MATCH_* and LLM_* env settings.
 type Settings struct {
+	BotEnabled bool // APPLY_BOTENABLED: while false, automatic apply modes wait for the user like the others
 	// TitleSkipSamples: title skips are counted; only the newest this many per user are kept as examples
 	TitleSkipSamples   int
 	TieMargin          float64

@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowLeft, ChevronDown, ExternalLink, ImageOff, Maximize
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { useBot } from '@/features/bot/use-bot'
 import { controlsQuery } from '@/features/controls/queries'
 import { SubmitForReal } from '@/features/history/submit-for-real'
 import { type ApplicationDetail, applicationQuery, screenshotUrl, useChangeStatus } from '@/features/history/queries'
@@ -57,6 +58,7 @@ function ApplicationPage() {
 
 function Detail({ a }: { a: ApplicationDetail }) {
   const st = APP_STATUS[a.status]
+  const bot = useBot()
   return (
     <>
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -72,7 +74,7 @@ function Detail({ a }: { a: ApplicationDetail }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {a.isDryRun && a.matchId ? <SubmitForReal a={a} /> : null}
+          {bot && a.isDryRun && a.matchId ? <SubmitForReal a={a} /> : null}
           <Button asChild variant="secondary">
             <a href={a.applyUrl} target="_blank" rel="noreferrer">
               Job posting <ExternalLink />
@@ -218,11 +220,12 @@ function JobDescription({ text }: { text: string }) {
 }
 
 function StatusCard({ a }: { a: ApplicationDetail }) {
-  const controls = useQuery(controlsQuery)
+  const bot = useBot()
+  const controls = useQuery({ ...controlsQuery, enabled: bot })
   const change = useChangeStatus(a.id)
   const [status, setStatus] = useState<ApplicationDetail['status']>(a.status)
   const [note, setNote] = useState('')
-  const toOffer = status === 'OFFER' && a.status !== 'OFFER'
+  const toOffer = bot && status === 'OFFER' && a.status !== 'OFFER'
   const offerStops = toOffer && !!controls.data?.autoStopOnOffer
 
   return (

@@ -40,7 +40,9 @@ test('a new user sets up and reaches the dashboard', async ({ page, isMobile }) 
   await page.getByRole('button', { name: 'Go to the dashboard', exact: true }).click()
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/Good (morning|afternoon|evening)/)
-  await expect(page.getByText('Dry run').first()).toBeVisible()
+  // the bot is off by default: nothing of it shows, its place is marked as coming soon
+  await expect(page.getByText('Ready for review')).toBeVisible()
+  await expect(page.getByText(/Dry run|Master switch|apply queue/)).toHaveCount(0)
 
   // around the app: the command menu, then g-keys
   await page.keyboard.press('ControlOrMeta+k')

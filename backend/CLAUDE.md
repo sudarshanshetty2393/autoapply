@@ -157,6 +157,10 @@ Go service following Clean Architecture, laid out like the cognito service.
   `resume.RewriteDoc` (metered, fact-checked, contact details never sent). PDFs print in the worker (`print_written`).
 
 ### Applying (B7)
+- **The bot is off** (`APPLY_BOTENABLED=false`, the default; "Coming soon" to users). While off, nothing fills a form for anyone:
+  every approved match goes to the Manual apply list at once (`ListApproved`; reason APPROVED), `Tick` only tidies and lists,
+  dry run and submit are refused, automatic apply modes wait for the user, and answered questions don't requeue. The web app
+  hides everything of the bot's (`botEnabled` on `/auth/me`). The rest of this section describes the bot when it is on.
 - `infrastructure/browser` is a lazy go-rod Chrome pool (`BROWSER_MAXPAGES`); `infrastructure/applier` has one handler per
   ATS form (Greenhouse, Lever) on a shared engine: scan fields (`scan.js`), upload resume, fill, verify, screenshot.
 - `application/apply` maps fields (ATS field names → label rules → skill years → answer bank → LLM with labels only) and

@@ -18,6 +18,10 @@
   changed (`Content`). `use-autosave.ts` saves one at a time with a revision (409 = changed in another tab) and flushes on
   leaving (a toast offers to try again if that fails). The editor is `inert` while the AI rewords; `code-editor.tsx` (CodeMirror) is loaded only there.
 
+- `src/features/bot/use-bot.ts` – `useBot()`: is the server's bot on (`APPLY_BOTENABLED`)? While it is off (now), its queue, dry
+  runs, switch, limits and Questions page are hidden and copy says "Apply by hand". Anything new about the bot goes behind it.
+  The public landing page can't ask, so it follows `BOT_LIVE` in `features/auth/plans.ts`: turn both on together.
+
 ## Rules
 - Matches, History and Apply by hand never show a score: every job that passes the filters is listed and the user
   decides. Find jobs shows fit scores, and resumes show ATS scores.

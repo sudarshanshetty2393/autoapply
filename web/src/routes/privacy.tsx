@@ -51,8 +51,8 @@ function Privacy() {
         <h2>Who else handles it</h2>
         <ul>
           <li>
-            <strong>Employers' job sites</strong> receive the application details for jobs you approve. While dry run is
-            on (the default), nothing is submitted.
+            <strong>Employers' job sites</strong> receive the application details when you submit a form. JobStride
+            itself submits nothing.
           </li>
           <li>
             <strong>AI providers</strong> (Google Gemini, Groq, Anthropic) read job descriptions and form field labels;
@@ -61,7 +61,7 @@ function Privacy() {
             picked for each job. They process it for us and don't keep it to train their models under their API terms.
           </li>
           <li>
-            <strong>Infrastructure:</strong> Microsoft Azure (the server), Neon (the database), Backblaze B2 (resume
+            <strong>Infrastructure:</strong> Amazon Web Services (the server and the database), Backblaze B2 (resume
             files and screenshots), Telegram (alerts, if linked) and Sentry (error reports).
           </li>
           <li>

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -44,7 +44,7 @@ const match: Match = {
 }
 
 const row = (m: Match) =>
-  render(
+  renderWithQuery(
     <TooltipProvider>
       <MatchRow
         match={m}

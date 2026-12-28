@@ -409,7 +409,7 @@ func (s *matchingService) saveMatch(
 		match.ScoreBreakdown["fitVerdict"] = out.Fit.Verdict
 	}
 
-	status := statusFor(p, out)
+	status := s.statusFor(p, out)
 	// a match the user approved stays approved when it is re-scored; one queued automatically goes back to them when
 	// their search no longer allows that
 	if !hasPrior || prior.Status != matchstatusenum.QUEUED || !prior.ApprovedByUser {
@@ -460,8 +460,9 @@ func (s *matchingService) deleteFiles(ctx context.Context, keys []string) {
 
 // statusFor applies the apply mode. Every job that passes the filters is a match, so automatic applying has its own
 // floor: weaker matches wait for the user, whatever the mode.
-func statusFor(p entity.SearchProfile, out Outcome) matchstatusenum.MatchStatus {
-	if !out.Ctc.ForceReview && queuesItself(p, out.Score.Total) {
+// While the bot is off (APPLY_BOTENABLED) nothing applies by itself, so every match waits for the user.
+func (s *matchingService) statusFor(p entity.SearchProfile, out Outcome) matchstatusenum.MatchStatus {
+	if s.settings.BotEnabled && !out.Ctc.ForceReview && queuesItself(p, out.Score.Total) {
 		return matchstatusenum.QUEUED
 	}
 

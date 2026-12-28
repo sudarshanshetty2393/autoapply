@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 
 import { errorMessage } from '@/api/client'
+import { useBot } from '@/features/bot/use-bot'
 import { AnswerBank } from '@/features/answers/answer-bank'
 import { SkillYears } from '@/features/answers/skill-years'
 import { profileQuery } from '@/features/profile/queries'
@@ -29,6 +30,7 @@ export const Route = createFileRoute('/_app/profile')({
 })
 
 function ProfilePage() {
+  const bot = useBot()
   const { tab = 'profile' } = Route.useSearch()
   const navigate = useNavigate({ from: '/profile' })
 
@@ -36,7 +38,11 @@ function ProfilePage() {
     <Page>
       <PageHeader
         title="Profile & answers"
-        description="Everything the bot types into forms. The more that is here, the fewer applications stop to ask you."
+        description={
+          bot
+            ? 'Everything the bot types into forms. The more that is here, the fewer applications stop to ask you.'
+            : 'What the extension types into forms for you. The more that is here, the less you type.'
+        }
       />
       <Tabs
         className="flex flex-col gap-6"

@@ -16,6 +16,7 @@ import { Slider } from '@/ui/slider'
 import { toast } from '@/ui/toaster'
 
 import { type Draft, toDraft, toRequest, validateDraft } from './draft'
+import { useBot } from '@/features/bot/use-bot'
 import { APPLY_MODES, FRESHNESS, MAX_LIST_ITEMS, UNKNOWN_SALARY } from './options'
 import { type SearchProfile, useUpdateSearchProfile } from './queries'
 import { MoreOptions, SearchQuestions, TitleFields, YearsRangeField } from './search-fields'
@@ -29,6 +30,7 @@ const MORE_FIELDS: (keyof Draft)[] = ['name', 'expMin', 'maxCtc', 'weights']
  * save bar that appears once something changes.
  */
 export function SearchEditor({ profile }: { profile: SearchProfile }) {
+  const bot = useBot()
   const update = useUpdateSearchProfile()
   const reduce = useReducedMotion()
   const [saved, setSaved] = useState(() => toDraft(profile))
@@ -222,58 +224,60 @@ export function SearchEditor({ profile }: { profile: SearchProfile }) {
           </div>
         </Section>
 
-        <Section title="Applying" description="What happens to a match once it is found.">
-          <fieldset className="grid gap-3 sm:col-span-2 sm:grid-cols-3">
-            <legend className="sr-only">How matches are applied to</legend>
-            {APPLY_MODES.map((m) => (
-              <label
-                key={m.value}
-                className={cn(
-                  'flex cursor-pointer flex-col gap-1 rounded-xl border p-4 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-accent/40',
-                  d.applyMode === m.value ? 'border-accent bg-accent-soft' : 'border-line hover:border-line-strong',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="applyMode"
-                  value={m.value}
-                  checked={d.applyMode === m.value}
-                  onChange={() => set('applyMode', m.value)}
-                  className="sr-only"
-                />
-                <span className="text-sm font-medium">{m.label}</span>
-                <span className="text-xs text-muted">{m.hint}</span>
-              </label>
-            ))}
-          </fieldset>
-          <AnimatePresence initial={false}>
-            {d.applyMode !== 'REVIEW_FIRST' ? (
-              <motion.div
-                key={d.applyMode}
-                initial={reduce ? false : { opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={reduce ? undefined : { opacity: 0, height: 0 }}
-                className="overflow-hidden sm:col-span-2"
-              >
-                {d.applyMode === 'AUTO_ABOVE_SCORE' ? (
-                  <ScoreField
-                    label="Apply without asking when the fit is at least"
-                    hint="Out of 100. Looser fits wait for your review."
-                    value={d.autoApplyMinScore}
-                    onChange={(v) => set('autoApplyMinScore', v)}
+        {bot ? (
+          <Section title="Applying" description="What happens to a match once it is found.">
+            <fieldset className="grid gap-3 sm:col-span-2 sm:grid-cols-3">
+              <legend className="sr-only">How matches are applied to</legend>
+              {APPLY_MODES.map((m) => (
+                <label
+                  key={m.value}
+                  className={cn(
+                    'flex cursor-pointer flex-col gap-1 rounded-xl border p-4 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-accent/40',
+                    d.applyMode === m.value ? 'border-accent bg-accent-soft' : 'border-line hover:border-line-strong',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="applyMode"
+                    value={m.value}
+                    checked={d.applyMode === m.value}
+                    onChange={() => set('applyMode', m.value)}
+                    className="sr-only"
                   />
-                ) : (
-                  <ScoreField
-                    label="Never apply on its own below a fit of"
-                    hint="Out of 100. Looser fits still show in Matches and wait for your review."
-                    value={d.minMatchScore}
-                    onChange={(v) => set('minMatchScore', v)}
-                  />
-                )}
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </Section>
+                  <span className="text-sm font-medium">{m.label}</span>
+                  <span className="text-xs text-muted">{m.hint}</span>
+                </label>
+              ))}
+            </fieldset>
+            <AnimatePresence initial={false}>
+              {d.applyMode !== 'REVIEW_FIRST' ? (
+                <motion.div
+                  key={d.applyMode}
+                  initial={reduce ? false : { opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={reduce ? undefined : { opacity: 0, height: 0 }}
+                  className="overflow-hidden sm:col-span-2"
+                >
+                  {d.applyMode === 'AUTO_ABOVE_SCORE' ? (
+                    <ScoreField
+                      label="Apply without asking when the fit is at least"
+                      hint="Out of 100. Looser fits wait for your review."
+                      value={d.autoApplyMinScore}
+                      onChange={(v) => set('autoApplyMinScore', v)}
+                    />
+                  ) : (
+                    <ScoreField
+                      label="Never apply on its own below a fit of"
+                      hint="Out of 100. Looser fits still show in Matches and wait for your review."
+                      value={d.minMatchScore}
+                      onChange={(v) => set('minMatchScore', v)}
+                    />
+                  )}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </Section>
+        ) : null}
       </MoreOptions>
 
       <AnimatePresence>

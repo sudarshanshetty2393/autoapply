@@ -27,10 +27,7 @@ function Terms() {
           <li>
             The details, resumes and answers you give must be true and yours to use. Applications go out in your name.
           </li>
-          <li>
-            Review what JobStride prepares. Dry run is on by default: forms are filled and checked but never submitted
-            until you switch it off.
-          </li>
+          <li>Review what JobStride prepares. The extension fills forms; you check each one and submit it yourself.</li>
           <li>Follow each employer's and job site's own rules when you apply.</li>
         </ul>
       </section>

@@ -3,6 +3,7 @@ import { BellRing, CheckCircle2, ExternalLink, Send } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { useBot } from '@/features/bot/use-bot'
 import { Button } from '@/ui/button'
 import { ErrorState } from '@/ui/empty-state'
 import { Skeleton } from '@/ui/skeleton'
@@ -43,6 +44,7 @@ export function TelegramLink({
   }, [settings.data, onChange])
 
   const link = useStartTelegramLink()
+  const bot = useBot()
   const test = useSendTestAlert()
   const unlink = useUnlinkTelegram()
 
@@ -70,8 +72,9 @@ export function TelegramLink({
         <div className="flex flex-col gap-1">
           <p className="font-medium">Telegram alerts</p>
           <p className="text-sm text-muted">
-            A message when an application needs you (a CAPTCHA, a login, a new question) or fails, and a short summary
-            every evening. Only about your own applications.
+            {bot
+              ? 'A message when an application needs you (a CAPTCHA, a login, a new question) or fails, and a short summary every evening. Only about your own applications.'
+              : 'A message when a company you follow posts a job that fits you, and a short summary every evening: new matches and the jobs waiting for you to apply.'}
           </p>
         </div>
       </div>

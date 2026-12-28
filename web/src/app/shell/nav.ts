@@ -85,9 +85,18 @@ const GROUPS: NavGroup[] = [
 
 const admin: NavItem = { to: '/admin', label: 'Admin', icon: ShieldCheck }
 
+/** Pages only the bot fills (its unanswered form questions): not listed while it is off. */
+export const BOT_PAGES = ['/questions']
+
 /** Every page, grouped by what it is for (the sidebar, the phone's menu and the command menu). */
-export const navGroups = (isAdmin: boolean): NavGroup[] =>
-  isAdmin ? GROUPS.map((g) => (g.title === 'Setup' ? { ...g, items: [...g.items, admin] } : g)) : GROUPS
+export const navGroups = (isAdmin: boolean, bot: boolean): NavGroup[] =>
+  GROUPS.map((g) => ({
+    ...g,
+    items: [
+      ...g.items.filter((i) => bot || !BOT_PAGES.includes(i.to)),
+      ...(isAdmin && g.title === 'Setup' ? [admin] : []),
+    ],
+  }))
 
 /** Phone bottom bar: the daily pages; the rest are behind Menu. */
 export const mobileNav: NavItem[] = [dashboard, findJobs, matches, byHand]

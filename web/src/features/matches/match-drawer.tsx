@@ -3,6 +3,7 @@ import { Check, ExternalLink, FlaskConical, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { approveLabel, useApprovedToast, useBot } from '@/features/bot/use-bot'
 import { JobReferral } from '@/features/discover/write-panel'
 import { resumesQuery } from '@/features/resumes/queries'
 import { categoryLabel } from '@/features/search/options'
@@ -19,7 +20,7 @@ import { toast } from '@/ui/toaster'
 
 import { jobQuery, type MatchDetail, matchQuery, useApprove, useDryRunNow, useReject } from './queries'
 import { Tailoring } from './tailoring'
-import { CTC_SOURCE, SPONSORSHIP, STATUS_LABEL } from './status'
+import { CTC_SOURCE, matchStatus, SPONSORSHIP } from './status'
 
 export function MatchDrawer({ id, onClose }: { id: string | undefined; onClose: () => void }) {
   return (
@@ -55,7 +56,7 @@ function DrawerBody({ id, onClose }: { id: string; onClose: () => void }) {
 
 function Detail({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
   const job = useQuery(jobQuery(m.job.id))
-  const status = STATUS_LABEL[m.status]
+  const status = matchStatus(m.status, useBot())
   const must = m.analysis?.mustHaveSkills ?? []
   const missing = new Set(m.missingSkills.map((s) => s.toLowerCase()))
   const [showAll, setShowAll] = useState(false)
@@ -235,6 +236,8 @@ function Fact({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 function Actions({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
+  const bot = useBot()
+  const approved = useApprovedToast()
   const approve = useApprove()
   const reject = useReject()
   const dryRun = useDryRunNow()
@@ -245,7 +248,7 @@ function Actions({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
   )
   const [resumeId, setResumeId] = useState(m.resume.id)
   const reviewing = m.status === 'REVIEW'
-  const canDryRun = !['APPLYING', 'APPLIED'].includes(m.status)
+  const canDryRun = bot && !['APPLYING', 'APPLIED'].includes(m.status)
 
   return (
     <div className="fixed inset-x-0 bottom-0 flex flex-col gap-3 border-t border-line bg-overlay/95 px-6 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] backdrop-blur-xl sm:left-auto sm:w-full sm:max-w-[640px]">
@@ -310,7 +313,7 @@ function Actions({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
                   { id: m.id, resumeId: resumeId !== m.resume.id ? resumeId : undefined },
                   {
                     onSuccess: () => {
-                      toast.success('Approved and queued')
+                      approved()
                       onClose()
                     },
                     onError: (err) => toast.error(errorMessage(err)),
@@ -318,7 +321,7 @@ function Actions({ m, onClose }: { m: MatchDetail; onClose: () => void }) {
                 )
               }
             >
-              <Check /> Approve and queue
+              <Check /> {approveLabel(bot)}
             </Button>
           </div>
         ) : null}

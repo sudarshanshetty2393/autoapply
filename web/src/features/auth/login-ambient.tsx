@@ -21,11 +21,11 @@ type Event = { kind: 'matched' | 'filled' | 'question' | 'review'; text: string;
 // made-up activity, the same kind of thing the pipeline on the right shows
 const EVENTS: Event[] = [
   { kind: 'matched', text: 'Backend Engineer · Razorpay', meta: 'matched 87' },
-  { kind: 'filled', text: 'SDE-2 · Zepto', meta: '14 fields filled · dry run' },
+  { kind: 'filled', text: 'SDE-2 · Zepto', meta: '14 fields filled' },
   { kind: 'question', text: '“Notice period in days?”', meta: 'answered once, reused' },
   { kind: 'matched', text: 'Platform Engineer · Setu', meta: 'matched 79' },
   { kind: 'review', text: 'Software Engineer · CRED', meta: 'waiting for your OK' },
-  { kind: 'filled', text: 'Backend Engineer · Groww', meta: '11 fields filled · dry run' },
+  { kind: 'filled', text: 'Backend Engineer · Groww', meta: '11 fields filled' },
 ]
 
 const ICON = {
@@ -35,7 +35,7 @@ const ICON = {
   review: { Icon: Sparkles, tone: 'text-amber bg-amber-soft' },
 }
 
-/** A one-line feed of what the bot is doing, changing every few seconds. */
+/** A one-line feed of what JobStride does, changing every few seconds. */
 export function ActivityTicker({ className }: { className?: string }) {
   const reduce = useReducedMotion()
   const [i, setI] = useState(0)

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, ExternalLink, Sparkles, Wand2 } from 'lucide-react'
 
+import { useBot } from '@/features/bot/use-bot'
 import { Button } from '@/ui/button'
 import { Skeleton } from '@/ui/skeleton'
 
@@ -17,6 +18,7 @@ export function Tailoring({ m }: { m: MatchDetail }) {
     refetchInterval: (q) => (q.state.data?.state === 'PRINTING' ? 2000 : false),
   })
   const t = tailored.data
+  const bot = useBot()
 
   if (tailored.isPending) return reviewing ? <Skeleton className="h-20 w-full" /> : null
 
@@ -28,7 +30,9 @@ export function Tailoring({ m }: { m: MatchDetail }) {
         <Wand2 className="size-4 shrink-0 text-gold" aria-hidden />
         <span className="flex-1">
           {t.state !== 'READY'
-            ? 'Building your tailored resume; applying waits for it.'
+            ? bot
+              ? 'Building your tailored resume; applying waits for it.'
+              : 'Building your tailored resume. The job is in Apply by hand as soon as it’s ready.'
             : applying
               ? 'Applying with your resume tailored for this job.'
               : 'This job has its own tailored resume.'}

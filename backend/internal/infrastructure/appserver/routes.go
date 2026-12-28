@@ -62,7 +62,7 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerSearchProfileRoutes(user, s.SearchService)
 	registerControlRoutes(user, s.ControlService)
 	registerCompanyRoutes(user, s.CompanyService)
-	registerMatchingRoutes(user, s.MatchingService)
+	registerMatchingRoutes(user, s.MatchingService, s.ApplyService)
 	registerTailorRoutes(user, s.TailorService, s.TailorSettings)
 	registerWriterRoutes(user, s.WriterService, s.WriterSettings)
 	registerJobRoutes(user, s.JobService)
@@ -167,8 +167,8 @@ func registerWriterRoutes(user *gin.RouterGroup, s writer.WriterService, setting
 	user.POST("/writer/resumes/:id/use", wrapHandler(ctrl.Use))
 }
 
-func registerMatchingRoutes(user *gin.RouterGroup, s matching.MatchingService) {
-	ctrl := matching.NewMatchingController(s)
+func registerMatchingRoutes(user *gin.RouterGroup, s matching.MatchingService, approved matching.ApprovedLister) {
+	ctrl := matching.NewMatchingController(s, approved)
 
 	user.GET("/jobs/matched", wrapHandler(ctrl.ListMatches))
 	user.GET("/jobs/matched/:id", wrapHandler(ctrl.GetMatch))

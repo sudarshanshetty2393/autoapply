@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Bot, ExternalLink, Hand, RefreshCw } from 'lucide-react'
 
 import { errorMessage } from '@/api/client'
+import { useBot } from '@/features/bot/use-bot'
 import { meQuery } from '@/features/auth/queries'
 import { FollowButton } from '@/features/discover/follow-button'
 import { formatWhen } from '@/lib/format'
@@ -32,6 +33,7 @@ import {
 export function CompanyDrawer({ id }: { id: string }) {
   const company = useQuery(companyQuery(id))
   const me = useQuery(meQuery)
+  const bot = useBot()
   const c = company.data
 
   return (
@@ -70,7 +72,7 @@ export function CompanyDrawer({ id }: { id: string }) {
               Finding its job board. This takes a few seconds.
             </p>
           ) : (
-            <ApplyingSection c={c} />
+            bot && <ApplyingSection c={c} />
           )}
 
           {me.data?.role === 'ADMIN' ? <AdminControls c={c} /> : null}
@@ -170,6 +172,7 @@ function ApplyingSection({ c }: { c: Company }) {
 }
 
 function AdminControls({ c }: { c: Company }) {
+  const bot = useBot()
   const update = useUpdateCompany()
   const crawl = useCrawlCompany()
   const done = (msg: string) => ({
@@ -190,22 +193,24 @@ function AdminControls({ c }: { c: Company }) {
             options={COMPANY_TYPES}
           />
         </Field>
-        <Field id="co-mode" label="Apply mode for everyone">
-          <Select
-            id="co-mode"
-            value={c.applyMode}
-            onChange={(v) =>
-              update.mutate(
-                { id: c.id, applyMode: v as 'AUTO' },
-                done(v === 'MANUAL' ? 'Everyone applies by hand' : 'The bot applies'),
-              )
-            }
-            options={[
-              { value: 'AUTO', label: 'Bot applies' },
-              { value: 'MANUAL', label: 'Apply by hand' },
-            ]}
-          />
-        </Field>
+        {bot ? (
+          <Field id="co-mode" label="Apply mode for everyone">
+            <Select
+              id="co-mode"
+              value={c.applyMode}
+              onChange={(v) =>
+                update.mutate(
+                  { id: c.id, applyMode: v as 'AUTO' },
+                  done(v === 'MANUAL' ? 'Everyone applies by hand' : 'The bot applies'),
+                )
+              }
+              options={[
+                { value: 'AUTO', label: 'Bot applies' },
+                { value: 'MANUAL', label: 'Apply by hand' },
+              ]}
+            />
+          </Field>
+        ) : null}
         <div className="flex flex-col gap-2">
           <label htmlFor="co-active" className="text-sm font-medium">
             Collect jobs

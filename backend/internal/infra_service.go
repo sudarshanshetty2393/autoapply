@@ -100,6 +100,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			CookieSecure: c.Auth.CookieSecure,
 			WebBaseURL:   c.Auth.WebBaseURL,
 			AdminEmails:  common.SplitList(c.Auth.AdminEmails),
+			BotEnabled:   c.Apply.BotEnabled,
 		},
 		FileStorage: storage.NewS3Storage(c.Storage),
 		JobQueue:    jobQueue,
@@ -281,6 +282,7 @@ func newApplierRegistry(c *config.Config) *applier.Registry {
 
 func newApplySettings(c *config.Config) apply.Settings {
 	return apply.Settings{
+		BotEnabled:           c.Apply.BotEnabled,
 		SubmitEnabled:        c.Apply.SubmitEnabled,
 		MinGap:               time.Duration(c.Apply.MinGapSeconds) * time.Second,
 		MaxGap:               time.Duration(c.Apply.MaxGapSeconds) * time.Second,
@@ -303,6 +305,7 @@ func newApplySettings(c *config.Config) apply.Settings {
 
 func newNotifySettings(c *config.Config) notification.Settings {
 	return notification.Settings{
+		BotEnabled:          c.Apply.BotEnabled,
 		LinkCodeTTL:         time.Duration(c.Telegram.LinkCodeTTLMinutes) * time.Minute,
 		SendMaxAttempts:     c.Telegram.SendMaxAttempts,
 		DefaultDailySummary: c.Notify.DefaultDailySummary,
@@ -335,6 +338,7 @@ func newHistorySettings(c *config.Config) history.Settings {
 
 func newMatchingSettings(c *config.Config) matching.Settings {
 	return matching.Settings{
+		BotEnabled:         c.Apply.BotEnabled,
 		TieMargin:          c.Match.TieMarginPoints,
 		TitleSkipSamples:   c.Match.TitleSkipSamples,
 		SimilarityFloor:    c.Match.SimilarityFloor,

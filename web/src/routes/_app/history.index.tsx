@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
 
 import { errorMessage } from '@/api/client'
+import { useBot } from '@/features/bot/use-bot'
 import {
   type Application,
   applicationsQuery,
@@ -64,7 +65,9 @@ function HistoryPage() {
   const set = (next: Partial<Search>) =>
     void navigate({ search: (prev) => ({ ...prev, page: undefined, ...next }), replace: true })
 
-  const dryRun = search.dryRun ?? 'false'
+  const bot = useBot()
+  // no dry runs to look at while the bot is off
+  const dryRun = (bot && search.dryRun) || 'false'
   const filters: HistoryFilters = {
     dryRun,
     company: search.company,
@@ -89,16 +92,18 @@ function HistoryPage() {
         }
       />
 
-      <Segmented
-        label="Show"
-        value={dryRun}
-        onChange={(v) => set({ dryRun: v === 'true' ? 'true' : undefined, status: undefined })}
-        options={[
-          { value: 'false', label: 'Sent applications' },
-          { value: 'true', label: 'Dry runs' },
-        ]}
-        className="self-start"
-      />
+      {bot ? (
+        <Segmented
+          label="Show"
+          value={dryRun}
+          onChange={(v) => set({ dryRun: v === 'true' ? 'true' : undefined, status: undefined })}
+          options={[
+            { value: 'false', label: 'Sent applications' },
+            { value: 'true', label: 'Dry runs' },
+          ]}
+          className="self-start"
+        />
+      ) : null}
 
       <StatsPanel dryRun={dryRun} days={Number(search.days ?? 30)} onDays={(d) => set({ days: d })} />
 
@@ -358,6 +363,7 @@ function ApplicationsList({
   onPage: (p: number) => void
   onSeeDryRuns: () => void
 }) {
+  const bot = useBot()
   const list = useQuery({
     ...applicationsQuery({ ...filters, page, pageSize: PAGE_SIZE }),
     placeholderData: keepPreviousData,
@@ -404,10 +410,12 @@ function ApplicationsList({
               ? 'Try a wider date range or clear the filters.'
               : filters.dryRun === 'true'
                 ? 'Dry runs fill every form without pressing submit. They show up here once the bot starts applying.'
-                : 'Dry run is on, so nothing has been submitted. Turn it off in Settings when the dry runs look right.'
+                : !bot
+                  ? 'Mark a job applied in Apply by hand, or submit it with the extension open, and it shows up here.'
+                  : 'Dry run is on, so nothing has been submitted. Turn it off in Settings when the dry runs look right.'
           }
           action={
-            !filtered && filters.dryRun !== 'true' ? (
+            bot && !filtered && filters.dryRun !== 'true' ? (
               <Button variant="secondary" onClick={onSeeDryRuns}>
                 See dry runs
               </Button>

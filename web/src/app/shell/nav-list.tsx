@@ -1,6 +1,7 @@
 import { useLinkProps, useLocation } from '@tanstack/react-router'
 import type { CSSProperties } from 'react'
 
+import { useBot } from '@/features/bot/use-bot'
 import { cn } from '@/lib/cn'
 
 import { type BadgeKey, isCurrent, type NavItem, navGroups } from './nav'
@@ -19,7 +20,8 @@ export function NavList({
   large?: boolean
   onGo?: () => void
 }) {
-  return navGroups(isAdmin).map((g) => (
+  const bot = useBot()
+  return navGroups(isAdmin, bot).map((g) => (
     <div
       key={g.title ?? 'home'}
       className="flex flex-col gap-px"

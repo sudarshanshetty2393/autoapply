@@ -11,13 +11,14 @@ const (
 	MsgNoScreenshot        = "no screenshot for this item"
 	MsgInvalidManualStatus = "status must be PENDING, REQUEUED, APPLIED, SKIPPED, SNOOZED, EXPIRED, ARCHIVED or BOT_DONE " +
 		"(comma-separated for several)"
-	MsgInvalidManualReason = "reason must be MANUAL_COMPANY, NO_HANDLER, CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT, INTERRUPTED, " +
+	MsgInvalidManualReason = "reason must be APPROVED, MANUAL_COMPANY, NO_HANDLER, CAPTCHA, LOGIN_REQUIRED, NEEDS_INPUT, INTERRUPTED, " +
 		"SUBMIT_REFUSED or EMAIL_CODE"
 	MsgAnswerNotAnOption = "answer must be one of the question's options"
 	MsgAnswerTooLong     = "answer is too long"
 	MsgTooManyAnswers    = "send at most %d answers at once"
 	MsgDryRunQueued      = "dry run queued; the worker fills the form within a minute without submitting"
 	MsgSubmitQueued      = "submitting for real: the worker fills the form again and submits it within a minute"
+	MsgBotOff            = "JobStride doesn't fill forms by itself yet; apply from Apply by hand"
 	MsgSubmitOff         = "real submission is switched off on this server (APPLY_SUBMITENABLED=false)"
 	MsgSubmitNeedsDryRun = "submit for real works on a job whose dry run filled the whole form; run a dry run first"
 	MsgSubmitNoHandler   = "this job's form can't be submitted by the bot; apply by hand"
@@ -30,6 +31,7 @@ const (
 	reasonUnsure        = "submitted, but the site showed no confirmation; check your email"
 	reasonLivePaused    = "%d submissions in a row were refused or unclear"
 
+	detailApproved      = "You approved this job. Fill it with the extension or copy your details, then submit it yourself."
 	detailCaptcha       = "The form shows a CAPTCHA. Open it, solve it and submit yourself."
 	detailLogin         = "The site asks you to log in or create an account before applying."
 	detailRetryFailed   = "The bot tried again after your answers but the form failed (%s). Apply by hand."

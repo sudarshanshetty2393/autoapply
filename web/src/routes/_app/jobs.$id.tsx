@@ -4,6 +4,7 @@ import { ArrowLeft, Check, ExternalLink, Sparkles, Wand2, X } from 'lucide-react
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { useBot } from '@/features/bot/use-bot'
 import { FollowButton } from '@/features/discover/follow-button'
 import { FIT_VERDICT, FIT, modeLabel, salaryLabel, yearsLabel } from '@/features/discover/labels'
 import { Checks, SaveButton, SkillChips } from '@/features/discover/parts'
@@ -110,6 +111,7 @@ function Loaded({ job: j }: { job: JobDetail }) {
 }
 
 function Actions({ job: j }: { job: JobDetail }) {
+  const bot = useBot()
   const navigate = useNavigate()
   const pick = usePickJob(j.id)
   const inReview = j.matchStatus === 'REVIEW'
@@ -150,9 +152,11 @@ function Actions({ job: j }: { job: JobDetail }) {
         </Button>
       </div>
       <p className="text-[13px] text-muted">
-        {j.botCanFill
-          ? 'Once you approve it in your matches, the bot can fill in this company’s form.'
-          : 'This company’s form isn’t automated: approve it and it goes to Apply by hand with your answers ready.'}
+        {!bot
+          ? 'Approve it in your matches and it goes to Apply by hand with your resume and answers ready.'
+          : j.botCanFill
+            ? 'Once you approve it in your matches, the bot can fill in this company’s form.'
+            : 'This company’s form isn’t automated: approve it and it goes to Apply by hand with your answers ready.'}
       </p>
     </div>
   )

@@ -4,6 +4,7 @@ import { format } from 'date-fns'
 import { ArrowRight, Sparkles } from 'lucide-react'
 
 import { errorMessage } from '@/api/client'
+import { useBot } from '@/features/bot/use-bot'
 import { ActivityChart, NeedsYouCard, Pipeline, RecentCard, ReviewCard, SwitchPanel } from '@/features/dashboard/parts'
 import { FindJobsCard } from '@/features/dashboard/find-jobs-card'
 import { greeting, greetingName } from '@/features/dashboard/greeting'
@@ -26,6 +27,7 @@ export const Route = createFileRoute('/_app/')({
 
 function DashboardPage() {
   const { me } = Route.useRouteContext()
+  const bot = useBot()
   const dashboard = useQuery(dashboardQuery)
   const setup = useQuery(onboardingQuery)
   const now = new Date(useNow(60_000))
@@ -55,14 +57,14 @@ function DashboardPage() {
       ) : null}
 
       {dashboard.isPending ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton bot={bot} />
       ) : dashboard.isError ? (
         <Panel>
           <ErrorState message={errorMessage(dashboard.error)} onRetry={() => void dashboard.refetch()} />
         </Panel>
       ) : (
         <div className="flex flex-col gap-5">
-          <SwitchPanel data={dashboard.data} />
+          {bot ? <SwitchPanel data={dashboard.data} /> : null}
           <FindJobsCard />
           <Pipeline data={dashboard.data} />
           {/* grid-cols-1 is minmax(0,1fr): long rows truncate instead of widening the column past the screen */}
@@ -80,10 +82,10 @@ function DashboardPage() {
   )
 }
 
-function DashboardSkeleton() {
+function DashboardSkeleton({ bot }: { bot: boolean }) {
   return (
     <div className="flex flex-col gap-5" aria-busy aria-label="Loading the dashboard">
-      <Skeleton className="h-[210px] rounded-panel" />
+      {bot ? <Skeleton className="h-[210px] rounded-panel" /> : null}
       <Skeleton className="h-[330px] rounded-panel" />
       <Skeleton className="h-[150px] rounded-panel" />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">

@@ -5,11 +5,12 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { api, errorMessage, unwrap } from '@/api/client'
+import { approveLabel, useApprovedToast, useBot } from '@/features/bot/use-bot'
 import { dashboardQuery } from '@/features/dashboard/queries'
 import { MatchDrawer } from '@/features/matches/match-drawer'
 import { MatchRow } from '@/features/matches/match-row'
 import { type Match, matchesQuery, skippedQuery } from '@/features/matches/queries'
-import { type MatchTab, SKIP_STAGES, TABS } from '@/features/matches/status'
+import { type MatchTab, matchTabs, SKIP_STAGES, TABS } from '@/features/matches/status'
 import { useReviewKeys } from '@/features/matches/use-review-keys'
 import { SetupGapState } from '@/features/onboarding/setup-gap'
 import { useSetupGap } from '@/features/onboarding/use-setup-gap'
@@ -53,21 +54,23 @@ export const Route = createFileRoute('/_app/matches')({
 function MatchesPage() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: '/matches' })
-  const tab = search.tab ?? 'review'
+  const bot = useBot()
+  const tabs = matchTabs(bot)
+  const tab = tabs.find((t) => t.key === search.tab)?.key ?? 'review'
   const dashboard = useQuery(dashboardQuery)
   const [help, setHelp] = useState(false)
 
   const set = (next: Partial<Search>) => void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })
   const counts: Partial<Record<MatchTab, number>> = {
     review: dashboard.data?.waiting.review,
-    queued: dashboard.data?.waiting.queued,
+    queued: bot ? dashboard.data?.waiting.queued : undefined,
   }
 
   return (
     <Page>
       <PageHeader
         title="Matches"
-        description="Every open job that passes your filters, even a loose fit. You decide which ones go to the apply queue."
+        description={`Every open job that passes your filters, even a loose fit. You decide which ones ${bot ? 'go to the apply queue' : 'to apply to'}.`}
         actions={
           <>
             <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={() => setHelp(true)}>
@@ -88,7 +91,7 @@ function MatchesPage() {
         onValueChange={(v) => set({ tab: v as MatchTab, page: undefined, stage: undefined })}
       >
         <TabsList>
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <TabsTrigger key={t.key} value={t.key} count={counts[t.key]}>
               {t.label}
             </TabsTrigger>
@@ -127,6 +130,7 @@ function MatchesPage() {
 /** Approve or reject from the list: the row leaves at once and comes back if the server refuses. */
 function useDecide(listKey: readonly unknown[]) {
   const qc = useQueryClient()
+  const approved = useApprovedToast()
   return useMutation({
     mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>
       approve
@@ -148,10 +152,11 @@ function useDecide(listKey: readonly unknown[]) {
       if (ctx?.before) qc.setQueryData(listKey, ctx.before)
       toast.error(errorMessage(err))
     },
-    onSuccess: (_d, { approve }) => toast.success(approve ? 'Approved and queued' : 'Rejected'),
+    onSuccess: (_d, { approve }) => (approve ? approved() : toast.success('Rejected')),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['matches'] })
       void qc.invalidateQueries({ queryKey: ['dashboard'] })
+      void qc.invalidateQueries({ queryKey: ['manual'] })
     },
   })
 }
@@ -175,7 +180,7 @@ function MatchList({
   onHelp: () => void
   drawerOpen: boolean
 }) {
-  const statuses = TABS.find((t) => t.key === tab)!.statuses
+  const statuses = matchTabs(useBot()).find((t) => t.key === tab)!.statuses
   const q = matchesQuery({ status: statuses, sort, page, pageSize: PAGE_SIZE })
   const list = useQuery({ ...q, placeholderData: keepPreviousData })
   const decide = useDecide(q.queryKey)
@@ -414,10 +419,11 @@ function ListSkeleton() {
 }
 
 function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const bot = useBot()
   const rows: [string[], string][] = [
     [['j', '↓'], 'Next match'],
     [['k', '↑'], 'Previous match'],
-    [['a'], 'Approve and queue'],
+    [['a'], approveLabel(bot)],
     [['r'], 'Reject'],
     [['↵', 'o'], 'Open the details'],
     [['?'], 'Show these shortcuts'],

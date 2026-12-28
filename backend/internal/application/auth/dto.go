@@ -13,6 +13,7 @@ type Settings struct {
 	CookieSecure bool
 	WebBaseURL   string
 	AdminEmails  []string // Google accounts that always sign in as ADMIN (AUTH_ADMINEMAILS)
+	BotEnabled   bool     // APPLY_BOTENABLED, told to the web app with the signed-in user
 }
 
 type ClientInfo struct {
@@ -60,6 +61,8 @@ type UserResponse struct {
 	Role        roleenum.Role             `json:"role"`
 	Status      userstatusenum.UserStatus `json:"status"`
 	LastLoginAt *time.Time                `json:"lastLoginAt" extensions:"x-nullable"`
+	// BotEnabled: this server's bot fills forms by itself; while false the web app hides everything of the bot's
+	BotEnabled bool `json:"botEnabled"`
 }
 
 type MessageResponse struct {

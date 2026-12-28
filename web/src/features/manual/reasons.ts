@@ -1,6 +1,7 @@
 import {
   Building2,
   CircleAlert,
+  Hand,
   KeyRound,
   type LucideIcon,
   MailCheck,
@@ -12,6 +13,11 @@ import {
 
 /** Why a job is in the Manual apply list, in plain words. */
 export const REASONS: Record<string, { label: string; icon: LucideIcon; what: string }> = {
+  APPROVED: {
+    label: 'To apply',
+    icon: Hand,
+    what: 'You approved this job. Fill it with the extension or copy your details, then submit it yourself.',
+  },
   MANUAL_COMPANY: {
     label: 'Apply by hand',
     icon: Building2,
@@ -53,6 +59,9 @@ export const REASONS: Record<string, { label: string; icon: LucideIcon; what: st
     what: 'On Submit the site sent a code to your email. Open the job and finish applying with the code.',
   },
 }
+
+/** Why it is here; while the bot is off that is always "you approved it", whatever stopped the bot before. */
+export const reasonOf = (reason: string, bot: boolean) => (bot ? REASONS[reason] : REASONS.APPROVED)
 
 export const MANUAL_TABS = [
   { value: 'PENDING', label: 'To apply' },

@@ -226,7 +226,7 @@ export function PipelineScene({ className, focusX = 0.38 }: { className?: string
       const rails: [number, string, string][] = [
         [s.start + 4, 'New openings', tone.faint],
         [s.gate, 'Fit check', tone.amber],
-        [s.apply, 'Applied · dry run', tone.good],
+        [s.apply, 'Applied', tone.good],
       ]
       ctx.font = `500 10.5px ${MONO}`
       for (const [x, label, color] of rails) {

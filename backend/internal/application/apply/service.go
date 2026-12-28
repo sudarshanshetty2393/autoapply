@@ -19,6 +19,8 @@ type ApplyService interface {
 	// Tick is the periodic apply_next job: recover crashed attempts, expire closed queue
 	// items and schedule the next application for every running user.
 	Tick(ctx context.Context) httperror.AppError
+	// ListApproved puts a match the user just approved in the Manual apply list at once (only while the bot is off).
+	ListApproved(ctx context.Context, userId string, matchId string) httperror.AppError
 	// ScheduleNext queues the user's next application after a human-like gap.
 	ScheduleNext(ctx context.Context, userId string) httperror.AppError
 	// RunAttempt fills one application form (apply_job and apply_now jobs).

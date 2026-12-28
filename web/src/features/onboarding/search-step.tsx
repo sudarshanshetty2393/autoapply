@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { errorMessage } from '@/api/client'
 import { type Resume, resumesQuery } from '@/features/resumes/queries'
 import { type Draft, newDraft, toDraft, toStepRequest, validateDraft } from '@/features/search/draft'
+import { useBot } from '@/features/bot/use-bot'
 import { APPLY_MODES, bandForYears, FRESHNESS, UNKNOWN_SALARY } from '@/features/search/options'
 import {
   type SearchProfile,
@@ -69,6 +70,7 @@ function SearchForm({
   onDone: () => void
   onBack?: () => void
 }) {
+  const bot = useBot()
   const create = useCreateSearchProfile()
   const update = useUpdateSearchProfile()
   const [d, setD] = useState<Draft>(() =>
@@ -128,9 +130,11 @@ function SearchForm({
               options={UNKNOWN_SALARY}
             />
           </Field>
-          <Field id="ob-apply" label="How matches are applied to">
-            <Select id="ob-apply" value={d.applyMode} onChange={(v) => set('applyMode', v)} options={APPLY_MODES} />
-          </Field>
+          {bot ? (
+            <Field id="ob-apply" label="How matches are applied to">
+              <Select id="ob-apply" value={d.applyMode} onChange={(v) => set('applyMode', v)} options={APPLY_MODES} />
+            </Field>
+          ) : null}
         </section>
       </MoreOptions>
 

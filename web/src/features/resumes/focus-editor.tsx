@@ -86,7 +86,7 @@ function FocusEditor({ resume: r }: { resume: Resume }) {
       </DialogTrigger>
       <DialogContent
         title={`What is ${r.name} for?`}
-        description="The bot uses this to pick the right resume for each job. Put the strongest skills first."
+        description="JobStride uses this to pick the right resume for each job. Put the strongest skills first."
       >
         <form
           className="flex flex-col gap-4"

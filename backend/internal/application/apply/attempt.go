@@ -91,6 +91,10 @@ func (s *applyService) RunAttempt(ctx context.Context, req AttemptRequest) httpe
 
 // prepare loads the match and checks it may be applied for now.
 func (s *applyService) prepare(ctx context.Context, req AttemptRequest) (*attemptRun, bool, httperror.AppError) {
+	if !s.settings.BotEnabled {
+		return nil, false, nil // queued before the bot was switched off; ListByHand moves its match
+	}
+
 	log := logger.GetLogger()
 
 	match, err := s.repo.UserJobMatchRepository.GetById(ctx, req.UserId, req.MatchId, nil)

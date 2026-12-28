@@ -27,7 +27,8 @@ import {
   useSnooze,
 } from '@/features/manual/queries'
 import { JobReferral } from '@/features/discover/write-panel'
-import { isWorkday, MANUAL_TABS, type ManualTab, REASONS } from '@/features/manual/reasons'
+import { useBot } from '@/features/bot/use-bot'
+import { isWorkday, MANUAL_TABS, type ManualTab, reasonOf } from '@/features/manual/reasons'
 import { cn } from '@/lib/cn'
 import { formatLpa, formatWhen } from '@/lib/format'
 import { Button } from '@/ui/button'
@@ -63,6 +64,7 @@ export const Route = createFileRoute('/_app/manual')({
 
 function ManualPage() {
   const search = Route.useSearch()
+  const bot = useBot()
   const navigate = useNavigate({ from: '/manual' })
   const status = search.status ?? 'PENDING'
   const page = search.page ?? 1
@@ -73,7 +75,11 @@ function ManualPage() {
     <Page>
       <PageHeader
         title="Apply by hand"
-        description="Matched jobs the bot can't submit: companies set to apply by hand, job boards it can't fill yet, and forms that hit a CAPTCHA, a login or a question. The best ones are at the top."
+        description={
+          bot
+            ? "Matched jobs the bot can't submit: companies set to apply by hand, job boards it can't fill yet, and forms that hit a CAPTCHA, a login or a question. The best ones are at the top."
+            : 'The jobs you approved, best first. Open one to get its form, your resume and your answers; the extension can fill it in for you.'
+        }
       />
       <Tabs
         className="flex flex-col gap-6"
@@ -116,8 +122,12 @@ function ManualPage() {
                   fallback={
                     <EmptyState
                       icon={Hand}
-                      title="Nothing to apply to by hand"
-                      description="Jobs land here when the bot can’t submit them itself. Everything else is applied automatically."
+                      title={bot ? 'Nothing to apply to by hand' : 'Nothing to apply to yet'}
+                      description={
+                        bot
+                          ? 'Jobs land here when the bot can’t submit them itself. Everything else is applied automatically.'
+                          : 'Approve a job in Matches and it’s here, with your resume and answers ready.'
+                      }
                     />
                   }
                 />
@@ -153,7 +163,8 @@ function ManualPage() {
 }
 
 function ItemRow({ item, onOpen }: { item: ManualItem; onOpen: () => void }) {
-  const reason = REASONS[item.reason]
+  const bot = useBot()
+  const reason = reasonOf(item.reason, bot)
   const Icon = reason?.icon ?? Hand
   const waiting = item.status === 'PENDING' || item.status === 'SNOOZED'
 
@@ -205,13 +216,18 @@ function ItemRow({ item, onOpen }: { item: ManualItem; onOpen: () => void }) {
 }
 
 function DetailsSheet({ id, onClose }: { id: string; onClose: () => void }) {
+  const bot = useBot()
   const details = useQuery(manualDetailsQuery(id))
   const d = details.data
 
   return (
     <SheetContent
       title={d ? d.item.job.title : 'Job'}
-      description={d ? `${d.item.job.company} · ${REASONS[d.item.reason]?.label ?? d.item.reason}` : undefined}
+      description={
+        d
+          ? `${d.item.job.company}${bot ? ` · ${reasonOf(d.item.reason, bot)?.label ?? d.item.reason}` : ''}`
+          : undefined
+      }
     >
       {details.isPending ? (
         <Skeleton className="h-96 w-full" />
@@ -225,13 +241,14 @@ function DetailsSheet({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 function Details({ d, onClose }: { d: ManualDetails; onClose: () => void }) {
+  const bot = useBot()
   const it = d.item
   const waiting = it.status === 'PENDING' || it.status === 'SNOOZED'
 
   return (
     <div className="flex flex-col gap-7 pb-24">
       <p className="rounded-xl border border-amber/30 bg-amber-soft/60 px-4 py-3 text-sm">
-        {it.detail || REASONS[it.reason]?.what}
+        {(bot && it.detail) || reasonOf(it.reason, bot)?.what}
       </p>
 
       {waiting ? (
@@ -281,7 +298,9 @@ function Details({ d, onClose }: { d: ManualDetails; onClose: () => void }) {
         <section className="flex flex-col gap-2 rounded-xl border border-line p-4 text-sm">
           <p>
             {it.questions.length} question{it.questions.length === 1 ? '' : 's'} had no saved answer. Answer them once
-            and the bot tries this application again by itself.
+            {bot
+              ? ' and the bot tries this application again by itself.'
+              : ' and the extension fills them in on every form.'}
           </p>
           <Button asChild variant="secondary" size="sm" className="self-start">
             <Link to="/questions">Answer the questions</Link>
@@ -370,19 +389,23 @@ function Screenshot({ id }: { id: string }) {
   const [zoom, setZoom] = useState(false)
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">Where the bot stopped</h3>
+      <h3 className="text-sm font-semibold">How the form looked</h3>
       <button
         type="button"
         onClick={() => setZoom(true)}
         className="group relative overflow-hidden rounded-xl border border-line"
       >
-        <img src={screenshotUrl(id)} alt="How far the bot got" className="max-h-72 w-full object-cover object-top" />
+        <img
+          src={screenshotUrl(id)}
+          alt="The form as it was last filled"
+          className="max-h-72 w-full object-cover object-top"
+        />
         <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg bg-overlay/90 px-2.5 py-1 text-xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           <Maximize2 className="size-3.5" aria-hidden /> Full size
         </span>
       </button>
       <Dialog open={zoom} onOpenChange={setZoom}>
-        <DialogContent title="Screenshot" description="How the form looked when the bot stopped." className="max-w-5xl">
+        <DialogContent title="Screenshot" description="The form as it was last filled." className="max-w-5xl">
           <div className="max-h-[75dvh] overflow-auto rounded-lg border border-line">
             <img src={screenshotUrl(id)} alt="Full screenshot of the form" className="w-full" />
           </div>

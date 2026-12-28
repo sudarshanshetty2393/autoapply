@@ -1,5 +1,7 @@
 import { Link } from '@tanstack/react-router'
 
+import { BotComingSoon } from '@/features/bot/coming-soon'
+import { useBot } from '@/features/bot/use-bot'
 import type { Dashboard } from '@/features/dashboard/queries'
 import { cn } from '@/lib/cn'
 
@@ -15,6 +17,7 @@ export function Sidebar({
   isAdmin: boolean
   controls?: Dashboard['controls']
 }) {
+  const bot = useBot()
   return (
     // The column carries the background and border and stretches to the page's full height; the nav inside
     // stays put (sticky, one screen tall) while the page scrolls.
@@ -29,7 +32,7 @@ export function Sidebar({
         >
           <NavList badges={badges} isAdmin={isAdmin} />
         </nav>
-        {controls ? <Today controls={controls} /> : null}
+        {!bot ? <BotComingSoon /> : controls ? <Today controls={controls} /> : null}
       </aside>
     </div>
   )

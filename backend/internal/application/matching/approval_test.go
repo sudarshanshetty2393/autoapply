@@ -43,7 +43,7 @@ func TestReMatchKnowsWhoApproved(t *testing.T) {
 	} {
 		p.MinMatchScore = c.floor
 		store := &savedMatch{}
-		s := &matchingService{repo: repository.Repository{UserJobMatchRepository: store}}
+		s := &matchingService{settings: Settings{BotEnabled: true}, repo: repository.Repository{UserJobMatchRepository: store}}
 		out := Outcome{Resume: &UsableResume{}, Score: ScoreResult{Total: 72}, Ctc: CtcResult{ForceReview: c.noSalary}}
 		if err := s.saveMatch(context.Background(), nil, &Candidate{}, out, p, "u", c.prior, true, &[]string{}); err != nil {
 			t.Fatal(err)

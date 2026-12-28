@@ -1,5 +1,6 @@
 import { useIsMutating, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { useBot } from '@/features/bot/use-bot'
 import {
   ArrowDown,
   ArrowLeft,
@@ -162,6 +163,7 @@ function Review({ id, title, t, editable }: { id: string; title: string; t: Tail
   const edited = textEdited || template !== t.template
   const preview = useTailorPreview(id, edited ? doc : undefined, template)
   const edit = useEditTailored(id)
+  const bot = useBot()
   const approve = useApproveTailored(id)
   const discard = useDiscardTailored(id)
   const busy = edit.isPending || approve.isPending || discard.isPending
@@ -202,7 +204,9 @@ function Review({ id, title, t, editable }: { id: string; title: string; t: Tail
       await save()
       await approve.mutateAsync({ template, createdAt: t.createdAt })
       toast.success('Approved with your tailored resume', {
-        description: 'It is built first; this job gets it, your other applications don’t.',
+        description: bot
+          ? 'It is built first; this job gets it, your other applications don’t.'
+          : 'It is being built. The job is in Apply by hand as soon as it’s ready.',
       })
       void navigate({ to: '/matches' })
     } catch (e) {
@@ -256,9 +260,13 @@ function Review({ id, title, t, editable }: { id: string; title: string; t: Tail
       {!editable ? (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-surface px-4 py-3 text-[13px] text-muted">
           {t.state === 'READY'
-            ? 'This job was approved with this resume; it is the one sent for it.'
+            ? bot
+              ? 'This job was approved with this resume; it is the one sent for it.'
+              : 'This job was approved with this resume. Apply by hand gives you this one for it.'
             : t.state === 'PRINTING'
-              ? 'Approved: the PDF is being built, then the job is applied to with it.'
+              ? bot
+                ? 'Approved: the PDF is being built, then the job is applied to with it.'
+                : 'Approved: the PDF is being built, then the job is in Apply by hand.'
               : 'This job has moved on, so the tailored resume can no longer be changed.'}
           {t.state === 'READY' ? <TailoredPdfLink id={id} /> : null}
         </p>

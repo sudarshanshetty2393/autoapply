@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 
+import { useBot } from '@/features/bot/use-bot'
 import { AlertSettingsPanel } from '@/features/settings/alerts'
 import { ApplyingSettings } from '@/features/settings/applying'
 import { ExtensionSettings } from '@/features/settings/extension'
@@ -19,30 +20,38 @@ const isTab = (v: unknown): v is Tab => TABS.some((t) => t.key === v)
 
 export const Route = createFileRoute('/_app/settings')({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab } => ({
-    tab: isTab(s.tab) && s.tab !== 'applying' ? s.tab : undefined,
+    tab: isTab(s.tab) ? s.tab : undefined,
   }),
   component: SettingsPage,
 })
 
 function SettingsPage() {
-  const { tab = 'applying' } = Route.useSearch()
+  const bot = useBot()
+  const tabs = TABS.filter((t) => bot || t.key !== 'applying')
+  const first = tabs[0]!.key
+  const search = Route.useSearch()
+  const tab = tabs.find((t) => t.key === search.tab)?.key ?? first
   const navigate = useNavigate({ from: '/settings' })
 
   return (
     <Page className="max-w-[960px]">
       <PageHeader
         title="Settings"
-        description="How fast and when the bot applies, where alerts go, and the browser extension."
+        description={
+          bot
+            ? 'How fast and when the bot applies, where alerts go, and the browser extension.'
+            : 'Where alerts go, the browser extension, and usual salaries by company.'
+        }
       />
       <Tabs
         className="flex flex-col gap-6"
         value={tab}
         onValueChange={(v) =>
-          void navigate({ search: { tab: isTab(v) && v !== 'applying' ? v : undefined }, replace: true })
+          void navigate({ search: { tab: isTab(v) && v !== first ? v : undefined }, replace: true })
         }
       >
         <TabsList>
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <TabsTrigger key={t.key} value={t.key}>
               {t.label}
             </TabsTrigger>

@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 
+import { useBot } from '@/features/bot/use-bot'
 import { formatPosted } from '@/lib/format'
 import { Pill } from '@/ui/pill'
 import { ScoreRing } from '@/ui/score-ring'
@@ -15,7 +16,11 @@ const IN_MATCHES: Record<string, string> = {
   REJECTED: 'You rejected it',
 }
 
+const inMatches = (status: string, bot: boolean) =>
+  !bot && ['QUEUED', 'BLOCKED', 'NEEDS_INPUT'].includes(status) ? 'To apply by hand' : IN_MATCHES[status]
+
 export function JobRow({ job: j, scored }: { job: JobCard; scored: boolean }) {
+  const already = inMatches(j.matchStatus, useBot())
   const fit = FIT[j.fitLabel] ?? FIT.LOW!
   const salary = salaryLabel(j)
   const facts = [placeLabel(j.locations), modeLabel(j.workMode), yearsLabel(j.expMin, j.expMax), salary].filter(Boolean)
@@ -32,7 +37,7 @@ export function JobRow({ job: j, scored }: { job: JobCard; scored: boolean }) {
             {j.title}
           </Link>
           {scored ? <Pill tone={fit.tone}>{fit.label}</Pill> : null}
-          {IN_MATCHES[j.matchStatus] ? <Pill>{IN_MATCHES[j.matchStatus]}</Pill> : null}
+          {already ? <Pill>{already}</Pill> : null}
         </div>
         <p className="text-[13px] text-muted">
           <span className="text-fg">{j.company}</span>

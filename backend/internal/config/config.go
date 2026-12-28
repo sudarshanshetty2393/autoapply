@@ -312,7 +312,11 @@ type BrowserConfig struct {
 
 // ApplyConfig drives the apply engine. SubmitEnabled is the server-wide submit lock:
 // while false no form is ever submitted, whatever a user's dry-run setting says.
+//
+// BotEnabled is the bot itself. While false nothing opens or fills a form for a user: every approved match goes
+// to the Apply by hand list, automatic apply modes wait for the user, and the web app hides everything of the bot's.
 type ApplyConfig struct {
+	BotEnabled           bool    `default:"false"`
 	SubmitEnabled        bool    `default:"false"`
 	SchedulerMinutes     int     `default:"5"`
 	MinGapSeconds        int     `default:"60"`

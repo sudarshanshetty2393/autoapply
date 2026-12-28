@@ -17,6 +17,7 @@ import (
 
 // Settings come from APPLY_* env settings.
 type Settings struct {
+	BotEnabled           bool // false: nothing is filled for anyone; approved matches go to the Manual apply list
 	SubmitEnabled        bool
 	MinGap               time.Duration
 	MaxGap               time.Duration

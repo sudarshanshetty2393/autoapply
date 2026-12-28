@@ -6,6 +6,7 @@ import (
 
 // Settings come from TELEGRAM_* and NOTIFY_* env settings.
 type Settings struct {
+	BotEnabled          bool // APPLY_BOTENABLED: the daily summary talks about the bot only while it is on
 	LinkCodeTTL         time.Duration
 	SendMaxAttempts     int
 	DefaultDailySummary bool

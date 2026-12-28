@@ -1,22 +1,31 @@
 package matching
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/customvalidator"
 )
 
-type MatchingController struct {
-	matchingService MatchingService
+// ApprovedLister puts an approved match in the Manual apply list (the apply service; it does nothing while the bot is on).
+type ApprovedLister interface {
+	ListApproved(ctx context.Context, userId string, matchId string) httperror.AppError
 }
 
-func NewMatchingController(matchingService MatchingService) *MatchingController {
+type MatchingController struct {
+	matchingService MatchingService
+	approved        ApprovedLister
+}
+
+func NewMatchingController(matchingService MatchingService, approved ApprovedLister) *MatchingController {
 	return &MatchingController{
 		matchingService: matchingService,
+		approved:        approved,
 	}
 }
 
@@ -75,7 +84,16 @@ func (mc *MatchingController) ApproveMatch(c *gin.Context) httperror.AppError {
 	}
 
 	return mc.respond(c, func(userId string) (any, httperror.AppError) {
-		return mc.matchingService.ApproveMatch(c.Request.Context(), userId, c.Param("id"), req)
+		ctx := c.Request.Context()
+		match, err := mc.matchingService.ApproveMatch(ctx, userId, c.Param("id"), req)
+		if err != nil {
+			return nil, err
+		}
+		if listErr := mc.approved.ListApproved(ctx, userId, match.Id); listErr != nil {
+			// approved all the same: the next apply pass lists it
+			logger.GetLogger().WarnCtx(ctx, "listing approved match %s failed: %s", match.Id, listErr.Message)
+		}
+		return match, nil
 	})
 }
 

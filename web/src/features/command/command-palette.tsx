@@ -5,7 +5,8 @@ import { Command } from 'cmdk'
 import { Building2, Clock, Keyboard, Moon, Pause, Play, Search, Square, Sun, Upload } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 
-import { navGroups } from '@/app/shell/nav'
+import { BOT_PAGES, navGroups } from '@/app/shell/nav'
+import { useBot } from '@/features/bot/use-bot'
 import { companyDirectoryQuery } from '@/features/companies/queries'
 import { startBlocked } from '@/features/controls/start-gate'
 import { useMasterSwitch } from '@/features/controls/use-master-switch'
@@ -23,6 +24,7 @@ const goKeyFor = (to: string) => Object.entries(GO_KEYS).find(([, path]) => path
 /** ⌘K: jump to any page, run an action, or open a company or a match. Mounted once in the app shell. */
 export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
   const navigate = useNavigate()
+  const bot = useBot()
   const [open, setOpen] = useState(false)
   const [help, setHelp] = useState(false)
   const [q, setQ] = useState('')
@@ -33,7 +35,9 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
 
   useGlobalKeys({
     onPalette: () => setOpen((o) => !o),
-    onGo: (to) => void navigate({ to }),
+    onGo: (to) => {
+      if (bot || !BOT_PAGES.includes(to)) void navigate({ to })
+    },
   })
 
   const run = (fn: () => void) => {
@@ -41,9 +45,9 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
     setQ('')
     fn()
   }
-  const pages = navGroups(isAdmin).flatMap((g) => g.items)
+  const pages = navGroups(isAdmin, bot).flatMap((g) => g.items)
   const controls = dashboard.data?.controls
-  const state = controls?.state
+  const state = bot ? controls?.state : undefined
   const dark = choice === 'dark' || (choice === 'system' && document.documentElement.dataset.theme === 'dark')
   const review = dashboard.data?.review ?? []
 
@@ -227,27 +231,30 @@ function PaletteTrigger({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-const SHORTCUTS: [string[], string][] = [
+const shortcuts = (bot: boolean): [string[], string][] => [
   [['⌘', 'K'], 'Open the command menu'],
-  ...Object.entries(GO_KEYS).map(([k, to]): [string[], string] => [
-    ['G', k.toUpperCase()],
-    `Go to ${
-      navGroups(false)
-        .flatMap((g) => g.items)
-        .find((n) => n.to === to && !n.search)?.label ?? to
-    }`,
-  ]),
+  ...Object.entries(GO_KEYS)
+    .filter(([, to]) => bot || !BOT_PAGES.includes(to))
+    .map(([k, to]): [string[], string] => [
+      ['G', k.toUpperCase()],
+      `Go to ${
+        navGroups(false, bot)
+          .flatMap((g) => g.items)
+          .find((n) => n.to === to && !n.search)?.label ?? to
+      }`,
+    ]),
   [['J', 'K'], 'Move through matches'],
   [['A'], 'Approve the selected match'],
   [['R'], 'Reject the selected match'],
 ]
 
 function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const bot = useBot()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title="Keyboard shortcuts" description="Letters work anywhere except while typing in a field.">
         <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2.5 text-sm">
-          {SHORTCUTS.map(([keys, what]) => (
+          {shortcuts(bot).map(([keys, what]) => (
             <div key={what} className="contents">
               <dt className="flex gap-1">
                 {keys.map((k) => (

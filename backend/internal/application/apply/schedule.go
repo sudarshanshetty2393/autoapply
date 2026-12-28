@@ -16,6 +16,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualreasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/tailorstateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
@@ -36,6 +37,10 @@ func (s *applyService) Tick(ctx context.Context) httperror.AppError {
 		return err
 	}
 
+	if !s.settings.BotEnabled {
+		return nil
+	}
+
 	running, err := s.repo.UserControlsRepository.GetAllRunning(ctx, nil)
 	if err != nil {
 		return err
@@ -51,6 +56,10 @@ func (s *applyService) Tick(ctx context.Context) httperror.AppError {
 }
 
 func (s *applyService) ScheduleNext(ctx context.Context, userId string) httperror.AppError {
+	if !s.settings.BotEnabled {
+		return nil
+	}
+
 	controls, err := s.controls.GetOrCreate(ctx, userId)
 	if err != nil {
 		return err
@@ -155,8 +164,14 @@ func (s *applyService) nextMatch(ctx context.Context, controls entity.UserContro
 
 // ListByHand moves queued matches the bot won't fill into the Manual apply list for every user, whether their
 // switch is on or off: the list only shows jobs, it never applies. Matches the bot can fill wait for the switch.
+// With the bot off (APPLY_BOTENABLED) every queued match is listed.
 func (s *applyService) ListByHand(ctx context.Context) httperror.AppError {
-	matches, err := s.repo.UserJobMatchRepository.QueuedByHand(ctx, atsenum.Appliable, s.settings.ManualParkPerTick, nil)
+	appliable := atsenum.Appliable
+	if !s.settings.BotEnabled {
+		appliable = nil
+	}
+
+	matches, err := s.repo.UserJobMatchRepository.QueuedByHand(ctx, appliable, s.settings.ManualParkPerTick, nil)
 	if err != nil {
 		return err
 	}
@@ -169,6 +184,14 @@ func (s *applyService) ListByHand(ctx context.Context) httperror.AppError {
 		}
 		if job == nil || company == nil || job.Status != jobstatusenum.OPEN {
 			continue // the scheduler expires it when it reaches it
+		}
+
+		if !s.settings.BotEnabled {
+			if err := s.parkForHand(ctx, match, *job, *company, manualreasonenum.APPROVED, detailApproved); err != nil {
+				return err
+			}
+			listed++
+			continue
 		}
 
 		reason, detail := manualreasonenum.MANUAL_COMPANY, fmt.Sprintf(detailManualCompany, company.Name)
@@ -191,6 +214,30 @@ func (s *applyService) ListByHand(ctx context.Context) httperror.AppError {
 	}
 
 	return nil
+}
+
+// ListApproved doesn't wait for the next pass, so an approved job is in the list when the user opens it. A match whose
+// tailored resume is still being printed is listed when that is done (the print job calls this too).
+func (s *applyService) ListApproved(ctx context.Context, userId string, matchId string) httperror.AppError {
+	if s.settings.BotEnabled {
+		return nil
+	}
+
+	match, err := s.repo.UserJobMatchRepository.GetById(ctx, userId, matchId, nil)
+	if err != nil {
+		return err
+	}
+	if match == nil || match.Status != matchstatusenum.QUEUED ||
+		(match.TailoredState != nil && *match.TailoredState == tailorstateenum.PRINTING) {
+		return nil
+	}
+
+	job, company, err := s.jobAndCompany(ctx, match.JobId, match.CompanyId)
+	if err != nil || job == nil || company == nil || job.Status != jobstatusenum.OPEN {
+		return err
+	}
+
+	return s.parkForHand(ctx, *match, *job, *company, manualreasonenum.APPROVED, detailApproved)
 }
 
 // appliesByHand: the user's own setting for the company wins, otherwise the company's apply mode.

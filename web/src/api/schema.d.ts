@@ -6275,6 +6275,8 @@ export interface components {
     }
     'auth.UserResponse': {
       avatarUrl: string | null
+      /** @description BotEnabled: this server's bot fills forms by itself; while false the web app hides everything of the bot's */
+      botEnabled: boolean
       email: string
       id: string
       lastLoginAt: string | null
@@ -6756,6 +6758,7 @@ export interface components {
     'jobstatusenum.JobStatus': 'OPEN' | 'CLOSED'
     /** @enum {string} */
     'manualreasonenum.ManualReason':
+      | 'APPROVED'
       | 'MANUAL_COMPANY'
       | 'NO_HANDLER'
       | 'CAPTCHA'

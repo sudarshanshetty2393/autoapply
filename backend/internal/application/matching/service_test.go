@@ -42,7 +42,7 @@ func setup(t *testing.T, mode applymodeenum.ApplyMode) *fixture {
 
 	router := llm.NewRouter(nil, nil, nil, 25, time.Minute) // keyword analysis only
 	f.svc = NewMatchingService(repo, f.q, router, nil, Settings{
-		TitleSkipSamples: 50, TieMargin: 5, SimilarityFloor: 0.4, UsdToInr: 85, CompanyCooldown: 30 * 24 * time.Hour, JobsPerBatch: 50,
+		BotEnabled: true, TitleSkipSamples: 50, TieMargin: 5, SimilarityFloor: 0.4, UsdToInr: 85, CompanyCooldown: 30 * 24 * time.Hour, JobsPerBatch: 50,
 		RematchLookback: 30 * 24 * time.Hour, MatchMaxAttempts: 3, AnalyzeMaxAttempts: 3, DefaultCompanyCap: 5,
 	}).(*matchingService)
 

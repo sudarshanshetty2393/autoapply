@@ -5804,6 +5804,7 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "avatarUrl",
+                "botEnabled",
                 "email",
                 "id",
                 "lastLoginAt",
@@ -5815,6 +5816,10 @@ const docTemplate = `{
                 "avatarUrl": {
                     "type": "string",
                     "x-nullable": true
+                },
+                "botEnabled": {
+                    "description": "BotEnabled: this server's bot fills forms by itself; while false the web app hides everything of the bot's",
+                    "type": "boolean"
                 },
                 "email": {
                     "type": "string"
@@ -7844,6 +7849,7 @@ const docTemplate = `{
         "manualreasonenum.ManualReason": {
             "type": "string",
             "enum": [
+                "APPROVED",
                 "MANUAL_COMPANY",
                 "NO_HANDLER",
                 "CAPTCHA",
@@ -7854,6 +7860,7 @@ const docTemplate = `{
                 "EMAIL_CODE"
             ],
             "x-enum-comments": {
+                "APPROVED": "the user approved it while the bot is off (APPLY_BOTENABLED)",
                 "EMAIL_CODE": "on Submit the site asked for a code from the candidate's email",
                 "INTERRUPTED": "the worker stopped mid-form",
                 "MANUAL_COMPANY": "the company (or the user's override) is set to apply by hand",
@@ -7862,6 +7869,7 @@ const docTemplate = `{
                 "SUBMIT_REFUSED": "on Submit the form showed errors; nothing was sent"
             },
             "x-enum-descriptions": [
+                "the user approved it while the bot is off (APPLY_BOTENABLED)",
                 "the company (or the user's override) is set to apply by hand",
                 "the bot has no form handler for this job board yet",
                 "",
@@ -7872,6 +7880,7 @@ const docTemplate = `{
                 "on Submit the site asked for a code from the candidate's email"
             ],
             "x-enum-varnames": [
+                "APPROVED",
                 "MANUAL_COMPANY",
                 "NO_HANDLER",
                 "CAPTCHA",

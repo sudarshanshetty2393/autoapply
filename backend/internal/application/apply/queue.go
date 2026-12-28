@@ -47,6 +47,10 @@ func (s *applyService) ListUpcoming(ctx context.Context, userId string) (Upcomin
 
 // QueueDryRun asks the worker to fill one form now without submitting (to test handlers).
 func (s *applyService) QueueDryRun(ctx context.Context, userId string, matchId string) (DryRunResponse, httperror.AppError) {
+	if !s.settings.BotEnabled {
+		return DryRunResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgBotOff)
+	}
+
 	match, err := s.repo.UserJobMatchRepository.GetById(ctx, userId, matchId, nil)
 	if err != nil {
 		return DryRunResponse{}, err
@@ -86,6 +90,9 @@ func (s *applyService) QueueDryRun(ctx context.Context, userId string, matchId s
 // filled the whole form. It works with dry run on, but only when the server allows real submission and the
 // job's form handler can submit.
 func (s *applyService) QueueSubmit(ctx context.Context, userId string, matchId string) (DryRunResponse, httperror.AppError) {
+	if !s.settings.BotEnabled {
+		return DryRunResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgBotOff)
+	}
 	if !s.settings.SubmitEnabled {
 		return DryRunResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgSubmitOff)
 	}
