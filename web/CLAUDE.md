@@ -20,7 +20,7 @@
 
 - `src/features/bot/use-bot.ts` – `useBot()`: is the server's bot on (`APPLY_BOTENABLED`)? While it is off (now), its queue, dry
   runs, switch, limits and Questions page are hidden and copy says "Apply by hand". Anything new about the bot goes behind it.
-  The public landing page can't ask, so it follows `BOT_LIVE` in `features/auth/plans.ts`: turn both on together.
+  The public landing page can't ask and doesn't mention the bot while it is off: it follows `BOT_LIVE` in `features/auth/plans.ts`: turn both on together.
 
 ## Rules
 - Matches, History and Apply by hand never show a score: every job that passes the filters is listed and the user

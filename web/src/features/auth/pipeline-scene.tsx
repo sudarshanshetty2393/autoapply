@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react'
 
+import { BOT_LIVE } from './plans'
+
 // The login backdrop: job postings drift in from company boards, most fall away at the fit check,
-// matches light up bronze with their score and land as applications. Canvas keeps it cheap; it pauses
+// matches light up bronze with their score and land as applications (as ready to apply while the bot is off). Canvas keeps it cheap; it pauses
 // when the tab is hidden and draws one still frame when the user prefers reduced motion.
 
 const COMPANIES = [
@@ -226,7 +228,7 @@ export function PipelineScene({ className, focusX = 0.38 }: { className?: string
       const rails: [number, string, string][] = [
         [s.start + 4, 'New openings', tone.faint],
         [s.gate, 'Fit check', tone.amber],
-        [s.apply, 'Applied', tone.good],
+        [s.apply, BOT_LIVE ? 'Applied' : 'Ready to apply', tone.good],
       ]
       ctx.font = `500 10.5px ${MONO}`
       for (const [x, label, color] of rails) {
@@ -326,7 +328,7 @@ export function PipelineScene({ className, focusX = 0.38 }: { className?: string
         [
           ['SCANNED', counts.scanned, tone.muted],
           ['MATCHED', counts.matched, tone.amber],
-          ['APPLIED', counts.applied, tone.good],
+          [BOT_LIVE ? 'APPLIED' : 'READY', counts.applied, tone.good],
         ] as const
       ).map(([label, n, color]) => {
         ctx.font = LABEL

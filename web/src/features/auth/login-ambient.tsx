@@ -24,7 +24,7 @@ const EVENTS: Event[] = [
   { kind: 'filled', text: 'SDE-2 · Zepto', meta: '14 fields filled' },
   { kind: 'question', text: '“Notice period in days?”', meta: 'answered once, reused' },
   { kind: 'matched', text: 'Platform Engineer · Setu', meta: 'matched 79' },
-  { kind: 'review', text: 'Software Engineer · CRED', meta: 'waiting for your OK' },
+  { kind: 'review', text: 'Software Engineer · CRED', meta: 'ready to apply' },
   { kind: 'filled', text: 'Backend Engineer · Groww', meta: '11 fields filled' },
 ]
 

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Activity, Bot, Check, File, Globe, House, IndianRupee, List, Plus } from 'lucide-react'
+import { Activity, Check, File, Globe, House, IndianRupee, List, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { Logo, LogoMark } from '@/app/shell/logo'
@@ -112,11 +112,11 @@ const STEPS = [
     meta: 'Reasons and gaps',
   },
   {
-    title: BOT_LIVE ? 'You approve, it applies' : 'You approve, the form fills itself',
+    title: BOT_LIVE ? 'You approve, it applies' : 'You apply, with less typing',
     body: BOT_LIVE
       ? 'Approve the ones you like. JobStride fills the form with your best resume; on other sites the extension fills it for you.'
-      : 'Approve the ones you like. Open the form and the extension fills it with your details and best resume. You check it and click Submit.',
-    meta: 'Nothing sent without you',
+      : 'Pick the ones you like. Your answers and best resume are ready, and the Chrome extension helps you fill in the form.',
+    meta: BOT_LIVE ? 'Nothing sent without you' : 'You click Submit',
   },
 ]
 
@@ -126,8 +126,8 @@ export function HowItWorks() {
       <Head
         id="how-title"
         kicker="How it works"
-        title="From “I need a job” to applications sent, in four steps"
-        lede="Set it up once in about five minutes. After that, JobStride keeps looking every day and only asks for you when it needs a decision."
+        title="From “I need a job” to applying, in four steps"
+        lede="Set it up once in about five minutes. After that, JobStride keeps looking every day and shows you what fits."
       />
       <ol className="grid grid-cols-1 gap-4 min-[561px]:grid-cols-2 min-[961px]:grid-cols-4">
         {STEPS.map((s, i) => (
@@ -324,29 +324,7 @@ export function ExtensionSection() {
           />
         </Head>
       </div>
-      {BOT_LIVE ? null : <BotSoon />}
     </Section>
-  )
-}
-
-function BotSoon() {
-  return (
-    <Reveal
-      className={cn(card, 'flex flex-col gap-4 rounded-[18px] p-6 min-[561px]:flex-row min-[561px]:items-center')}
-    >
-      <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-amber-soft text-amber">
-        <Bot className="size-6" aria-hidden />
-      </span>
-      <div className="flex flex-col gap-1">
-        <h3 className="flex flex-wrap items-center gap-2 font-sans text-[18px] font-semibold tracking-normal text-fg">
-          The auto-apply bot <Soon />
-        </h3>
-        <p className="max-w-[70ch] text-[14.5px] leading-[1.6] text-muted">
-          You approve a job, and JobStride fills the form and sends it by itself, on sites like Greenhouse and Lever. It
-          will be part of Pro and Pro+ when it arrives.
-        </p>
-      </div>
-    </Reveal>
   )
 }
 
@@ -428,7 +406,7 @@ export function Pricing({ signUpHref }: { signUpHref: string }) {
         center
         kicker="Pricing"
         title="Start free. Upgrade when it's working for you."
-        lede="Every plan includes the AI fit review and full control: nothing is sent without your approval. Cancel any time."
+        lede="Every plan includes the AI fit review and you always choose where to apply. Cancel any time."
       />
       <ul className="grid grid-cols-1 items-stretch gap-4 min-[961px]:grid-cols-3">
         {PLANS.map((p) => (
@@ -480,7 +458,9 @@ export function Pricing({ signUpHref }: { signUpHref: string }) {
 // ---- privacy and control
 
 const TRUST = [
-  ['You approve every application', 'Matches wait for you. Nothing is submitted until you say so.'],
+  BOT_LIVE
+    ? ['You approve every application', 'Matches wait for you. Nothing is submitted until you say so.']
+    : ['You choose every job', 'Matches wait for you. You decide which ones to apply to.'],
   BOT_LIVE
     ? [
         "Dry run until you're ready",
@@ -511,14 +491,16 @@ export function Trust() {
 
 const FAQ = [
   [
-    'Does JobStride apply to jobs on its own?',
+    BOT_LIVE ? 'Does JobStride apply to jobs on its own?' : 'How do I apply to a job?',
     BOT_LIVE
       ? "Only after you approve them. On sites JobStride can fill itself (like Greenhouse and Lever) it fills the form and, once you've switched dry run off, sends it. On other sites, like Workday, the Chrome extension fills each step and you click Submit."
-      : 'Not yet. Today you open the form, the Chrome extension fills it, and you check it and click Submit. A bot that fills and sends the jobs you approve is coming soon.',
+      : 'Open the job from JobStride, with your resume and answers ready. On a computer, the Chrome extension can fill in the form. You check it and click Submit.',
   ],
   [
-    "Will it apply to jobs I don't want?",
-    "No. Every match shows why it fits and what's missing, and waits for your approval. You can also block companies.",
+    BOT_LIVE ? "Will it apply to jobs I don't want?" : "What if I don't like a match?",
+    BOT_LIVE
+      ? "No. Every match shows why it fits and what's missing, and waits for your approval. You can also block companies."
+      : "Reject it and it leaves your list. Every match shows why it fits and what's missing, and you can block companies you don't want to see.",
   ],
   [
     'Which companies and sites does it cover?',

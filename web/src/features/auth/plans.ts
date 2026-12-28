@@ -1,6 +1,6 @@
 /**
- * Whether the landing page sells the bot (filling and sending by itself) as a feature that works. While false it is shown
- * as "Coming soon" on the page and left out of the plans. The app itself follows the server's APPLY_BOTENABLED: turn both on together.
+ * Whether the landing page sells the bot (filling and sending by itself) as a feature that works. While false the
+ * page doesn't mention it at all. The app itself follows the server's APPLY_BOTENABLED: turn both on together.
  */
 export const BOT_LIVE: boolean = false
 
@@ -54,7 +54,7 @@ export const PLANS: Plan[] = [
   {
     name: 'Pro+',
     priceInr: 899,
-    who: 'For applying at full speed.',
+    who: 'For applying to many jobs.',
     features: [
       { text: 'Everything in Pro' },
       { text: '85 tailored resumes a month' },

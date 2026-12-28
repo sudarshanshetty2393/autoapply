@@ -1,4 +1,4 @@
-import { Bot, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { ShieldCheck, TriangleAlert } from 'lucide-react'
 
 import { ActivityTicker, LoginAmbient } from './login-ambient'
 import { PipelineScene } from './pipeline-scene'
@@ -44,8 +44,8 @@ export function LandingHero({
               </span>
             </h1>
             <p className="max-w-[42ch] text-[15.5px] leading-[1.65] text-muted">
-              JobStride reads every new opening at the companies you pick, matches it to your best resume, and fills the
-              application form for you. You check it and send it.
+              JobStride reads every new opening at the companies you pick, shows you the ones that fit your resume, and
+              gets your answers and resume ready so applying takes less time.
             </p>
           </div>
 
@@ -82,14 +82,8 @@ export function LandingHero({
             <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
             {BOT_LIVE
               ? 'Dry run is on until you switch it off: forms are filled and checked, never submitted without you.'
-              : 'Nothing is sent without you: you check every form and click Submit yourself.'}
+              : 'You choose where to apply. Your contact details never go to the AI.'}
           </p>
-          {BOT_LIVE ? null : (
-            <p className="-mt-4 flex items-start gap-2 text-[13px] leading-relaxed text-faint">
-              <Bot className="mt-0.5 size-4 shrink-0" aria-hidden />
-              Coming soon: a bot that fills and sends the jobs you approve.
-            </p>
-          )}
         </div>
       </div>
     </div>
