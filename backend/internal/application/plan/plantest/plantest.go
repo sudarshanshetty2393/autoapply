@@ -26,6 +26,7 @@ func Settings() plan.Settings {
 			featureenum.SEARCHES: {1, 3, 5}, featureenum.FOLLOWS: {0, 25, -1}, featureenum.EXTENSION: {0, 1, 1},
 			featureenum.JOB_REVIEW: {0, 1, 1}, featureenum.REFERRALS: {0, 1, 1}, featureenum.SKIPPED_JOBS: {0, 1, 1},
 			featureenum.ALERT_DETAILS: {0, 1, 1}, featureenum.TEX_FILE: {0, 1, 1}, featureenum.ADD_COMPANY: {0, 1, 1},
+			featureenum.JOB_COMPARE: {0, 0, 1},
 		},
 		Tries:          map[featureenum.Feature]int{featureenum.TAILORING: 2, featureenum.MESSAGES: 3}, //nolint:mnd // the launch numbers
 		JobViewsPerDay: 300, Period: period, MaxDays: 366, Location: time.UTC,                          //nolint:mnd // the launch numbers

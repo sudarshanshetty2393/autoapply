@@ -1640,6 +1640,41 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/discover/jobs/{id}/compare": {
+            "get": {
+                "description": "Each skill the job asks for, where the posting says so, and the resume's own lines that show it. No AI.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Compare a job with a resume",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "One of the user's resumes; by default the one in use",
+                        "name": "resumeId",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Comparison",
+                        "schema": {
+                            "$ref": "#/definitions/discover.CompareResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/discover/jobs/{id}/draft": {
             "post": {
                 "description": "Written from the resume; sentences it does not support are taken out. Nothing is sent or stored.",
@@ -6936,6 +6971,122 @@ const docTemplate = `{
                 }
             }
         },
+        "discover.CompareResponse": {
+            "type": "object",
+            "required": [
+                "checks",
+                "company",
+                "jobId",
+                "resumeId",
+                "resumeName",
+                "resumes",
+                "skills",
+                "title"
+            ],
+            "properties": {
+                "checks": {
+                    "description": "kind of work and experience",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/discover.Check"
+                    }
+                },
+                "company": {
+                    "type": "string"
+                },
+                "jobId": {
+                    "type": "string"
+                },
+                "resumeId": {
+                    "type": "string"
+                },
+                "resumeName": {
+                    "type": "string"
+                },
+                "resumes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/discover.CompareResume"
+                    }
+                },
+                "skills": {
+                    "description": "must-haves first",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/discover.CompareSkill"
+                    }
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "discover.CompareResume": {
+            "type": "object",
+            "required": [
+                "has",
+                "id",
+                "name",
+                "total"
+            ],
+            "properties": {
+                "has": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "discover.CompareSkill": {
+            "type": "object",
+            "required": [
+                "evidence",
+                "jobSays",
+                "need",
+                "skill",
+                "status"
+            ],
+            "properties": {
+                "evidence": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/discover.Evidence"
+                    }
+                },
+                "jobSays": {
+                    "description": "the posting's own words, \"\" when not found",
+                    "type": "string"
+                },
+                "need": {
+                    "description": "Need is what the AI's reading of the posting says; MENTIONED when the posting hasn't been read by it",
+                    "type": "string",
+                    "enum": [
+                        "MUST",
+                        "NICE",
+                        "MENTIONED"
+                    ]
+                },
+                "skill": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "LISTED: named, but no line shows it in use",
+                    "type": "string",
+                    "enum": [
+                        "SHOWN",
+                        "LISTED",
+                        "MISSING"
+                    ]
+                }
+            }
+        },
         "discover.DetailResponse": {
             "type": "object",
             "required": [
@@ -7180,6 +7331,26 @@ const docTemplate = `{
                     }
                 },
                 "subject": {
+                    "type": "string"
+                }
+            }
+        },
+        "discover.Evidence": {
+            "type": "object",
+            "required": [
+                "text",
+                "through",
+                "where"
+            ],
+            "properties": {
+                "text": {
+                    "type": "string"
+                },
+                "through": {
+                    "description": "Through is the skill the line names when it only implies the asked one (Spring Boot shows Java)",
+                    "type": "string"
+                },
+                "where": {
                     "type": "string"
                 }
             }
@@ -7575,11 +7746,13 @@ const docTemplate = `{
                 "SKIPPED_JOBS",
                 "ALERT_DETAILS",
                 "TEX_FILE",
-                "ADD_COMPANY"
+                "ADD_COMPANY",
+                "JOB_COMPARE"
             ],
             "x-enum-comments": {
                 "ALERT_DETAILS": "job names in alerts, not only counts",
                 "JOB_CHECKS": "pasted jobs checked",
+                "JOB_COMPARE": "a job and a resume side by side",
                 "JOB_REVIEW": "asking the AI to read a job in Find jobs",
                 "JOB_VIEWS": "jobs opened in Find jobs",
                 "MATCH_VIEWS": "matches opened",
@@ -7604,7 +7777,8 @@ const docTemplate = `{
                 "",
                 "job names in alerts, not only counts",
                 "",
-                ""
+                "",
+                "a job and a resume side by side"
             ],
             "x-enum-varnames": [
                 "JOB_VIEWS",
@@ -7624,7 +7798,8 @@ const docTemplate = `{
                 "SKIPPED_JOBS",
                 "ALERT_DETAILS",
                 "TEX_FILE",
-                "ADD_COMPANY"
+                "ADD_COMPANY",
+                "JOB_COMPARE"
             ]
         },
         "health.HealthResponse": {

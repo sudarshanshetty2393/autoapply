@@ -50,6 +50,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       { feature: 'RESUMES', label: 'Resumes you can upload', kind: 'held' },
       { feature: 'WRITTEN_RESUMES', label: 'Resumes you can write here', kind: 'held' },
       { feature: 'REWORDING', label: 'AI rewording', kind: 'month' },
+      { feature: 'JOB_COMPARE', label: 'Compare your resume with a job, side by side', kind: 'switch' },
       { feature: 'TEX_FILE', label: 'Overleaf (.tex) file', kind: 'switch' },
     ],
   },

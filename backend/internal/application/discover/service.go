@@ -54,6 +54,7 @@ type DiscoverService interface {
 	List(ctx context.Context, userId string, req ListRequest) (ListResponse, httperror.AppError)
 	Get(ctx context.Context, userId string, jobId string) (DetailResponse, httperror.AppError)
 	Open(ctx context.Context, userId string, jobId string) (DetailResponse, httperror.AppError)
+	Compare(ctx context.Context, userId string, jobId string, resumeId string) (CompareResponse, httperror.AppError)
 	Save(ctx context.Context, userId string, jobId string, saved bool) httperror.AppError
 	Follow(ctx context.Context, userId string, companyId string, follow bool) httperror.AppError
 	Followed(ctx context.Context, userId string) (FollowedResponse, httperror.AppError)
@@ -130,21 +131,26 @@ func (s *discoverService) person(ctx context.Context, userId string) (person, *e
 		if v == nil {
 			continue
 		}
-		list := []string(r.Skills)
-		if r.SkillsConfirmedAt == nil || len(list) == 0 {
-			list = v.SuggestedSkills
-		}
-		focus := ""
-		if v.FocusRole != nil {
-			focus = *v.FocusRole
-		}
-		p := newPerson(r.RoleTags, focus, list, v.FocusExperienceYears)
-		p.resumeId, p.versionId, p.name = r.ID, v.ID, r.Name
 
-		return p, v, true, nil
+		return personOf(r, *v), v, true, nil
 	}
 
 	return person{}, nil, false, nil
+}
+
+func personOf(r entity.Resume, v entity.ResumeVersion) person {
+	list := []string(r.Skills)
+	if r.SkillsConfirmedAt == nil || len(list) == 0 {
+		list = v.SuggestedSkills
+	}
+	focus := ""
+	if v.FocusRole != nil {
+		focus = *v.FocusRole
+	}
+	p := newPerson(r.RoleTags, focus, list, v.FocusExperienceYears)
+	p.resumeId, p.versionId, p.name = r.ID, v.ID, r.Name
+
+	return p
 }
 
 type scored struct {

@@ -219,6 +219,7 @@ func registerDiscoverRoutes(user *gin.RouterGroup, s discover.DiscoverService, s
 
 	user.GET("/discover/jobs", wrapHandler(ctrl.List))
 	user.GET("/discover/jobs/:id", wrapHandler(ctrl.Get))
+	user.GET("/discover/jobs/:id/compare", wrapHandler(ctrl.Compare))
 	user.POST("/discover/jobs/:id/open", wrapHandler(ctrl.Open))
 	user.POST("/discover/jobs/:id/save", wrapHandler(ctrl.Save))
 	user.POST("/discover/jobs/:id/unsave", wrapHandler(ctrl.Unsave))

@@ -448,8 +448,10 @@ export function Pricing({ signUpHref }: { signUpHref: string }) {
         ))}
       </ul>
       <p className="text-center text-[13px] text-faint">
-        Prices in Indian rupees. Pay with UPI, cards or netbanking. Features marked “Coming soon” are on the way and
-        included when they arrive.
+        Prices in Indian rupees. Pay with UPI, cards or netbanking.
+        {PLANS.some((p) => p.features.some((f) => f.soon))
+          ? ' Features marked “Coming soon” are on the way and included when they arrive.'
+          : null}
       </p>
     </Section>
   )

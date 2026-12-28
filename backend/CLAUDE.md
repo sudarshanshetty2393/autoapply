@@ -141,6 +141,8 @@ Go service following Clean Architecture, laid out like the cognito service.
   crawled. After changing how facts are read, set `facts_read = false`: the `read_job_facts` job fills them again.
 - `Pick` puts any job into the user's matches (`user_job_matches.picked`): re-matching never changes a picked match except
   to move it to the resume's current version (`refreshPicked`). A second posting of the same job returns the first match.
+- `Compare` (`compare.go`, PLAN_JOBCOMPARE: Pro+) quotes the posting and the resume side by side, skill by skill, without AI. Only
+  jobs, projects, certificates and achievements show a skill in use; the summary and skills list just name it (LISTED).
 - `Draft` writes letters and referral messages (`llm/draft.go`), metered per job (PLAN_MESSAGES);
   `resumedoc.CheckText` drops each sentence claiming a skill, number, name or employer the resume lacks. Nothing is sent.
 - Followed companies (`company_follows`): the `follow_alerts` job (NOTIFY_FOLLOWEDMINUTES) sends each user one Telegram message

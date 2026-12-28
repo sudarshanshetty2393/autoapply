@@ -35,6 +35,7 @@ var names = map[featureenum.Feature]string{
 	featureenum.SKIPPED_JOBS:    "the list of skipped jobs",
 	featureenum.ALERT_DETAILS:   "job names in alerts",
 	featureenum.TEX_FILE:        "the Overleaf file",
+	featureenum.JOB_COMPARE:     "comparing a job with your resume",
 	featureenum.ADD_COMPANY:     "adding a company",
 }
 

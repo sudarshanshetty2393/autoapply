@@ -27,6 +27,7 @@ const (
 	ALERT_DETAILS Feature = "ALERT_DETAILS" // job names in alerts, not only counts
 	TEX_FILE      Feature = "TEX_FILE"
 	ADD_COMPANY   Feature = "ADD_COMPANY"
+	JOB_COMPARE   Feature = "JOB_COMPARE" // a job and a resume side by side
 )
 
 // Counted features use credits that refill each period.
@@ -36,4 +37,4 @@ var Counted = []Feature{JOB_VIEWS, MATCH_VIEWS, TAILORING, MESSAGES, AI_REVIEWS,
 var Held = []Feature{RESUMES, WRITTEN_RESUMES, SEARCHES, FOLLOWS}
 
 // Switches are in a plan or not.
-var Switches = []Feature{EXTENSION, JOB_REVIEW, REFERRALS, SKIPPED_JOBS, ALERT_DETAILS, TEX_FILE, ADD_COMPANY}
+var Switches = []Feature{EXTENSION, JOB_REVIEW, REFERRALS, SKIPPED_JOBS, ALERT_DETAILS, TEX_FILE, ADD_COMPANY, JOB_COMPARE}

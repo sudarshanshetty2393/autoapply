@@ -493,6 +493,7 @@ type PlanConfig struct {
 	SkippedJobs  string `default:"0,1,1"`
 	AlertDetails string `default:"0,1,1"`
 	TexFile      string `default:"0,1,1"`
+	JobCompare   string `default:"0,0,1"`
 	AddCompany   string `default:"0,1,1"`
 
 	TailorTries    int `default:"2"`   // tailorings of one job on one credit

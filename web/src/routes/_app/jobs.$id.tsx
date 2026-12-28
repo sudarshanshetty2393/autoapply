@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router'
-import { ArrowLeft, Check, ExternalLink, Sparkles, Wand2, X } from 'lucide-react'
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
+import { ArrowLeft, Check, Columns2, ExternalLink, Sparkles, Wand2, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
@@ -8,7 +8,8 @@ import { useBot } from '@/features/bot/use-bot'
 import { FollowButton } from '@/features/discover/follow-button'
 import { FIT_VERDICT, FIT, modeLabel, salaryLabel, yearsLabel } from '@/features/discover/labels'
 import { Checks, SaveButton, SkillChips } from '@/features/discover/parts'
-import { type JobDetail, jobDetailQuery, useOpenJob, usePickJob, useReviewJob } from '@/features/discover/queries'
+import { type JobDetail, jobDetailQuery, useOpenJob, useReviewJob } from '@/features/discover/queries'
+import { useTailor } from '@/features/discover/use-tailor'
 import { LettersPanel, ReferralCard } from '@/features/discover/write-panel'
 import { LeftToOpen, LockedNote, OpenButton } from '@/features/plan/locked'
 import { isLocked, useFeature } from '@/features/plan/queries'
@@ -149,21 +150,13 @@ function Loaded({ job: j }: { job: JobDetail }) {
 
 function Actions({ job: j }: { job: JobDetail }) {
   const bot = useBot()
-  const navigate = useNavigate()
-  const pick = usePickJob(j.id)
-  const inReview = j.matchStatus === 'REVIEW'
-  const canPick = !j.matchId || ['REJECTED', 'CANCELLED', 'EXPIRED'].includes(j.matchStatus)
-
-  const tailor = async () => {
-    const id = inReview ? j.matchId : (await pick.mutateAsync().catch(() => null))?.matchId
-    if (id) void navigate({ to: '/matches/$id/tailor', params: { id }, search: { start: true } })
-  }
+  const { pick, canPick, canTailor, tailor } = useTailor(j)
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
-        {j.resumeName && (canPick || inReview) ? (
-          <Button variant="primary" loading={pick.isPending} onClick={() => void tailor()}>
+        {canTailor ? (
+          <Button variant="primary" loading={pick.isPending} onClick={tailor}>
             <Wand2 /> Tailor my resume
           </Button>
         ) : null}
@@ -202,6 +195,7 @@ function Actions({ job: j }: { job: JobDetail }) {
 function FitPanel({ job: j }: { job: JobDetail }) {
   const review = useReviewJob(j.id)
   const canAsk = useFeature('JOB_REVIEW')
+  const compare = useFeature('JOB_COMPARE')
   if (!j.resumeName) {
     return (
       <Panel className="flex flex-col items-start gap-3 p-5 text-sm">
@@ -236,6 +230,17 @@ function FitPanel({ job: j }: { job: JobDetail }) {
           <SkillChips have={j.have} missing={j.missing} />
         </div>
       ) : null}
+      {isLocked(compare) ? (
+        <LockedNote feature="JOB_COMPARE" className="mx-5">
+          Compare side by side: each skill it asks for, beside the line of your resume that shows it.
+        </LockedNote>
+      ) : (
+        <Button asChild size="sm" className="mx-5 self-start">
+          <Link to="/jobs/$id/compare" params={{ id: j.id }}>
+            <Columns2 /> Compare side by side
+          </Link>
+        </Button>
+      )}
       {j.review ? (
         <div className="flex flex-col gap-3 border-t border-line px-5 pt-5">
           <div className="flex items-center justify-between gap-2">

@@ -200,6 +200,29 @@ func (dc *DiscoverController) Open(c *gin.Context) httperror.AppError {
 	return nil
 }
 
+// @Summary Compare a job with a resume
+// @Description Each skill the job asks for, where the posting says so, and the resume's own lines that show it. No AI.
+// @Tags Find jobs
+// @Produce json
+// @Param id path string true "Job id"
+// @Param resumeId query string false "One of the user's resumes; by default the one in use"
+// @Success 200 {object} CompareResponse "Comparison"
+// @Router /api/v1/discover/jobs/{id}/compare [get]
+func (dc *DiscoverController) Compare(c *gin.Context) httperror.AppError {
+	ctx := c.Request.Context()
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := dc.discoverService.Compare(ctx, userId, c.Param("id"), c.Query("resumeId"))
+	if err != nil {
+		return err
+	}
+	c.JSON(http.StatusOK, resp)
+
+	return nil
+}
+
 // @Summary Draft a cover letter, answer or message
 // @Description Written from the resume; sentences it does not support are taken out. Nothing is sent or stored.
 // @Tags Find jobs

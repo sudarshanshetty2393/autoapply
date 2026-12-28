@@ -6,6 +6,8 @@ import { toast } from '@/ui/toaster'
 export type JobCard = Schemas['discover.JobCard']
 export type JobList = Schemas['discover.ListResponse']
 export type JobDetail = Schemas['discover.DetailResponse']
+export type JobCompare = Schemas['discover.CompareResponse']
+export type CompareSkill = Schemas['discover.CompareSkill']
 export type JobCheck = Schemas['discover.CheckResponse']
 export type Draft = Schemas['discover.DraftResponse']
 export type DraftKind = Schemas['discover.DraftRequest']['kind']
@@ -39,6 +41,15 @@ export const jobDetailQuery = (id: string) =>
   queryOptions({
     queryKey: ['discover', 'job', id],
     queryFn: () => unwrap(api.GET('/api/v1/discover/jobs/{id}', { params: { path: { id } } })),
+  })
+
+/** A job beside one of the user's resumes; without a resume, the one in use. */
+export const compareQuery = (id: string, resumeId?: string) =>
+  queryOptions({
+    queryKey: ['discover', 'compare', id, resumeId ?? ''],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/discover/jobs/{id}/compare', { params: { path: { id }, query: { resumeId } } })),
+    placeholderData: keepPreviousData, // the page stays while another resume is compared
   })
 
 /** Opens a locked job: spends one of the plan's job views, once. */

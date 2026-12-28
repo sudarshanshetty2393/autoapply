@@ -128,6 +128,44 @@ type CheckResponse struct {
 	ResumeName string   `json:"resumeName"`
 }
 
+// CompareResponse is a job beside one resume.
+type CompareResponse struct {
+	JobId      string          `json:"jobId"`
+	Title      string          `json:"title"`
+	Company    string          `json:"company"`
+	ResumeId   string          `json:"resumeId"`
+	ResumeName string          `json:"resumeName"`
+	Checks     []Check         `json:"checks"` // kind of work and experience
+	Skills     []CompareSkill  `json:"skills"` // must-haves first
+	Resumes    []CompareResume `json:"resumes"`
+}
+
+// CompareSkill is one skill the job asks for.
+type CompareSkill struct {
+	Skill string `json:"skill"`
+	// Need is what the AI's reading of the posting says; MENTIONED when the posting hasn't been read by it
+	Need     string     `json:"need" enums:"MUST,NICE,MENTIONED"`
+	Status   string     `json:"status" enums:"SHOWN,LISTED,MISSING"` // LISTED: named, but no line shows it in use
+	JobSays  string     `json:"jobSays"`                             // the posting's own words, "" when not found
+	Evidence []Evidence `json:"evidence"`
+}
+
+// Evidence is a line of the resume that shows a skill.
+type Evidence struct {
+	Text  string `json:"text"`
+	Where string `json:"where"`
+	// Through is the skill the line names when it only implies the asked one (Spring Boot shows Java)
+	Through string `json:"through"`
+}
+
+// CompareResume is how many of the job's skills one of the user's resumes has.
+type CompareResume struct {
+	Id    string `json:"id"`
+	Name  string `json:"name"`
+	Has   int    `json:"has"`
+	Total int    `json:"total"`
+}
+
 type DraftRequest struct {
 	Kind string `json:"kind" validate:"required,oneof=COVER_LETTER WHY_ROLE LINKEDIN_NOTE REFERRAL_EMAIL RECRUITER_EMAIL"`
 	// Person is who it is written to (their first name), for messages

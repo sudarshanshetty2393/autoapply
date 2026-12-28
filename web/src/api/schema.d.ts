@@ -2136,6 +2136,51 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/discover/jobs/{id}/compare': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Compare a job with a resume
+     * @description Each skill the job asks for, where the posting says so, and the resume's own lines that show it. No AI.
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** @description One of the user's resumes; by default the one in use */
+          resumeId?: string
+        }
+        header?: never
+        path: {
+          /** @description Job id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Comparison */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.CompareResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/discover/jobs/{id}/draft': {
     parameters: {
       query?: never
@@ -6734,6 +6779,40 @@ export interface components {
       missing: string[]
       resumeName: string
     }
+    'discover.CompareResponse': {
+      /** @description kind of work and experience */
+      checks: components['schemas']['discover.Check'][]
+      company: string
+      jobId: string
+      resumeId: string
+      resumeName: string
+      resumes: components['schemas']['discover.CompareResume'][]
+      /** @description must-haves first */
+      skills: components['schemas']['discover.CompareSkill'][]
+      title: string
+    }
+    'discover.CompareResume': {
+      has: number
+      id: string
+      name: string
+      total: number
+    }
+    'discover.CompareSkill': {
+      evidence: components['schemas']['discover.Evidence'][]
+      /** @description the posting's own words, "" when not found */
+      jobSays: string
+      /**
+       * @description Need is what the AI's reading of the posting says; MENTIONED when the posting hasn't been read by it
+       * @enum {string}
+       */
+      need: 'MUST' | 'NICE' | 'MENTIONED'
+      skill: string
+      /**
+       * @description LISTED: named, but no line shows it in use
+       * @enum {string}
+       */
+      status: 'SHOWN' | 'LISTED' | 'MISSING'
+    }
     'discover.DetailResponse': {
       applyUrl: string
       ats: components['schemas']['atsenum.ATS']
@@ -6797,6 +6876,12 @@ export interface components {
       /** @description sentences the fact check took out */
       removed: string[]
       subject: string
+    }
+    'discover.Evidence': {
+      text: string
+      /** @description Through is the skill the line names when it only implies the asked one (Spring Boot shows Java) */
+      through: string
+      where: string
     }
     'discover.FollowedResponse': {
       companyIds: string[]
@@ -6910,6 +6995,7 @@ export interface components {
       | 'ALERT_DETAILS'
       | 'TEX_FILE'
       | 'ADD_COMPANY'
+      | 'JOB_COMPARE'
     'health.HealthResponse': {
       database: string
       service: string

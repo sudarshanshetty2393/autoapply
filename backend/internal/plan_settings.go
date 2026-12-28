@@ -21,6 +21,7 @@ func newPlanSettings(c config.PlanConfig, location *time.Location) (plan.Setting
 		featureenum.SEARCHES: c.Searches, featureenum.FOLLOWS: c.Follows, featureenum.EXTENSION: c.Extension,
 		featureenum.JOB_REVIEW: c.JobReview, featureenum.REFERRALS: c.Referrals, featureenum.SKIPPED_JOBS: c.SkippedJobs,
 		featureenum.ALERT_DETAILS: c.AlertDetails, featureenum.TEX_FILE: c.TexFile, featureenum.ADD_COMPANY: c.AddCompany,
+		featureenum.JOB_COMPARE: c.JobCompare,
 	}
 	limits := make(map[featureenum.Feature][]int, len(raw))
 	for f, text := range raw {
