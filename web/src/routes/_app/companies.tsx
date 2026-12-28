@@ -15,6 +15,8 @@ import {
   CRAWL,
   useAddCompany,
 } from '@/features/companies/queries'
+import { LockedNote } from '@/features/plan/locked'
+import { isLocked, useFeature } from '@/features/plan/queries'
 import { cn } from '@/lib/cn'
 import { formatWhen } from '@/lib/format'
 import { Button } from '@/ui/button'
@@ -61,6 +63,7 @@ function CompaniesPage() {
   const [adding, setAdding] = useState(false)
   const [q, setQ] = useState(search.q ?? '')
   const page = search.page ?? 1
+  const canAdd = !isLocked(useFeature('ADD_COMPANY'))
   const list = useQuery({
     ...companiesQuery({ q: search.q, ats: search.ats, type: search.type, page, pageSize: PAGE_SIZE }),
     placeholderData: keepPreviousData,
@@ -79,11 +82,12 @@ function CompaniesPage() {
         title="Companies"
         description="The companies whose job boards are checked for openings. Everyone shares this list; add any company by its careers page."
         actions={
-          <Button variant="primary" onClick={() => setAdding(true)}>
+          <Button variant="primary" disabled={!canAdd} onClick={() => setAdding(true)}>
             <Plus /> Add company
           </Button>
         }
       />
+      {canAdd ? null : <LockedNote feature="ADD_COMPANY">Add any company by its careers page.</LockedNote>}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[220px] flex-1 sm:max-w-xs">

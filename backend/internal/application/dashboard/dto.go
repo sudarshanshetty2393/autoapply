@@ -38,11 +38,15 @@ type Day struct {
 }
 
 type ReviewMatch struct {
-	Id      string  `json:"id"`
-	Company string  `json:"company"`
-	Title   string  `json:"title"`
-	Score   float64 `json:"score"`
-	Reason  string  `json:"reason"`
+	Id string `json:"id"`
+	// Locked: not opened on a plan that limits matches; then only the kind of work and the cities are set
+	Locked  bool     `json:"locked"`
+	Kind    string   `json:"kind"`
+	Cities  []string `json:"cities"`
+	Company string   `json:"company"`
+	Title   string   `json:"title"`
+	Score   float64  `json:"score"`
+	Reason  string   `json:"reason"`
 }
 
 type QueueEntry struct {

@@ -1001,6 +1001,10 @@ definitions:
         items:
           $ref: '#/definitions/company.JobSummary'
         type: array
+      jobsLocked:
+        description: 'JobsLocked: the company has open jobs the user hasn''t opened,
+          on a plan that limits them'
+        type: boolean
       lastCheckedAt:
         type: string
         x-nullable: true
@@ -1033,6 +1037,7 @@ definitions:
     - id
     - isActive
     - jobs
+    - jobsLocked
     - lastCheckedAt
     - lastError
     - lastSuccessAt
@@ -1465,10 +1470,20 @@ definitions:
     type: object
   dashboard.ReviewMatch:
     properties:
+      cities:
+        items:
+          type: string
+        type: array
       company:
         type: string
       id:
         type: string
+      kind:
+        type: string
+      locked:
+        description: 'Locked: not opened on a plan that limits matches; then only
+          the kind of work and the cities are set'
+        type: boolean
       reason:
         type: string
       score:
@@ -1476,8 +1491,11 @@ definitions:
       title:
         type: string
     required:
+    - cities
     - company
     - id
+    - kind
+    - locked
     - reason
     - score
     - title
@@ -1600,13 +1618,22 @@ definitions:
         items:
           $ref: '#/definitions/discover.Check'
         type: array
+      cities:
+        description: only when locked
+        items:
+          type: string
+        type: array
       company:
         type: string
       companyId:
         type: string
       contactName:
         type: string
+      draftTries:
+        description: drafts still free for this job
+        type: integer
       draftsLeft:
+        description: 'credits; -1: no limit'
         type: integer
       expMax:
         type: integer
@@ -1628,10 +1655,17 @@ definitions:
         type: string
       jdText:
         type: string
+      kind:
+        description: a job category, SOFTWARE or ""; only when locked
+        type: string
       locations:
         items:
           type: string
         type: array
+      locked:
+        description: 'Locked: not opened on a plan that limits it; then only the kind
+          of work, cities, work mode, age and fit are set'
+        type: boolean
       matchId:
         description: the user's match for this job, "" when none
         type: string
@@ -1681,9 +1715,11 @@ definitions:
     - botCanFill
     - canReview
     - checks
+    - cities
     - company
     - companyId
     - contactName
+    - draftTries
     - draftsLeft
     - expMax
     - expMin
@@ -1692,7 +1728,9 @@ definitions:
     - have
     - id
     - jdText
+    - kind
     - locations
+    - locked
     - matchId
     - matchStatus
     - missing
@@ -1731,7 +1769,11 @@ definitions:
     properties:
       body:
         type: string
+      draftTries:
+        description: drafts still free for this job
+        type: integer
       draftsLeft:
+        description: 'credits; -1: no limit'
         type: integer
       removed:
         description: sentences the fact check took out
@@ -1742,6 +1784,7 @@ definitions:
         type: string
     required:
     - body
+    - draftTries
     - draftsLeft
     - removed
     - subject
@@ -1761,6 +1804,11 @@ definitions:
         type: string
       ats:
         $ref: '#/definitions/atsenum.ATS'
+      cities:
+        description: only when locked
+        items:
+          type: string
+        type: array
       company:
         type: string
       companyId:
@@ -1783,10 +1831,17 @@ definitions:
         type: array
       id:
         type: string
+      kind:
+        description: a job category, SOFTWARE or ""; only when locked
+        type: string
       locations:
         items:
           type: string
         type: array
+      locked:
+        description: 'Locked: not opened on a plan that limits it; then only the kind
+          of work, cities, work mode, age and fit are set'
+        type: boolean
       matchId:
         description: the user's match for this job, "" when none
         type: string
@@ -1821,6 +1876,7 @@ definitions:
     required:
     - applyUrl
     - ats
+    - cities
     - company
     - companyId
     - expMax
@@ -1829,7 +1885,9 @@ definitions:
     - fitLabel
     - have
     - id
+    - kind
     - locations
+    - locked
     - matchId
     - matchStatus
     - missing
@@ -2001,6 +2059,73 @@ definitions:
     - PENDING
     - DONE
     - FAILED
+  featureenum.Feature:
+    enum:
+    - JOB_VIEWS
+    - MATCH_VIEWS
+    - TAILORING
+    - MESSAGES
+    - AI_REVIEWS
+    - JOB_CHECKS
+    - REWORDING
+    - RESUMES
+    - WRITTEN_RESUMES
+    - SEARCHES
+    - FOLLOWS
+    - EXTENSION
+    - JOB_REVIEW
+    - REFERRALS
+    - SKIPPED_JOBS
+    - ALERT_DETAILS
+    - TEX_FILE
+    - ADD_COMPANY
+    type: string
+    x-enum-comments:
+      ALERT_DETAILS: job names in alerts, not only counts
+      JOB_CHECKS: pasted jobs checked
+      JOB_REVIEW: asking the AI to read a job in Find jobs
+      JOB_VIEWS: jobs opened in Find jobs
+      MATCH_VIEWS: matches opened
+      MESSAGES: referral messages, cover letters, "why this role"
+      REFERRALS: who to ask at the company
+    x-enum-descriptions:
+    - jobs opened in Find jobs
+    - matches opened
+    - ""
+    - referral messages, cover letters, "why this role"
+    - ""
+    - pasted jobs checked
+    - ""
+    - ""
+    - ""
+    - ""
+    - ""
+    - ""
+    - asking the AI to read a job in Find jobs
+    - who to ask at the company
+    - ""
+    - job names in alerts, not only counts
+    - ""
+    - ""
+    x-enum-varnames:
+    - JOB_VIEWS
+    - MATCH_VIEWS
+    - TAILORING
+    - MESSAGES
+    - AI_REVIEWS
+    - JOB_CHECKS
+    - REWORDING
+    - RESUMES
+    - WRITTEN_RESUMES
+    - SEARCHES
+    - FOLLOWS
+    - EXTENSION
+    - JOB_REVIEW
+    - REFERRALS
+    - SKIPPED_JOBS
+    - ALERT_DETAILS
+    - TEX_FILE
+    - ADD_COMPANY
   health.HealthResponse:
     properties:
       database:
@@ -2535,6 +2660,10 @@ definitions:
         allOf:
         - $ref: '#/definitions/matching.AnalysisResponse'
         x-nullable: true
+      cities:
+        items:
+          type: string
+        type: array
       createdAt:
         type: string
       ctcEstimateLpa:
@@ -2552,6 +2681,12 @@ definitions:
         type: string
       job:
         $ref: '#/definitions/matching.MatchJob'
+      kind:
+        type: string
+      locked:
+        description: 'Locked: not opened on a plan that limits it; then only the status,
+          the kind of work, cities and work mode are set'
+        type: boolean
       missingSkills:
         items:
           type: string
@@ -2583,12 +2718,15 @@ definitions:
     required:
     - abroad
     - analysis
+    - cities
     - createdAt
     - ctcEstimateLpa
     - ctcSource
     - fit
     - id
     - job
+    - kind
+    - locked
     - missingSkills
     - postedAt
     - reason
@@ -2644,6 +2782,10 @@ definitions:
     type: object
   matching.MatchResponse:
     properties:
+      cities:
+        items:
+          type: string
+        type: array
       createdAt:
         type: string
       ctcEstimateLpa:
@@ -2661,6 +2803,12 @@ definitions:
         type: string
       job:
         $ref: '#/definitions/matching.MatchJob'
+      kind:
+        type: string
+      locked:
+        description: 'Locked: not opened on a plan that limits it; then only the status,
+          the kind of work, cities and work mode are set'
+        type: boolean
       missingSkills:
         items:
           type: string
@@ -2684,12 +2832,15 @@ definitions:
       tier:
         type: integer
     required:
+    - cities
     - createdAt
     - ctcEstimateLpa
     - ctcSource
     - fit
     - id
     - job
+    - kind
+    - locked
     - missingSkills
     - postedAt
     - reason
@@ -2781,6 +2932,9 @@ definitions:
     type: object
   matching.SkippedListResponse:
     properties:
+      locked:
+        description: 'Locked: the plan shows only the counts'
+        type: boolean
       page:
         type: integer
       pageSize:
@@ -2798,6 +2952,7 @@ definitions:
       total:
         type: integer
     required:
+    - locked
     - page
     - pageSize
     - skipped
@@ -2978,6 +3133,103 @@ definitions:
     - pages
     - twoColumns
     type: object
+  plan.FeatureResponse:
+    properties:
+      feature:
+        $ref: '#/definitions/featureenum.Feature'
+      left:
+        description: '-1: no limit'
+        type: integer
+      limit:
+        description: '-1: no limit, 0: not in the plan'
+        type: integer
+      nextLimit:
+        type: integer
+      nextPlan:
+        description: NextPlan has more of it; "" when no plan does
+        type: string
+      used:
+        description: credits spent this period (only for features that use credits)
+        type: integer
+    required:
+    - feature
+    - left
+    - limit
+    - nextLimit
+    - nextPlan
+    - used
+    type: object
+  plan.PlanResponse:
+    properties:
+      endsAt:
+        description: when a given plan ends
+        type: string
+        x-nullable: true
+      everything:
+        description: 'Everything: an admin''s own account, where nothing is locked'
+        type: boolean
+      features:
+        items:
+          $ref: '#/definitions/plan.FeatureResponse'
+        type: array
+      messageTries:
+        type: integer
+      plan:
+        $ref: '#/definitions/planenum.Plan'
+      refillsAt:
+        description: when credits refill
+        type: string
+      tailorTries:
+        description: Tailoring and message tries on one credit
+        type: integer
+    required:
+    - endsAt
+    - everything
+    - features
+    - messageTries
+    - plan
+    - refillsAt
+    - tailorTries
+    type: object
+  plan.SetPlanRequest:
+    properties:
+      days:
+        minimum: 1
+        type: integer
+      plan:
+        enum:
+        - FREE
+        - PRO
+        - PRO_PLUS
+        type: string
+    type: object
+  plan.UserPlanResponse:
+    properties:
+      endsAt:
+        type: string
+        x-nullable: true
+      everything:
+        type: boolean
+      plan:
+        $ref: '#/definitions/planenum.Plan'
+      userId:
+        type: string
+    required:
+    - endsAt
+    - everything
+    - plan
+    - userId
+    type: object
+  planenum.Plan:
+    enum:
+    - FREE
+    - PRO
+    - PRO_PLUS
+    type: string
+    x-enum-varnames:
+    - FREE
+    - PRO
+    - PRO_PLUS
   printstateenum.PrintState:
     enum:
     - NONE
@@ -4329,7 +4581,11 @@ definitions:
         description: State is PROPOSED (to review), PRINTING, READY (sent for this
           job) or FAILED
         type: string
+      tailorTries:
+        description: tries still free for this job
+        type: integer
       tailorsLeft:
+        description: 'credits; -1: no limit'
         type: integer
       template:
         type: string
@@ -4346,6 +4602,7 @@ definitions:
     - proposed
     - removed
     - state
+    - tailorTries
     - tailorsLeft
     - template
     type: object
@@ -4772,6 +5029,20 @@ paths:
       summary: Revoke an invite
       tags:
       - Admin
+  /api/v1/admin/plans:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Plans
+          schema:
+            items:
+              $ref: '#/definitions/plan.UserPlanResponse'
+            type: array
+      summary: Every user's plan (admin)
+      tags:
+      - Admin
   /api/v1/admin/users:
     get:
       description: Lists all users with role, status and last login. Admin only.
@@ -4790,6 +5061,33 @@ paths:
             additionalProperties: true
             type: object
       summary: List users
+      tags:
+      - Admin
+  /api/v1/admin/users/{id}/plan:
+    post:
+      consumes:
+      - application/json
+      description: From now, for some days. An empty plan ends the one they have.
+      parameters:
+      - description: User id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Plan and days
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/plan.SetPlanRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Plan
+          schema:
+            $ref: '#/definitions/plan.UserPlanResponse'
+      summary: Give a user a plan (admin)
       tags:
       - Admin
   /api/v1/admin/users/{id}/role:
@@ -5728,6 +6026,31 @@ paths:
       summary: Draft a cover letter, answer or message
       tags:
       - Find jobs
+  /api/v1/discover/jobs/{id}/open:
+    post:
+      description: On a plan that limits jobs, uses one of the period's job views;
+        opening it again is free.
+      parameters:
+      - description: Job id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The job in full
+          schema:
+            $ref: '#/definitions/discover.DetailResponse'
+        "402":
+          description: No job views left
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Open a job
+      tags:
+      - Find jobs
   /api/v1/discover/jobs/{id}/pick:
     post:
       description: Puts the job in review, whatever the search says about it; it can
@@ -5750,7 +6073,7 @@ paths:
       - Find jobs
   /api/v1/discover/jobs/{id}/review:
     post:
-      description: Counted in the monthly fit reviews.
+      description: One of the plan's AI reviews.
       parameters:
       - description: Job id
         in: path
@@ -6124,6 +6447,31 @@ paths:
             additionalProperties: true
             type: object
       summary: Approve a match
+      tags:
+      - Matching
+  /api/v1/jobs/matched/{id}/open:
+    post:
+      description: On a plan that limits matches, uses one of the period's match views;
+        opening it again is free.
+      parameters:
+      - description: Match id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The match in full
+          schema:
+            $ref: '#/definitions/matching.MatchDetailResponse'
+        "402":
+          description: No match views left
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Open a match
       tags:
       - Matching
   /api/v1/jobs/matched/{id}/reject:
@@ -6657,6 +7005,20 @@ paths:
       summary: Setup progress
       tags:
       - Onboarding
+  /api/v1/plan:
+    get:
+      description: The user's plan, what it gives of each feature, what is used, and
+        what the next plan would give.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Plan
+          schema:
+            $ref: '#/definitions/plan.PlanResponse'
+      summary: My plan
+      tags:
+      - Plans
   /api/v1/profile:
     get:
       description: Your profile. Before the first save every section is empty, with

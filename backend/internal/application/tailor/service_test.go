@@ -7,6 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan/plantest"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/planenum"
+
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 
@@ -79,7 +83,9 @@ func newEnv(t *testing.T) *env {
 		user: testutil.CreateUser(t, tx, "tailor@example.test"), other: testutil.CreateUser(t, tx, "tailor-other@example.test"),
 	}
 	e.svc = NewTailorService(repo, e.queue, e.store, &fakeAI{}, fakeResumes{}, fakePrinter{},
-		Settings{TailorsPerDay: 3, PrintMaxAttempts: 3, Location: time.UTC}).(*tailorService)
+		plantest.With(tx, plantest.Only(featureenum.TAILORING, 3)), Settings{PrintMaxAttempts: 3}).(*tailorService)
+	plantest.Give(t, tx, e.user.ID, planenum.PRO)
+	plantest.Give(t, tx, e.other.ID, planenum.PRO)
 
 	ctx := context.Background()
 	must := func(err error) {
@@ -289,13 +295,13 @@ func TestTailorLimitAndDiscard(t *testing.T) {
 		t.Errorf("a failed AI call = %v", err)
 	}
 	e.svc.ai = &fakeAI{}
-	for range 3 {
+	for range 6 { // 3 credits, each good for 2 tries on the same job
 		if _, err := e.svc.Tailor(ctx, e.user.ID, e.match.ID); err != nil {
-			t.Fatal(err) // the failed call didn't use one of the 3
+			t.Fatal(err) // the failed call used nothing
 		}
 	}
-	if _, err := e.svc.Tailor(ctx, e.user.ID, e.match.ID); err == nil || err.Code != httperror.TOO_MANY_REQUESTS {
-		t.Errorf("a 4th tailoring = %v", err)
+	if _, err := e.svc.Tailor(ctx, e.user.ID, e.match.ID); err == nil || err.Code != httperror.PAYMENT_REQUIRED {
+		t.Errorf("a 7th tailoring = %v", err)
 	}
 	if err := e.svc.Discard(ctx, e.user.ID, e.match.ID); err != nil {
 		t.Fatal(err)
@@ -358,7 +364,7 @@ func TestNormalApprovalAndSweepRemoveTheTailoredFile(t *testing.T) {
 	// sent back to review, then approved with the user's own resume: the tailored one goes
 	key := printed()
 	back(matchstatusenum.REVIEW)
-	matchSvc := matching.NewMatchingService(e.repo, e.queue, nil, e.store, matching.Settings{})
+	matchSvc := matching.NewMatchingService(e.repo, e.queue, nil, e.store, plantest.New(e.tx), matching.Settings{})
 	if _, err := matchSvc.ApproveMatch(ctx, e.user.ID, e.match.ID, matching.ApproveRequest{}); err != nil {
 		t.Fatal(err)
 	}

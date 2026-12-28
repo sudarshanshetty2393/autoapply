@@ -99,6 +99,7 @@ func (CrawlCompanyArgs) Kind() string { return KindCrawlCompany }
 const (
 	KindAnalyzeJob  = "analyze_jd"
 	KindFitReview   = "fit_review"
+	KindReviewBest  = "review_best"
 	KindMatchJobs   = "match_jobs"
 	KindRematchUser = "rematch_user"
 
@@ -130,6 +131,15 @@ type FitReviewArgs struct {
 }
 
 func (FitReviewArgs) Kind() string { return KindFitReview }
+
+// ReviewBestArgs queues AI reviews of a user's best matches that have none. Window is the time the new matches fell in:
+// those of one window share a job.
+type ReviewBestArgs struct {
+	UserId string `json:"userId" river:"unique"`
+	Window int64  `json:"window" river:"unique"`
+}
+
+func (ReviewBestArgs) Kind() string { return KindReviewBest }
 
 // MatchJobsArgs runs filters and scoring for a batch of jobs, for every user or only UserId.
 type MatchJobsArgs struct {

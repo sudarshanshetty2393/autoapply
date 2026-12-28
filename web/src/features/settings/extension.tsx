@@ -3,6 +3,8 @@ import { Check, Copy, Download, KeyRound, Plus, Puzzle } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { LockedNote } from '@/features/plan/locked'
+import { isLocked, useFeature } from '@/features/plan/queries'
 import { formatDate, formatWhen } from '@/lib/format'
 import { Button } from '@/ui/button'
 import { Dialog, DialogContent } from '@/ui/dialog'
@@ -19,6 +21,7 @@ export function ExtensionSettings() {
   const tokens = useQuery(extensionTokensQuery)
   const revoke = useRevokeExtensionToken()
   const [creating, setCreating] = useState(false)
+  const locked = isLocked(useFeature('EXTENSION'))
 
   return (
     <Panel>
@@ -26,12 +29,18 @@ export function ExtensionSettings() {
         title="Browser extension"
         description="The extension fills applications from your own browser, on Workday and every other job site: you check each step and submit. Each browser gets its own key."
         action={
-          <Button variant="secondary" size="sm" onClick={() => setCreating(true)}>
+          <Button variant="secondary" size="sm" disabled={locked} onClick={() => setCreating(true)}>
             <Plus /> New key
           </Button>
         }
       />
-      <Install />
+      {locked ? (
+        <LockedNote feature="EXTENSION" className="mx-5 mt-4">
+          The extension fills in application forms for you.
+        </LockedNote>
+      ) : (
+        <Install />
+      )}
       <div className="p-5">
         {tokens.isPending ? (
           <Skeleton className="h-24" />

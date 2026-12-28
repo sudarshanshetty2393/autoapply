@@ -4,6 +4,7 @@ import { MailPlus, ShieldOff, Users } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { UserPlan } from '@/features/admin/plan-dialog'
 import {
   type AdminUser,
   type Invite,
@@ -142,6 +143,7 @@ function UsersTable({ meId }: { meId?: string }) {
                   {u.lastLoginAt ? `last in ${formatWhen(u.lastLoginAt)}` : 'never signed in'}
                 </span>
               </div>
+              <UserPlan user={u} />
               <Select
                 value={u.role}
                 onChange={(role) =>

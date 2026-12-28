@@ -4,6 +4,7 @@ import { FileText, Plus, Upload, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { NextPlan } from '@/features/plan/locked'
 import { ROLE_TAGS } from '@/features/resumes/options'
 import {
   isExtracting,
@@ -85,7 +86,7 @@ function ResumesPage() {
       ) : (
         <>
           <p className="text-[13px] text-muted">
-            {list.data.used} of {list.data.limit} slots used
+            {list.data.used} of {list.data.limit} slots used. {full ? <NextPlan feature="RESUMES" /> : null}
           </p>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {list.data.resumes.map((r) => (

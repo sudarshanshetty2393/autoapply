@@ -11,7 +11,6 @@ import (
 
 // Settings come from WRITER_* env settings (and the ATS scale from RESUME_*).
 type Settings struct {
-	MaxDocs          int
 	MaxSourceBytes   int
 	MaxTargetChars   int
 	MaxNameLength    int

@@ -10,7 +10,9 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumestateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -58,7 +60,7 @@ type resumeService struct {
 	demand      repository.SkillDemandRepository
 	searchRepo  repository.SearchProfileRepository
 	profileRepo repository.ProfileRepository
-	usage       repository.FeatureUsageRepository
+	plans       plan.Gate
 	printer     PDFPrinter
 	extractor   pdftext.Extractor
 	embedder    ResumeAI
@@ -77,7 +79,7 @@ func NewResumeService(
 	demand repository.SkillDemandRepository,
 	searchRepo repository.SearchProfileRepository,
 	profileRepo repository.ProfileRepository,
-	usage repository.FeatureUsageRepository,
+	plans plan.Gate,
 	printer PDFPrinter,
 	extractor pdftext.Extractor,
 	embedder ResumeAI,
@@ -94,7 +96,7 @@ func NewResumeService(
 		demand:      demand,
 		searchRepo:  searchRepo,
 		profileRepo: profileRepo,
-		usage:       usage,
+		plans:       plans,
 		printer:     printer,
 		extractor:   extractor,
 		embedder:    embedder,
@@ -130,7 +132,12 @@ func (s *resumeService) ListResumes(ctx context.Context, userId string) (ResumeL
 		byId[v.ID] = v
 	}
 
-	resp := ResumeListResponse{Resumes: []ResumeResponse{}, Used: len(resumes), Limit: s.settings.MaxResumes}
+	access, err := s.plans.Access(ctx, userId)
+	if err != nil {
+		return ResumeListResponse{}, err
+	}
+
+	resp := ResumeListResponse{Resumes: []ResumeResponse{}, Used: len(resumes), Limit: access.Limit(featureenum.RESUMES)}
 	for _, r := range resumes {
 		resp.Resumes = append(resp.Resumes, s.toResponse(r, byId))
 	}

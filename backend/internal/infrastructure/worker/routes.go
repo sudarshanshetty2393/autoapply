@@ -30,6 +30,7 @@ func LoadWorkers(workers *river.Workers, s internal.Services) {
 	river.AddWorker(workers, &RecheckApplyModesWorker{companyService: s.CompanyService})
 	river.AddWorker(workers, &AnalyzeJobWorker{matchingService: s.MatchingService})
 	river.AddWorker(workers, &FitReviewWorker{matchingService: s.MatchingService})
+	river.AddWorker(workers, &ReviewBestWorker{matchingService: s.MatchingService})
 	river.AddWorker(workers, &MatchJobsWorker{matchingService: s.MatchingService})
 	river.AddWorker(workers, &RematchUserWorker{matchingService: s.MatchingService})
 	river.AddWorker(workers, &ApplyNextWorker{applyService: s.ApplyService})

@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
@@ -22,6 +23,18 @@ type Alerts interface {
 }
 
 func (s *discoverService) Follow(ctx context.Context, userId string, companyId string, follow bool) httperror.AppError {
+	if follow {
+		ids, err := s.repo.CompanyFollowRepository.Ids(ctx, userId, nil)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(ids, companyId) {
+			if err := s.plans.Room(ctx, userId, featureenum.FOLLOWS, int64(len(ids))); err != nil {
+				return err
+			}
+		}
+	}
+
 	return s.repo.CompanyFollowRepository.Set(ctx, userId, companyId, follow, nil)
 }
 
@@ -55,6 +68,13 @@ func (s *discoverService) alertFollower(ctx context.Context, u entity.Notificati
 	since := until.Add(-hoursPerDay * time.Hour) // the first look
 	if u.FollowedCheckedAt != nil {
 		since = *u.FollowedCheckedAt
+	}
+	access, err := s.plans.Access(ctx, u.UserId)
+	if err != nil {
+		return err
+	}
+	if !access.Has(featureenum.FOLLOWS) || !access.Has(featureenum.ALERT_DETAILS) { // followed on a plan that ended
+		return s.repo.CompanyFollowRepository.Checked(ctx, u.UserId, until, nil)
 	}
 	p, _, ready, err := s.person(ctx, u.UserId)
 	if err != nil || !ready {

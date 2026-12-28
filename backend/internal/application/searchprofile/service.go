@@ -2,13 +2,14 @@ package searchprofile
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/lib/pq"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/experiencebandenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/unknownsalaryenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
@@ -35,15 +36,17 @@ type SearchProfileService interface {
 type searchProfileService struct {
 	searchProfileRepo repository.SearchProfileRepository
 	listener          ChangeListener
+	plans             plan.Gate
 	settings          Settings
 }
 
 func NewSearchProfileService(
-	searchProfileRepo repository.SearchProfileRepository, listener ChangeListener, settings Settings,
+	searchProfileRepo repository.SearchProfileRepository, listener ChangeListener, plans plan.Gate, settings Settings,
 ) SearchProfileService {
 	return &searchProfileService{
 		searchProfileRepo: searchProfileRepo,
 		listener:          listener,
+		plans:             plans,
 		settings:          settings,
 	}
 }
@@ -80,9 +83,8 @@ func (s *searchProfileService) CreateSearchProfile(
 		return SearchProfileResponse{}, err
 	}
 
-	if count >= int64(s.settings.MaxSearchProfiles) {
-		return SearchProfileResponse{}, httperror.NewHTTPError(httperror.CONFLICT,
-			fmt.Sprintf("you can have at most %d search profiles", s.settings.MaxSearchProfiles))
+	if err := s.plans.Room(ctx, userId, featureenum.SEARCHES, count); err != nil {
+		return SearchProfileResponse{}, err
 	}
 
 	profile := s.defaults(userId)

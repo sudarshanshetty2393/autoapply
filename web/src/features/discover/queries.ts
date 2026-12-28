@@ -41,6 +41,20 @@ export const jobDetailQuery = (id: string) =>
     queryFn: () => unwrap(api.GET('/api/v1/discover/jobs/{id}', { params: { path: { id } } })),
   })
 
+/** Opens a locked job: spends one of the plan's job views, once. */
+export function useOpenJob() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => unwrap(api.POST('/api/v1/discover/jobs/{id}/open', { params: { path: { id } } })),
+    onSuccess: (job) => {
+      qc.setQueryData(['discover', 'job', job.id], job)
+      void qc.invalidateQueries({ queryKey: ['discover', 'list'] })
+      void qc.invalidateQueries({ queryKey: ['plan'] })
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  })
+}
+
 /** Save or remove a job; it shows at once everywhere and goes back if the server refuses. */
 export function useSaveJob() {
   const qc = useQueryClient()
@@ -75,6 +89,7 @@ export function usePickJob(id: string) {
       void qc.invalidateQueries({ queryKey: ['discover'] })
       void qc.invalidateQueries({ queryKey: ['matches'] })
       void qc.invalidateQueries({ queryKey: ['dashboard'] })
+      void qc.invalidateQueries({ queryKey: ['plan'] })
     },
     onError: (err) => toast.error(errorMessage(err)),
   })
@@ -95,7 +110,9 @@ export function useDraft(id: string) {
     mutationFn: (body: { kind: DraftKind; person: string }) =>
       unwrap(api.POST('/api/v1/discover/jobs/{id}/draft', { params: { path: { id } }, body })),
     onSuccess: (d) =>
-      qc.setQueryData<JobDetail>(['discover', 'job', id], (j) => (j ? { ...j, draftsLeft: d.draftsLeft } : j)),
+      qc.setQueryData<JobDetail>(['discover', 'job', id], (j) =>
+        j ? { ...j, draftsLeft: d.draftsLeft, draftTries: d.draftTries } : j,
+      ),
   })
 }
 

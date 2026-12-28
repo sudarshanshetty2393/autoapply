@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Bell, BellRing } from 'lucide-react'
 
 import { alertSettingsQuery } from '@/features/alerts/queries'
+import { isLocked, useFeature } from '@/features/plan/queries'
 import { Button } from '@/ui/button'
 import { toast } from '@/ui/toaster'
 
@@ -13,7 +14,10 @@ export function FollowButton({ companyId, name }: { companyId: string; name: str
   const alerts = useQuery(alertSettingsQuery)
   const navigate = useNavigate()
   const follow = useFollow(companyId)
+  const locked = isLocked(useFeature('FOLLOWS'))
   const on = followed.data?.includes(companyId) ?? false
+
+  if (locked && !on) return null // Find jobs → Following says which plan has it
 
   return (
     <Button

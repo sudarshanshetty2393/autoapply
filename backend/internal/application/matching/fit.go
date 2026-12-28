@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"math"
-	"time"
+	"slices"
 
 	"github.com/riverqueue/river"
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -20,18 +21,13 @@ import (
 
 // applyFit blends the job's fit review (for the picked resume) into the match's score, which only orders matches and
 // guards automatic applying. With no review yet it reports whether to ask for one: only for jobs whose quick score
-// reaches the search's minimum, and while the user's monthly reviews last.
+// reaches the search's minimum.
 func (s *matchingService) applyFit(c *Candidate, out *Outcome, p entity.SearchProfile, u *UserData) bool {
 	out.QuickScore = out.Score.Total
 
 	review, ok := u.Reviews[repository.FitKey(c.Job.ID, out.Resume.VersionId)]
 	if !ok {
-		if u.ReviewsLeft <= 0 || out.QuickScore < float64(p.MinMatchScore) {
-			return false
-		}
-		u.ReviewsLeft--
-
-		return true
+		return s.analyzer.HasLLM() && out.QuickScore >= float64(p.MinMatchScore)
 	}
 
 	out.Fit = &review
@@ -47,10 +43,75 @@ func blendFit(quick float64, fit int, weight float64) float64 {
 	return math.Round((quick*(1-weight)+float64(fit)*weight)*tenths) / tenths
 }
 
-func (s *matchingService) queueReview(ctx context.Context, tx *gorm.DB, userId, jobId, versionId string) httperror.AppError {
+// queueBest has the best of a user's new matches reviewed once the current ones are in.
+func (s *matchingService) queueBest(ctx context.Context, tx *gorm.DB, userId string, decisions []matchDecision) httperror.AppError {
+	if !slices.ContainsFunc(decisions, func(d matchDecision) bool { return d.best != nil && d.wantsReview }) {
+		return nil
+	}
+	window, runAt := s.window(s.settings.ReviewDelay)
+
+	return s.jobQueue.Enqueue(ctx, queue.ReviewBestArgs{UserId: userId, Window: window}, &river.InsertOpts{
+		Queue:       queue.QueueUser,
+		MaxAttempts: s.settings.MatchMaxAttempts,
+		ScheduledAt: runAt,
+		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: waitingStates()},
+	}, tx)
+}
+
+// maxReviewsAtOnce are queued for a plan without a review limit.
+const maxReviewsAtOnce = 200
+
+// ReviewBest queues AI reviews for the user's matches that have none, best first, as far as their plan goes. The first
+// few go ahead of everyone's other reviews, so nobody new waits behind someone with hundreds of matches. When the plan
+// limits the matches a user can open, only those few are reviewed unasked: the rest is kept for the ones they open.
+func (s *matchingService) ReviewBest(ctx context.Context, userId string) httperror.AppError {
+	if !s.analyzer.HasLLM() {
+		return nil
+	}
+	access, err := s.plans.Access(ctx, userId)
+	if err != nil {
+		return err
+	}
+	left, err := s.plans.Left(ctx, userId, featureenum.AI_REVIEWS, "")
+	if err != nil {
+		return err
+	}
+	first, n := s.settings.FirstReviews, left.Credits
+	if access.All(featureenum.AI_REVIEWS) {
+		n = maxReviewsAtOnce
+	} else {
+		first = max(0, first-(access.Limit(featureenum.AI_REVIEWS)-left.Credits))
+	}
+	if !access.All(featureenum.MATCH_VIEWS) {
+		n = min(n, first)
+	}
+	if n <= 0 {
+		return nil
+	}
+
+	best, err := s.repo.UserJobMatchRepository.Unreviewed(ctx, userId, n, nil)
+	if err != nil {
+		return err
+	}
+	for i, m := range best {
+		priority := queue.PriorityBackground
+		if i < first {
+			priority = queue.PriorityUser
+		}
+		if err := s.queueReview(ctx, nil, userId, m.JobId, m.ResumeVersionId, priority); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (s *matchingService) queueReview(
+	ctx context.Context, tx *gorm.DB, userId, jobId, versionId string, priority int,
+) httperror.AppError {
 	return s.jobQueue.Enqueue(ctx, queue.FitReviewArgs{UserId: userId, JobId: jobId, ResumeVersionId: versionId}, &river.InsertOpts{
 		Queue:       queue.QueueLLM,
-		Priority:    queue.PriorityBackground,
+		Priority:    priority,
 		MaxAttempts: max(s.settings.FitMaxAttempts, 1),
 		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: waitingStates()},
 	}, tx)
@@ -58,12 +119,9 @@ func (s *matchingService) queueReview(ctx context.Context, tx *gorm.DB, userId, 
 
 var errReviewRunning = errors.New("this job is already being reviewed")
 
-// FeatureFitReview is the metered name of one fit review, counted per calendar month.
-const FeatureFitReview = "fit_review"
-
 // ReviewFit has the AI read the user's resume version (contact details and name removed) against the job, saves
 // the review and re-matches the job for the user so the review counts. Nothing happens when the job closed, the
-// resume can't be read, a review exists, or the month's reviews are used up.
+// resume can't be read, a review exists, or the plan's reviews are used up.
 func (s *matchingService) ReviewFit(ctx context.Context, args queue.FitReviewArgs) error {
 	if !s.analyzer.HasLLM() {
 		return nil
@@ -79,15 +137,6 @@ func (s *matchingService) ReviewFit(ctx context.Context, args queue.FitReviewArg
 	existing, appErr := s.repo.FitReviewRepository.Get(ctx, args.UserId, args.JobId, args.ResumeVersionId, nil)
 	if appErr != nil || existing != nil {
 		return asErr(appErr)
-	}
-
-	used, appErr := s.repo.FitReviewRepository.CountSince(ctx, args.UserId, monthStart(s.now()), nil)
-	if appErr != nil {
-		return asErr(appErr)
-	}
-	if int(used) >= s.settings.FitReviewsPerMonth {
-		logger.GetLogger().InfoCtx(ctx, "user %s has used this month's %d fit reviews", args.UserId, s.settings.FitReviewsPerMonth)
-		return nil
 	}
 
 	job, appErr := s.repo.JobRepository.GetById(ctx, args.JobId, nil)
@@ -114,11 +163,6 @@ func (s *matchingService) ReviewFit(ctx context.Context, args queue.FitReviewArg
 	return nil
 }
 
-// monthStart is the first moment of now's calendar month (in now's location): the review limit resets then.
-func monthStart(now time.Time) time.Time {
-	return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
-}
-
 // asErr turns an AppError (nil-able pointer) into an error without a typed-nil.
 func asErr(err httperror.AppError) error {
 	if err == nil {
@@ -128,7 +172,7 @@ func asErr(err httperror.AppError) error {
 	return (*httperror.HTTPError)(err)
 }
 
-// askReview takes one of the month's reviews, asks the AI and saves its answer; nil when none are left.
+// askReview takes one of the plan's reviews, asks the AI and saves its answer; nil when none are left.
 func (s *matchingService) askReview(
 	ctx context.Context, args queue.FitReviewArgs, job entity.Job, resumeText string,
 ) (*llm.FitReview, error) {
@@ -141,17 +185,16 @@ func (s *matchingService) askReview(
 		names = append(names, *user.Name)
 	}
 
-	// reserved before the AI is asked, so requests at the same time can't go over the month's limit
-	month := monthStart(s.now())
-	ok, appErr := s.repo.FeatureUsageRepository.Take(ctx, args.UserId, FeatureFitReview, month, s.settings.FitReviewsPerMonth, nil)
-	if appErr != nil || !ok {
+	// taken before the AI is asked, so requests at the same time can't go over the limit
+	item := repository.FitKey(args.JobId, args.ResumeVersionId)
+	if appErr := s.plans.Take(ctx, args.UserId, featureenum.AI_REVIEWS, item, nil); appErr != nil {
+		if appErr.Code == httperror.PAYMENT_REQUIRED {
+			logger.GetLogger().InfoCtx(ctx, "user %s has no fit reviews left", args.UserId)
+			return nil, nil
+		}
 		return nil, asErr(appErr)
 	}
-	giveBack := func() {
-		if err := s.repo.FeatureUsageRepository.GiveBack(context.WithoutCancel(ctx), args.UserId, FeatureFitReview, month, nil); err != nil {
-			logger.GetLogger().WarnCtx(ctx, "returning a fit review to user %s failed: %s", args.UserId, err.Message)
-		}
-	}
+	giveBack := func() { s.plans.GiveBack(ctx, args.UserId, featureenum.AI_REVIEWS, item) }
 
 	review, err := s.analyzer.ReviewFit(ctx, job.Title, company, job.JdText, llm.RedactContacts(resumeText, names...))
 	if err != nil {

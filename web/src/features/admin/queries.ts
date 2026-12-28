@@ -16,6 +16,24 @@ export const invitesQuery = (status?: string) =>
     queryFn: () => unwrap(api.GET('/api/v1/admin/invites', { params: { query: { status } } })),
   })
 
+export const userPlansQuery = queryOptions({
+  queryKey: ['admin', 'plans'],
+  queryFn: () => unwrap(api.GET('/api/v1/admin/plans')),
+})
+
+export type PlanName = NonNullable<Schemas['plan.SetPlanRequest']['plan']>
+
+/** Gives a user a plan for some days from now; an empty plan ends the one they have. */
+export function useSetPlan() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; plan?: PlanName; days?: number }) =>
+      unwrap(api.POST('/api/v1/admin/users/{id}/plan', { params: { path: { id } }, body })),
+    // it may be the admin's own plan, which decides what every page shows
+    onSuccess: () => void qc.invalidateQueries(),
+  })
+}
+
 function usePatchUser() {
   const qc = useQueryClient()
   return {

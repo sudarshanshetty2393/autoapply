@@ -276,6 +276,42 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/admin/plans': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Every user's plan (admin) */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Plans */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['plan.UserPlanResponse'][]
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/admin/users': {
     parameters: {
       query?: never
@@ -320,6 +356,53 @@ export interface paths {
     }
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/users/{id}/plan': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Give a user a plan (admin)
+     * @description From now, for some days. An empty plan ends the one they have.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description User id */
+          id: string
+        }
+        cookie?: never
+      }
+      /** @description Plan and days */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['plan.SetPlanRequest']
+        }
+      }
+      responses: {
+        /** @description Plan */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['plan.UserPlanResponse']
+          }
+        }
+      }
+    }
     delete?: never
     options?: never
     head?: never
@@ -2100,6 +2183,59 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/discover/jobs/{id}/open': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Open a job
+     * @description On a plan that limits jobs, uses one of the period's job views; opening it again is free.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Job id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description The job in full */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.DetailResponse']
+          }
+        }
+        /** @description No job views left */
+        402: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/discover/jobs/{id}/pick': {
     parameters: {
       query?: never
@@ -2153,7 +2289,7 @@ export interface paths {
     put?: never
     /**
      * Have the AI read my resume against the job
-     * @description Counted in the monthly fit reviews.
+     * @description One of the plan's AI reviews.
      */
     post: {
       parameters: {
@@ -2796,6 +2932,59 @@ export interface paths {
         }
         /** @description Not waiting for review */
         409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/jobs/matched/{id}/open': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Open a match
+     * @description On a plan that limits matches, uses one of the period's match views; opening it again is free.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Match id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description The match in full */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['matching.MatchDetailResponse']
+          }
+        }
+        /** @description No match views left */
+        402: {
           headers: {
             [name: string]: unknown
           }
@@ -3920,6 +4109,45 @@ export interface paths {
           }
           content: {
             'application/json': components['schemas']['onboarding.StatusResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/plan': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * My plan
+     * @description The user's plan, what it gives of each feature, what is used, and what the next plan would give.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Plan */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['plan.PlanResponse']
           }
         }
       }
@@ -6314,6 +6542,8 @@ export interface components {
       id: string
       isActive: boolean
       jobs: components['schemas']['company.JobSummary'][]
+      /** @description JobsLocked: the company has open jobs the user hasn't opened, on a plan that limits them */
+      jobsLocked: boolean
       lastCheckedAt: string | null
       lastError: string | null
       lastSuccessAt: string | null
@@ -6459,8 +6689,12 @@ export interface components {
       title: string
     }
     'dashboard.ReviewMatch': {
+      cities: string[]
       company: string
       id: string
+      kind: string
+      /** @description Locked: not opened on a plan that limits matches; then only the kind of work and the cities are set */
+      locked: boolean
       reason: string
       score: number
       title: string
@@ -6507,9 +6741,14 @@ export interface components {
       botCanFill: boolean
       canReview: boolean
       checks: components['schemas']['discover.Check'][]
+      /** @description only when locked */
+      cities: string[]
       company: string
       companyId: string
       contactName: string
+      /** @description drafts still free for this job */
+      draftTries: number
+      /** @description credits; -1: no limit */
       draftsLeft: number
       expMax: number | null
       expMin: number | null
@@ -6520,7 +6759,11 @@ export interface components {
       have: string[]
       id: string
       jdText: string
+      /** @description a job category, SOFTWARE or ""; only when locked */
+      kind: string
       locations: string[]
+      /** @description Locked: not opened on a plan that limits it; then only the kind of work, cities, work mode, age and fit are set */
+      locked: boolean
       /** @description the user's match for this job, "" when none */
       matchId: string
       matchStatus: string
@@ -6547,6 +6790,9 @@ export interface components {
     }
     'discover.DraftResponse': {
       body: string
+      /** @description drafts still free for this job */
+      draftTries: number
+      /** @description credits; -1: no limit */
       draftsLeft: number
       /** @description sentences the fact check took out */
       removed: string[]
@@ -6558,6 +6804,8 @@ export interface components {
     'discover.JobCard': {
       applyUrl: string
       ats: components['schemas']['atsenum.ATS']
+      /** @description only when locked */
+      cities: string[]
       company: string
       companyId: string
       expMax: number | null
@@ -6568,7 +6816,11 @@ export interface components {
       /** @description skills the job asks for that the resume shows */
       have: string[]
       id: string
+      /** @description a job category, SOFTWARE or ""; only when locked */
+      kind: string
       locations: string[]
+      /** @description Locked: not opened on a plan that limits it; then only the kind of work, cities, work mode, age and fit are set */
+      locked: boolean
       /** @description the user's match for this job, "" when none */
       matchId: string
       matchStatus: string
@@ -6638,6 +6890,26 @@ export interface components {
     }
     /** @enum {string} */
     'extractionstatusenum.ExtractionStatus': 'NOT_STARTED' | 'PENDING' | 'DONE' | 'FAILED'
+    /** @enum {string} */
+    'featureenum.Feature':
+      | 'JOB_VIEWS'
+      | 'MATCH_VIEWS'
+      | 'TAILORING'
+      | 'MESSAGES'
+      | 'AI_REVIEWS'
+      | 'JOB_CHECKS'
+      | 'REWORDING'
+      | 'RESUMES'
+      | 'WRITTEN_RESUMES'
+      | 'SEARCHES'
+      | 'FOLLOWS'
+      | 'EXTENSION'
+      | 'JOB_REVIEW'
+      | 'REFERRALS'
+      | 'SKIPPED_JOBS'
+      | 'ALERT_DETAILS'
+      | 'TEX_FILE'
+      | 'ADD_COMPANY'
     'health.HealthResponse': {
       database: string
       service: string
@@ -6799,6 +7071,7 @@ export interface components {
        */
       abroad: boolean
       analysis: components['schemas']['matching.AnalysisResponse'] | null
+      cities: string[]
       createdAt: string
       ctcEstimateLpa: number | null
       ctcSource: components['schemas']['ctcsourceenum.CtcSource']
@@ -6806,6 +7079,9 @@ export interface components {
       fit: components['schemas']['matching.FitResponse'] | null
       id: string
       job: components['schemas']['matching.MatchJob']
+      kind: string
+      /** @description Locked: not opened on a plan that limits it; then only the status, the kind of work, cities and work mode are set */
+      locked: boolean
       missingSkills: string[]
       postedAt: string | null
       reason: string
@@ -6835,6 +7111,7 @@ export interface components {
       total: number
     }
     'matching.MatchResponse': {
+      cities: string[]
       createdAt: string
       ctcEstimateLpa: number | null
       ctcSource: components['schemas']['ctcsourceenum.CtcSource']
@@ -6842,6 +7119,9 @@ export interface components {
       fit: components['schemas']['matching.FitResponse'] | null
       id: string
       job: components['schemas']['matching.MatchJob']
+      kind: string
+      /** @description Locked: not opened on a plan that limits it; then only the status, the kind of work, cities and work mode are set */
+      locked: boolean
       missingSkills: string[]
       postedAt: string | null
       reason: string
@@ -6881,6 +7161,8 @@ export interface components {
       reason: string
     }
     'matching.SkippedListResponse': {
+      /** @description Locked: the plan shows only the counts */
+      locked: boolean
       page: number
       pageSize: number
       skipped: components['schemas']['matching.SkippedResponse'][]
@@ -6956,6 +7238,44 @@ export interface components {
       /** @description TwoColumns: text sits in side-by-side columns somewhere (an ATS often reads across both and mixes sections) */
       twoColumns: boolean
     }
+    'plan.FeatureResponse': {
+      feature: components['schemas']['featureenum.Feature']
+      /** @description -1: no limit */
+      left: number
+      /** @description -1: no limit, 0: not in the plan */
+      limit: number
+      nextLimit: number
+      /** @description NextPlan has more of it; "" when no plan does */
+      nextPlan: string
+      /** @description credits spent this period (only for features that use credits) */
+      used: number
+    }
+    'plan.PlanResponse': {
+      /** @description when a given plan ends */
+      endsAt: string | null
+      /** @description Everything: an admin's own account, where nothing is locked */
+      everything: boolean
+      features: components['schemas']['plan.FeatureResponse'][]
+      messageTries: number
+      plan: components['schemas']['planenum.Plan']
+      /** @description when credits refill */
+      refillsAt: string
+      /** @description Tailoring and message tries on one credit */
+      tailorTries: number
+    }
+    'plan.SetPlanRequest': {
+      days?: number
+      /** @enum {string} */
+      plan?: 'FREE' | 'PRO' | 'PRO_PLUS'
+    }
+    'plan.UserPlanResponse': {
+      endsAt: string | null
+      everything: boolean
+      plan: components['schemas']['planenum.Plan']
+      userId: string
+    }
+    /** @enum {string} */
+    'planenum.Plan': 'FREE' | 'PRO' | 'PRO_PLUS'
     /** @enum {string} */
     'printstateenum.PrintState': 'NONE' | 'PRINTING' | 'READY' | 'FAILED'
     'profile.CompensationSection': {
@@ -7362,6 +7682,9 @@ export interface components {
       removed: components['schemas']['resumedoc.Removed'][]
       /** @description State is PROPOSED (to review), PRINTING, READY (sent for this job) or FAILED */
       state: string
+      /** @description tries still free for this job */
+      tailorTries: number
+      /** @description credits; -1: no limit */
       tailorsLeft: number
       template: string
     }

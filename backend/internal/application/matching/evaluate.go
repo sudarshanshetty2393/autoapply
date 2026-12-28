@@ -111,10 +111,8 @@ type ResumeChoice struct {
 // UserData is everything about one user that matching needs, loaded once per batch.
 type UserData struct {
 	UserId string
-	// Reviews are the user's fit reviews of this batch's jobs (repository.FitKey); ReviewsLeft is how many more
 	// can be asked for this month
 	Reviews         map[string]entity.FitReview
-	ReviewsLeft     int
 	Resumes         []UsableResume
 	SeenDedup       map[string]bool
 	CompanyApplied  map[string]int

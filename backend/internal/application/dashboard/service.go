@@ -7,8 +7,10 @@ import (
 	"time"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/questionstatusenum"
@@ -32,12 +34,15 @@ type DashboardService interface {
 type dashboardService struct {
 	repo     repository.Repository
 	controls control.ControlService
+	plans    plan.Gate
 	settings Settings
 	now      func() time.Time
 }
 
-func NewDashboardService(repo repository.Repository, controls control.ControlService, settings Settings) DashboardService {
-	return &dashboardService{repo: repo, controls: controls, settings: settings, now: time.Now}
+func NewDashboardService(
+	repo repository.Repository, controls control.ControlService, plans plan.Gate, settings Settings,
+) DashboardService {
+	return &dashboardService{repo: repo, controls: controls, plans: plans, settings: settings, now: time.Now}
 }
 
 func (s *dashboardService) Get(ctx context.Context, userId string) (DashboardResponse, httperror.AppError) {
@@ -137,8 +142,24 @@ func (s *dashboardService) waiting(ctx context.Context, userId string) (Waiting,
 	}
 
 	matches := make([]ReviewMatch, 0, len(review))
+	jobIds := make([]string, 0, len(review))
 	for _, m := range review {
-		matches = append(matches, ReviewMatch{Id: m.ID, Company: m.CompanyName, Title: m.JobTitle, Score: m.Score, Reason: m.Reason})
+		jobIds = append(jobIds, m.JobId)
+	}
+	opened, err := s.plans.Opened(ctx, userId, featureenum.MATCH_VIEWS, jobIds)
+	if err != nil {
+		return w, nil, err
+	}
+	for _, m := range review {
+		if !opened.Has(m.JobId) {
+			matches = append(matches, ReviewMatch{
+				Id: m.ID, Locked: true, Kind: plan.KindOf(m.JobKinds, m.JobSoftware), Cities: plan.CityLabels(m.JobCities),
+			})
+			continue
+		}
+		matches = append(matches, ReviewMatch{
+			Id: m.ID, Company: m.CompanyName, Title: m.JobTitle, Score: m.Score, Reason: m.Reason, Cities: []string{},
+		})
 	}
 
 	return w, matches, nil

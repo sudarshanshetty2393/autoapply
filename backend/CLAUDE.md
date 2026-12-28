@@ -141,7 +141,7 @@ Go service following Clean Architecture, laid out like the cognito service.
   crawled. After changing how facts are read, set `facts_read = false`: the `read_job_facts` job fills them again.
 - `Pick` puts any job into the user's matches (`user_job_matches.picked`): re-matching never changes a picked match except
   to move it to the resume's current version (`refreshPicked`). A second posting of the same job returns the first match.
-- `Draft` writes letters and referral messages (`llm/draft.go`), metered per day (`feature_usage`, `DISCOVER_DRAFTSPERDAY`);
+- `Draft` writes letters and referral messages (`llm/draft.go`), metered per job (PLAN_MESSAGES);
   `resumedoc.CheckText` drops each sentence claiming a skill, number, name or employer the resume lacks. Nothing is sent.
 - Followed companies (`company_follows`): the `follow_alerts` job (NOTIFY_FOLLOWEDMINUTES) sends each user one Telegram message
   about jobs that came in since the last look and fit at least NOTIFY_FOLLOWEDMINFIT.
@@ -149,6 +149,17 @@ Go service following Clean Architecture, laid out like the cognito service.
   read is kept (`ErrPartialList`) and each failed check doubles the wait to the next, up to `CRAWL_FAILEDMAXHOURS`.
 - A crawl refused with a human check (`source.ErrChallenged`) marks the company BLOCKED and is tried again only after
   `CRAWL_BLOCKEDRECHECKDAYS`; never work around one. A list read in part (`ErrPartialList`) doesn't close unseen jobs at once.
+
+### Plans and limits (`application/plan`)
+- Free / Pro / Pro+ (`planenum`); every limit is one `PLAN_*` setting, "Free,Pro,Pro+" (-1 no limit, 0 not in the plan). A paid
+  plan is a pass for some days (`user_plans`), never renewed automatically; for now admins give them (`POST /admin/users/:id/plan`).
+  An admin without a plan row has everything (`Access.Everything`), but Pro+'s AI reviews and sizes; give yourself FREE to preview.
+- Services ask `plan.Gate`, never the plan's name: `Need` (in the plan?), `Room` (how many at once), `Take`/`GiveBack` (credits,
+  `plan_uses`: one per job, with tries), `Show` (is this job opened?), `Opened` (which of these). Refusals are 402 with the text.
+- On a plan that limits jobs or matches, one that isn't opened is sent locked (kind of work, cities, mode, age, fit): anything new
+  that returns a job must go through `Opened`/`Show`, and a search must not tell its company (`JobFilter.OpenedBy`).
+- After matching, `ReviewBest` queues AI reviews best first: each user's first MATCH_FIRSTREVIEWS go ahead of everyone's others.
+- Tests: `plantest.New(tx)` (launch numbers), `plantest.Give` puts a user on a plan; a test user is on Free otherwise.
 
 ### Resume writer (`application/writer`)
 - Resumes written as LaTeX-style source, on their own (`written_resumes`) until `Use` uploads the printed PDF as a resume.

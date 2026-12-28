@@ -3,7 +3,6 @@ package resume
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/extractionstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumestateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/versionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -22,9 +22,6 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/pdftext"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/resumedoc"
 )
-
-// FeatureRewrite is the metered name of the builder's AI rewrite.
-const FeatureRewrite = "resume_rewrite"
 
 // The builder works from the resume version in use: its AI reading into sections is the starting point, and its
 // ATS report gives the keywords. Nothing is stored until the user saves; a save becomes a draft version that the
@@ -57,7 +54,7 @@ func (s *resumeService) RewriteForBuilder(ctx context.Context, userId string, re
 	return s.builderResponse(ctx, userId, base.ID, out, removed)
 }
 
-// RewriteDoc has the AI reword a resume (one of the day's metered rewrites), keeping only what the fact check allows.
+// RewriteDoc has the AI reword a resume (one of the plan's rewordings), keeping only what the fact check allows.
 // text is the whole resume as written, wanted the skills employers ask for that it has, known the confirmed ones.
 func (s *resumeService) RewriteDoc(
 	ctx context.Context, userId string, doc resumedoc.Doc, text string, wanted []string, known []string,
@@ -67,23 +64,16 @@ func (s *resumeService) RewriteDoc(
 		return doc, nil, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
 	}
 
-	day := s.now().In(s.settings.Location)
-	limit := s.settings.Builder.RewritesPerDay
-	ok, err := s.usage.Take(ctx, userId, FeatureRewrite, day, limit, nil)
-	if err != nil {
+	use := entity.NewID()
+	if err := s.plans.Take(ctx, userId, featureenum.REWORDING, use, nil); err != nil {
 		return doc, nil, err
-	}
-	if !ok {
-		return doc, nil, httperror.NewHTTPError(httperror.TOO_MANY_REQUESTS, fmt.Sprintf(MsgRewritesUsed, limit))
 	}
 
 	rw, provider, aiErr := s.embedder.RewriteResume(ctx, doc, wanted)
 	if aiErr != nil {
 		log.WarnCtx(ctx, "rewriting a resume of user %s failed: %v", userId, aiErr)
 		// given back even when the user left the page (which may be why the call failed)
-		if err := s.usage.GiveBack(context.WithoutCancel(ctx), userId, FeatureRewrite, day, nil); err != nil {
-			log.WarnCtx(ctx, "returning a rewrite to user %s failed: %s", userId, err.Message)
-		}
+		s.plans.GiveBack(ctx, userId, featureenum.REWORDING, use)
 		return doc, nil, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
 	}
 
@@ -93,11 +83,11 @@ func (s *resumeService) RewriteDoc(
 	return out, removed, nil
 }
 
-// RewritesLeft is how many of today's AI rewrites the user has left.
+// RewritesLeft is how many of the plan's AI rewordings the user has left (-1: no limit).
 func (s *resumeService) RewritesLeft(ctx context.Context, userId string) (int, httperror.AppError) {
-	used, err := s.usage.Used(ctx, userId, FeatureRewrite, s.now().In(s.settings.Location), nil)
+	left, err := s.plans.Left(ctx, userId, featureenum.REWORDING, "")
 
-	return max(0, s.settings.Builder.RewritesPerDay-used), err
+	return left.Credits, err
 }
 
 // PreviewBuilder scores the edited resume and renders it as HTML, while the user edits. No AI, no PDF, no storage.

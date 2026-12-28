@@ -12,12 +12,14 @@ import (
 	"github.com/riverqueue/river"
 	"gorm.io/gorm"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodereasonenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/companyapplymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/crawlstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/detectstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
@@ -62,6 +64,7 @@ type companyService struct {
 	registry    *source.Registry
 	handlers    HandlerChecker
 	listener    JobListener
+	plans       plan.Gate
 	settings    Settings
 	now         func() time.Time
 }
@@ -75,6 +78,7 @@ func NewCompanyService(
 	registry *source.Registry,
 	handlers HandlerChecker,
 	listener JobListener,
+	plans plan.Gate,
 	settings Settings,
 ) CompanyService {
 	return &companyService{
@@ -86,6 +90,7 @@ func NewCompanyService(
 		registry:    registry,
 		handlers:    handlers,
 		listener:    listener,
+		plans:       plans,
 		settings:    settings,
 		now:         time.Now,
 	}
@@ -138,8 +143,21 @@ func (s *companyService) GetCompany(ctx context.Context, userId string, id strin
 		return CompanyDetailResponse{}, err
 	}
 
+	ids := make([]string, 0, len(jobs))
+	for _, j := range jobs {
+		ids = append(ids, j.ID)
+	}
+	opened, err := s.plans.Opened(ctx, userId, featureenum.JOB_VIEWS, ids)
+	if err != nil {
+		return CompanyDetailResponse{}, err
+	}
+
 	resp := CompanyDetailResponse{CompanyResponse: withMine(toResponse(company), mine), Jobs: make([]JobSummary, 0, len(jobs))}
 	for _, j := range jobs {
+		if !opened.Has(j.ID) { // listing it here would name a locked job's company
+			resp.JobsLocked = true
+			continue
+		}
 		resp.Jobs = append(resp.Jobs, JobSummary{
 			Id: j.ID, Title: j.Title, Locations: nonNil(j.Locations), WorkMode: j.WorkMode,
 			PostedAt: j.PostedAt, ApplyURL: j.ApplyURL,
@@ -154,6 +172,9 @@ func (s *companyService) GetCompany(ctx context.Context, userId string, id strin
 // names its board (boards.greenhouse.io/acme…) is matched against the directory here, so it isn't added twice.
 func (s *companyService) AddCompany(ctx context.Context, userId string, req AddCompanyRequest) (AddCompanyResponse, httperror.AppError) {
 	log := logger.GetLogger()
+	if err := s.plans.Need(ctx, userId, featureenum.ADD_COMPANY); err != nil {
+		return AddCompanyResponse{}, err
+	}
 	careersURL := strings.TrimSpace(req.CareersURL)
 
 	detection, fromURL := s.registry.DetectURL(careersURL)

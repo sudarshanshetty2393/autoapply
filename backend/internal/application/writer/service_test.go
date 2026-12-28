@@ -7,6 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/planenum"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan/plantest"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
+
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
@@ -87,6 +92,7 @@ func (p *fakePrinter) PDF(_ context.Context, html []byte) ([]byte, error) {
 }
 
 type env struct {
+	tx          *gorm.DB
 	svc         *writerService
 	resumes     *fakeResumes
 	printer     *fakePrinter
@@ -99,13 +105,14 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	tx := testutil.TxDB(t)
 	e := &env{
-		resumes: &fakeResumes{tx: tx}, printer: &fakePrinter{}, store: storagetest.NewMemoryStorage(), queue: &queue.RecordingQueue{},
+		tx: tx, resumes: &fakeResumes{tx: tx}, printer: &fakePrinter{}, store: storagetest.NewMemoryStorage(), queue: &queue.RecordingQueue{},
 		user: testutil.CreateUser(t, tx, "writer@example.test"), other: testutil.CreateUser(t, tx, "writer-other@example.test"),
 	}
-	e.svc = NewWriterService(repository.NewWrittenResumeRepository(tx), e.queue, e.store, e.resumes, e.printer, Settings{
-		MaxDocs: 3, MaxSourceBytes: 64 << 10, MaxTargetChars: 2000, MaxNameLength: 60, DemandFor: time.Minute, PrintMaxAttempts: 3,
-		Scale: ats.Scale{Max: 86, StrongFrom: 75, AlmostFrom: 60},
-	}).(*writerService)
+	e.svc = NewWriterService(repository.NewWrittenResumeRepository(tx), e.queue, e.store, e.resumes, e.printer,
+		plantest.With(tx, plantest.Only(featureenum.WRITTEN_RESUMES, 3)), Settings{
+			MaxSourceBytes: 64 << 10, MaxTargetChars: 2000, MaxNameLength: 60, DemandFor: time.Minute, PrintMaxAttempts: 3,
+			Scale: ats.Scale{Max: 86, StrongFrom: 75, AlmostFrom: 60},
+		}).(*writerService)
 	return e
 }
 
@@ -185,6 +192,10 @@ func TestWriteSavePrintAndUse(t *testing.T) {
 	if _, _, err := e.svc.File(ctx, me, d.Id); err == nil {
 		t.Error("an outdated PDF was given out")
 	}
+	if _, _, err := e.svc.Tex(ctx, me, d.Id); err == nil || err.Code != httperror.PAYMENT_REQUIRED {
+		t.Errorf("the Overleaf file on Free: %v", err)
+	}
+	plantest.Give(t, e.tx, me, planenum.PRO)
 	if text, name, err := e.svc.Tex(ctx, me, d.Id); err != nil || !strings.Contains(text, `\documentclass`) || name != "Arjun-Mehta-Backend.tex" {
 		t.Errorf("tex %q %+v", name, err)
 	}
@@ -222,7 +233,7 @@ func TestWrittenResumesArePrivateAndLimited(t *testing.T) {
 
 	ok[DetailResponse](t)(e.svc.Copy(ctx, e.user.ID, mine.Id))
 	ok[DetailResponse](t)(e.svc.Create(ctx, e.user.ID, CreateRequest{Name: "Pasted", Start: StartPaste, Source: "\\section{Skills}\nGo"}))
-	if _, err := e.svc.Create(ctx, e.user.ID, CreateRequest{Name: "Fourth", Start: StartBlank}); err == nil || err.Code != httperror.CONFLICT {
+	if _, err := e.svc.Create(ctx, e.user.ID, CreateRequest{Name: "Fourth", Start: StartBlank}); err == nil || err.Code != httperror.PAYMENT_REQUIRED {
 		t.Errorf("over the limit: %+v", err)
 	}
 	for _, src := range []string{" ", "hello there", strings.Repeat("a", 70<<10)} {

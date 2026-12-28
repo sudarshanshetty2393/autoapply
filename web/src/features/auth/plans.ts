@@ -13,9 +13,9 @@ export interface PlanFeature {
 
 export interface Plan {
   name: string
-  /** rupees per month; 0 is the free plan */
+  /** rupees for 30 days; 0 is the free plan */
   priceInr: number
-  /** shown as "launch price" next to the monthly price */
+  /** shown as "launch price" next to the price */
   launchPrice?: boolean
   popular?: boolean
   who: string
@@ -69,4 +69,4 @@ export const PLANS: Plan[] = [
 export const formatInr = (n: number) => `₹${n.toLocaleString('en-IN')}`
 
 export const pricePeriod = (p: Plan) =>
-  p.priceInr === 0 ? 'forever' : `/ month${p.launchPrice ? ' · launch price' : ''}`
+  p.priceInr === 0 ? 'forever' : `for 30 days${p.launchPrice ? ' · launch price' : ''}`

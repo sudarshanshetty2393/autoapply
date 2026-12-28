@@ -18,7 +18,6 @@ type Settings struct {
 	DefaultAutoApplyMinScore  int
 	DefaultMinMatchScore      int
 	DefaultWeights            Weights
-	MaxSearchProfiles         int
 	MaxListItems              int
 	MaxFreshnessDays          int
 }

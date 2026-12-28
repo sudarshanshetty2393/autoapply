@@ -11,7 +11,9 @@ import {
   useDeleteSearchProfile,
   useUpdateSearchProfile,
 } from '@/features/search/queries'
-import { categoryLabel, MAX_PROFILES } from '@/features/search/options'
+import { categoryLabel } from '@/features/search/options'
+import { NextPlan } from '@/features/plan/locked'
+import { isLimited, useFeature } from '@/features/plan/queries'
 import { SearchEditor } from '@/features/search/search-editor'
 import { cn } from '@/lib/cn'
 import { Button } from '@/ui/button'
@@ -41,6 +43,9 @@ function SearchPage() {
   const profiles = list.data ?? []
   const current = profiles.find((p) => p.id === search.id) ?? profiles[0]
 
+  const room = useFeature('SEARCHES')
+  const full = isLimited(room) && profiles.length >= room!.limit
+
   const add = () =>
     create.mutate(
       { name: `Search ${profiles.length + 1}` },
@@ -59,17 +64,17 @@ function SearchPage() {
         title="Search profiles"
         description="What counts as a match. Each profile is its own search; a job only needs to pass one of them."
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={add}
-            loading={create.isPending}
-            disabled={profiles.length >= MAX_PROFILES}
-          >
+          <Button variant="secondary" size="sm" onClick={add} loading={create.isPending} disabled={full}>
             <Plus /> New search
           </Button>
         }
       />
+
+      {full ? (
+        <p className="text-[13px] text-muted">
+          Your plan has room for {room!.limit} search{room!.limit === 1 ? '' : 'es'}. <NextPlan feature="SEARCHES" />
+        </p>
+      ) : null}
 
       {list.isPending ? (
         <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">

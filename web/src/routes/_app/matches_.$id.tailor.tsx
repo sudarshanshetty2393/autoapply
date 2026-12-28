@@ -28,6 +28,9 @@ import {
   useTailorPreview,
 } from '@/features/matches/queries'
 import { TailoredPdfLink } from '@/features/matches/tailoring'
+import { LockedMatch } from '@/features/matches/locked-match'
+import { NextPlan } from '@/features/plan/locked'
+import { isLimited, useFeature } from '@/features/plan/queries'
 import { cn } from '@/lib/cn'
 import { Button } from '@/ui/button'
 import { ErrorState } from '@/ui/empty-state'
@@ -76,7 +79,12 @@ function TailorPage() {
       >
         <ArrowLeft className="size-4" aria-hidden /> Back to the match
       </Link>
-      {match.isError || tailored.isError ? (
+      {m?.locked ? (
+        <Panel className="flex flex-col gap-4 p-6">
+          <h1 className="text-[22px] font-bold">Open this match to tailor for it</h1>
+          <LockedMatch m={m} />
+        </Panel>
+      ) : match.isError || tailored.isError ? (
         <ErrorState
           message={errorMessage(match.error ?? tailored.error)}
           onRetry={() => void Promise.all([match.refetch(), tailored.refetch()])}
@@ -120,6 +128,18 @@ function Loading({ making }: { making: boolean }) {
   )
 }
 
+/** What another tailoring costs; nothing on a plan without a limit. */
+function TailorsLeft() {
+  const f = useFeature('TAILORING')
+  if (!isLimited(f)) return null
+  return (
+    <p className="text-[13px] text-muted">
+      {f!.left} of {f!.limit} jobs left to tailor for this month. One job can be tailored for twice.{' '}
+      {f!.left === 0 ? <NextPlan feature="TAILORING" /> : null}
+    </p>
+  )
+}
+
 function Offer({
   title,
   t,
@@ -145,6 +165,7 @@ function Offer({
                 ? 'This job now uses another of your resumes. Tailor it again from that one.'
                 : 'Rewords your resume to lead with what this job asks for, using only what your resume says. You review every change before anything is sent.'}
         </p>
+        {reviewing ? <TailorsLeft /> : null}
         {reviewing ? (
           <Button variant="primary" onClick={onTailor}>
             <Sparkles /> {t ? 'Tailor again' : 'Tailor my resume for this job'}

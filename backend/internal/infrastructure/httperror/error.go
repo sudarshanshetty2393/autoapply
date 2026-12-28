@@ -19,6 +19,7 @@ func NewHTTPError(code int, message string) AppError {
 const (
 	BAD_REQUEST            = 400
 	UNAUTHORIZED           = 401
+	PAYMENT_REQUIRED       = 402 // the user's plan does not include this, or it is used up
 	FORBIDDEN              = 403
 	NOT_FOUND              = 404
 	METHOD_NOT_ALLOWED     = 405
@@ -40,6 +41,7 @@ const (
 var statusCodeMapper = map[int]string{
 	BAD_REQUEST:            "BAD_REQUEST",
 	UNAUTHORIZED:           "UNAUTHORIZED",
+	PAYMENT_REQUIRED:       "PAYMENT_REQUIRED",
 	FORBIDDEN:              "FORBIDDEN",
 	NOT_FOUND:              "NOT_FOUND",
 	METHOD_NOT_ALLOWED:     "METHOD_NOT_ALLOWED",

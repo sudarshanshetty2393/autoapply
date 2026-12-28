@@ -98,7 +98,7 @@ const card = 'rounded-2xl border border-line bg-surface'
 const STEPS = [
   {
     title: 'Tell us what you want',
-    body: 'Pick the kind of work, your experience, where you can work and your minimum salary. Upload up to three resumes.',
+    body: 'Pick the kind of work, your experience, where you can work and your minimum salary. Upload your resume.',
     meta: 'About 5 minutes',
   },
   {
@@ -406,7 +406,7 @@ export function Pricing({ signUpHref }: { signUpHref: string }) {
         center
         kicker="Pricing"
         title="Start free. Upgrade when it's working for you."
-        lede="Every plan includes the AI fit review and you always choose where to apply. Cancel any time."
+        lede="Every plan includes the AI fit review and you always choose where to apply. A paid plan lasts 30 days and never renews automatically."
       />
       <ul className="grid grid-cols-1 items-stretch gap-4 min-[961px]:grid-cols-3">
         {PLANS.map((p) => (
@@ -515,8 +515,8 @@ const FAQ = [
     "No, it's optional. It saves you typing the same details into every form, even on Workday. Everything else works from the website on your phone or laptop.",
   ],
   [
-    'Can I cancel any time?',
-    "Yes. Cancel from Settings and you keep your plan until the end of the month you've paid for. Your data stays until you delete it.",
+    'Will my plan renew automatically?',
+    "No. You pay once for 30 days. When they end you're back on Free, nothing more is charged, and your data stays until you delete it.",
   ],
 ]
 

@@ -1,7 +1,8 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { api, type Schemas, unwrap } from '@/api/client'
+import { api, errorMessage, type Schemas, unwrap } from '@/api/client'
+import { toast } from '@/ui/toaster'
 
 export type Match = Schemas['matching.MatchResponse']
 export type MatchDetail = Schemas['matching.MatchDetailResponse']
@@ -25,6 +26,23 @@ export const matchQuery = (id: string) =>
     queryKey: ['matches', 'one', id],
     queryFn: () => unwrap(api.GET('/api/v1/jobs/matched/{id}', { params: { path: { id } } })),
   })
+
+/** Opens a locked match: spends one of the plan's match views, once, and has the AI read it next. */
+export function useOpenMatch() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => unwrap(api.POST('/api/v1/jobs/matched/{id}/open', { params: { path: { id } } })),
+    onSuccess: (m) => {
+      qc.setQueryData(['matches', 'one', m.id], m)
+      void qc.invalidateQueries({ queryKey: ['matches'] })
+      void qc.invalidateQueries({ queryKey: ['tailored', m.id] })
+      void qc.invalidateQueries({ queryKey: ['dashboard'] })
+      void qc.invalidateQueries({ queryKey: ['discover'] })
+      void qc.invalidateQueries({ queryKey: ['plan'] })
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  })
+}
 
 /** After a decision every list that shows matches is out of date. */
 function useRefresh() {
@@ -118,6 +136,7 @@ export function useTailor(id: string) {
     onSuccess: (t) => {
       qc.setQueryData(['tailored', id, ''], t)
       void qc.invalidateQueries({ queryKey: ['tailored', id] })
+      void qc.invalidateQueries({ queryKey: ['plan'] })
     },
   })
 }

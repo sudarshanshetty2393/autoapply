@@ -6,6 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan/plantest"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/planenum"
+
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 
@@ -41,11 +44,13 @@ func setup(t *testing.T, mode applymodeenum.ApplyMode) *fixture {
 	f := &fixture{tx: tx, q: &queue.RecordingQueue{}, user: testutil.CreateUser(t, tx, "matcher@example.test"), jobs: map[string]entity.Job{}}
 
 	router := llm.NewRouter(nil, nil, nil, 25, time.Minute) // keyword analysis only
-	f.svc = NewMatchingService(repo, f.q, router, nil, Settings{
-		BotEnabled: true, TitleSkipSamples: 50, TieMargin: 5, SimilarityFloor: 0.4, UsdToInr: 85, CompanyCooldown: 30 * 24 * time.Hour, JobsPerBatch: 50,
+	f.svc = NewMatchingService(repo, f.q, router, nil, plantest.New(tx), Settings{
+		FirstReviews: 10,
+		BotEnabled:   true, TitleSkipSamples: 50, TieMargin: 5, SimilarityFloor: 0.4, UsdToInr: 85, CompanyCooldown: 30 * 24 * time.Hour, JobsPerBatch: 50,
 		RematchLookback: 30 * 24 * time.Hour, MatchMaxAttempts: 3, AnalyzeMaxAttempts: 3, DefaultCompanyCap: 5,
 	}).(*matchingService)
 
+	plantest.Give(t, tx, f.user.ID, planenum.PRO)
 	token := "matchco"
 	f.company = entity.Company{
 		Name: "MatchCo Test", Slug: "matchco-test-" + entity.NewID(), CareersURL: "https://x", ATS: atsenum.GREENHOUSE,

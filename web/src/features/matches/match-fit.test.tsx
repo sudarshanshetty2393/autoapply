@@ -27,6 +27,9 @@ vi.mock('@tanstack/react-router', async (load) => ({
 
 const match: Match = {
   id: 'm1',
+  locked: false,
+  kind: '',
+  cities: [],
   createdAt: '',
   ctcEstimateLpa: 24,
   ctcSource: 'LISTED',

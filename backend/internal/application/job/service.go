@@ -4,7 +4,9 @@ import (
 	"context"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
@@ -34,22 +36,24 @@ type JobResponse struct {
 }
 
 type JobService interface {
-	GetJob(ctx context.Context, id string) (JobResponse, httperror.AppError)
+	GetJob(ctx context.Context, userId string, id string) (JobResponse, httperror.AppError)
 }
 
 type jobService struct {
 	jobRepo     repository.JobRepository
 	companyRepo repository.CompanyRepository
+	plans       plan.Gate
 }
 
-func NewJobService(jobRepo repository.JobRepository, companyRepo repository.CompanyRepository) JobService {
+func NewJobService(jobRepo repository.JobRepository, companyRepo repository.CompanyRepository, plans plan.Gate) JobService {
 	return &jobService{
 		jobRepo:     jobRepo,
 		companyRepo: companyRepo,
+		plans:       plans,
 	}
 }
 
-func (s *jobService) GetJob(ctx context.Context, id string) (JobResponse, httperror.AppError) {
+func (s *jobService) GetJob(ctx context.Context, userId string, id string) (JobResponse, httperror.AppError) {
 	job, err := s.jobRepo.GetById(ctx, id, nil)
 	if err != nil {
 		return JobResponse{}, err
@@ -57,6 +61,9 @@ func (s *jobService) GetJob(ctx context.Context, id string) (JobResponse, httper
 
 	if job == nil {
 		return JobResponse{}, httperror.NewHTTPError(httperror.NOT_FOUND, MsgJobNotFound)
+	}
+	if err := s.plans.Show(ctx, userId, featureenum.JOB_VIEWS, id); err != nil {
+		return JobResponse{}, err
 	}
 
 	company, err := s.companyRepo.GetById(ctx, job.CompanyId, nil)

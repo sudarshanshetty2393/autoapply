@@ -7,6 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan/plantest"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
+
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
@@ -38,7 +41,8 @@ func TestBuilderRewritesChecksAndSavesADraft(t *testing.T) {
 	ai := &fakeAI{}
 	printer := &textPrinter{}
 	e.svc.embedder, e.svc.printer = ai, printer
-	e.svc.settings.Builder = BuilderSettings{RewritesPerDay: 1}
+	e.svc.settings.Builder = BuilderSettings{}
+	e.svc.plans = plantest.With(e.tx, plantest.Only(featureenum.REWORDING, 1))
 
 	r := e.upload(t, "Java", "Experience", "Backend Developer, Acme", "Built payment APIs in Java handling 20,000 requests a day",
 		"Education", "Skills", "Java, Spring Boot")
@@ -52,7 +56,7 @@ func TestBuilderRewritesChecksAndSavesADraft(t *testing.T) {
 		t.Fatalf("start = %+v, %v", start, err)
 	}
 
-	// the rewrite keeps the summary, refuses the Kubernetes bullet and skill, and uses the day's one rewrite
+	// the rewrite keeps the summary, refuses the Kubernetes bullet and skill, and uses the one rewording
 	rw, err := e.svc.RewriteForBuilder(ctx, e.user.ID, r.Id)
 	if err != nil {
 		t.Fatal(err)
@@ -64,12 +68,12 @@ func TestBuilderRewritesChecksAndSavesADraft(t *testing.T) {
 	if len(rw.Removed) != 2 {
 		t.Errorf("removed = %+v, want the bullet and the skill", rw.Removed)
 	}
-	if _, err := e.svc.RewriteForBuilder(ctx, e.user.ID, r.Id); err == nil || err.Code != httperror.TOO_MANY_REQUESTS {
+	if _, err := e.svc.RewriteForBuilder(ctx, e.user.ID, r.Id); err == nil || err.Code != httperror.PAYMENT_REQUIRED {
 		t.Errorf("a second rewrite over the limit = %v", err)
 	}
 
 	// a failed AI call doesn't use up a rewrite
-	e.svc.settings.Builder.RewritesPerDay = 2
+	e.svc.plans = plantest.With(e.tx, plantest.Only(featureenum.REWORDING, 2))
 	ai.fail = true
 	if _, err := e.svc.RewriteForBuilder(ctx, e.user.ID, r.Id); err == nil || err.Code != httperror.SERVICE_UNAVAILABLE {
 		t.Errorf("failed rewrite = %v", err)
@@ -163,7 +167,8 @@ func TestStalePrintLeavesNoFile(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	e.svc.embedder, e.svc.printer = &fakeAI{}, &textPrinter{}
-	e.svc.settings.Builder = BuilderSettings{RewritesPerDay: 1}
+	e.svc.settings.Builder = BuilderSettings{}
+	e.svc.plans = plantest.With(e.tx, plantest.Only(featureenum.REWORDING, 1))
 
 	r := e.upload(t, "Java", "Experience", "Built payment APIs in Java handling 20,000 requests a day", "Education", "Skills")
 	confirmed, _ := e.svc.ConfirmResume(ctx, e.user.ID, r.Id)

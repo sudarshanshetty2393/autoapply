@@ -17,6 +17,8 @@ import {
 } from '@/features/builder/queries'
 import { atsScoreNote, atsVerdict } from '@/features/resumes/options'
 import { resumeQuery } from '@/features/resumes/queries'
+import { NextPlan } from '@/features/plan/locked'
+import { withLeft } from '@/features/plan/text'
 import { cn } from '@/lib/cn'
 import { Button } from '@/ui/button'
 import { ErrorState } from '@/ui/empty-state'
@@ -196,10 +198,15 @@ function Workspace({
             </Button>
           </div>
         ) : (
-          <Button variant="secondary" loading={rewrite.isPending} disabled={left <= 0} onClick={reword}>
-            <Sparkles /> {left > 0 ? `Reword (${left} left today)` : 'No rewrites left today'}
+          <Button variant="secondary" loading={rewrite.isPending} disabled={left === 0} onClick={reword}>
+            <Sparkles /> {withLeft('Reword', left, 'No rewordings left')}
           </Button>
         )}
+        {left === 0 ? (
+          <p className="basis-full text-[13px] text-muted">
+            <NextPlan feature="REWORDING" />
+          </p>
+        ) : null}
       </Panel>
 
       {removed.length ? <Removed items={removed} /> : null}

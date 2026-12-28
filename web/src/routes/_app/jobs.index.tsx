@@ -7,6 +7,8 @@ import { errorMessage } from '@/api/client'
 import { CheckDialog } from '@/features/discover/check-dialog'
 import { JobRow } from '@/features/discover/job-row'
 import { type JobSearch, jobsQuery } from '@/features/discover/queries'
+import { LeftToOpen, LockedNote } from '@/features/plan/locked'
+import { isLocked, useFeature } from '@/features/plan/queries'
 import { EXPERIENCE_BANDS, FRESHNESS, JOB_CATEGORIES, WORK_MODES } from '@/features/search/options'
 import { searchOptionsQuery } from '@/features/search/queries'
 import { cn } from '@/lib/cn'
@@ -92,6 +94,7 @@ function JobsPage() {
     page: search.page,
   }
   const list = useQuery(jobsQuery(params))
+  const follows = useFeature('FOLLOWS')
   const filtered = !!(
     search.q ||
     search.kind ||
@@ -231,6 +234,10 @@ function JobsPage() {
                   {list.data.resumeName}: {formatNumber(list.data.strong)} strong, {formatNumber(list.data.good)} good
                   and {formatNumber(list.data.fair)} fair fits
                 </p>
+              ) : null}
+              <LeftToOpen feature="JOB_VIEWS" noun="jobs" />
+              {tab === 'following' && isLocked(follows) ? (
+                <LockedNote feature="FOLLOWS">Follow companies and hear when they post a job that fits you.</LockedNote>
               ) : null}
               {list.data.jobs.length === 0 ? (
                 <Panel>

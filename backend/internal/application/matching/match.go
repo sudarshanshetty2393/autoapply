@@ -165,11 +165,6 @@ func (s *matchingService) matchForUser(
 				if err := s.saveMatch(ctx, tx, c, *best, bestProfile, userId, prior, hasPrior, &unused); err != nil {
 					return err
 				}
-				if d.wantsReview {
-					if err := s.queueReview(ctx, tx, userId, c.Job.ID, best.Resume.VersionId); err != nil {
-						return err
-					}
-				}
 				user.SeenDedup[c.Job.DedupHash] = true
 				if !hasPrior {
 					created++
@@ -189,6 +184,9 @@ func (s *matchingService) matchForUser(
 		}
 
 		if err := s.saveSkips(ctx, tx, skips, now); err != nil {
+			return err
+		}
+		if err := s.queueBest(ctx, tx, userId, decisions); err != nil {
 			return err
 		}
 
@@ -546,13 +544,6 @@ func (s *matchingService) loadUser(
 
 	if user.Reviews, err = s.repo.FitReviewRepository.ForJobs(ctx, userId, jobIds, nil); err != nil {
 		return nil, err
-	}
-	if s.settings.FitReviewsPerMonth > 0 && s.analyzer.HasLLM() {
-		used, err := s.repo.FitReviewRepository.CountSince(ctx, userId, monthStart(s.now()), nil)
-		if err != nil {
-			return nil, err
-		}
-		user.ReviewsLeft = max(0, s.settings.FitReviewsPerMonth-int(used))
 	}
 
 	return user, nil

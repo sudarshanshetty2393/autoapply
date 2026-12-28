@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
@@ -35,6 +36,9 @@ type MatchRow struct {
 	ApplyURL     string
 	JobLocations string
 	JobWorkMode  *string
+	JobKinds     pq.StringArray `gorm:"type:text[]"`
+	JobSoftware  bool
+	JobCities    pq.StringArray `gorm:"type:text[]"`
 	ResumeName   string
 	VersionNo    int
 }
@@ -52,6 +56,8 @@ type UserJobMatchRepository interface {
 	GetDedupHashes(ctx context.Context, userId string, excludeJobIds []string, db *gorm.DB) (map[string]bool, httperror.AppError)
 	CountAppliedByCompany(ctx context.Context, userId string, since time.Time, db *gorm.DB) (map[string]int, httperror.AppError)
 	List(ctx context.Context, filter MatchFilter, db *gorm.DB) ([]MatchRow, int64, httperror.AppError)
+	// Unreviewed are the best matches waiting for the user that the AI hasn't reviewed and that reach their search's minimum
+	Unreviewed(ctx context.Context, userId string, limit int, db *gorm.DB) ([]entity.UserJobMatch, httperror.AppError)
 	Delete(ctx context.Context, id string, db *gorm.DB) httperror.AppError
 	CancelQueued(ctx context.Context, userId string, db *gorm.DB) (int64, httperror.AppError)
 	ExpireForJobs(ctx context.Context, jobIds []string, db *gorm.DB) httperror.AppError
@@ -270,6 +276,7 @@ func (u userJobMatchRepository) List(ctx context.Context, filter MatchFilter, db
 	var rows []MatchRow
 	err := query.Select(`m.*, j.title AS job_title, c.name AS company_name, j.apply_url AS apply_url,
 			array_to_string(j.locations, ' | ') AS job_locations, j.work_mode AS job_work_mode,
+			j.kinds AS job_kinds, j.software AS job_software, j.cities AS job_cities,
 			r.name AS resume_name, v.version_no AS version_no`).
 		Order(order).
 		Limit(filter.Limit).Offset(filter.Offset).Scan(&rows).Error
@@ -279,6 +286,29 @@ func (u userJobMatchRepository) List(ctx context.Context, filter MatchFilter, db
 	}
 
 	return rows, total, nil
+}
+
+func (u userJobMatchRepository) Unreviewed(
+	ctx context.Context, userId string, limit int, db *gorm.DB,
+) ([]entity.UserJobMatch, httperror.AppError) {
+	tx := u.DB
+	if db != nil {
+		tx = db
+	}
+
+	var list []entity.UserJobMatch
+	err := tx.WithContext(ctx).Table("user_job_matches m").Select("m.*").
+		Joins("JOIN search_profiles p ON p.id = m.search_profile_id AND p.deleted_at IS NULL").
+		Where("m.user_id = ? AND m.status = ? AND m.deleted_at IS NULL AND m.score >= p.min_match_score", userId, matchstatusenum.REVIEW).
+		Where(`NOT EXISTS (SELECT 1 FROM fit_reviews f WHERE f.user_id = m.user_id AND f.job_id = m.job_id
+			AND f.resume_version_id = m.resume_version_id)`).
+		Order("m.score DESC, m.job_posted_at DESC NULLS LAST, m.id").Limit(limit).Find(&list).Error
+	if err != nil {
+		logger.GetLogger().ErrorCtx(ctx, "getting unreviewed matches of user %s failed: %v", userId, err)
+		return nil, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "getting matches failed")
+	}
+
+	return list, nil
 }
 
 func (u userJobMatchRepository) Delete(ctx context.Context, id string, db *gorm.DB) httperror.AppError {

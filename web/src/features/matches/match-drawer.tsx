@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { errorMessage } from '@/api/client'
 import { approveLabel, useApprovedToast, useBot } from '@/features/bot/use-bot'
 import { JobReferral } from '@/features/discover/write-panel'
+import { lockedTitle } from '@/features/plan/text'
 import { resumesQuery } from '@/features/resumes/queries'
 import { categoryLabel } from '@/features/search/options'
 import { cn } from '@/lib/cn'
@@ -19,6 +20,7 @@ import { Skeleton } from '@/ui/skeleton'
 import { toast } from '@/ui/toaster'
 
 import { jobQuery, type MatchDetail, matchQuery, useApprove, useDryRunNow, useReject } from './queries'
+import { LockedMatch } from './locked-match'
 import { Tailoring } from './tailoring'
 import { CTC_SOURCE, matchStatus, SPONSORSHIP } from './status'
 
@@ -36,8 +38,14 @@ function DrawerBody({ id, onClose }: { id: string; onClose: () => void }) {
 
   return (
     <SheetContent
-      title={m ? m.job.title : 'Match'}
-      description={m ? `${m.job.company}${m.job.locations ? ` · ${m.job.locations}` : ''}` : undefined}
+      title={m ? (m.locked ? lockedTitle(m.kind) : m.job.title) : 'Match'}
+      description={
+        m?.locked
+          ? m.cities.join(' / ')
+          : m
+            ? `${m.job.company}${m.job.locations ? ` · ${m.job.locations}` : ''}`
+            : undefined
+      }
     >
       {match.isPending ? (
         <div className="flex flex-col gap-4">
@@ -47,6 +55,8 @@ function DrawerBody({ id, onClose }: { id: string; onClose: () => void }) {
         </div>
       ) : match.isError ? (
         <ErrorState message={errorMessage(match.error)} onRetry={() => void match.refetch()} />
+      ) : match.data.locked ? (
+        <LockedMatch m={match.data} />
       ) : (
         <Detail m={match.data} onClose={onClose} />
       )}

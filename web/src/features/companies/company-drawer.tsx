@@ -5,6 +5,7 @@ import { errorMessage } from '@/api/client'
 import { useBot } from '@/features/bot/use-bot'
 import { meQuery } from '@/features/auth/queries'
 import { FollowButton } from '@/features/discover/follow-button'
+import { LockedNote } from '@/features/plan/locked'
 import { formatWhen } from '@/lib/format'
 import { Button } from '@/ui/button'
 import { SheetContent } from '@/ui/dialog'
@@ -79,7 +80,14 @@ export function CompanyDrawer({ id }: { id: string }) {
 
           <section className="flex flex-col gap-3">
             <h3 className="text-sm font-semibold">Open jobs</h3>
-            {c.jobs.length === 0 ? (
+            {c.jobsLocked ? (
+              <LockedNote feature="JOB_VIEWS">
+                {c.jobs.length
+                  ? 'Only the jobs you opened are listed here.'
+                  : 'Jobs you open in Find jobs are listed here.'}
+              </LockedNote>
+            ) : null}
+            {c.jobs.length === 0 && c.jobsLocked ? null : c.jobs.length === 0 ? (
               <p className="text-sm text-muted">
                 {c.crawlable ? 'No open jobs right now.' : 'Jobs from this job board aren’t collected yet.'}
               </p>

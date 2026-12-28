@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan/plantest"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
+
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/testutil"
@@ -24,8 +27,8 @@ func testSettings() Settings {
 		DefaultExperienceBand: "JUNIOR", DefaultPlaces: []string{"CITY:bengaluru"},
 		DefaultWorkModes:     []string{"ONSITE", "HYBRID", "REMOTE"},
 		DefaultFreshnessDays: 7, DefaultApplyMode: "REVIEW_FIRST", DefaultAutoApplyMinScore: 80, DefaultMinMatchScore: 60,
-		DefaultWeights:    Weights{Role: 30, MustHave: 40, NiceToHave: 15, Similarity: 15},
-		MaxSearchProfiles: 2, MaxListItems: 50, MaxFreshnessDays: 90,
+		DefaultWeights: Weights{Role: 30, MustHave: 40, NiceToHave: 15, Similarity: 15},
+		MaxListItems:   50, MaxFreshnessDays: 90,
 	}
 }
 
@@ -35,7 +38,8 @@ func TestCreateUsesDefaultsAndValidates(t *testing.T) {
 	tx := testutil.TxDB(t)
 	user := testutil.CreateUser(t, tx, "search@example.test")
 	listener := &recordingListener{}
-	svc := NewSearchProfileService(repository.NewRepository(tx).SearchProfileRepository, listener, testSettings())
+	svc := NewSearchProfileService(repository.NewRepository(tx).SearchProfileRepository, listener,
+		plantest.With(tx, plantest.Only(featureenum.SEARCHES, 2)), testSettings())
 	ctx := context.Background()
 
 	created, err := svc.CreateSearchProfile(ctx, user.ID, SearchProfileRequest{
@@ -93,8 +97,8 @@ func TestCreateUsesDefaultsAndValidates(t *testing.T) {
 
 	_, _ = svc.CreateSearchProfile(ctx, user.ID, SearchProfileRequest{})
 	_, err = svc.CreateSearchProfile(ctx, user.ID, SearchProfileRequest{})
-	if err == nil || err.Code != httperror.CONFLICT {
-		t.Errorf("third profile = %+v, want 409", err)
+	if err == nil || err.Code != httperror.PAYMENT_REQUIRED {
+		t.Errorf("third profile = %+v, want 402", err)
 	}
 
 	other := testutil.CreateUser(t, tx, "search-other@example.test")
@@ -105,7 +109,8 @@ func TestCreateUsesDefaultsAndValidates(t *testing.T) {
 
 func TestTitlesAreOptionalAndPlacesAreChecked(t *testing.T) {
 	tx := testutil.TxDB(t)
-	svc := NewSearchProfileService(repository.NewRepository(tx).SearchProfileRepository, &recordingListener{}, testSettings())
+	svc := NewSearchProfileService(repository.NewRepository(tx).SearchProfileRepository, &recordingListener{},
+		plantest.New(tx), testSettings())
 	user := testutil.CreateUser(t, tx, "places@example.test")
 	ctx := context.Background()
 

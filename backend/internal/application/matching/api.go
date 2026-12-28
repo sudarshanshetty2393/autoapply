@@ -6,11 +6,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumepickenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/logger"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/queue"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/place"
 )
@@ -59,8 +62,17 @@ func (s *matchingService) ListMatches(ctx context.Context, userId string, req Li
 		return MatchListResponse{}, err
 	}
 
+	opened, err := s.plans.Opened(ctx, userId, featureenum.MATCH_VIEWS, jobIds)
+	if err != nil {
+		return MatchListResponse{}, err
+	}
+
 	resp := MatchListResponse{Matches: make([]MatchResponse, 0, len(rows)), Total: total, Page: page, PageSize: size}
 	for _, r := range rows {
+		if hidden(r, opened) {
+			resp.Matches = append(resp.Matches, lockedMatch(r))
+			continue
+		}
 		m := toMatchResponse(r)
 		m.Fit = fitResponse(reviews, r.JobId, r.ResumeVersionId)
 		resp.Matches = append(resp.Matches, m)
@@ -73,6 +85,19 @@ func (s *matchingService) GetMatch(ctx context.Context, userId string, id string
 	row, err := s.getRow(ctx, userId, id)
 	if err != nil {
 		return MatchDetailResponse{}, err
+	}
+
+	if matchstatusenum.Undecided(row.Status) {
+		opened, err := s.plans.Opened(ctx, userId, featureenum.MATCH_VIEWS, []string{row.JobId})
+		if err != nil {
+			return MatchDetailResponse{}, err
+		}
+		if !opened.Has(row.JobId) {
+			return MatchDetailResponse{MatchResponse: lockedMatch(row), ScoreBreakdown: map[string]string{}}, nil
+		}
+		if err := s.plans.Show(ctx, userId, featureenum.MATCH_VIEWS, row.JobId); err != nil {
+			return MatchDetailResponse{}, err
+		}
 	}
 
 	resp := MatchDetailResponse{MatchResponse: toMatchResponse(row), ScoreBreakdown: map[string]string(row.ScoreBreakdown)}
@@ -113,6 +138,40 @@ func (s *matchingService) GetMatch(ctx context.Context, userId string, id string
 	return resp, nil
 }
 
+// OpenMatch spends one of the plan's match views on a locked match and returns it in full. An opened match gets its AI
+// review next, if it has none.
+func (s *matchingService) OpenMatch(ctx context.Context, userId string, id string) (MatchDetailResponse, httperror.AppError) {
+	row, err := s.getRow(ctx, userId, id)
+	if err != nil {
+		return MatchDetailResponse{}, err
+	}
+	if matchstatusenum.Undecided(row.Status) {
+		if err := s.plans.Take(ctx, userId, featureenum.MATCH_VIEWS, row.JobId, nil); err != nil {
+			return MatchDetailResponse{}, err
+		}
+	}
+	resp, err := s.GetMatch(ctx, userId, id)
+	if err == nil && resp.Fit == nil && row.Status == matchstatusenum.REVIEW && s.analyzer.HasLLM() {
+		if err := s.queueReview(ctx, nil, userId, row.JobId, row.ResumeVersionId, queue.PriorityUser); err != nil {
+			logger.GetLogger().WarnCtx(ctx, "could not queue a review of match %s: %s", id, err.Message)
+		}
+	}
+
+	return resp, err
+}
+
+func hidden(r repository.MatchRow, opened plan.Opened) bool {
+	return matchstatusenum.Undecided(r.Status) && !opened.Has(r.JobId)
+}
+
+// lockedMatch is all that is sent of a match that isn't opened: nothing that names the company or the posting.
+func lockedMatch(r repository.MatchRow) MatchResponse {
+	return MatchResponse{
+		Id: r.ID, Status: r.Status, Locked: true, Kind: plan.KindOf(r.JobKinds, r.JobSoftware), Cities: plan.CityLabels(r.JobCities),
+		MissingSkills: []string{}, CreatedAt: r.CreatedAt, Job: MatchJob{WorkMode: r.JobWorkMode},
+	}
+}
+
 // ApproveMatch sends a reviewed match to the apply queue, optionally with another resume.
 func (s *matchingService) ApproveMatch(
 	ctx context.Context, userId string, id string, req ApproveRequest,
@@ -128,6 +187,9 @@ func (s *matchingService) ApproveMatch(
 
 	if match.Status != matchstatusenum.REVIEW {
 		return MatchResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgNotInReview)
+	}
+	if err := s.plans.Show(ctx, userId, featureenum.MATCH_VIEWS, match.JobId); err != nil {
+		return MatchResponse{}, err
 	}
 
 	if req.ResumeId != "" && req.ResumeId != match.ResumeId {
@@ -193,6 +255,10 @@ func (s *matchingService) ListSkipped(
 	ctx context.Context, userId string, req ListSkippedRequest,
 ) (SkippedListResponse, httperror.AppError) {
 	page, size := pageOf(req.Page, req.PageSize)
+	access, err := s.plans.Access(ctx, userId)
+	if err != nil {
+		return SkippedListResponse{}, err
+	}
 
 	rows, total, err := s.repo.SkippedJobRepository.List(ctx, repository.SkipFilter{
 		UserId: userId, Stage: req.Stage, SearchProfileId: req.SearchProfileId, Limit: size, Offset: (page - 1) * size,
@@ -208,7 +274,10 @@ func (s *matchingService) ListSkipped(
 
 	resp := SkippedListResponse{
 		Skipped: make([]SkippedResponse, 0, len(rows)), TitleCounts: make([]SkipReasonCount, 0, len(counts)),
-		Total: total, Page: page, PageSize: size,
+		Locked: !access.Has(featureenum.SKIPPED_JOBS), Total: total, Page: page, PageSize: size,
+	}
+	if resp.Locked {
+		rows = nil
 	}
 	for _, c := range counts {
 		resp.TitleCounts = append(resp.TitleCounts, SkipReasonCount{Reason: c.Reason, Jobs: c.Jobs})
@@ -302,6 +371,13 @@ func (s *matchingService) reloadMatch(ctx context.Context, userId string, id str
 	if err != nil {
 		return MatchResponse{}, err
 	}
+	opened, err := s.plans.Opened(ctx, userId, featureenum.MATCH_VIEWS, []string{row.JobId})
+	if err != nil {
+		return MatchResponse{}, err
+	}
+	if hidden(row, opened) {
+		return lockedMatch(row), nil
+	}
 
 	return toMatchResponse(row), nil
 }
@@ -317,7 +393,7 @@ func toMatchResponse(r repository.MatchRow) MatchResponse {
 			Id: r.ResumeId, Name: r.ResumeName, VersionId: r.ResumeVersionId, VersionNo: r.VersionNo,
 			Pick: r.ResumePick, Reason: r.ResumeReason,
 		},
-		StatusReason: r.StatusReason, CreatedAt: r.CreatedAt,
+		StatusReason: r.StatusReason, CreatedAt: r.CreatedAt, Cities: []string{},
 	}
 }
 

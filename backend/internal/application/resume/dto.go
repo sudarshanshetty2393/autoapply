@@ -16,7 +16,6 @@ import (
 
 // Settings are the resume rules from config (RESUME_*).
 type Settings struct {
-	MaxResumes         int
 	MaxFileSizeBytes   int64
 	LockDuration       time.Duration
 	MaxNameLength      int
@@ -31,8 +30,7 @@ type Settings struct {
 
 // BuilderSettings limits the resume builder's AI use.
 type BuilderSettings struct {
-	RewritesPerDay int
-	MaxBodyBytes   int64 // a preview or save request larger than this is refused
+	MaxBodyBytes int64 // a preview or save request larger than this is refused
 }
 
 // PDFPrinter prints a built resume's HTML to PDF (the worker's Chrome).

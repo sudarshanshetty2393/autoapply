@@ -10,6 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"gorm.io/gorm"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan/plantest"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/planenum"
+
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/extractionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumestateenum"
@@ -26,6 +31,7 @@ import (
 )
 
 type env struct {
+	tx      *gorm.DB
 	svc     *resumeService
 	store   *storagetest.MemoryStorage
 	queue   *queue.RecordingQueue
@@ -53,12 +59,15 @@ func newEnv(t *testing.T) *env {
 
 	e.svc = NewResumeService(repo.ResumeRepository, repo.ResumeVersionRepository, repo.UserRepository, repo.Transactor,
 		e.store, e.queue, repo.SkillDemandRepository, repo.SearchProfileRepository,
-		repo.ProfileRepository, repo.FeatureUsageRepository, nil, pdftext.Extractor{BinPath: "pdftotext", Timeout: 10 * time.Second}, nil, nil,
+		repo.ProfileRepository, plantest.New(tx), nil, pdftext.Extractor{BinPath: "pdftotext", Timeout: 10 * time.Second}, nil, nil,
 		Settings{
-			MaxResumes: 5, MaxFileSizeBytes: 2 << 20, LockDuration: 24 * time.Hour, MaxNameLength: 60,
+			MaxFileSizeBytes: 2 << 20, LockDuration: 24 * time.Hour, MaxNameLength: 60,
 			MaxRoleTags: 10, MaxSkills: 50, ExtractMaxAttempts: 3, Location: time.UTC,
 		}).(*resumeService)
 	e.svc.now = func() time.Time { return e.now }
+	e.tx = tx
+	plantest.Give(t, tx, e.user.ID, planenum.PRO)
+	plantest.Give(t, tx, e.other.ID, planenum.PRO)
 
 	e.pdfText = func(lines ...string) FileUpload {
 		return FileUpload{FileName: "my resume.pdf", Data: testutil.MakePDF(lines...)}
@@ -117,7 +126,7 @@ func TestUploadCreatesDraftAndEnforcesSlots(t *testing.T) {
 	}
 
 	_, err := e.svc.UploadResume(ctx, e.user.ID, UploadResumeRequest{Name: "Sixth", File: e.pdfText("x")})
-	wantErr(t, err, httperror.CONFLICT, "at most 5 resumes")
+	wantErr(t, err, httperror.PAYMENT_REQUIRED, "room for 5 resumes")
 
 	if len(e.store.Objects) != 5 {
 		t.Errorf("stored files = %d, want 5", len(e.store.Objects))

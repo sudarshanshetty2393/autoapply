@@ -700,7 +700,6 @@ export const bandForYears = (years: number): string =>
   [...EXPERIENCE_BANDS].reverse().find((b) => years >= b.min)?.value ?? 'FRESHER'
 
 // Limits the server enforces (SEARCH_MAXSEARCHPROFILES, SEARCH_MAXLISTITEMS, the years cap); kept in step by hand.
-export const MAX_PROFILES = 5
 export const MAX_LIST_ITEMS = 50
 export const MAX_EXPERIENCE_YEARS = 40
 

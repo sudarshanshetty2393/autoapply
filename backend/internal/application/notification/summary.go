@@ -10,6 +10,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/manualstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/notificationkindenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/questionstatusenum"
@@ -128,7 +129,11 @@ func (s *notificationService) summaryText(ctx context.Context, userId string, si
 
 // topManual lists the best pending Manual apply items, highest priority first.
 func (s *notificationService) topManual(ctx context.Context, userId string) (string, httperror.AppError) {
-	if s.settings.SummaryManualItems < 1 {
+	access, err := s.plans.Access(ctx, userId)
+	if err != nil {
+		return "", err
+	}
+	if s.settings.SummaryManualItems < 1 || !access.Has(featureenum.ALERT_DETAILS) {
 		return "", nil
 	}
 

@@ -1,10 +1,14 @@
 import * as Avatar from '@radix-ui/react-avatar'
 import * as ToggleGroup from '@radix-ui/react-toggle-group'
 import { Link } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
 import { LogOut, Monitor, Moon, Settings, Sun } from 'lucide-react'
 
 import { type Me, useLogout } from '@/features/auth/queries'
+import { planQuery } from '@/features/plan/queries'
+import { PLAN_LABEL } from '@/features/plan/text'
 import { cn } from '@/lib/cn'
+import { formatDate } from '@/lib/format'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,6 +50,7 @@ export function UserMenu({ me }: { me: Me }) {
         <DropdownMenuLabel>
           <span className="block truncate text-sm font-medium text-fg">{me.name || 'Signed in'}</span>
           <span className="block truncate">{me.email}</span>
+          <PlanLine />
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <ToggleGroup.Root
@@ -80,5 +85,16 @@ export function UserMenu({ me }: { me: Me }) {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+function PlanLine() {
+  const plan = useQuery(planQuery).data
+  if (!plan) return null
+  return (
+    <span className="block pt-1 text-fg">
+      {plan.everything ? 'Admin, everything open' : `${PLAN_LABEL[plan.plan]} plan`}
+      {plan.endsAt ? <span className="text-muted"> until {formatDate(plan.endsAt)}</span> : null}
+    </span>
   )
 }

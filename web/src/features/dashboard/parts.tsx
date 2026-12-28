@@ -1,7 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format, parseISO } from 'date-fns'
-import { ArrowRight, Check, Clock, Inbox, MessageCircleQuestion, Pause, Play, Radar, Square, X } from 'lucide-react'
+import {
+  ArrowRight,
+  Check,
+  Clock,
+  Inbox,
+  MessageCircleQuestion,
+  Pause,
+  Play,
+  Radar,
+  Square,
+  X,
+  Lock,
+} from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -12,6 +24,7 @@ import { DryRunBadge } from '@/features/controls/master-switch'
 import { startBlocked } from '@/features/controls/start-gate'
 import { useMasterSwitch } from '@/features/controls/use-master-switch'
 import { reasonOf } from '@/features/manual/reasons'
+import { lockedTitle } from '@/features/plan/text'
 import { cn } from '@/lib/cn'
 import { formatWhen } from '@/lib/format'
 import { countdown, useNow } from '@/lib/use-now'
@@ -368,14 +381,22 @@ export function ReviewCard({ data }: { data: Dashboard }) {
                 exit={reduce ? undefined : { opacity: 0, x: 24, transition: { duration: 0.18 } }}
                 className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-raised/60"
               >
-                <Monogram name={m.company} className="size-10" />
-                <Link to="/matches" className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{m.title}</p>
+                {m.locked ? (
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-raised text-muted">
+                    <Lock className="size-4" aria-hidden />
+                  </span>
+                ) : (
+                  <Monogram name={m.company} className="size-10" />
+                )}
+                <Link to="/matches" search={m.locked ? { id: m.id } : {}} className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{m.locked ? lockedTitle(m.kind) : m.title}</p>
                   <p className="truncate text-[12.5px] text-muted">
-                    {m.company} · {m.reason}
+                    {m.locked
+                      ? [m.cities.slice(0, 2).join(' / '), 'open to see the company'].filter(Boolean).join(' · ')
+                      : `${m.company} · ${m.reason}`}
                   </p>
                 </Link>
-                <div className="flex shrink-0 gap-1">
+                <div className={cn('flex shrink-0 gap-1', m.locked && 'hidden')}>
                   <Tip content="Reject">
                     <Button
                       variant="ghost"

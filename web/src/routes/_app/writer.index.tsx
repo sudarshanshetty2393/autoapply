@@ -4,6 +4,8 @@ import { Copy, Download, FileText, MoreHorizontal, Plus, Trash2 } from 'lucide-r
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { NextPlan } from '@/features/plan/locked'
+import { isLocked, useFeature } from '@/features/plan/queries'
 import { NewResume } from '@/features/writer/new-resume'
 import {
   download,
@@ -57,7 +59,8 @@ function WriterPage() {
       />
       {full ? (
         <p className="text-[13px] text-muted">
-          You have {list.data.max} written resumes, the most there can be. Delete one to start another.
+          Your plan has room for {list.data.max} written resume{list.data.max === 1 ? '' : 's'}. Delete one to start
+          another. <NextPlan feature="WRITTEN_RESUMES" />
         </p>
       ) : null}
 
@@ -132,6 +135,7 @@ function WriterPage() {
 function Card({ r, full, onDelete }: { r: WrittenCard; full: boolean; onDelete: () => void }) {
   const navigate = useNavigate()
   const copy = useCopyWritten()
+  const noTex = isLocked(useFeature('TEX_FILE'))
   return (
     <li className="relative flex items-start gap-4 rounded-panel border border-line bg-surface p-5 shadow-panel transition-colors hover:border-line-strong">
       {r.score != null ? (
@@ -174,8 +178,8 @@ function Card({ r, full, onDelete }: { r: WrittenCard; full: boolean; onDelete: 
           >
             <Copy /> Make a copy
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => download(texUrl(r.id))}>
-            <Download /> Download .tex
+          <DropdownMenuItem disabled={noTex} onSelect={() => download(texUrl(r.id))}>
+            <Download /> Download .tex{noTex ? ' (Pro)' : ''}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem tone="bad" onSelect={onDelete}>

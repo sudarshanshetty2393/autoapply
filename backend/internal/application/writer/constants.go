@@ -11,7 +11,6 @@ const (
 	contentTypePDF = "application/pdf"
 
 	MsgNotFound      = "this resume doesn't exist any more"
-	MsgTooMany       = "you have %d written resumes, the most there can be; delete one first"
 	MsgTooLong       = "this resume is too long to keep (over %d KB)"
 	MsgTargetTooLong = "the job description is too long (over %d characters)"
 	MsgPasteEmpty    = "paste your LaTeX first"

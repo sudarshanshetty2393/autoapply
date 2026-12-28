@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 	"gorm.io/gorm"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
@@ -38,10 +39,12 @@ type MatchingService interface {
 	ReviewFit(ctx context.Context, args queue.FitReviewArgs) error
 	MatchJobs(ctx context.Context, jobIds []string, onlyUserId string) httperror.AppError
 	RematchUser(ctx context.Context, userId string) httperror.AppError
+	ReviewBest(ctx context.Context, userId string) httperror.AppError
 
 	// API
 	ListMatches(ctx context.Context, userId string, req ListMatchesRequest) (MatchListResponse, httperror.AppError)
 	GetMatch(ctx context.Context, userId string, id string) (MatchDetailResponse, httperror.AppError)
+	OpenMatch(ctx context.Context, userId string, id string) (MatchDetailResponse, httperror.AppError)
 	ApproveMatch(ctx context.Context, userId string, id string, req ApproveRequest) (MatchResponse, httperror.AppError)
 	RejectMatch(ctx context.Context, userId string, id string) (MatchResponse, httperror.AppError)
 	ListSkipped(ctx context.Context, userId string, req ListSkippedRequest) (SkippedListResponse, httperror.AppError)
@@ -53,6 +56,7 @@ type matchingService struct {
 	repo      repository.Repository
 	jobQueue  queue.JobQueue
 	files     FileDeleter
+	plans     plan.Gate
 	analyzer  Analyzer
 	evaluator Evaluator
 	settings  Settings
@@ -66,12 +70,13 @@ type FileDeleter interface {
 }
 
 func NewMatchingService(
-	repo repository.Repository, jobQueue queue.JobQueue, analyzer Analyzer, files FileDeleter, settings Settings,
+	repo repository.Repository, jobQueue queue.JobQueue, analyzer Analyzer, files FileDeleter, plans plan.Gate, settings Settings,
 ) MatchingService {
 	return &matchingService{
 		repo:     repo,
 		jobQueue: jobQueue,
 		files:    files,
+		plans:    plans,
 		analyzer: analyzer,
 		evaluator: Evaluator{
 			TieMargin: settings.TieMargin, SimilarityFloor: settings.SimilarityFloor, UsdToInr: settings.UsdToInr,
@@ -112,14 +117,19 @@ func (s *matchingService) CancelQueued(ctx context.Context, userId string, db *g
 	return s.repo.UserJobMatchRepository.CancelQueued(ctx, userId, db)
 }
 
+// window numbers the stretch of time now falls in and says when it closes.
+func (s *matchingService) window(length time.Duration) (int64, time.Time) {
+	if length <= 0 {
+		length = time.Second
+	}
+	n := s.now().UnixNano() / int64(length)
+
+	return n, time.Unix(0, (n+1)*int64(length))
+}
+
 func (s *matchingService) queueRematch(ctx context.Context, userId string) httperror.AppError {
 	// run once the debounce window closes, so every change made in it is visible to the job
-	debounce := s.settings.RematchDebounce
-	if debounce <= 0 {
-		debounce = time.Second
-	}
-	window := s.now().UnixNano() / int64(debounce)
-	runAt := time.Unix(0, (window+1)*int64(debounce))
+	window, runAt := s.window(s.settings.RematchDebounce)
 
 	return s.jobQueue.Enqueue(ctx, queue.RematchUserArgs{UserId: userId, Window: window}, &river.InsertOpts{
 		Queue:       queue.QueueUser,

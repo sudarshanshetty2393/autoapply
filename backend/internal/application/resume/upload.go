@@ -11,6 +11,7 @@ import (
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/extractionstatusenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumestateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/versionstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -267,12 +268,7 @@ func (s *resumeService) checkSlots(ctx context.Context, userId string, tx *gorm.
 		return err
 	}
 
-	if count >= int64(s.settings.MaxResumes) {
-		return httperror.NewHTTPError(httperror.CONFLICT,
-			fmt.Sprintf("you can have at most %d resumes; delete one first", s.settings.MaxResumes))
-	}
-
-	return nil
+	return s.plans.Room(ctx, userId, featureenum.RESUMES, count)
 }
 
 // checkFile enforces the size limit and that the bytes really are a PDF.

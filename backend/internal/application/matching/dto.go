@@ -28,11 +28,13 @@ type Settings struct {
 	FocusPoints        float64
 	PickMargin         float64
 	PickMax            int
-	// FitReviewsPerMonth: how many AI fit reviews (resume and job read together) a user gets a month; 0 turns them off.
-	// FitWeight: the review's share of a reviewed match's score (the quick score has the rest).
-	FitReviewsPerMonth int
-	FitWeight          float64
-	FitMaxAttempts     int
+	// FitWeight: the AI review's share of a reviewed match's score (the quick score has the rest).
+	FitWeight      float64
+	FitMaxAttempts int
+	// FirstReviews: a user's best matches that are reviewed ahead of everyone's other reviews, once new matches have been
+	// gathered for ReviewDelay
+	FirstReviews int
+	ReviewDelay  time.Duration
 }
 
 // Analyzer is the LLM router (or a test double).
@@ -109,7 +111,12 @@ type MatchResponse struct {
 	PostedAt        *time.Time                  `json:"postedAt" extensions:"x-nullable"`
 	Job             MatchJob                    `json:"job"`
 	Resume          MatchResume                 `json:"resume"`
-	StatusReason    *string                     `json:"statusReason" extensions:"x-nullable"`
+	// Locked: not opened on a plan that limits it; then only the status, the kind of work, cities and work mode are set
+	Locked bool     `json:"locked"`
+	Kind   string   `json:"kind"`
+	Cities []string `json:"cities"`
+
+	StatusReason *string `json:"statusReason" extensions:"x-nullable"`
 	// Fit is the AI's review of the match's resume against the job (nil until it has read them)
 	Fit       *FitResponse `json:"fit" extensions:"x-nullable"`
 	CreatedAt time.Time    `json:"createdAt"`
@@ -168,6 +175,8 @@ type SkipReasonCount struct {
 }
 
 type SkippedListResponse struct {
+	// Locked: the plan shows only the counts
+	Locked  bool              `json:"locked"`
 	Skipped []SkippedResponse `json:"skipped"`
 	// TitleCounts: jobs skipped for their title are counted, not listed one by one (only a few examples are)
 	TitleCounts []SkipReasonCount `json:"titleCounts"`

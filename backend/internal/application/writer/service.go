@@ -15,8 +15,10 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/printstateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -77,6 +79,7 @@ type writerService struct {
 	files    storage.FileStorage
 	resumes  Resumes
 	printer  Printer
+	plans    plan.Gate
 	settings Settings
 	now      func() time.Time
 
@@ -86,10 +89,10 @@ type writerService struct {
 
 func NewWriterService(
 	repo repository.WrittenResumeRepository, jobQueue queue.JobQueue, files storage.FileStorage, resumes Resumes, printer Printer,
-	settings Settings,
+	plans plan.Gate, settings Settings,
 ) WriterService {
 	return &writerService{
-		repo: repo, jobQueue: jobQueue, files: files, resumes: resumes, printer: printer, settings: settings, now: time.Now,
+		repo: repo, jobQueue: jobQueue, files: files, resumes: resumes, printer: printer, plans: plans, settings: settings, now: time.Now,
 		demands: map[string]demand{},
 	}
 }
@@ -102,7 +105,11 @@ func (s *writerService) List(ctx context.Context, userId string) (ListResponse, 
 	if err != nil {
 		return ListResponse{}, err
 	}
-	out := ListResponse{Resumes: make([]Card, 0, len(rows)), Max: s.settings.MaxDocs}
+	access, err := s.plans.Access(ctx, userId)
+	if err != nil {
+		return ListResponse{}, err
+	}
+	out := ListResponse{Resumes: make([]Card, 0, len(rows)), Max: access.Limit(featureenum.WRITTEN_RESUMES)}
 	for _, w := range rows {
 		out.Resumes = append(out.Resumes, s.card(w))
 	}
@@ -169,12 +176,17 @@ func (s *writerService) create(ctx context.Context, w entity.WrittenResume) (Det
 	w.ID = entity.NewID()
 	score := s.check(ctx, w.UserId, resumetex.Parse(w.Source), w.Target).Score
 	w.Score = &score
-	ok, err := s.repo.Create(ctx, w, s.settings.MaxDocs, nil)
+	access, err := s.plans.Access(ctx, w.UserId)
+	if err != nil {
+		return DetailResponse{}, err
+	}
+	limit := access.Limit(featureenum.WRITTEN_RESUMES)
+	ok, err := s.repo.Create(ctx, w, limit, nil)
 	if err != nil {
 		return DetailResponse{}, err
 	}
 	if !ok {
-		return DetailResponse{}, httperror.NewHTTPError(httperror.CONFLICT, fmt.Sprintf(MsgTooMany, s.settings.MaxDocs))
+		return DetailResponse{}, httperror.NewHTTPError(httperror.PAYMENT_REQUIRED, access.FullText(featureenum.WRITTEN_RESUMES))
 	}
 
 	return s.Get(ctx, w.UserId, w.ID)
@@ -346,7 +358,7 @@ func (s *writerService) demandFor(ctx context.Context, userId string) ([]ats.Key
 	return slices.Clone(d.keywords), d.basis, d.source
 }
 
-// Reword has the AI reword the summary and bullets (one of the day's rewrites; contact details stay here). Lines it
+// Reword has the AI reword the summary and bullets (one of the plan's rewordings; contact details stay here). Lines it
 // leaves alone keep their bold parts. Nothing is saved: the user sees the result in the editor first.
 func (s *writerService) Reword(ctx context.Context, userId string, req RewordRequest) (RewordResponse, httperror.AppError) {
 	if err := s.checkSize(req.Source, req.Target); err != nil {
@@ -496,6 +508,9 @@ func (s *writerService) File(ctx context.Context, userId string, id string) (sto
 
 // Tex is the resume as a LaTeX file for Overleaf, and its file name.
 func (s *writerService) Tex(ctx context.Context, userId string, id string) (string, string, httperror.AppError) {
+	if err := s.plans.Need(ctx, userId, featureenum.TEX_FILE); err != nil {
+		return "", "", err
+	}
 	w, err := s.get(ctx, userId, id)
 	if err != nil {
 		return "", "", err

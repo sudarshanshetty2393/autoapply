@@ -115,6 +115,8 @@ type JobSummary struct {
 type CompanyDetailResponse struct {
 	CompanyResponse
 	Jobs []JobSummary `json:"jobs"`
+	// JobsLocked: the company has open jobs the user hasn't opened, on a plan that limits them
+	JobsLocked bool `json:"jobsLocked"`
 }
 
 type AddCompanyResponse struct {

@@ -8,7 +8,9 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/admin"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/auth"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/extension"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/roleenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 )
@@ -70,6 +72,22 @@ func RequireRole(role roleenum.Role) gin.HandlerFunc {
 
 		if callerRole != role {
 			abortWithError(c, httperror.NewHTTPError(httperror.FORBIDDEN, admin.MsgAdminAccessDenied))
+			return
+		}
+
+		c.Next()
+	}
+}
+
+// RequireFeature allows the request only while the caller's plan has the feature. Use after AuthMiddleware.
+func RequireFeature(plans plan.Gate, feature featureenum.Feature) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userId, err := common.ExtractUserIdFromCtx(c.Request.Context())
+		if err == nil {
+			err = plans.Need(c.Request.Context(), userId, feature)
+		}
+		if err != nil {
+			abortWithError(c, err)
 			return
 		}
 

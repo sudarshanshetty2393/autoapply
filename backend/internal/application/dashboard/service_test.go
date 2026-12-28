@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan/plantest"
+
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/control"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/testutil"
@@ -21,7 +23,7 @@ func TestDashboardForNewUser(t *testing.T) {
 			DefaultActiveHoursStart: "09:00", DefaultActiveHoursEnd: "21:00", DefaultTimezone: "Asia/Kolkata",
 			MaxDailyLimit: 50, MaxPerHourLimit: 15, MaxPerCompanyMonthlyLimit: 20,
 		})
-	svc := NewDashboardService(repo, controls, Settings{ChartDays: 14, ListItems: 5, DefaultTimezone: "Asia/Kolkata"}).(*dashboardService)
+	svc := NewDashboardService(repo, controls, plantest.New(tx), Settings{ChartDays: 14, ListItems: 5, DefaultTimezone: "Asia/Kolkata"}).(*dashboardService)
 	svc.now = func() time.Time { return time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC) }
 
 	got, err := svc.Get(context.Background(), user.ID)

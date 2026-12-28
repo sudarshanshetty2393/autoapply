@@ -20,7 +20,6 @@ const (
 	MsgBuilderNotReady   = "this resume hasn't been read yet; try again in a few minutes"
 	MsgBuilderEmpty      = "add at least one job, project, school or skill"
 	MsgAIBusy            = "the AI is busy right now; try again in a minute, or edit by hand"
-	MsgRewritesUsed      = "you've used today's %d AI rewrites; edit by hand, or try again tomorrow"
 	MsgPreviewFailed     = "the preview couldn't be drawn"
 	MsgRenderFailed      = "building the PDF failed; save again to retry"
 	MsgDraftNotPrinted   = "the new version's PDF isn't ready yet; confirm it in a moment"

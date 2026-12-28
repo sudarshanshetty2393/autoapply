@@ -19,6 +19,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/onboarding"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
@@ -52,6 +53,7 @@ type Services struct {
 	MaintenanceService  maintenance.MaintenanceService
 	OnboardingService   onboarding.OnboardingService
 	DashboardService    dashboard.DashboardService
+	PlanService         plan.PlanService
 
 	AuthSettings     auth.Settings
 	ResumeSettings   resume.Settings
@@ -84,22 +86,25 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		repository.Transactor,
 	)
 
+	planService := plan.NewPlanService(repository.PlanRepository, infraServices.JobQueue, infraServices.PlanSettings)
+
 	// matching listens to crawls, settings and resume changes, so it is built first
 	matchingService := matching.NewMatchingService(repository, infraServices.JobQueue, infraServices.LLMRouter,
-		infraServices.FileStorage, infraServices.MatchingSettings)
+		infraServices.FileStorage, planService, infraServices.MatchingSettings)
 
 	profileService := profile.NewProfileService(repository.ProfileRepository)
 	answerService := answer.NewAnswerService(repository.AnswerRepository, infraServices.MaxAnswerLength)
 	skillYearService := skillyear.NewSkillYearService(repository.SkillYearRepository, repository.Transactor, infraServices.MaxSkillYears)
 
-	resumeService := newResumeService(repository, infraServices, matchingService)
+	resumeService := newResumeService(repository, infraServices, matchingService, planService)
 	tailorService := tailor.NewTailorService(repository, infraServices.JobQueue, infraServices.FileStorage, infraServices.LLMRouter,
-		resumeService, browser.PDFPrinter{Pool: infraServices.BrowserPool}, infraServices.TailorSettings)
+		resumeService, browser.PDFPrinter{Pool: infraServices.BrowserPool}, planService, infraServices.TailorSettings)
 
 	discoverService := discover.NewDiscoverService(repository, infraServices.JobQueue, infraServices.LLMRouter, matchingService,
-		infraServices.ApplierRegistry, resumeService, infraServices.FileStorage, infraServices.DiscoverSettings)
+		infraServices.ApplierRegistry, resumeService, infraServices.FileStorage, planService, infraServices.DiscoverSettings)
 
-	searchService := searchprofile.NewSearchProfileService(repository.SearchProfileRepository, matchingService, infraServices.SearchSettings)
+	searchService := searchprofile.NewSearchProfileService(repository.SearchProfileRepository, matchingService, planService,
+		infraServices.SearchSettings)
 
 	controlService := control.NewControlService(
 		repository.UserControlsRepository,
@@ -120,10 +125,9 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		infraServices.SourceRegistry,
 		infraServices.ApplierRegistry,
 		matchingService,
+		planService,
 		infraServices.CompanySettings,
 	)
-
-	jobService := job.NewJobService(repository.JobRepository, repository.CompanyRepository)
 
 	services := Services{
 		HealthService:    healthService,
@@ -136,9 +140,10 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		SearchService:    searchService,
 		ControlService:   controlService,
 		CompanyService:   companyService,
-		JobService:       jobService,
+		JobService:       job.NewJobService(repository.JobRepository, repository.CompanyRepository, planService),
 		MatchingService:  matchingService,
 		TailorService:    tailorService,
+		PlanService:      planService,
 		AuthSettings:     infraServices.AuthSettings,
 		ResumeSettings:   infraServices.ResumeSettings,
 		TailorSettings:   infraServices.TailorSettings,
@@ -150,10 +155,6 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 	}
 	addApplyServices(&services, repository, infraServices, controlService)
 	addSupportServices(&services, repository, infraServices)
-	services.WriterSettings = infraServices.WriterSettings
-	services.WriterService = writer.NewWriterService(repository.WrittenResumeRepository, infraServices.JobQueue, infraServices.FileStorage,
-		resumeService, browser.PDFPrinter{Pool: infraServices.BrowserPool}, infraServices.WriterSettings)
-	services.DashboardService = dashboard.NewDashboardService(repository, controlService, infraServices.DashboardSettings)
 
 	return services
 }
@@ -178,6 +179,10 @@ func newApplyService(
 
 // addSupportServices adds the small services that don't depend on the others.
 func addSupportServices(s *Services, repository repository.Repository, infraServices InfraServices) {
+	s.WriterSettings = infraServices.WriterSettings
+	s.WriterService = writer.NewWriterService(repository.WrittenResumeRepository, infraServices.JobQueue, infraServices.FileStorage,
+		s.ResumeService, browser.PDFPrinter{Pool: infraServices.BrowserPool}, s.PlanService, infraServices.WriterSettings)
+	s.DashboardService = dashboard.NewDashboardService(repository, s.ControlService, s.PlanService, infraServices.DashboardSettings)
 	s.MaintenanceService = maintenance.NewMaintenanceService(repository, infraServices.FileStorage, infraServices.CleanupSettings)
 	s.OnboardingService = onboarding.NewOnboardingService(repository)
 }
@@ -186,14 +191,15 @@ func addSupportServices(s *Services, repository repository.Repository, infraServ
 func addApplyServices(s *Services, repository repository.Repository, infraServices InfraServices, controls control.ControlService) {
 	s.HistoryService = history.NewHistoryService(repository, controls, infraServices.FileStorage, infraServices.HistorySettings)
 	s.NotificationService = notification.NewNotificationService(
-		repository, infraServices.JobQueue, infraServices.TelegramClient, infraServices.NotifySettings)
+		repository, infraServices.JobQueue, infraServices.TelegramClient, s.PlanService, infraServices.NotifySettings)
 	s.ApplyService = newApplyService(repository, infraServices, controls, s.HistoryService, s.NotificationService)
-	s.ExtensionService = extension.NewExtensionService(repository, infraServices.ExtensionSettings)
+	s.ExtensionService = extension.NewExtensionService(repository, s.PlanService, infraServices.ExtensionSettings)
 }
 
 // newResumeService wires resumes with what they read from (storage, PDF tools, AI), match against and print with.
 func newResumeService(
 	repository repository.Repository, infraServices InfraServices, matchingService matching.MatchingService,
+	plans plan.Gate,
 ) resume.ResumeService {
 	return resume.NewResumeService(
 		repository.ResumeRepository,
@@ -205,7 +211,7 @@ func newResumeService(
 		repository.SkillDemandRepository,
 		repository.SearchProfileRepository,
 		repository.ProfileRepository,
-		repository.FeatureUsageRepository,
+		plans,
 		browser.PDFPrinter{Pool: infraServices.BrowserPool},
 		infraServices.PdfExtractor,
 		infraServices.LLMRouter,

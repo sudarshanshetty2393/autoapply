@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 )
 
@@ -27,7 +28,13 @@ func NewJobController(jobService JobService) *JobController {
 // @Failure 404 {object} map[string]interface{} "Not found"
 // @Router /api/v1/jobs/{id} [get]
 func (jc *JobController) GetJob(c *gin.Context) httperror.AppError {
-	resp, err := jc.jobService.GetJob(c.Request.Context(), c.Param("id"))
+	ctx := c.Request.Context()
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	resp, err := jc.jobService.GetJob(ctx, userId, c.Param("id"))
 	if err != nil {
 		return err
 	}

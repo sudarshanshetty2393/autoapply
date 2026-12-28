@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river"
 	"gorm.io/gorm"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/notificationkindenum"
@@ -54,17 +55,20 @@ type notificationService struct {
 	repo     repository.Repository
 	jobQueue queue.JobQueue
 	telegram telegram.TelegramClient
+	plans    plan.Gate
 	settings Settings
 	now      func() time.Time
 }
 
 func NewNotificationService(
-	repo repository.Repository, jobQueue queue.JobQueue, telegramClient telegram.TelegramClient, settings Settings,
+	repo repository.Repository, jobQueue queue.JobQueue, telegramClient telegram.TelegramClient, plans plan.Gate,
+	settings Settings,
 ) NotificationService {
 	return &notificationService{
 		repo:     repo,
 		jobQueue: jobQueue,
 		telegram: telegramClient,
+		plans:    plans,
 		settings: settings,
 		now:      time.Now,
 	}

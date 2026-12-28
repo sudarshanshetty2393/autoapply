@@ -31,7 +31,7 @@ type Repository struct {
 	UserJobMatchRepository UserJobMatchRepository
 	FitReviewRepository    FitReviewRepository
 	SkillDemandRepository  SkillDemandRepository
-	FeatureUsageRepository FeatureUsageRepository
+	PlanRepository         PlanRepository
 	SkippedJobRepository   SkippedJobRepository
 	PeriodicRunRepository  PeriodicRunRepository
 
@@ -75,7 +75,7 @@ func NewRepository(db *gorm.DB) Repository {
 		UserJobMatchRepository: NewUserJobMatchRepository(db),
 		FitReviewRepository:    NewFitReviewRepository(db),
 		SkillDemandRepository:  NewSkillDemandRepository(db),
-		FeatureUsageRepository: NewFeatureUsageRepository(db),
+		PlanRepository:         NewPlanRepository(db),
 		SkippedJobRepository:   NewSkippedJobRepository(db),
 		PeriodicRunRepository:  NewPeriodicRunRepository(db),
 

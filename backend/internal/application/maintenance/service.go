@@ -26,7 +26,7 @@ type Settings struct {
 	SkipCountKeep    time.Duration
 	// TrimBatch: job texts stored before filler was stripped at crawl time are stripped this many per run
 	TrimBatch int
-	// UsageKeep: daily feature use counts go after this
+	// UsageKeep: credits spent go after this
 	UsageKeep time.Duration
 	// TailoredKeep: a tailored resume of a match that was rejected, stopped or expired is deleted after this
 	TailoredKeep  time.Duration
@@ -128,7 +128,7 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 		return result, err
 	}
 
-	if result.Usage, err = s.repo.FeatureUsageRepository.DeleteBefore(ctx, now.Add(-s.settings.UsageKeep), nil); err != nil {
+	if result.Usage, err = s.repo.PlanRepository.DeleteBefore(ctx, now.Add(-s.settings.UsageKeep), nil); err != nil {
 		return result, err
 	}
 
@@ -143,7 +143,7 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 	}
 
 	logger.GetLogger().InfoCtx(ctx, "cleanup: %d sessions, %d notifications, %d extension tokens, %d link codes removed; "+
-		"%d queue items expired; %d expired matches, %d closed jobs, %d unused job readings, %d skip records, %d usage days and "+
+		"%d queue items expired; %d expired matches, %d closed jobs, %d unused job readings, %d skip records, %d old credits and "+
 		"%d unused tailored resumes deleted; %d job texts trimmed",
 		result.Sessions, result.Notifications, result.Tokens, result.LinkCodes, result.QueueItems, result.Matches, result.Jobs, result.Analyses,
 		result.Skips, result.Usage, result.Tailored, result.TrimmedTexts)

@@ -38,6 +38,7 @@ type Config struct {
 	Dashboard             DashboardConfig
 	Discover              DiscoverConfig
 	Writer                WriterConfig
+	Plan                  PlanConfig
 }
 
 type DBConfig struct {
@@ -95,7 +96,6 @@ type BackupConfig struct {
 }
 
 type ResumeConfig struct {
-	MaxResumes            int    `default:"5"`
 	MaxFileSizeMB         int    `default:"2"`
 	LockHours             int    `default:"24"`
 	MaxNameLength         int    `default:"60"`
@@ -122,9 +122,7 @@ type ResumeConfig struct {
 	AtsMaxScore            int `default:"86"`
 	AtsStrongFrom          int `default:"75"`
 	AtsAlmostFrom          int `default:"60"`
-	BuilderRewritesPerDay  int `default:"5"`   // AI rewrites in the resume builder per user per day (per plan later)
 	BuilderMaxBodyKB       int `default:"256"` // largest builder preview or save request
-	TailorsPerDay          int `default:"10"`  // resumes tailored for a job per user per day (per plan later)
 	TailorPrintMaxAttempts int `default:"3"`   // tries at printing an approved tailored resume
 }
 
@@ -171,7 +169,6 @@ type SearchConfig struct {
 	DefaultWeightMustHave     int     `default:"40"`
 	DefaultWeightNiceToHave   int     `default:"15"`
 	DefaultWeightSimilarity   int     `default:"15"`
-	MaxSearchProfiles         int     `default:"5"`
 	MaxListItems              int     `default:"50"`
 	MaxFreshnessDays          int     `default:"90"`
 }
@@ -287,11 +284,12 @@ type MatchConfig struct {
 	FocusPoints         float64 `default:"15"` // most points a resume's focus (role, main stack) adds when picking a resume
 	ResumePickMargin    float64 `default:"10"` // resumes this close are a close call: the AI picks among them
 	ResumePickMax       int     `default:"4"`  // at most this many resumes are offered to the AI
-	// the AI reads the resume and the job together for matches that pass every filter: this many a month per user
-	// (0: off), weighted FitWeight in the match's score
-	FitReviewsPerMonth int     `default:"300"`
-	FitWeight          float64 `default:"0.5"`
-	FitMaxAttempts     int     `default:"3"`
+	// the AI reads the resume and the job together for matches that pass every filter (how many: PLAN_AIREVIEWS),
+	// weighted FitWeight in the match's score
+	FitWeight       float64 `default:"0.5"`
+	FitMaxAttempts  int     `default:"3"`
+	FirstReviews    int     `default:"10"` // each user's best matches are reviewed ahead of everyone's other reviews
+	ReviewDelaySecs int     `default:"60"` // new matches are gathered this long, so the best are reviewed first
 }
 
 // BrowserConfig sizes the headless Chrome pool used to fill application forms.
@@ -406,7 +404,7 @@ type CleanupConfig struct {
 	SkipKeepDays         int `default:"7"`     // skip records not updated for this long are deleted
 	SkipCountKeepDays    int `default:"30"`    // daily counts of title skips are kept this long
 	TrimBatch            int `default:"10000"` // job texts stored before filler stripping are stripped this many per run
-	UsageKeepDays        int `default:"60"`    // daily counts of feature use (AI rewrites…) are kept this long
+	UsageKeepDays        int `default:"365"`   // credits spent (and so which jobs were opened) are kept this long
 	TailoredKeepDays     int `default:"7"`     // tailored resumes of rejected, stopped or expired matches go after this
 	TailoredBatch        int `default:"200"`   // tailored resumes deleted per cleanup run
 	ExpiredMatchKeepDays int `default:"14"`    // matches of closed jobs the user never acted on are deleted after this
@@ -417,13 +415,11 @@ type DiscoverConfig struct {
 	DefaultDays  int `default:"30"`    // posted within this many days unless the user picks another
 	SeenDays     int `default:"14"`    // jobs their board hasn't shown for this long are left out
 	PageSize     int `default:"20"`    // jobs per page
-	DraftsPerDay int `default:"15"`    // AI cover letters, answers and messages per user per day (per plan later)
 	MaxTextChars int `default:"20000"` // longest pasted job description that is read
 }
 
-// WriterConfig limits the resume writer (its AI rewords count as RESUME_BUILDERREWRITESPERDAY).
+// WriterConfig limits the resume writer (how many resumes and AI rewords: PLAN_WRITTENRESUMES, PLAN_REWORDING).
 type WriterConfig struct {
-	MaxDocs          int `default:"20"`    // resumes a user can write
 	MaxSourceKB      int `default:"64"`    // longest source of one
 	MaxTargetChars   int `default:"20000"` // longest pasted job description to score against
 	DemandMinutes    int `default:"10"`    // how long the skills a user's jobs ask for are reused between previews
@@ -473,4 +469,35 @@ func NewConfig() (*Config, error) {
 	c = loadedConfig
 
 	return c, nil
+}
+
+// PlanConfig is what each plan gives, as "Free,Pro,Pro+": -1 is no limit, 0 is not in the plan.
+type PlanConfig struct {
+	// credits, refilled each period
+	JobViews   string `default:"50,-1,-1"` // jobs opened in Find jobs
+	MatchViews string `default:"10,-1,-1"` // matches opened
+	Tailoring  string `default:"3,30,85"`  // jobs a resume is tailored for
+	Messages   string `default:"0,10,30"`  // jobs referral messages, cover letters and answers are written for
+	AiReviews  string `default:"20,150,300"`
+	JobChecks  string `default:"3,-1,-1"` // pasted jobs
+	Rewording  string `default:"0,30,60"`
+	// how many at once
+	Resumes        string `default:"1,5,5"`
+	WrittenResumes string `default:"1,5,5"`
+	Searches       string `default:"1,3,5"`
+	Follows        string `default:"0,25,-1"`
+	// in the plan (1) or not (0)
+	Extension    string `default:"0,1,1"`
+	JobReview    string `default:"0,1,1"`
+	Referrals    string `default:"0,1,1"`
+	SkippedJobs  string `default:"0,1,1"`
+	AlertDetails string `default:"0,1,1"`
+	TexFile      string `default:"0,1,1"`
+	AddCompany   string `default:"0,1,1"`
+
+	TailorTries    int `default:"2"`   // tailorings of one job on one credit
+	MessageTries   int `default:"3"`   // messages about one job on one credit
+	JobViewsPerDay int `default:"300"` // jobs anyone but an admin can open in a day (0: any number)
+	PeriodDays     int `default:"30"`  // how often a paid plan's credits refill (Free: with the calendar month)
+	MaxDays        int `default:"366"` // longest an admin gives a plan for
 }

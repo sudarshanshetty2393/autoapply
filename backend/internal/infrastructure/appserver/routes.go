@@ -23,6 +23,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/onboarding"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
@@ -30,6 +31,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skillyear"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/writer"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/roleenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/errorreport"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -51,6 +53,7 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	adminGroup := v1.Group("/admin", authMiddleware, RequireRole(roleenum.ADMIN))
 	registerAdminRoutes(adminGroup, s.AdminService)
 	registerAdminCompanyRoutes(adminGroup, s.CompanyService)
+	registerAdminPlanRoutes(adminGroup, s.PlanService)
 
 	// everything below needs a logged-in user
 	user := v1.Group("", authMiddleware, RateLimitByUser(s.RateLimit))
@@ -73,9 +76,11 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	user.GET("/onboarding", wrapHandler(onboarding.NewOnboardingController(s.OnboardingService).GetStatus))
 	registerNotificationRoutes(user, s.NotificationService)
 	registerExtensionTokenRoutes(user, s.ExtensionService, s.ApplyService)
+	user.GET("/plan", wrapHandler(plan.NewPlanController(s.PlanService).Get))
 
-	// the browser extension: an extension token or the session cookie
-	ext := v1.Group("/extension", ExtensionAuthMiddleware(s.AuthService, s.ExtensionService), RateLimitByUser(s.RateLimit))
+	// the browser extension: an extension token or the session cookie, and a plan that has it at every call
+	ext := v1.Group("/extension", ExtensionAuthMiddleware(s.AuthService, s.ExtensionService), RateLimitByUser(s.RateLimit),
+		RequireFeature(s.PlanService, featureenum.EXTENSION))
 	registerExtensionRoutes(ext, s.ExtensionService, s.ApplyService)
 }
 
@@ -172,6 +177,7 @@ func registerMatchingRoutes(user *gin.RouterGroup, s matching.MatchingService, a
 
 	user.GET("/jobs/matched", wrapHandler(ctrl.ListMatches))
 	user.GET("/jobs/matched/:id", wrapHandler(ctrl.GetMatch))
+	user.POST("/jobs/matched/:id/open", wrapHandler(ctrl.OpenMatch))
 	user.POST("/jobs/matched/:id/approve", wrapHandler(ctrl.ApproveMatch))
 	user.POST("/jobs/matched/:id/reject", wrapHandler(ctrl.RejectMatch))
 	user.GET("/jobs/skipped", wrapHandler(ctrl.ListSkipped))
@@ -195,6 +201,13 @@ func registerAdminCompanyRoutes(adminGroup *gin.RouterGroup, s company.CompanySe
 	adminGroup.POST("/companies/:id/crawl", wrapHandler(ctrl.CrawlNow))
 }
 
+func registerAdminPlanRoutes(adminGroup *gin.RouterGroup, s plan.PlanService) {
+	ctrl := plan.NewPlanController(s)
+
+	adminGroup.GET("/plans", wrapHandler(ctrl.List))
+	adminGroup.POST("/users/:id/plan", wrapHandler(ctrl.Set))
+}
+
 func registerJobRoutes(user *gin.RouterGroup, s job.JobService) {
 	ctrl := job.NewJobController(s)
 
@@ -206,6 +219,7 @@ func registerDiscoverRoutes(user *gin.RouterGroup, s discover.DiscoverService, s
 
 	user.GET("/discover/jobs", wrapHandler(ctrl.List))
 	user.GET("/discover/jobs/:id", wrapHandler(ctrl.Get))
+	user.POST("/discover/jobs/:id/open", wrapHandler(ctrl.Open))
 	user.POST("/discover/jobs/:id/save", wrapHandler(ctrl.Save))
 	user.POST("/discover/jobs/:id/unsave", wrapHandler(ctrl.Unsave))
 	user.POST("/discover/jobs/:id/pick", wrapHandler(ctrl.Pick))

@@ -154,7 +154,7 @@ func (dc *DiscoverController) Pick(c *gin.Context) httperror.AppError {
 }
 
 // @Summary Have the AI read my resume against the job
-// @Description Counted in the monthly fit reviews.
+// @Description One of the plan's AI reviews.
 // @Tags Find jobs
 // @Produce json
 // @Param id path string true "Job id"
@@ -168,6 +168,30 @@ func (dc *DiscoverController) Review(c *gin.Context) httperror.AppError {
 	}
 
 	resp, err := dc.discoverService.Review(ctx, userId, c.Param("id"))
+	if err != nil {
+		return err
+	}
+	c.JSON(http.StatusOK, resp)
+
+	return nil
+}
+
+// @Summary Open a job
+// @Description On a plan that limits jobs, uses one of the period's job views; opening it again is free.
+// @Tags Find jobs
+// @Produce json
+// @Param id path string true "Job id"
+// @Success 200 {object} DetailResponse "The job in full"
+// @Failure 402 {object} map[string]interface{} "No job views left"
+// @Router /api/v1/discover/jobs/{id}/open [post]
+func (dc *DiscoverController) Open(c *gin.Context) httperror.AppError {
+	ctx := c.Request.Context()
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	resp, err := dc.discoverService.Open(ctx, userId, c.Param("id"))
 	if err != nil {
 		return err
 	}

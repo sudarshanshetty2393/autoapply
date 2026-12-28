@@ -11,13 +11,11 @@ type Settings struct {
 	DefaultDays  int
 	SeenDays     int // jobs their board hasn't shown for this long are left out
 	PageSize     int
-	DraftsPerDay int
 	MaxTextChars int
 	FitWeight    float64 // the AI review's share of a reviewed job's score
 	WebBaseURL   string
 	AlertMinFit  int // the lowest fit an alert about a followed company names
 	AlertJobs    int // jobs named in one alert
-	Location     *time.Location
 }
 
 // ListRequest is a Find jobs search. Mine narrows it to the kinds of work, places and years of the user's own search.
@@ -41,7 +39,11 @@ type ListRequest struct {
 
 // JobCard is one job in the list.
 type JobCard struct {
-	Id          string      `json:"id"`
+	Id string `json:"id"`
+	// Locked: not opened on a plan that limits it; then only the kind of work, cities, work mode, age and fit are set
+	Locked      bool        `json:"locked"`
+	Kind        string      `json:"kind"`   // a job category, SOFTWARE or ""; only when locked
+	Cities      []string    `json:"cities"` // only when locked
 	Title       string      `json:"title"`
 	Company     string      `json:"company"`
 	CompanyId   string      `json:"companyId"`
@@ -95,7 +97,8 @@ type DetailResponse struct {
 	BotCanFill  bool         `json:"botCanFill"` // the bot can fill this job's form
 	Review      *Review      `json:"review" extensions:"x-nullable"`
 	CanReview   bool         `json:"canReview"`
-	DraftsLeft  int          `json:"draftsLeft"`
+	DraftsLeft  int          `json:"draftsLeft"` // credits; -1: no limit
+	DraftTries  int          `json:"draftTries"` // drafts still free for this job
 	ResumeName  string       `json:"resumeName"`
 	ContactName string       `json:"contactName"`
 }
@@ -134,8 +137,9 @@ type DraftRequest struct {
 type DraftResponse struct {
 	Subject    string   `json:"subject"`
 	Body       string   `json:"body"`
-	Removed    []string `json:"removed"` // sentences the fact check took out
-	DraftsLeft int      `json:"draftsLeft"`
+	Removed    []string `json:"removed"`    // sentences the fact check took out
+	DraftsLeft int      `json:"draftsLeft"` // credits; -1: no limit
+	DraftTries int      `json:"draftTries"` // drafts still free for this job
 }
 
 type PickResponse struct {

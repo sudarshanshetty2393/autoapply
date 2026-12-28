@@ -6,6 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan/plantest"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
+
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/applymodeenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
@@ -29,8 +32,8 @@ func TestBlendFit(t *testing.T) {
 	}
 }
 
-func TestApplyFitScoresWithoutDroppingAndCountsReviews(t *testing.T) {
-	s := &matchingService{settings: Settings{FitWeight: 0.5}}
+func TestApplyFitScoresWithoutDropping(t *testing.T) {
+	s := &matchingService{settings: Settings{FitWeight: 0.5}, analyzer: &fitAnalyzer{}}
 	c := candidate()
 	c.Job.ID = "J1"
 	p := profile()
@@ -40,16 +43,12 @@ func TestApplyFitScoresWithoutDroppingAndCountsReviews(t *testing.T) {
 	}
 
 	// a job far from the resume stays a match but doesn't spend one of the month's reviews
-	u.Reviews, u.ReviewsLeft = map[string]entity.FitReview{}, 1
-	if s.applyFit(c, scored(20), p, u) || u.ReviewsLeft != 1 {
-		t.Fatalf("a weak job asked for a review (left %d)", u.ReviewsLeft)
+	u.Reviews = map[string]entity.FitReview{}
+	if s.applyFit(c, scored(20), p, u) {
+		t.Fatal("a weak job asked for a review")
 	}
-	// a closer one asks for a review while they last
-	if !s.applyFit(c, scored(70), p, u) || u.ReviewsLeft != 0 {
-		t.Fatalf("no review asked, left %d", u.ReviewsLeft)
-	}
-	if s.applyFit(c, scored(70), p, u) {
-		t.Error("asked for a review with none left this month")
+	if !s.applyFit(c, scored(70), p, u) {
+		t.Fatal("no review asked")
 	}
 
 	// a review moves the score, down or up, and is kept on the outcome
@@ -136,9 +135,15 @@ func TestFitReviewFlow(t *testing.T) {
 	// with the AI and reviews to spare, re-matching asks for a review of the match
 	ai := &fitAnalyzer{review: llm.FitReview{Score: 40, Verdict: llm.FitWeak, Reasons: []string{"Go and Kafka"}, Gaps: []string{"No Kubernetes"}}}
 	f.svc.analyzer = ai
-	f.svc.settings.FitReviewsPerMonth, f.svc.settings.FitWeight = 2, 0.5
+	f.svc.settings.FitWeight = 0.5
 	if err := f.svc.MatchJobs(ctx, []string{f.jobs["good"].ID}, f.user.ID); err != nil {
 		t.Fatal(err)
+	}
+	if !slices.Contains(f.q.Kinds(), queue.KindReviewBest) || slices.Contains(f.q.Kinds(), queue.KindFitReview) {
+		t.Fatalf("the best matches must be picked first: %v", f.q.Kinds())
+	}
+	if err := f.svc.ReviewBest(ctx, f.user.ID); err != nil {
+		t.Fatal(err.Message)
 	}
 	if !slices.Contains(f.q.Kinds(), queue.KindFitReview) {
 		t.Fatalf("no fit review queued: %v", f.q.Kinds())
@@ -170,7 +175,7 @@ func TestFitReviewFlow(t *testing.T) {
 	}
 
 	// with the month's reviews used up, nothing is asked
-	f.svc.settings.FitReviewsPerMonth = 1
+	f.svc.plans = plantest.With(f.tx, plantest.Only(featureenum.AI_REVIEWS, 1))
 	other := queue.FitReviewArgs{UserId: f.user.ID, JobId: f.jobs["java"].ID, ResumeVersionId: args.ResumeVersionId}
 	if err := f.svc.ReviewFit(ctx, other); err != nil || ai.calls != 1 {
 		t.Errorf("over the limit: err %v, AI calls %d", err, ai.calls)

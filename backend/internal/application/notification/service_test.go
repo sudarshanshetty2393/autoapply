@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan/plantest"
+
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/attemptstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/controlstateenum"
@@ -72,7 +74,7 @@ func TestLinkAlertsAndSummary(t *testing.T) {
 	ctx := context.Background()
 	user := testutil.CreateUser(t, tx, "notify@example.test")
 
-	svc := NewNotificationService(repo, q, tg, Settings{
+	svc := NewNotificationService(repo, q, tg, plantest.New(tx), Settings{
 		BotEnabled: true, LinkCodeTTL: 10 * time.Minute, SendMaxAttempts: 5, DefaultDailySummary: true, DefaultSummaryHour: 21,
 		DefaultOnQueue: true, DefaultOnFailure: true, DefaultTimezone: "Asia/Kolkata",
 	}).(*notificationService)

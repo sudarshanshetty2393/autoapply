@@ -17,10 +17,12 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/company"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/ctcsourceenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/experiencebandenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/jobstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/resumepickenum"
@@ -34,17 +36,12 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/skills"
 )
 
-// FeatureDraft is the metered name of one AI draft.
-const FeatureDraft = "job_draft"
-
 const (
 	MsgJobNotFound  = "job not found"
 	MsgJobClosed    = "this job has closed"
 	MsgNeedResume   = "confirm a resume and its skills first, so jobs can be checked against it"
 	MsgNotRead      = "your resume hasn't been read yet; try again in a few minutes"
 	MsgAIBusy       = "the AI is busy right now; try again in a minute"
-	MsgDraftsUsed   = "you've used today's %d drafts; try again tomorrow"
-	MsgReviewsUsed  = "you've used this month's AI reviews; the quick score still works for every job"
 	MsgPasteText    = "we don't have this job yet; paste its description to check it"
 	MsgTextTooShort = "paste the whole job description (at least a few lines)"
 
@@ -56,6 +53,7 @@ const (
 type DiscoverService interface {
 	List(ctx context.Context, userId string, req ListRequest) (ListResponse, httperror.AppError)
 	Get(ctx context.Context, userId string, jobId string) (DetailResponse, httperror.AppError)
+	Open(ctx context.Context, userId string, jobId string) (DetailResponse, httperror.AppError)
 	Save(ctx context.Context, userId string, jobId string, saved bool) httperror.AppError
 	Follow(ctx context.Context, userId string, companyId string, follow bool) httperror.AppError
 	Followed(ctx context.Context, userId string) (FollowedResponse, httperror.AppError)
@@ -100,17 +98,18 @@ type discoverService struct {
 	handlers Handlers
 	resumes  Resumes
 	files    Files
+	plans    plan.Gate
 	settings Settings
 	now      func() time.Time
 }
 
 func NewDiscoverService(
 	repo repository.Repository, jobQueue queue.JobQueue, ai AI, reviewer Reviewer, handlers Handlers, resumes Resumes,
-	files Files, settings Settings,
+	files Files, plans plan.Gate, settings Settings,
 ) DiscoverService {
 	return &discoverService{
 		repo: repo, jobQueue: jobQueue, ai: ai, reviewer: reviewer, handlers: handlers, resumes: resumes, files: files,
-		settings: settings, now: time.Now,
+		plans: plans, settings: settings, now: time.Now,
 	}
 }
 
@@ -157,6 +156,13 @@ func (s *discoverService) List(ctx context.Context, userId string, req ListReque
 	filter, err := s.filter(ctx, userId, req)
 	if err != nil {
 		return ListResponse{}, err
+	}
+	access, err := s.plans.Access(ctx, userId)
+	if err != nil {
+		return ListResponse{}, err
+	}
+	if !access.All(featureenum.JOB_VIEWS) { // a search by company must not tell whose the locked jobs are
+		filter.OpenedBy = userId
 	}
 	p, _, ready, err := s.person(ctx, userId)
 	if err != nil {
@@ -340,6 +346,11 @@ func (s *discoverService) cards(ctx context.Context, userId string, rows []score
 		return nil, err
 	}
 
+	opened, err := s.plans.Opened(ctx, userId, featureenum.JOB_VIEWS, ids)
+	if err != nil {
+		return nil, err
+	}
+
 	jobById, nameById := map[string]entity.Job{}, map[string]string{}
 	for _, j := range jobs {
 		jobById[j.ID] = j
@@ -354,17 +365,33 @@ func (s *discoverService) cards(ctx context.Context, userId string, rows []score
 		if !ok {
 			continue
 		}
+		if !opened.Has(j.ID) {
+			out = append(out, lockedCard(j, r.score))
+			continue
+		}
 		out = append(out, card(j, nameById[j.CompanyId], r.score, saved[j.ID], matches[j.ID]))
 	}
 
 	return out, nil
 }
 
-func card(j entity.Job, companyName string, sc score, saved bool, m entity.UserJobMatch) JobCard {
-	posted := j.FirstSeenAt
-	if j.PostedAt != nil {
-		posted = *j.PostedAt
+// lockedCard is all that is sent of a job that isn't opened: nothing that names the company or the posting.
+func lockedCard(j entity.Job, sc score) JobCard {
+	return JobCard{
+		Id: j.ID, Locked: true, Kind: plan.KindOf(j.Kinds, j.Software), Cities: plan.CityLabels(j.Cities), WorkMode: j.WorkMode,
+		Fit: sc.total, FitLabel: label(sc.total), PostedAt: postedAt(j), Locations: []string{}, Have: []string{}, Missing: []string{},
 	}
+}
+
+func postedAt(j entity.Job) time.Time {
+	if j.PostedAt != nil {
+		return *j.PostedAt
+	}
+
+	return j.FirstSeenAt
+}
+
+func card(j entity.Job, companyName string, sc score, saved bool, m entity.UserJobMatch) JobCard {
 	locations := []string(j.Locations)
 	if locations == nil {
 		locations = []string{}
@@ -373,8 +400,8 @@ func card(j entity.Job, companyName string, sc score, saved bool, m entity.UserJ
 	return JobCard{
 		Id: j.ID, Title: j.Title, Company: companyName, CompanyId: j.CompanyId, Locations: locations, WorkMode: j.WorkMode,
 		ExpMin: j.ExpMin, ExpMax: j.ExpMax, SalaryMin: j.SalaryMin, SalaryMax: j.SalaryMax, Currency: j.SalaryCurrency,
-		Period: j.SalaryPeriod, PostedAt: posted, ApplyURL: j.ApplyURL, ATS: j.ATS, Fit: sc.total, FitLabel: label(sc.total),
-		Have: sc.have, Missing: sc.missing, Saved: saved, MatchId: m.ID, MatchStatus: string(m.Status),
+		Period: j.SalaryPeriod, PostedAt: postedAt(j), ApplyURL: j.ApplyURL, ATS: j.ATS, Fit: sc.total, FitLabel: label(sc.total),
+		Have: sc.have, Missing: sc.missing, Cities: []string{}, Saved: saved, MatchId: m.ID, MatchStatus: string(m.Status),
 	}
 }
 
@@ -423,6 +450,20 @@ func (s *discoverService) Get(ctx context.Context, userId string, jobId string) 
 	if err != nil {
 		return DetailResponse{}, err
 	}
+	opened, err := s.plans.Opened(ctx, userId, featureenum.JOB_VIEWS, []string{jobId})
+	if err != nil {
+		return DetailResponse{}, err
+	}
+	if !opened.Has(jobId) {
+		return s.lockedDetail(ctx, *j, p, ready), nil
+	}
+	if err := s.plans.Show(ctx, userId, featureenum.JOB_VIEWS, jobId); err != nil {
+		return DetailResponse{}, err
+	}
+	access, err := s.plans.Access(ctx, userId)
+	if err != nil {
+		return DetailResponse{}, err
+	}
 	saved, err := s.repo.SavedJobRepository.Among(ctx, userId, []string{jobId}, nil)
 	if err != nil {
 		return DetailResponse{}, err
@@ -433,7 +474,10 @@ func (s *discoverService) Get(ctx context.Context, userId string, jobId string) 
 	}
 
 	sc, checks := score{have: []string{}, missing: []string{}}, []Check{}
-	resp := DetailResponse{People: s.people(ctx, userId, *j, companyName)}
+	resp := DetailResponse{People: []PeopleLink{}}
+	if access.Has(featureenum.REFERRALS) {
+		resp.People = s.people(ctx, userId, *j, companyName)
+	}
 	if ready {
 		b := s.jobBrief(ctx, *j)
 		sc = p.score(b)
@@ -442,9 +486,9 @@ func (s *discoverService) Get(ctx context.Context, userId string, jobId string) 
 			resp.Review = &Review{Score: r.Score, Verdict: r.Verdict, Reasons: nonNil(r.Reasons), Gaps: nonNil(r.Gaps)}
 			sc = sc.withReview(r.Score, s.settings.FitWeight)
 		}
-		resp.CanReview = resp.Review == nil && s.ai.HasLLM()
+		resp.CanReview = resp.Review == nil && s.ai.HasLLM() && access.Has(featureenum.JOB_REVIEW)
 	}
-	used, err := s.repo.FeatureUsageRepository.Used(ctx, userId, FeatureDraft, s.today(), nil)
+	left, err := s.plans.Left(ctx, userId, featureenum.MESSAGES, jobId)
 	if err != nil {
 		return DetailResponse{}, err
 	}
@@ -452,10 +496,39 @@ func (s *discoverService) Get(ctx context.Context, userId string, jobId string) 
 	resp.JobCard = card(*j, companyName, sc, saved[jobId], matches[jobId])
 	resp.JdText, resp.Checks, resp.Open = j.JdText, checks, j.Status == jobstatusenum.OPEN
 	resp.BotCanFill, resp.ResumeName = s.handlers.HasHandler(j.ATS), p.name
-	resp.DraftsLeft = max(0, s.settings.DraftsPerDay-used)
+	resp.DraftsLeft, resp.DraftTries = left.Credits, left.Tries
 	resp.ContactName = s.resumes.Contact(ctx, userId).Name
 
 	return resp, nil
+}
+
+func (s *discoverService) lockedDetail(ctx context.Context, j entity.Job, p person, ready bool) DetailResponse {
+	sc := score{}
+	if ready {
+		sc = p.score(s.jobBrief(ctx, j))
+	}
+
+	return DetailResponse{
+		JobCard: lockedCard(j, sc), Checks: []Check{}, People: []PeopleLink{}, Open: j.Status == jobstatusenum.OPEN, ResumeName: p.name,
+	}
+}
+
+// Open spends one of the plan's job views on a locked job and returns it in full.
+func (s *discoverService) Open(ctx context.Context, userId string, jobId string) (DetailResponse, httperror.AppError) {
+	if _, _, err := s.job(ctx, jobId); err != nil {
+		return DetailResponse{}, err
+	}
+	opened, err := s.plans.Opened(ctx, userId, featureenum.JOB_VIEWS, []string{jobId})
+	if err != nil {
+		return DetailResponse{}, err
+	}
+	if !opened.Has(jobId) { // opening its match opened it too
+		if err := s.plans.Take(ctx, userId, featureenum.JOB_VIEWS, jobId, nil); err != nil {
+			return DetailResponse{}, err
+		}
+	}
+
+	return s.Get(ctx, userId, jobId)
 }
 
 // checks explains the score part by part.
@@ -513,6 +586,11 @@ func (s *discoverService) Save(ctx context.Context, userId string, jobId string,
 	if _, _, err := s.job(ctx, jobId); err != nil {
 		return err
 	}
+	if saved {
+		if err := s.plans.Show(ctx, userId, featureenum.JOB_VIEWS, jobId); err != nil {
+			return err
+		}
+	}
 
 	return s.repo.SavedJobRepository.Set(ctx, userId, jobId, saved, nil)
 }
@@ -526,6 +604,9 @@ func (s *discoverService) Pick(ctx context.Context, userId string, jobId string)
 	}
 	if j.Status != jobstatusenum.OPEN {
 		return PickResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgJobClosed)
+	}
+	if err := s.plans.Show(ctx, userId, featureenum.JOB_VIEWS, jobId); err != nil {
+		return PickResponse{}, err
 	}
 	p, _, ready, err := s.person(ctx, userId)
 	if err != nil {
@@ -561,6 +642,10 @@ func (s *discoverService) Pick(ctx context.Context, userId string, jobId string)
 		if twin != nil {
 			matchId = twin.ID
 			return nil
+		}
+		// a job put into the matches is one of the matches the plan opens
+		if err := s.plans.Take(ctx, userId, featureenum.MATCH_VIEWS, jobId, tx); err != nil {
+			return err
 		}
 		if prior != nil {
 			if m.TailoredKey != nil {
@@ -598,7 +683,7 @@ func (s *discoverService) Pick(ctx context.Context, userId string, jobId string)
 	return PickResponse{MatchId: matchId}, err
 }
 
-// Review has the AI read the resume in use against the job (counted in the monthly fit reviews).
+// Review has the AI read the resume in use against the job (one of the plan's AI reviews).
 func (s *discoverService) Review(ctx context.Context, userId string, jobId string) (DetailResponse, httperror.AppError) {
 	p, _, ready, err := s.person(ctx, userId)
 	if err != nil {
@@ -607,6 +692,12 @@ func (s *discoverService) Review(ctx context.Context, userId string, jobId strin
 	if !ready {
 		return DetailResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgNeedResume)
 	}
+	if err := s.plans.Need(ctx, userId, featureenum.JOB_REVIEW); err != nil {
+		return DetailResponse{}, err
+	}
+	if err := s.plans.Show(ctx, userId, featureenum.JOB_VIEWS, jobId); err != nil {
+		return DetailResponse{}, err
+	}
 	args := queue.FitReviewArgs{UserId: userId, JobId: jobId, ResumeVersionId: p.versionId}
 	if reviewErr := s.reviewer.ReviewFit(ctx, args); reviewErr != nil {
 		logger.GetLogger().WarnCtx(ctx, "reviewing job %s for user %s failed: %v", jobId, userId, reviewErr)
@@ -614,8 +705,12 @@ func (s *discoverService) Review(ctx context.Context, userId string, jobId strin
 	}
 
 	resp, err := s.Get(ctx, userId, jobId)
-	if err == nil && resp.Review == nil && resp.Open && s.ai.HasLLM() { // ReviewFit does nothing once the month's are used
-		return DetailResponse{}, httperror.NewHTTPError(httperror.TOO_MANY_REQUESTS, MsgReviewsUsed)
+	if err == nil && resp.Review == nil && resp.Open && s.ai.HasLLM() { // ReviewFit does nothing once the plan's are used
+		access, err := s.plans.Access(ctx, userId)
+		if err != nil {
+			return DetailResponse{}, err
+		}
+		return DetailResponse{}, httperror.NewHTTPError(httperror.PAYMENT_REQUIRED, access.UsedUpText(featureenum.AI_REVIEWS))
 	}
 
 	return resp, err
@@ -649,6 +744,9 @@ func (s *discoverService) Check(ctx context.Context, userId string, req CheckReq
 	}
 	if len(strings.Fields(text)) < minCheckedWords {
 		return CheckResponse{}, httperror.NewHTTPError(httperror.BAD_REQUEST, MsgTextTooShort)
+	}
+	if err := s.plans.Take(ctx, userId, featureenum.JOB_CHECKS, entity.NewID(), nil); err != nil {
+		return CheckResponse{}, err
 	}
 	title := strings.TrimSpace(req.Title)
 	if title == "" { // people paste the title first
@@ -713,8 +811,6 @@ func teamWords(title string) string {
 	return strings.Join(keep, " ")
 }
 
-func (s *discoverService) today() time.Time { return s.now().In(s.settings.Location) }
-
 // Draft writes a cover letter, an answer or a message about the job from the resume. Sentences that claim something
 // the resume doesn't say are taken out and listed. Nothing is sent or stored.
 func (s *discoverService) Draft(ctx context.Context, userId string, jobId string, req DraftRequest) (DraftResponse, httperror.AppError) {
@@ -737,19 +833,15 @@ func (s *discoverService) Draft(ctx context.Context, userId string, jobId string
 		return DraftResponse{}, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
 	}
 
-	day, limit := s.today(), s.settings.DraftsPerDay
-	ok, err := s.repo.FeatureUsageRepository.Take(ctx, userId, FeatureDraft, day, limit, nil)
-	if err != nil {
+	if err := s.plans.Show(ctx, userId, featureenum.JOB_VIEWS, jobId); err != nil {
 		return DraftResponse{}, err
 	}
-	if !ok {
-		return DraftResponse{}, httperror.NewHTTPError(httperror.TOO_MANY_REQUESTS, fmt.Sprintf(MsgDraftsUsed, limit))
+	if err := s.plans.Take(ctx, userId, featureenum.MESSAGES, jobId, nil); err != nil {
+		return DraftResponse{}, err
 	}
 	giveBack := func(why any) httperror.AppError {
 		log.WarnCtx(ctx, "drafting %s for job %s failed: %v", req.Kind, jobId, why)
-		if err := s.repo.FeatureUsageRepository.GiveBack(context.WithoutCancel(ctx), userId, FeatureDraft, day, nil); err != nil {
-			log.WarnCtx(ctx, "returning a draft to user %s failed: %s", userId, err.Message)
-		}
+		s.plans.GiveBack(ctx, userId, featureenum.MESSAGES, jobId)
 		return httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
 	}
 
@@ -772,7 +864,7 @@ func (s *discoverService) Draft(ctx context.Context, userId string, jobId string
 	}
 	log.InfoCtx(ctx, "drafted %s for job %s with %s: %d sentences taken out", req.Kind, jobId, provider, len(removed))
 
-	used, err := s.repo.FeatureUsageRepository.Used(ctx, userId, FeatureDraft, day, nil)
+	left, err := s.plans.Left(ctx, userId, featureenum.MESSAGES, jobId)
 	if err != nil {
 		return DraftResponse{}, err
 	}
@@ -780,7 +872,7 @@ func (s *discoverService) Draft(ctx context.Context, userId string, jobId string
 
 	return DraftResponse{
 		Subject: subject(req.Kind, j.Title, companyName, contact.Name), Body: frame(req.Kind, req.Person, body, contact, companyName, j.ApplyURL),
-		Removed: removed, DraftsLeft: max(0, limit-used),
+		Removed: removed, DraftsLeft: left.Credits, DraftTries: left.Tries,
 	}, nil
 }
 

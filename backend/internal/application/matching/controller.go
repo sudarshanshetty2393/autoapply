@@ -97,6 +97,20 @@ func (mc *MatchingController) ApproveMatch(c *gin.Context) httperror.AppError {
 	})
 }
 
+// @Summary Open a match
+// @Description On a plan that limits matches, uses one of the period's match views; opening it again is free.
+// @Tags Matching
+// @Produce json
+// @Param id path string true "Match id"
+// @Success 200 {object} MatchDetailResponse "The match in full"
+// @Failure 402 {object} map[string]interface{} "No match views left"
+// @Router /api/v1/jobs/matched/{id}/open [post]
+func (mc *MatchingController) OpenMatch(c *gin.Context) httperror.AppError {
+	return mc.respond(c, func(userId string) (any, httperror.AppError) {
+		return mc.matchingService.OpenMatch(c.Request.Context(), userId, c.Param("id"))
+	})
+}
+
 // @Summary Reject a match
 // @Description Never apply to this job.
 // @Tags Matching

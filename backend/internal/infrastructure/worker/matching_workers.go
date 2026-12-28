@@ -42,6 +42,16 @@ func (w *FitReviewWorker) Work(ctx context.Context, job *river.Job[queue.FitRevi
 	return err
 }
 
+// ReviewBestWorker queues the AI reviews of one user's best matches.
+type ReviewBestWorker struct {
+	river.WorkerDefaults[queue.ReviewBestArgs]
+	matchingService matching.MatchingService
+}
+
+func (w *ReviewBestWorker) Work(ctx context.Context, job *river.Job[queue.ReviewBestArgs]) error {
+	return asError(w.matchingService.ReviewBest(ctx, job.Args.UserId))
+}
+
 type MatchJobsWorker struct {
 	river.WorkerDefaults[queue.MatchJobsArgs]
 	matchingService matching.MatchingService

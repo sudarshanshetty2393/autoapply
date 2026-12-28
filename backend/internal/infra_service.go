@@ -18,6 +18,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/maintenance"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
@@ -72,6 +73,7 @@ type InfraServices struct {
 	RateLimit         config.RateLimitConfig
 	CleanupSettings   maintenance.Settings
 	DashboardSettings dashboard.Settings
+	PlanSettings      plan.Settings
 }
 
 func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
@@ -83,6 +85,11 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 	location, err := time.LoadLocation(c.Timezone)
 	if err != nil {
 		return InfraServices{}, fmt.Errorf("invalid TIMEZONE %q: %w", c.Timezone, err)
+	}
+
+	planSettings, err := newPlanSettings(c.Plan, location)
+	if err != nil {
+		return InfraServices{}, err
 	}
 
 	jobQueue, err := queue.NewJobQueue(db)
@@ -110,14 +117,14 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 		},
 		ResumeSettings: newResumeSettings(c.Resume, location),
 		TailorSettings: tailor.Settings{
-			TailorsPerDay: c.Resume.TailorsPerDay, PrintMaxAttempts: c.Resume.TailorPrintMaxAttempts, Location: location,
-			MaxBodyBytes: int64(c.Resume.BuilderMaxBodyKB) * bytesPerKB,
+			PrintMaxAttempts: c.Resume.TailorPrintMaxAttempts,
+			MaxBodyBytes:     int64(c.Resume.BuilderMaxBodyKB) * bytesPerKB,
 		},
 		WriterSettings: newWriterSettings(c, location),
 		DiscoverSettings: discover.Settings{
 			DefaultDays: c.Discover.DefaultDays, SeenDays: c.Discover.SeenDays, PageSize: c.Discover.PageSize,
-			DraftsPerDay: c.Discover.DraftsPerDay, FitWeight: c.Match.FitWeight, WebBaseURL: c.Auth.WebBaseURL,
-			AlertMinFit: c.Notify.FollowedMinFit, AlertJobs: c.Notify.FollowedJobs, MaxTextChars: c.Discover.MaxTextChars, Location: location,
+			FitWeight: c.Match.FitWeight, WebBaseURL: c.Auth.WebBaseURL,
+			AlertMinFit: c.Notify.FollowedMinFit, AlertJobs: c.Notify.FollowedJobs, MaxTextChars: c.Discover.MaxTextChars,
 		},
 		MaxAnswerLength:  c.Resume.MaxAnswerLength,
 		MaxSkillYears:    c.Resume.MaxSkillYears,
@@ -138,6 +145,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 		ExtensionSettings: newExtensionSettings(c),
 		RateLimit:         c.RateLimit,
 		CleanupSettings:   newCleanupSettings(c),
+		PlanSettings:      planSettings,
 		DashboardSettings: dashboard.Settings{ChartDays: c.Dashboard.ChartDays, ListItems: c.Dashboard.ListItems, DefaultTimezone: c.Timezone},
 
 		ControlSettings: control.Settings{
@@ -217,7 +225,6 @@ const bytesPerKB = 1024
 
 func newResumeSettings(c config.ResumeConfig, location *time.Location) resume.Settings {
 	return resume.Settings{
-		MaxResumes:         c.MaxResumes,
 		MaxFileSizeBytes:   int64(c.MaxFileSizeMB) * resume.BytesPerMB,
 		LockDuration:       time.Duration(c.LockHours) * time.Hour,
 		MaxNameLength:      c.MaxNameLength,
@@ -237,8 +244,7 @@ func newResumeSettings(c config.ResumeConfig, location *time.Location) resume.Se
 			Scale:          ats.Scale{Max: c.AtsMaxScore, StrongFrom: c.AtsStrongFrom, AlmostFrom: c.AtsAlmostFrom},
 		},
 		Builder: resume.BuilderSettings{
-			RewritesPerDay: c.BuilderRewritesPerDay,
-			MaxBodyBytes:   int64(c.BuilderMaxBodyKB) * bytesPerKB,
+			MaxBodyBytes: int64(c.BuilderMaxBodyKB) * bytesPerKB,
 		},
 	}
 }
@@ -262,9 +268,8 @@ func newSearchSettings(c config.SearchConfig) searchprofile.Settings {
 			Role: c.DefaultWeightRole, MustHave: c.DefaultWeightMustHave,
 			NiceToHave: c.DefaultWeightNiceToHave, Similarity: c.DefaultWeightSimilarity,
 		},
-		MaxSearchProfiles: c.MaxSearchProfiles,
-		MaxListItems:      c.MaxListItems,
-		MaxFreshnessDays:  c.MaxFreshnessDays,
+		MaxListItems:     c.MaxListItems,
+		MaxFreshnessDays: c.MaxFreshnessDays,
 	}
 }
 
@@ -353,9 +358,10 @@ func newMatchingSettings(c *config.Config) matching.Settings {
 		FocusPoints:        c.Match.FocusPoints,
 		PickMargin:         c.Match.ResumePickMargin,
 		PickMax:            c.Match.ResumePickMax,
-		FitReviewsPerMonth: c.Match.FitReviewsPerMonth,
 		FitWeight:          c.Match.FitWeight,
 		FitMaxAttempts:     c.Match.FitMaxAttempts,
+		FirstReviews:       c.Match.FirstReviews,
+		ReviewDelay:        time.Duration(c.Match.ReviewDelaySecs) * time.Second,
 	}
 }
 
@@ -415,7 +421,7 @@ func splitList(raw string) []string {
 
 func newWriterSettings(c *config.Config, location *time.Location) writer.Settings {
 	return writer.Settings{
-		MaxDocs: c.Writer.MaxDocs, MaxSourceBytes: c.Writer.MaxSourceKB * bytesPerKB, MaxTargetChars: c.Writer.MaxTargetChars,
+		MaxSourceBytes: c.Writer.MaxSourceKB * bytesPerKB, MaxTargetChars: c.Writer.MaxTargetChars,
 		DemandFor: time.Duration(c.Writer.DemandMinutes) * time.Minute, PrintMaxAttempts: c.Writer.PrintMaxAttempts,
 		MaxNameLength: c.Resume.MaxNameLength, Scale: newResumeSettings(c.Resume, location).Ats.Scale,
 	}

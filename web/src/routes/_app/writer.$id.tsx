@@ -40,6 +40,8 @@ import {
 import { ScorePanel } from '@/features/writer/score-panel'
 import { TEMPLATES } from '@/features/writer/templates'
 import { type SaveState, useAutosave } from '@/features/writer/use-autosave'
+import { isLocked, useFeature } from '@/features/plan/queries'
+import { withLeft } from '@/features/plan/text'
 import { cn } from '@/lib/cn'
 import { Button } from '@/ui/button'
 import { ErrorState } from '@/ui/empty-state'
@@ -102,6 +104,7 @@ function Workspace({ start }: { start: Written }) {
   const [content, setContent] = useState<Content>({ source: start.source, doc: null, contact: null })
   const [left, setLeft] = useState(start.rewritesLeft)
   const [view, setView] = useState<'edit' | 'page'>('edit')
+  const noTex = isLocked(useFeature('TEX_FILE'))
   const [printing, setPrinting] = useState(false)
   const reword = useReword()
   const use = useUseWritten(id)
@@ -251,11 +254,11 @@ function Workspace({ start }: { start: Written }) {
             <Button
               variant="secondary"
               loading={reword.isPending}
-              disabled={left <= 0}
+              disabled={left === 0}
               onClick={() => void onReword()}
               title="Numbers, skills and names you didn't write are put back"
             >
-              <Sparkles /> {left > 0 ? `Reword with AI (${left} left)` : 'No rewords left today'}
+              <Sparkles /> {withLeft('Reword with AI', left, 'No rewordings left')}
             </Button>
             <Button variant="secondary" loading={printing} disabled={use.isPending} onClick={() => void onPdf()}>
               <FileDown /> PDF
@@ -271,8 +274,11 @@ function Workspace({ start }: { start: Written }) {
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem onSelect={() => void saved().then((ok) => ok && download(texUrl(id)))}>
-                  <Download /> Download .tex for Overleaf
+                <DropdownMenuItem
+                  disabled={noTex}
+                  onSelect={() => void saved().then((ok) => ok && download(texUrl(id)))}
+                >
+                  <Download /> Download .tex for Overleaf{noTex ? ' (Pro)' : ''}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

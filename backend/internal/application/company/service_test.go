@@ -10,6 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/planenum"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan/plantest"
+
 	"gorm.io/gorm"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
@@ -94,7 +98,7 @@ func newEnv(t *testing.T) (*companyService, *fakeSource, *recordingListener, *qu
 		UserAgent: "test", Timeout: 5 * time.Second, HostRatePerSecond: 100, HostBurst: 10, MaxBodyBytes: 1 << 20,
 	})
 	svc := NewCompanyService(repo.CompanyRepository, repo.UserCompanyPrefRepository, repo.JobRepository, repo.Transactor, q,
-		source.NewRegistryWith(fetcher, src, source.NewLever(fetcher), incremental), fakeHandlers{atsenum.GREENHOUSE: true}, listener,
+		source.NewRegistryWith(fetcher, src, source.NewLever(fetcher), incremental), fakeHandlers{atsenum.GREENHOUSE: true}, listener, plantest.New(tx),
 		Settings{Interval: 6 * time.Hour, MaxJobsPerCompany: 1000, MaxAttempts: 3, DueBatchSize: 100, DetectTimeout: 5 * time.Second}).(*companyService)
 
 	return svc, src, listener, q, repo, tx
@@ -231,10 +235,14 @@ func TestFailedChecksGetFurtherApart(t *testing.T) {
 }
 
 func TestAddCompanyAndDueCrawls(t *testing.T) {
-	svc, _, _, q, _, _ := newEnv(t)
+	svc, _, _, q, _, tx := newEnv(t)
 	ctx := context.Background()
-	tx := testutil.TxDB(t)
 	user := testutil.CreateUser(t, tx, "company-adder@example.test")
+	if _, err := svc.AddCompany(ctx, user.ID, AddCompanyRequest{CareersURL: "https://boards.greenhouse.io/new-test-co"}); err == nil ||
+		err.Code != httperror.PAYMENT_REQUIRED {
+		t.Fatalf("adding a company on Free: %v", err)
+	}
+	plantest.Give(t, tx, user.ID, planenum.PRO)
 
 	// saved at once; detection runs as a job
 	resp, err := svc.AddCompany(ctx, user.ID, AddCompanyRequest{CareersURL: "https://boards.greenhouse.io/new-test-co"})
@@ -278,9 +286,10 @@ func TestAddCompanyAndDueCrawls(t *testing.T) {
 }
 
 func TestDetectSetsApplyMode(t *testing.T) {
-	svc, _, _, q, repo, _ := newEnv(t)
+	svc, _, _, q, repo, tx := newEnv(t)
 	ctx := context.Background()
-	user := testutil.CreateUser(t, testutil.TxDB(t), "company-detect@example.test")
+	user := testutil.CreateUser(t, tx, "company-detect@example.test")
+	plantest.Give(t, tx, user.ID, planenum.PRO)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

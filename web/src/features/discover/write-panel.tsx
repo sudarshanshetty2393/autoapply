@@ -3,6 +3,8 @@ import { ExternalLink, Mail, PenLine, Users } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
+import { LockedNote, NextPlan } from '@/features/plan/locked'
+import { isLocked, NO_LIMIT, useFeature } from '@/features/plan/queries'
 import { Button } from '@/ui/button'
 import { CopyButton } from '@/ui/copy-button'
 import { Field } from '@/ui/field'
@@ -31,6 +33,14 @@ const NOTE_LIMIT = 300
  */
 export function ReferralCard({ job }: { job: JobDetail }) {
   const [writing, setWriting] = useState(false)
+  const locked = isLocked(useFeature('REFERRALS'))
+  if (locked) {
+    return (
+      <LockedNote feature="REFERRALS">
+        Ask for a referral: who to message at {job.company}, and what to write.
+      </LockedNote>
+    )
+  }
   return (
     <section
       aria-labelledby={`referral-${job.id}`}
@@ -92,10 +102,13 @@ export function JobReferral({ jobId }: { jobId: string }) {
       </p>
     )
   }
-  return job.data.open && job.data.resumeName && job.data.people.length ? <ReferralCard job={job.data} /> : null
+  const j = job.data
+  return !j.locked && j.open && j.resumeName ? <ReferralCard job={j} /> : null
 }
 
 export function LettersPanel({ job }: { job: JobDetail }) {
+  if (isLocked(useFeature('MESSAGES')))
+    return <LockedNote feature="MESSAGES">Cover letters and answers, written from your resume for this job.</LockedNote>
   return (
     <Panel className="flex flex-col gap-5 pb-5">
       <PanelHeader title="Cover letter and answers" description="Written from your resume, for this job." />
@@ -188,7 +201,7 @@ function Writer({
         <Button
           variant={draft ? 'secondary' : 'primary'}
           loading={write.isPending}
-          disabled={job.draftsLeft === 0}
+          disabled={job.draftsLeft === 0 && job.draftTries === 0}
           onClick={() =>
             write.mutate(
               { kind: kind as DraftKind, person: person.trim() },
@@ -199,9 +212,26 @@ function Writer({
           <PenLine /> {draft ? 'Write it again' : 'Write it'}
         </Button>
         <span className="text-[12.5px] text-faint">
-          {job.draftsLeft === 0 ? 'Today’s drafts are used; more tomorrow' : `${job.draftsLeft} drafts left today`}
+          <DraftsLeft job={job} />
         </span>
       </div>
     </div>
   )
+}
+
+function DraftsLeft({ job }: { job: JobDetail }) {
+  if (job.draftsLeft === NO_LIMIT) return null
+  if (job.draftTries > 0)
+    return (
+      <>
+        {job.draftTries} more for this job at no extra cost · {job.draftsLeft} jobs left this month
+      </>
+    )
+  if (job.draftsLeft === 0)
+    return (
+      <>
+        This month’s messages are used. <NextPlan feature="MESSAGES" />
+      </>
+    )
+  return <>Uses 1 of the {job.draftsLeft} jobs you can still write for this month</>
 }

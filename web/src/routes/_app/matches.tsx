@@ -12,6 +12,7 @@ import { MatchRow } from '@/features/matches/match-row'
 import { type Match, matchesQuery, skippedQuery } from '@/features/matches/queries'
 import { type MatchTab, matchTabs, SKIP_STAGES, TABS } from '@/features/matches/status'
 import { useReviewKeys } from '@/features/matches/use-review-keys'
+import { LeftToOpen, LockedNote } from '@/features/plan/locked'
 import { SetupGapState } from '@/features/onboarding/setup-gap'
 import { useSetupGap } from '@/features/onboarding/use-setup-gap'
 import { formatWhen } from '@/lib/format'
@@ -204,7 +205,14 @@ function MatchList({
     setIndex,
     enabled: !drawerOpen,
     onOpen: (i) => at(i) && onOpen(at(i)!.id),
-    onApprove: reviewing ? (i) => at(i) && decide.mutate({ id: at(i)!.id, approve: true }) : undefined,
+    onApprove: reviewing
+      ? (i) => {
+          const m = at(i)
+          if (m?.locked)
+            onOpen(m.id) // open it first
+          else if (m) decide.mutate({ id: m.id, approve: true })
+        }
+      : undefined,
     onReject: reviewing ? (i) => at(i) && decide.mutate({ id: at(i)!.id, approve: false }) : undefined,
     onHelp,
   })
@@ -251,6 +259,7 @@ function MatchList({
 
   return (
     <div className="flex flex-col gap-3">
+      {reviewing ? <LeftToOpen feature="MATCH_VIEWS" noun="matches" /> : null}
       <div className="flex items-center justify-between gap-4">
         <p className="hidden items-center gap-1.5 text-[13px] text-faint sm:flex">
           {reviewing ? (
@@ -361,6 +370,10 @@ function SkippedList({
         <Panel>
           <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />
         </Panel>
+      ) : list.data.locked ? (
+        <LockedNote feature="SKIPPED_JOBS">
+          {list.data.total.toLocaleString('en-IN')} jobs were left out. See each one, with the reason.
+        </LockedNote>
       ) : list.data.skipped.length === 0 ? (
         <Panel>
           <EmptyState

@@ -1,5 +1,7 @@
 package matchstatusenum
 
+import "slices"
+
 type MatchStatus string
 
 const (
@@ -35,3 +37,6 @@ var Locked = []MatchStatus{APPLYING, APPLIED, DRY_RUN, NEEDS_INPUT, BLOCKED, FAI
 
 // Unsent statuses ended with nothing sent: the job can be brought back to review.
 var Unsent = []MatchStatus{REJECTED, CANCELLED, EXPIRED}
+
+// Undecided matches weren't approved by anyone: a plan that limits matches shows their job only once it is opened.
+func Undecided(s MatchStatus) bool { return s == REVIEW || slices.Contains(Unsent, s) }

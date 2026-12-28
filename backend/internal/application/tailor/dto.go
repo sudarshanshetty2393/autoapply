@@ -8,10 +8,8 @@ import (
 
 // Settings come from RESUME_TAILOR* env settings.
 type Settings struct {
-	TailorsPerDay    int
 	PrintMaxAttempts int
 	MaxBodyBytes     int64 // a preview or edit request larger than this is refused
-	Location         *time.Location
 }
 
 // ApproveRequest approves a match with its tailored resume, printed with Template (CLASSIC or MODERN).
@@ -54,6 +52,7 @@ type TailoredResponse struct {
 	Proposed    resumedoc.Doc `json:"proposed"`
 	Original    resumedoc.Doc `json:"original"`
 	HTML        string        `json:"html"`
-	TailorsLeft int           `json:"tailorsLeft"`
+	TailorsLeft int           `json:"tailorsLeft"` // credits; -1: no limit
+	TailorTries int           `json:"tailorTries"` // tries still free for this job
 	CreatedAt   time.Time     `json:"createdAt"`
 }

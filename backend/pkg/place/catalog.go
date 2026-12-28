@@ -46,3 +46,18 @@ func Countries() []Country {
 func CityKey(name string) string {
 	return idx.cityKeys[normalizeName(name)]
 }
+
+// CityLabel is the display name of a city key ("bengaluru" → "Bengaluru", "new-york" → "New York").
+func CityLabel(key string) string {
+	if i := slices.IndexFunc(indiaCityTable, func(c City) bool { return c.Key == key }); i >= 0 {
+		return indiaCityTable[i].Name
+	}
+	words := strings.Split(key, "-")
+	for i, w := range words {
+		if w != "" {
+			words[i] = strings.ToUpper(w[:1]) + w[1:]
+		}
+	}
+
+	return strings.Join(words, " ")
+}

@@ -6,6 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan/plantest"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/planenum"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/repository"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/testutil"
 )
@@ -15,7 +19,12 @@ func TestTokenLifecycle(t *testing.T) {
 	repo := repository.NewRepository(tx)
 	ctx := context.Background()
 	user := testutil.CreateUser(t, tx, "ext@example.test")
-	svc := NewExtensionService(repo, Settings{TokenTTL: time.Hour, MaxTokens: 2, MaxNameLength: 60})
+	if _, err := NewExtensionService(repo, plantest.New(tx), Settings{MaxTokens: 2, MaxNameLength: 60}).CreateToken(ctx, user.ID,
+		CreateTokenRequest{Name: "Free"}); err == nil || err.Code != httperror.PAYMENT_REQUIRED {
+		t.Fatalf("a token on Free: %v", err)
+	}
+	plantest.Give(t, tx, user.ID, planenum.PRO)
+	svc := NewExtensionService(repo, plantest.New(tx), Settings{TokenTTL: time.Hour, MaxTokens: 2, MaxNameLength: 60})
 
 	created, err := svc.CreateToken(ctx, user.ID, CreateTokenRequest{Name: "Chrome laptop"})
 	if err != nil || !strings.HasPrefix(created.Token, tokenPrefix) {

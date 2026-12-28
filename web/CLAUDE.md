@@ -22,6 +22,10 @@
   runs, switch, limits and Questions page are hidden and copy says "Apply by hand". Anything new about the bot goes behind it.
   The public landing page can't ask and doesn't mention the bot while it is off: it follows `BOT_LIVE` in `features/auth/plans.ts`: turn both on together.
 
+- `src/features/plan/` – what the user's plan gives (`useFeature`, from `/plan`) and how locks look (`LockedNote`, `OpenButton`,
+  `LeftToOpen`). The server decides and never sends a locked job's title or company: check `locked` before drawing one. Invalidate
+  `['plan']` after anything that spends a credit. Prices shown come from `features/auth/plans.ts`.
+
 ## Rules
 - Matches, History and Apply by hand never show a score: every job that passes the filters is listed and the user
   decides. Find jobs shows fit scores, and resumes show ATS scores.

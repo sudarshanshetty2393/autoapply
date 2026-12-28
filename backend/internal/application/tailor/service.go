@@ -14,8 +14,10 @@ import (
 	"github.com/riverqueue/river"
 	"gorm.io/gorm"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/matchstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/tailorstateenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
@@ -27,9 +29,6 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/resumedoc"
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/skills"
 )
-
-// FeatureTailor is the metered name of one tailoring (an AI call).
-const FeatureTailor = "resume_tailor"
 
 type TailorService interface {
 	Get(ctx context.Context, userId string, matchId string, template string) (TailoredResponse, httperror.AppError)
@@ -65,6 +64,7 @@ type tailorService struct {
 	ai       AI
 	resumes  Resumes
 	printer  Printer
+	plans    plan.Gate
 	settings Settings
 	running  sync.Map // match ids being tailored right now
 	now      func() time.Time
@@ -72,10 +72,10 @@ type tailorService struct {
 
 func NewTailorService(
 	repo repository.Repository, jobQueue queue.JobQueue, files storage.FileStorage, ai AI, resumes Resumes, printer Printer,
-	settings Settings,
+	plans plan.Gate, settings Settings,
 ) TailorService {
 	return &tailorService{
-		repo: repo, jobQueue: jobQueue, files: files, ai: ai, resumes: resumes, printer: printer, settings: settings,
+		repo: repo, jobQueue: jobQueue, files: files, ai: ai, resumes: resumes, printer: printer, plans: plans, settings: settings,
 		now: time.Now,
 	}
 }
@@ -122,22 +122,15 @@ func (s *tailorService) Tailor(ctx context.Context, userId string, matchId strin
 	}
 	defer s.running.Delete(matchId)
 
-	day := s.now().In(s.settings.Location)
-	ok, err := s.repo.FeatureUsageRepository.Take(ctx, userId, FeatureTailor, day, s.settings.TailorsPerDay, nil)
-	if err != nil {
+	if err := s.plans.Take(ctx, userId, featureenum.TAILORING, match.JobId, nil); err != nil {
 		return TailoredResponse{}, err
-	}
-	if !ok {
-		return TailoredResponse{}, httperror.NewHTTPError(httperror.TOO_MANY_REQUESTS, fmt.Sprintf(MsgTailorsUsed, s.settings.TailorsPerDay))
 	}
 
 	base := version.Structured.Val.Doc
 	rw, provider, aiErr := s.ai.TailorResume(ctx, base, target)
 	if aiErr != nil {
 		log.WarnCtx(ctx, "tailoring for match %s failed: %v", matchId, aiErr)
-		if err := s.repo.FeatureUsageRepository.GiveBack(context.WithoutCancel(ctx), userId, FeatureTailor, day, nil); err != nil {
-			log.WarnCtx(ctx, "returning a tailoring to user %s failed: %s", userId, err.Message)
-		}
+		s.plans.GiveBack(ctx, userId, featureenum.TAILORING, match.JobId)
 		return TailoredResponse{}, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
 	}
 
@@ -422,6 +415,11 @@ func (s *tailorService) match(ctx context.Context, userId string, matchId string
 	if match == nil {
 		return nil, httperror.NewHTTPError(httperror.NOT_FOUND, MsgMatchNotFound)
 	}
+	if matchstatusenum.Undecided(match.Status) { // the target and the resume would tell what a locked match hides
+		if err := s.plans.Show(ctx, userId, featureenum.MATCH_VIEWS, match.JobId); err != nil {
+			return nil, err
+		}
+	}
 
 	return match, nil
 }
@@ -438,7 +436,7 @@ func (s *tailorService) response(
 		logger.GetLogger().ErrorCtx(ctx, "drawing the tailored resume of match %s failed: %v", match.ID, err)
 		return TailoredResponse{}, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, MsgPreviewFailed)
 	}
-	used, appErr := s.repo.FeatureUsageRepository.Used(ctx, userId, FeatureTailor, s.now().In(s.settings.Location), nil)
+	left, appErr := s.plans.Left(ctx, userId, featureenum.TAILORING, match.JobId)
 	if appErr != nil {
 		return TailoredResponse{}, appErr
 	}
@@ -459,7 +457,7 @@ func (s *tailorService) response(
 		State: state, Template: t.Template, Changes: t.Changes, Removed: t.Removed, NamedBefore: t.NamedBefore,
 		NamedAfter: t.NamedAfter, Missing: t.Missing, Outdated: t.BaseVersionId != match.ResumeVersionId,
 		Doc: t.Doc, Proposed: proposed(t), Original: original,
-		HTML: string(html), TailorsLeft: max(0, s.settings.TailorsPerDay-used), CreatedAt: t.CreatedAt,
+		HTML: string(html), TailorsLeft: left.Credits, TailorTries: left.Tries, CreatedAt: t.CreatedAt,
 	}, nil
 }
 

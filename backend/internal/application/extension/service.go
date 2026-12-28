@@ -10,7 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/entity"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/roleenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/userstatusenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/httperror"
@@ -46,12 +48,13 @@ type ExtensionService interface {
 
 type extensionService struct {
 	repo     repository.Repository
+	plans    plan.Gate
 	settings Settings
 	now      func() time.Time
 }
 
-func NewExtensionService(repo repository.Repository, settings Settings) ExtensionService {
-	return &extensionService{repo: repo, settings: settings, now: time.Now}
+func NewExtensionService(repo repository.Repository, plans plan.Gate, settings Settings) ExtensionService {
+	return &extensionService{repo: repo, plans: plans, settings: settings, now: time.Now}
 }
 
 // CreateToken returns a new token once; only its SHA-256 hash is stored.
@@ -59,6 +62,10 @@ func (s *extensionService) CreateToken(ctx context.Context, userId string, req C
 	name := strings.TrimSpace(req.Name)
 	if len(name) > s.settings.MaxNameLength {
 		return NewTokenResponse{}, httperror.NewHTTPError(httperror.BAD_REQUEST, MsgNameTooLong)
+	}
+
+	if err := s.plans.Need(ctx, userId, featureenum.EXTENSION); err != nil {
+		return NewTokenResponse{}, err
 	}
 
 	now := s.now()

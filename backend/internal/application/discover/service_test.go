@@ -6,6 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
+
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan/plantest"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/planenum"
+
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 
@@ -80,9 +85,12 @@ func newEnv(t *testing.T) *env {
 		tx: tx, repo: repo, ai: &fakeAI{}, jobs: map[string]entity.Job{},
 		user: testutil.CreateUser(t, tx, "find@example.test"), other: testutil.CreateUser(t, tx, "find-other@example.test"),
 	}
-	e.svc = NewDiscoverService(repo, &queue.RecordingQueue{}, e.ai, fakeReviewer{}, fakeHandlers{}, fakeResumes{}, storagetest.NewMemoryStorage(), Settings{
-		DefaultDays: 30, SeenDays: 14, PageSize: 20, DraftsPerDay: 2, FitWeight: 0.5, AlertMinFit: 45, AlertJobs: 5, MaxTextChars: 5000, Location: time.UTC,
-	}).(*discoverService)
+	e.svc = NewDiscoverService(repo, &queue.RecordingQueue{}, e.ai, fakeReviewer{}, fakeHandlers{}, fakeResumes{}, storagetest.NewMemoryStorage(),
+		plantest.New(tx), Settings{
+			DefaultDays: 30, SeenDays: 14, PageSize: 20, FitWeight: 0.5, AlertMinFit: 45, AlertJobs: 5, MaxTextChars: 5000,
+		}).(*discoverService)
+	plantest.Give(t, tx, e.user.ID, planenum.PRO)
+	plantest.Give(t, tx, e.other.ID, planenum.PRO)
 
 	now := time.Now()
 	years := 1.5
@@ -232,10 +240,11 @@ func TestDraftDropsWhatTheResumeDoesNotSay(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	id := e.jobs["good"].ID
+	e.svc.plans = plantest.With(e.tx, plantest.Only(featureenum.MESSAGES, 1))
 	d, err := e.svc.Draft(ctx, e.user.ID, id, DraftRequest{Kind: llm.DraftReferralEmail, Person: "Meera Rao"})
 	ok(t, err)
 	if !strings.HasPrefix(d.Body, "Hi Meera,") || !strings.Contains(d.Body, "Kafka consumers in Java") ||
-		strings.Contains(d.Body, "Kubernetes") || len(d.Removed) != 1 || d.DraftsLeft != 1 {
+		strings.Contains(d.Body, "Kubernetes") || len(d.Removed) != 1 || d.DraftsLeft != 0 || d.DraftTries != 2 {
 		t.Errorf("draft %+v", d)
 	}
 
@@ -244,13 +253,15 @@ func TestDraftDropsWhatTheResumeDoesNotSay(t *testing.T) {
 		t.Error("a failed draft succeeded")
 	}
 	e.ai.err = nil
-	d, err = e.svc.Draft(ctx, e.user.ID, id, DraftRequest{Kind: llm.DraftWhyRole})
-	ok(t, err)
-	if d.DraftsLeft != 0 {
-		t.Errorf("%d left, want 0", d.DraftsLeft)
+	for want := 1; want >= 0; want-- { // one credit covers three drafts for the same job
+		d, err = e.svc.Draft(ctx, e.user.ID, id, DraftRequest{Kind: llm.DraftWhyRole})
+		ok(t, err)
+		if d.DraftTries != want {
+			t.Errorf("%d tries left, want %d", d.DraftTries, want)
+		}
 	}
 	if _, err := e.svc.Draft(ctx, e.user.ID, id, DraftRequest{Kind: llm.DraftWhyRole}); err == nil ||
-		err.Code != httperror.TOO_MANY_REQUESTS {
+		err.Code != httperror.PAYMENT_REQUIRED {
 		t.Errorf("over the limit: %v", err)
 	}
 }

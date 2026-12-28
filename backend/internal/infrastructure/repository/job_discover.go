@@ -18,15 +18,17 @@ import (
 
 // JobFilter is a Find jobs search. Empty fields don't filter.
 type JobFilter struct {
-	Text       string   // words that must all appear in the title or the company's name
-	Skill      string   // a skill the job mentions
-	Kinds      []string // any of these kinds of work; Software adds plain software titles
-	Software   bool
-	Levels     []string
-	Cities     []string
-	WorkModes  []string
-	MaxYears   *int // jobs asking for at most this many years to start
-	CompanyId  string
+	Text      string   // words that must all appear in the title or the company's name
+	Skill     string   // a skill the job mentions
+	Kinds     []string // any of these kinds of work; Software adds plain software titles
+	Software  bool
+	Levels    []string
+	Cities    []string
+	WorkModes []string
+	MaxYears  *int // jobs asking for at most this many years to start
+	CompanyId string
+	// OpenedBy: company names are searched, and companies narrowed to, only among jobs this user opened
+	OpenedBy   string
 	SavedBy    string // only jobs this user saved
 	FollowedBy string // only jobs at companies this user follows
 	IndiaOnly  bool
@@ -60,6 +62,31 @@ func (f JobFilter) followed(q *gorm.DB) *gorm.DB {
 		q = q.Where("j.first_seen_at > ? AND j.first_seen_at <= ?", f.NewSince, f.NewUntil)
 		if f.FollowedBy != "" { // a company's whole board isn't news the day it is followed
 			q = q.Where("j.first_seen_at > w.created_at")
+		}
+	}
+
+	return q
+}
+
+// named narrows to a company and to words of titles and company names, telling nothing about the company of a job that
+// OpenedBy hasn't opened.
+func (f JobFilter) named(q *gorm.DB) *gorm.DB {
+	if f.CompanyId != "" {
+		q = q.Where("j.company_id = ?", f.CompanyId)
+	}
+	if f.OpenedBy != "" && (f.CompanyId != "" || f.FollowedBy != "") {
+		q = q.Where(openedJob, f.OpenedBy)
+	}
+	words := strings.Fields(f.Text)
+	if len(words) > 0 {
+		q = q.Joins("JOIN companies c ON c.id = j.company_id")
+	}
+	for _, w := range words {
+		like := "%" + likeEscaper.Replace(w) + "%"
+		if f.OpenedBy != "" {
+			q = q.Where("(j.title ILIKE ? OR (c.name ILIKE ? AND "+openedJob+"))", like, like, f.OpenedBy)
+		} else {
+			q = q.Where("(j.title ILIKE ? OR c.name ILIKE ?)", like, like)
 		}
 	}
 
@@ -108,19 +135,10 @@ func (u jobRepository) Discover(ctx context.Context, f JobFilter, db *gorm.DB) (
 	if f.MaxYears != nil {
 		q = q.Where("(j.exp_min IS NULL OR j.exp_min <= ?)", *f.MaxYears)
 	}
-	if f.CompanyId != "" {
-		q = q.Where("j.company_id = ?", f.CompanyId)
-	}
 	if f.Skill != "" {
 		q = q.Where("j.skills @> ?", pq.StringArray{f.Skill})
 	}
-	if words := strings.Fields(f.Text); len(words) > 0 {
-		q = q.Joins("JOIN companies c ON c.id = j.company_id")
-		for _, w := range words {
-			like := "%" + likeEscaper.Replace(w) + "%"
-			q = q.Where("(j.title ILIKE ? OR c.name ILIKE ?)", like, like)
-		}
-	}
+	q = f.named(q)
 
 	var out []JobBrief
 	if err := q.Scan(&out).Error; err != nil {
@@ -130,6 +148,10 @@ func (u jobRepository) Discover(ctx context.Context, f JobFilter, db *gorm.DB) (
 
 	return out, nil
 }
+
+// openedJob: the user spent a job or match view on the job (plan_uses).
+const openedJob = `EXISTS (SELECT 1 FROM plan_uses o WHERE o.user_id = ? AND o.item_id = j.id
+	AND o.feature IN ('JOB_VIEWS', 'MATCH_VIEWS'))`
 
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 

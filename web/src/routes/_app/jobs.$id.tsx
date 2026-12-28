@@ -8,8 +8,11 @@ import { useBot } from '@/features/bot/use-bot'
 import { FollowButton } from '@/features/discover/follow-button'
 import { FIT_VERDICT, FIT, modeLabel, salaryLabel, yearsLabel } from '@/features/discover/labels'
 import { Checks, SaveButton, SkillChips } from '@/features/discover/parts'
-import { type JobDetail, jobDetailQuery, usePickJob, useReviewJob } from '@/features/discover/queries'
+import { type JobDetail, jobDetailQuery, useOpenJob, usePickJob, useReviewJob } from '@/features/discover/queries'
 import { LettersPanel, ReferralCard } from '@/features/discover/write-panel'
+import { LeftToOpen, LockedNote, OpenButton } from '@/features/plan/locked'
+import { isLocked, useFeature } from '@/features/plan/queries'
+import { lockedTitle } from '@/features/plan/text'
 import { cn } from '@/lib/cn'
 import { formatPostedInline } from '@/lib/format'
 import { Button } from '@/ui/button'
@@ -51,10 +54,44 @@ function JobPage() {
         <Panel>
           <ErrorState message={errorMessage(job.error)} onRetry={() => void job.refetch()} />
         </Panel>
+      ) : job.data.locked ? (
+        <LockedJob job={job.data} />
       ) : (
         <Loaded key={id} job={job.data} />
       )}
     </Page>
+  )
+}
+
+function LockedJob({ job: j }: { job: JobDetail }) {
+  const open = useOpenJob()
+  const title = lockedTitle(j.kind)
+  const fit = FIT[j.fitLabel] ?? FIT.LOW!
+  const facts = [j.cities.join(' / '), modeLabel(j.workMode), `Posted ${formatPostedInline(j.postedAt)}`].filter(
+    Boolean,
+  )
+  return (
+    <Panel className="flex flex-col items-start gap-5 p-6">
+      <div className="flex items-center gap-4">
+        {j.resumeName ? <ScoreRing score={j.fit} size={68} label="Fit" /> : null}
+        <div className="flex flex-col items-start gap-1.5">
+          <h1 className="text-[22px] leading-tight font-bold">{title}</h1>
+          <p className="text-sm text-muted">{facts.join(' · ')}</p>
+          {j.resumeName ? <Pill tone={fit.tone}>{fit.label}</Pill> : null}
+        </div>
+      </div>
+      <p className="max-w-xl text-sm text-muted">
+        Open it to see the company, the full posting, how each skill compares and the link to apply. It then stays open.
+      </p>
+      <OpenButton
+        feature="JOB_VIEWS"
+        size="md"
+        what={title}
+        loading={open.isPending}
+        onOpen={() => open.mutate(j.id)}
+      />
+      <LeftToOpen feature="JOB_VIEWS" noun="jobs" />
+    </Panel>
   )
 }
 
@@ -164,6 +201,7 @@ function Actions({ job: j }: { job: JobDetail }) {
 
 function FitPanel({ job: j }: { job: JobDetail }) {
   const review = useReviewJob(j.id)
+  const canAsk = useFeature('JOB_REVIEW')
   if (!j.resumeName) {
     return (
       <Panel className="flex flex-col items-start gap-3 p-5 text-sm">
@@ -220,6 +258,10 @@ function FitPanel({ job: j }: { job: JobDetail }) {
             Reads the full posting and your resume, and lists strengths and gaps.
           </p>
         </div>
+      ) : isLocked(canAsk) && j.open ? (
+        <LockedNote feature="JOB_REVIEW" className="mx-5">
+          Have the AI read the posting against your resume.
+        </LockedNote>
       ) : null}
     </Panel>
   )

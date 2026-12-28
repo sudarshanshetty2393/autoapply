@@ -224,6 +224,28 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/admin/plans": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Every user's plan (admin)",
+                "responses": {
+                    "200": {
+                        "description": "Plans",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/plan.UserPlanResponse"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/admin/users": {
             "get": {
                 "description": "Lists all users with role, status and last login. Admin only.",
@@ -249,6 +271,47 @@ const docTemplate = `{
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/users/{id}/plan": {
+            "post": {
+                "description": "From now, for some days. An empty plan ends the one they have.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Give a user a plan (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Plan and days",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/plan.SetPlanRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Plan",
+                        "schema": {
+                            "$ref": "#/definitions/plan.UserPlanResponse"
                         }
                     }
                 }
@@ -1618,6 +1681,42 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/discover/jobs/{id}/open": {
+            "post": {
+                "description": "On a plan that limits jobs, uses one of the period's job views; opening it again is free.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Open a job",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The job in full",
+                        "schema": {
+                            "$ref": "#/definitions/discover.DetailResponse"
+                        }
+                    },
+                    "402": {
+                        "description": "No job views left",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/discover/jobs/{id}/pick": {
             "post": {
                 "description": "Puts the job in review, whatever the search says about it; it can then be tailored for and approved.",
@@ -1649,7 +1748,7 @@ const docTemplate = `{
         },
         "/api/v1/discover/jobs/{id}/review": {
             "post": {
-                "description": "Counted in the monthly fit reviews.",
+                "description": "One of the plan's AI reviews.",
                 "produces": [
                     "application/json"
                 ],
@@ -2175,6 +2274,42 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Not waiting for review",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/jobs/matched/{id}/open": {
+            "post": {
+                "description": "On a plan that limits matches, uses one of the period's match views; opening it again is free.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Matching"
+                ],
+                "summary": "Open a match",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Match id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The match in full",
+                        "schema": {
+                            "$ref": "#/definitions/matching.MatchDetailResponse"
+                        }
+                    },
+                    "402": {
+                        "description": "No match views left",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -2981,6 +3116,26 @@ const docTemplate = `{
                         "description": "Progress",
                         "schema": {
                             "$ref": "#/definitions/onboarding.StatusResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/plan": {
+            "get": {
+                "description": "The user's plan, what it gives of each feature, what is used, and what the next plan would give.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Plans"
+                ],
+                "summary": "My plan",
+                "responses": {
+                    "200": {
+                        "description": "Plan",
+                        "schema": {
+                            "$ref": "#/definitions/plan.PlanResponse"
                         }
                     }
                 }
@@ -5916,6 +6071,7 @@ const docTemplate = `{
                 "id",
                 "isActive",
                 "jobs",
+                "jobsLocked",
                 "lastCheckedAt",
                 "lastError",
                 "lastSuccessAt",
@@ -5975,6 +6131,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/company.JobSummary"
                     }
+                },
+                "jobsLocked": {
+                    "description": "JobsLocked: the company has open jobs the user hasn't opened, on a plan that limits them",
+                    "type": "boolean"
                 },
                 "lastCheckedAt": {
                     "type": "string",
@@ -6591,18 +6751,34 @@ const docTemplate = `{
         "dashboard.ReviewMatch": {
             "type": "object",
             "required": [
+                "cities",
                 "company",
                 "id",
+                "kind",
+                "locked",
                 "reason",
                 "score",
                 "title"
             ],
             "properties": {
+                "cities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "company": {
                     "type": "string"
                 },
                 "id": {
                     "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "locked": {
+                    "description": "Locked: not opened on a plan that limits matches; then only the kind of work and the cities are set",
+                    "type": "boolean"
                 },
                 "reason": {
                     "type": "string"
@@ -6768,9 +6944,11 @@ const docTemplate = `{
                 "botCanFill",
                 "canReview",
                 "checks",
+                "cities",
                 "company",
                 "companyId",
                 "contactName",
+                "draftTries",
                 "draftsLeft",
                 "expMax",
                 "expMin",
@@ -6779,7 +6957,9 @@ const docTemplate = `{
                 "have",
                 "id",
                 "jdText",
+                "kind",
                 "locations",
+                "locked",
                 "matchId",
                 "matchStatus",
                 "missing",
@@ -6816,6 +6996,13 @@ const docTemplate = `{
                         "$ref": "#/definitions/discover.Check"
                     }
                 },
+                "cities": {
+                    "description": "only when locked",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "company": {
                     "type": "string"
                 },
@@ -6825,7 +7012,12 @@ const docTemplate = `{
                 "contactName": {
                     "type": "string"
                 },
+                "draftTries": {
+                    "description": "drafts still free for this job",
+                    "type": "integer"
+                },
                 "draftsLeft": {
+                    "description": "credits; -1: no limit",
                     "type": "integer"
                 },
                 "expMax": {
@@ -6856,11 +7048,19 @@ const docTemplate = `{
                 "jdText": {
                     "type": "string"
                 },
+                "kind": {
+                    "description": "a job category, SOFTWARE or \"\"; only when locked",
+                    "type": "string"
+                },
                 "locations": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
+                },
+                "locked": {
+                    "description": "Locked: not opened on a plan that limits it; then only the kind of work, cities, work mode, age and fit are set",
+                    "type": "boolean"
                 },
                 "matchId": {
                     "description": "the user's match for this job, \"\" when none",
@@ -6955,6 +7155,7 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "body",
+                "draftTries",
                 "draftsLeft",
                 "removed",
                 "subject"
@@ -6963,7 +7164,12 @@ const docTemplate = `{
                 "body": {
                     "type": "string"
                 },
+                "draftTries": {
+                    "description": "drafts still free for this job",
+                    "type": "integer"
+                },
                 "draftsLeft": {
+                    "description": "credits; -1: no limit",
                     "type": "integer"
                 },
                 "removed": {
@@ -6997,6 +7203,7 @@ const docTemplate = `{
             "required": [
                 "applyUrl",
                 "ats",
+                "cities",
                 "company",
                 "companyId",
                 "expMax",
@@ -7005,7 +7212,9 @@ const docTemplate = `{
                 "fitLabel",
                 "have",
                 "id",
+                "kind",
                 "locations",
+                "locked",
                 "matchId",
                 "matchStatus",
                 "missing",
@@ -7024,6 +7233,13 @@ const docTemplate = `{
                 },
                 "ats": {
                     "$ref": "#/definitions/atsenum.ATS"
+                },
+                "cities": {
+                    "description": "only when locked",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "company": {
                     "type": "string"
@@ -7056,11 +7272,19 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
+                "kind": {
+                    "description": "a job category, SOFTWARE or \"\"; only when locked",
+                    "type": "string"
+                },
                 "locations": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
+                },
+                "locked": {
+                    "description": "Locked: not opened on a plan that limits it; then only the kind of work, cities, work mode, age and fit are set",
+                    "type": "boolean"
                 },
                 "matchId": {
                     "description": "the user's match for this job, \"\" when none",
@@ -7329,6 +7553,78 @@ const docTemplate = `{
                 "PENDING",
                 "DONE",
                 "FAILED"
+            ]
+        },
+        "featureenum.Feature": {
+            "type": "string",
+            "enum": [
+                "JOB_VIEWS",
+                "MATCH_VIEWS",
+                "TAILORING",
+                "MESSAGES",
+                "AI_REVIEWS",
+                "JOB_CHECKS",
+                "REWORDING",
+                "RESUMES",
+                "WRITTEN_RESUMES",
+                "SEARCHES",
+                "FOLLOWS",
+                "EXTENSION",
+                "JOB_REVIEW",
+                "REFERRALS",
+                "SKIPPED_JOBS",
+                "ALERT_DETAILS",
+                "TEX_FILE",
+                "ADD_COMPANY"
+            ],
+            "x-enum-comments": {
+                "ALERT_DETAILS": "job names in alerts, not only counts",
+                "JOB_CHECKS": "pasted jobs checked",
+                "JOB_REVIEW": "asking the AI to read a job in Find jobs",
+                "JOB_VIEWS": "jobs opened in Find jobs",
+                "MATCH_VIEWS": "matches opened",
+                "MESSAGES": "referral messages, cover letters, \"why this role\"",
+                "REFERRALS": "who to ask at the company"
+            },
+            "x-enum-descriptions": [
+                "jobs opened in Find jobs",
+                "matches opened",
+                "",
+                "referral messages, cover letters, \"why this role\"",
+                "",
+                "pasted jobs checked",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "asking the AI to read a job in Find jobs",
+                "who to ask at the company",
+                "",
+                "job names in alerts, not only counts",
+                "",
+                ""
+            ],
+            "x-enum-varnames": [
+                "JOB_VIEWS",
+                "MATCH_VIEWS",
+                "TAILORING",
+                "MESSAGES",
+                "AI_REVIEWS",
+                "JOB_CHECKS",
+                "REWORDING",
+                "RESUMES",
+                "WRITTEN_RESUMES",
+                "SEARCHES",
+                "FOLLOWS",
+                "EXTENSION",
+                "JOB_REVIEW",
+                "REFERRALS",
+                "SKIPPED_JOBS",
+                "ALERT_DETAILS",
+                "TEX_FILE",
+                "ADD_COMPANY"
             ]
         },
         "health.HealthResponse": {
@@ -8030,12 +8326,15 @@ const docTemplate = `{
             "required": [
                 "abroad",
                 "analysis",
+                "cities",
                 "createdAt",
                 "ctcEstimateLpa",
                 "ctcSource",
                 "fit",
                 "id",
                 "job",
+                "kind",
+                "locked",
                 "missingSkills",
                 "postedAt",
                 "reason",
@@ -8061,6 +8360,12 @@ const docTemplate = `{
                     ],
                     "x-nullable": true
                 },
+                "cities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "createdAt": {
                     "type": "string"
                 },
@@ -8085,6 +8390,13 @@ const docTemplate = `{
                 },
                 "job": {
                     "$ref": "#/definitions/matching.MatchJob"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "locked": {
+                    "description": "Locked: not opened on a plan that limits it; then only the status, the kind of work, cities and work mode are set",
+                    "type": "boolean"
                 },
                 "missingSkills": {
                     "type": "array",
@@ -8190,12 +8502,15 @@ const docTemplate = `{
         "matching.MatchResponse": {
             "type": "object",
             "required": [
+                "cities",
                 "createdAt",
                 "ctcEstimateLpa",
                 "ctcSource",
                 "fit",
                 "id",
                 "job",
+                "kind",
+                "locked",
                 "missingSkills",
                 "postedAt",
                 "reason",
@@ -8207,6 +8522,12 @@ const docTemplate = `{
                 "tier"
             ],
             "properties": {
+                "cities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "createdAt": {
                     "type": "string"
                 },
@@ -8231,6 +8552,13 @@ const docTemplate = `{
                 },
                 "job": {
                     "$ref": "#/definitions/matching.MatchJob"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "locked": {
+                    "description": "Locked: not opened on a plan that limits it; then only the status, the kind of work, cities and work mode are set",
+                    "type": "boolean"
                 },
                 "missingSkills": {
                     "type": "array",
@@ -8378,6 +8706,7 @@ const docTemplate = `{
         "matching.SkippedListResponse": {
             "type": "object",
             "required": [
+                "locked",
                 "page",
                 "pageSize",
                 "skipped",
@@ -8385,6 +8714,10 @@ const docTemplate = `{
                 "total"
             ],
             "properties": {
+                "locked": {
+                    "description": "Locked: the plan shows only the counts",
+                    "type": "boolean"
+                },
                 "page": {
                     "type": "integer"
                 },
@@ -8638,6 +8971,138 @@ const docTemplate = `{
                     "type": "boolean"
                 }
             }
+        },
+        "plan.FeatureResponse": {
+            "type": "object",
+            "required": [
+                "feature",
+                "left",
+                "limit",
+                "nextLimit",
+                "nextPlan",
+                "used"
+            ],
+            "properties": {
+                "feature": {
+                    "$ref": "#/definitions/featureenum.Feature"
+                },
+                "left": {
+                    "description": "-1: no limit",
+                    "type": "integer"
+                },
+                "limit": {
+                    "description": "-1: no limit, 0: not in the plan",
+                    "type": "integer"
+                },
+                "nextLimit": {
+                    "type": "integer"
+                },
+                "nextPlan": {
+                    "description": "NextPlan has more of it; \"\" when no plan does",
+                    "type": "string"
+                },
+                "used": {
+                    "description": "credits spent this period (only for features that use credits)",
+                    "type": "integer"
+                }
+            }
+        },
+        "plan.PlanResponse": {
+            "type": "object",
+            "required": [
+                "endsAt",
+                "everything",
+                "features",
+                "messageTries",
+                "plan",
+                "refillsAt",
+                "tailorTries"
+            ],
+            "properties": {
+                "endsAt": {
+                    "description": "when a given plan ends",
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "everything": {
+                    "description": "Everything: an admin's own account, where nothing is locked",
+                    "type": "boolean"
+                },
+                "features": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/plan.FeatureResponse"
+                    }
+                },
+                "messageTries": {
+                    "type": "integer"
+                },
+                "plan": {
+                    "$ref": "#/definitions/planenum.Plan"
+                },
+                "refillsAt": {
+                    "description": "when credits refill",
+                    "type": "string"
+                },
+                "tailorTries": {
+                    "description": "Tailoring and message tries on one credit",
+                    "type": "integer"
+                }
+            }
+        },
+        "plan.SetPlanRequest": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "plan": {
+                    "type": "string",
+                    "enum": [
+                        "FREE",
+                        "PRO",
+                        "PRO_PLUS"
+                    ]
+                }
+            }
+        },
+        "plan.UserPlanResponse": {
+            "type": "object",
+            "required": [
+                "endsAt",
+                "everything",
+                "plan",
+                "userId"
+            ],
+            "properties": {
+                "endsAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "everything": {
+                    "type": "boolean"
+                },
+                "plan": {
+                    "$ref": "#/definitions/planenum.Plan"
+                },
+                "userId": {
+                    "type": "string"
+                }
+            }
+        },
+        "planenum.Plan": {
+            "type": "string",
+            "enum": [
+                "FREE",
+                "PRO",
+                "PRO_PLUS"
+            ],
+            "x-enum-varnames": [
+                "FREE",
+                "PRO",
+                "PRO_PLUS"
+            ]
         },
         "printstateenum.PrintState": {
             "type": "string",
@@ -10498,6 +10963,7 @@ const docTemplate = `{
                 "proposed",
                 "removed",
                 "state",
+                "tailorTries",
                 "tailorsLeft",
                 "template"
             ],
@@ -10560,7 +11026,12 @@ const docTemplate = `{
                     "description": "State is PROPOSED (to review), PRINTING, READY (sent for this job) or FAILED",
                     "type": "string"
                 },
+                "tailorTries": {
+                    "description": "tries still free for this job",
+                    "type": "integer"
+                },
                 "tailorsLeft": {
+                    "description": "credits; -1: no limit",
                     "type": "integer"
                 },
                 "template": {

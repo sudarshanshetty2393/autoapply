@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -21,8 +20,6 @@ type FitReviewRepository interface {
 	// Scores returns the user's review scores for a resume version, by job
 	Scores(ctx context.Context, userId string, resumeVersionId string, db *gorm.DB) (map[string]int, httperror.AppError)
 	Get(ctx context.Context, userId string, jobId string, resumeVersionId string, db *gorm.DB) (*entity.FitReview, httperror.AppError)
-	// CountSince counts the user's reviews made since a time (the monthly limit)
-	CountSince(ctx context.Context, userId string, since time.Time, db *gorm.DB) (int64, httperror.AppError)
 }
 
 // FitKey names a review within one user's reviews.
@@ -93,22 +90,6 @@ func (u fitReviewRepository) Get(
 	}
 
 	return nil, nil
-}
-
-func (u fitReviewRepository) CountSince(ctx context.Context, userId string, since time.Time, db *gorm.DB) (int64, httperror.AppError) {
-	tx := u.DB
-	if db != nil {
-		tx = db
-	}
-
-	var n int64
-	err := tx.WithContext(ctx).Model(&entity.FitReview{}).Where("user_id = ? AND created_at >= ?", userId, since).Count(&n).Error
-	if err != nil {
-		logger.GetLogger().ErrorCtx(ctx, "counting fit reviews for user %s failed: %v", userId, err)
-		return 0, httperror.NewHTTPError(httperror.INTERNAL_SERVER_ERROR, "counting fit reviews failed")
-	}
-
-	return n, nil
 }
 
 func (u fitReviewRepository) Scores(

@@ -61,7 +61,7 @@ describe('LandingPage', () => {
     const plans = within(pricing).getAllByRole('heading', { level: 3 })
     expect(plans.map((h) => h.textContent)).toEqual(['Free', 'Pro', 'Pro+'])
     for (const price of ['₹0', '₹499', '₹899']) expect(within(pricing).getByText(price)).toBeInTheDocument()
-    expect(within(pricing).getAllByText('/ month')).toHaveLength(2)
+    expect(within(pricing).getAllByText('for 30 days')).toHaveLength(2)
     expect(within(pricing).queryByText(/bot/i)).not.toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/\bbot\b|auto-?appl|by itself|on its own|dry run/i)
     expect(within(pricing).getByText('Most popular')).toBeInTheDocument()
