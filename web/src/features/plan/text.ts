@@ -12,6 +12,12 @@ export const leftText = (n: number) => (n === NO_LIMIT ? '' : `${n} left`)
 export const withLeft = (label: string, n: number, none: string) =>
   n === 0 ? none : n === NO_LIMIT ? label : `${label} (${n} left)`
 
+/** "12 days left", "Last day" */
+export function daysLeftText(endsAt: string, now = Date.now()): string {
+  const days = Math.ceil((new Date(endsAt).getTime() - now) / 86_400_000)
+  return days <= 1 ? 'Last day' : `${days} days left`
+}
+
 /** What the next plan gives: "Pro (₹499 for 30 days) includes it." Empty when no plan has more. */
 export function nextPlanText(f: PlanFeature): string {
   if (!f.nextPlan) return ''

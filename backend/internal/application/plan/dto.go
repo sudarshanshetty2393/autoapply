@@ -29,6 +29,8 @@ type FeatureResponse struct {
 	// NextPlan has more of it; "" when no plan does
 	NextPlan  planenum.Plan `json:"nextPlan" swaggertype:"string"`
 	NextLimit int           `json:"nextLimit"`
+	// Limits of every plan, in order: Free, Pro, Pro+ (what the Plans page compares)
+	Limits []int `json:"limits"`
 }
 
 type PlanResponse struct {

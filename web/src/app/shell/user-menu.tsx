@@ -2,7 +2,7 @@ import * as Avatar from '@radix-ui/react-avatar'
 import * as ToggleGroup from '@radix-ui/react-toggle-group'
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { LogOut, Monitor, Moon, Settings, Sun } from 'lucide-react'
+import { Gem, LogOut, Monitor, Moon, Settings, Sun } from 'lucide-react'
 
 import { type Me, useLogout } from '@/features/auth/queries'
 import { planQuery } from '@/features/plan/queries'
@@ -75,6 +75,11 @@ export function UserMenu({ me }: { me: Me }) {
           ))}
         </ToggleGroup.Root>
         <DropdownMenuSeparator />
+        <Link to="/plans" className="contents">
+          <DropdownMenuItem>
+            <Gem /> Plans
+          </DropdownMenuItem>
+        </Link>
         <Link to="/settings" className="contents">
           <DropdownMenuItem>
             <Settings /> Settings

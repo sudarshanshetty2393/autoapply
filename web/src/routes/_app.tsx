@@ -9,6 +9,8 @@ import { useBot } from '@/features/bot/use-bot'
 import { CommandPalette } from '@/features/command/command-palette'
 import { TopBarSwitch } from '@/features/controls/master-switch'
 import { dashboardQuery } from '@/features/dashboard/queries'
+import { planQuery } from '@/features/plan/queries'
+import { UpgradeButton } from '@/features/plan/upgrade-button'
 import { onboardingQuery, onboardingSkipped } from '@/features/onboarding/queries'
 
 // Every page inside the app needs a signed-in user; a user who hasn't finished setup goes to the
@@ -19,6 +21,7 @@ export const Route = createFileRoute('/_app')({
     const qc = context.queryClient
     const setupLoad = qc.ensureQueryData(onboardingQuery)
     void qc.prefetchQuery(dashboardQuery)
+    void qc.prefetchQuery(planQuery)
     setupLoad.catch(() => {}) // a 401 is handled by requireMe below
 
     const me = await requireMe(qc, location.href)
@@ -46,6 +49,7 @@ function AppLayout() {
             <>
               {bot && dashboard.data ? <TopBarSwitch controls={dashboard.data.controls} /> : null}
               <span className="flex-1" />
+              <UpgradeButton />
               <CommandPalette isAdmin={me.role === 'ADMIN'} />
             </>
           }

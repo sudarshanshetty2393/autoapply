@@ -7244,6 +7244,8 @@ export interface components {
       left: number
       /** @description -1: no limit, 0: not in the plan */
       limit: number
+      /** @description Limits of every plan, in order: Free, Pro, Pro+ (what the Plans page compares) */
+      limits: number[]
       nextLimit: number
       /** @description NextPlan has more of it; "" when no plan does */
       nextPlan: string

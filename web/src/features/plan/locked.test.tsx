@@ -10,8 +10,9 @@ import type { Match } from '@/features/matches/queries'
 import { TooltipProvider } from '@/ui/tooltip'
 
 import { LeftToOpen, LockedNote } from './locked'
+import { CompareTable, MyPlanPanel, PlanCards } from './plans-view'
 import { type MyPlan, type PlanFeature, planQuery } from './queries'
-import { lockedTitle, nextPlanText, withLeft } from './text'
+import { daysLeftText, lockedTitle, nextPlanText, withLeft } from './text'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children?: ReactNode }) => <a href="#x">{children}</a>,
@@ -25,21 +26,24 @@ const feature = (f: Partial<PlanFeature>): PlanFeature => ({
   left: 38,
   nextPlan: 'PRO',
   nextLimit: -1,
+  limits: [50, -1, -1],
   ...f,
+})
+
+const myPlan = (p: Partial<MyPlan>): MyPlan => ({
+  plan: 'FREE',
+  everything: false,
+  endsAt: null,
+  refillsAt: '2027-01-01T00:00:00+05:30',
+  tailorTries: 2,
+  messageTries: 3,
+  features: [],
+  ...p,
 })
 
 function show(ui: ReactNode, ...features: PlanFeature[]) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
-  const plan: MyPlan = {
-    plan: 'FREE',
-    everything: false,
-    endsAt: null,
-    refillsAt: '2027-01-01T00:00:00+05:30',
-    tailorTries: 2,
-    messageTries: 3,
-    features,
-  }
-  client.setQueryData(planQuery.queryKey, plan)
+  client.setQueryData(planQuery.queryKey, myPlan({ features }))
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>{ui}</TooltipProvider>
@@ -115,10 +119,42 @@ it('counts what is left, and says nothing without a limit', () => {
   expect(screen.queryByText(/left to open/)).toBeNull()
 })
 
-it('a locked feature names the plan that has it and that it cannot be bought yet', () => {
+it('a locked feature names the plan that has it and links to the plans', () => {
   show(
     <LockedNote feature="EXTENSION">It fills forms.</LockedNote>,
     feature({ feature: 'EXTENSION', limit: 0, used: 0, left: 0, nextLimit: 1 }),
   )
-  expect(screen.getByText(/includes it\. Paid plans aren’t on sale yet/)).toBeTruthy()
+  expect(screen.getByText(/Pro \(₹499 for 30 days\) includes it/)).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'See plans' })).toBeTruthy()
+})
+
+it('the Plans page marks the plan, counts what is used and takes every limit from the server', () => {
+  const features = [
+    feature({}),
+    feature({ feature: 'MESSAGES', limit: 0, used: 0, left: 0, limits: [0, 11, 30] }),
+    feature({ feature: 'EXTENSION', limit: 0, used: 0, left: 0, limits: [0, 1, 1] }),
+  ]
+  const plan = myPlan({ features })
+  show(
+    <>
+      <MyPlanPanel plan={plan} />
+      <PlanCards plan={plan} />
+      <CompareTable plan={plan} wanted="EXTENSION" />
+    </>,
+  )
+  expect(screen.getByText('You are on Free')).toBeTruthy()
+  expect(screen.getByText('12 of 50 used')).toBeTruthy()
+  expect(screen.getAllByText('Your plan')).toHaveLength(1)
+  expect(screen.getByText('11 a month')).toBeTruthy()
+  const row = screen.getByRole('rowheader', { name: /Browser extension/ }).closest('tr')!
+  expect(row.textContent).toContain('Not includedIncludedIncluded')
+  const buy = screen.getAllByRole<HTMLButtonElement>('button', { name: /not on sale yet/ })
+  expect(buy).toHaveLength(2)
+  expect(buy.every((b) => b.disabled)).toBe(true)
+})
+
+it('counts the days a plan has left', () => {
+  const now = Date.parse('2026-12-28T10:00:00Z')
+  expect(daysLeftText('2027-01-09T09:00:00Z', now)).toBe('12 days left')
+  expect(daysLeftText('2026-12-28T20:00:00Z', now)).toBe('Last day')
 })

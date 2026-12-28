@@ -248,7 +248,7 @@ func (s *planService) Get(ctx context.Context, userId string) (PlanResponse, htt
 	}
 	add := func(list []featureenum.Feature, counted bool) {
 		for _, f := range list {
-			r := FeatureResponse{Feature: f, Limit: a.Limit(f)}
+			r := FeatureResponse{Feature: f, Limit: a.Limit(f), Limits: s.settings.Limits[f]}
 			if counted {
 				r.Used = used[f]
 			}

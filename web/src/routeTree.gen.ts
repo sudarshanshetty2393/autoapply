@@ -20,6 +20,7 @@ import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppCompaniesRouteImport } from './routes/_app/companies'
 import { Route as AppManualRouteImport } from './routes/_app/manual'
 import { Route as AppMatchesRouteImport } from './routes/_app/matches'
+import { Route as AppPlansRouteImport } from './routes/_app/plans'
 import { Route as AppProfileRouteImport } from './routes/_app/profile'
 import { Route as AppQuestionsRouteImport } from './routes/_app/questions'
 import { Route as AppQueueRouteImport } from './routes/_app/queue'
@@ -87,6 +88,11 @@ const AppManualRoute = AppManualRouteImport.update({
 const AppMatchesRoute = AppMatchesRouteImport.update({
   id: '/matches',
   path: '/matches',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlansRoute = AppPlansRouteImport.update({
+  id: '/plans',
+  path: '/plans',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProfileRoute = AppProfileRouteImport.update({
@@ -171,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/companies': typeof AppCompaniesRoute
   '/manual': typeof AppManualRoute
   '/matches': typeof AppMatchesRoute
+  '/plans': typeof AppPlansRoute
   '/profile': typeof AppProfileRoute
   '/questions': typeof AppQuestionsRoute
   '/queue': typeof AppQueueRoute
@@ -196,6 +203,7 @@ export interface FileRoutesByTo {
   '/companies': typeof AppCompaniesRoute
   '/manual': typeof AppManualRoute
   '/matches': typeof AppMatchesRoute
+  '/plans': typeof AppPlansRoute
   '/profile': typeof AppProfileRoute
   '/questions': typeof AppQuestionsRoute
   '/queue': typeof AppQueueRoute
@@ -224,6 +232,7 @@ export interface FileRoutesById {
   '/_app/companies': typeof AppCompaniesRoute
   '/_app/manual': typeof AppManualRoute
   '/_app/matches': typeof AppMatchesRoute
+  '/_app/plans': typeof AppPlansRoute
   '/_app/profile': typeof AppProfileRoute
   '/_app/questions': typeof AppQuestionsRoute
   '/_app/queue': typeof AppQueueRoute
@@ -253,6 +262,7 @@ export interface FileRouteTypes {
     | '/companies'
     | '/manual'
     | '/matches'
+    | '/plans'
     | '/profile'
     | '/questions'
     | '/queue'
@@ -278,6 +288,7 @@ export interface FileRouteTypes {
     | '/companies'
     | '/manual'
     | '/matches'
+    | '/plans'
     | '/profile'
     | '/questions'
     | '/queue'
@@ -305,6 +316,7 @@ export interface FileRouteTypes {
     | '/_app/companies'
     | '/_app/manual'
     | '/_app/matches'
+    | '/_app/plans'
     | '/_app/profile'
     | '/_app/questions'
     | '/_app/queue'
@@ -408,6 +420,13 @@ declare module '@tanstack/react-router' {
       path: '/matches'
       fullPath: '/matches'
       preLoaderRoute: typeof AppMatchesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/plans': {
+      id: '/_app/plans'
+      path: '/plans'
+      fullPath: '/plans'
+      preLoaderRoute: typeof AppPlansRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/profile': {
@@ -516,6 +535,7 @@ interface AppRouteChildren {
   AppCompaniesRoute: typeof AppCompaniesRoute
   AppManualRoute: typeof AppManualRoute
   AppMatchesRoute: typeof AppMatchesRoute
+  AppPlansRoute: typeof AppPlansRoute
   AppProfileRoute: typeof AppProfileRoute
   AppQuestionsRoute: typeof AppQuestionsRoute
   AppQueueRoute: typeof AppQueueRoute
@@ -538,6 +558,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCompaniesRoute: AppCompaniesRoute,
   AppManualRoute: AppManualRoute,
   AppMatchesRoute: AppMatchesRoute,
+  AppPlansRoute: AppPlansRoute,
   AppProfileRoute: AppProfileRoute,
   AppQuestionsRoute: AppQuestionsRoute,
   AppQueueRoute: AppQueueRoute,

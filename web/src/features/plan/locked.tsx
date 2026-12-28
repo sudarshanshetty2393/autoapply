@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { Lock } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -9,11 +10,18 @@ import { Button } from '@/ui/button'
 import { type FeatureName, isLimited, isLocked, isUsedUp, planQuery, useFeature } from './queries'
 import { nextPlanText } from './text'
 
-/** Says what the next plan gives. There is nothing to buy yet, and it says so. */
+/** Says what the next plan gives, with the way to the Plans page (which says that nothing is on sale yet). */
 export function NextPlan({ feature }: { feature: FeatureName }) {
   const f = useFeature(feature)
   const text = f ? nextPlanText(f) : ''
-  return text ? <>{text} Paid plans aren’t on sale yet.</> : null
+  return text ? (
+    <>
+      {text}{' '}
+      <Link to="/plans" search={{ for: feature }} className="font-medium text-accent underline underline-offset-4">
+        See plans
+      </Link>
+    </>
+  ) : null
 }
 
 /** A feature the plan doesn't have: what it does, and which plan has it. */

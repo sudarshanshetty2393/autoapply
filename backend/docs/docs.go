@@ -8978,6 +8978,7 @@ const docTemplate = `{
                 "feature",
                 "left",
                 "limit",
+                "limits",
                 "nextLimit",
                 "nextPlan",
                 "used"
@@ -8993,6 +8994,13 @@ const docTemplate = `{
                 "limit": {
                     "description": "-1: no limit, 0: not in the plan",
                     "type": "integer"
+                },
+                "limits": {
+                    "description": "Limits of every plan, in order: Free, Pro, Pro+ (what the Plans page compares)",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
                 },
                 "nextLimit": {
                     "type": "integer"

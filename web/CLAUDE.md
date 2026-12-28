@@ -24,7 +24,8 @@
 
 - `src/features/plan/` – what the user's plan gives (`useFeature`, from `/plan`) and how locks look (`LockedNote`, `OpenButton`,
   `LeftToOpen`). The server decides and never sends a locked job's title or company: check `locked` before drawing one. Invalidate
-  `['plan']` after anything that spends a credit. Prices shown come from `features/auth/plans.ts`.
+  `['plan']` after anything that spends a credit. Prices shown come from `features/auth/plans.ts`. The Plans page (`/plans?for=<feature>`,
+  `plans-view.tsx`) compares the plans with the server's own `limits`; nothing can be bought yet and its buttons say so.
 
 ## Rules
 - Matches, History and Apply by hand never show a score: every job that passes the filters is listed and the user

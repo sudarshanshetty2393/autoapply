@@ -21,6 +21,8 @@ const PAGES = [
   '/profile?tab=skills',
   '/search',
   '/companies',
+  '/plans',
+  '/plans?for=EXTENSION',
   '/settings',
   '/settings?tab=alerts',
   '/settings?tab=extension',
