@@ -54,7 +54,7 @@ describe('LandingPage', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your job search, running while you sleep.')
   })
 
-  it('shows the three plans, with the bot as coming soon with their prices', async () => {
+  it('shows the three plans with their prices, and the bot only outside them, as coming soon', async () => {
     mockApi({ GET: { '/api/v1/auth/config': { googleEnabled: true } } })
     renderLanding()
     const pricing = await screen.findByRole('region', { name: "Start free. Upgrade when it's working for you." })
@@ -62,7 +62,7 @@ describe('LandingPage', () => {
     expect(plans.map((h) => h.textContent)).toEqual(['Free', 'Pro', 'Pro+'])
     for (const price of ['₹0', '₹499', '₹899']) expect(within(pricing).getByText(price)).toBeInTheDocument()
     expect(within(pricing).getAllByText('/ month')).toHaveLength(2)
-    for (const bot of within(pricing).getAllByText(/Auto-apply bot/)) expect(bot).toHaveTextContent('Coming soon')
+    expect(within(pricing).queryByText(/bot/i)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /The auto-apply bot Coming soon/ })).toBeInTheDocument()
     expect(within(pricing).getByText('Most popular')).toBeInTheDocument()
   })

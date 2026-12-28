@@ -1,6 +1,6 @@
 /**
  * Whether the landing page sells the bot (filling and sending by itself) as a feature that works. While false it is shown
- * as "Coming soon". The app itself follows the server's APPLY_BOTENABLED: turn both on together.
+ * as "Coming soon" on the page and left out of the plans. The app itself follows the server's APPLY_BOTENABLED: turn both on together.
  */
 export const BOT_LIVE: boolean = false
 
@@ -47,7 +47,7 @@ export const PLANS: Plan[] = [
       { text: '30 tailored resumes a month' },
       { text: '10 referral messages and cover letters a month' },
       { text: 'Write 5 resumes, with AI rewording' },
-      { text: 'Auto-apply bot: 30 a month, after you approve', soon: !BOT_LIVE },
+      ...(BOT_LIVE ? [{ text: 'Auto-apply bot: 30 a month, after you approve' }] : []),
     ],
     cta: 'Choose Pro',
   },
@@ -60,7 +60,7 @@ export const PLANS: Plan[] = [
       { text: '85 tailored resumes a month' },
       { text: '30 referral messages and cover letters a month' },
       { text: 'Compare your resume with a job, side by side', soon: true },
-      { text: 'Auto-apply bot: no monthly limit', soon: !BOT_LIVE },
+      ...(BOT_LIVE ? [{ text: 'Auto-apply bot: no monthly limit' }] : []),
     ],
     cta: 'Choose Pro+',
   },
