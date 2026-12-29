@@ -17,14 +17,12 @@ function Contact() {
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </p>
       </section>
-      {PHONE ? (
-        <section>
-          <h2>Phone</h2>
-          <p>
-            <a href={`tel:${PHONE.replaceAll(' ', '')}`}>{PHONE}</a>
-          </p>
-        </section>
-      ) : null}
+      <section>
+        <h2>Phone</h2>
+        <p>
+          <a href={`tel:${PHONE.replaceAll(' ', '')}`}>{PHONE}</a>
+        </p>
+      </section>
       <section>
         <h2>Address</h2>
         <p>
