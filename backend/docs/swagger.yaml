@@ -1,5 +1,13 @@
 basePath: /
 definitions:
+  account.DeleteRequest:
+    properties:
+      email:
+        maxLength: 320
+        type: string
+    required:
+    - email
+    type: object
   admin.CreateInviteRequest:
     properties:
       email:
@@ -3288,6 +3296,278 @@ definitions:
     - searchProfile
     - telegram
     type: object
+  payment.AdminPaymentResponse:
+    properties:
+      amountInr:
+        type: integer
+      createdAt:
+        type: string
+      email:
+        description: '"" when the account is gone'
+        type: string
+      id:
+        type: string
+      kind:
+        allOf:
+        - $ref: '#/definitions/productenum.Kind'
+        enum:
+        - NEW
+        - RENEW
+        - UPGRADE
+        - CREDITS
+      method:
+        type: string
+      paidAt:
+        type: string
+        x-nullable: true
+      planEndsAt:
+        type: string
+        x-nullable: true
+      problem:
+        description: what an admin has to look at
+        type: string
+      product:
+        allOf:
+        - $ref: '#/definitions/productenum.Product'
+        enum:
+        - PRO
+        - PRO_PLUS
+        - PACK
+      providerId:
+        description: to find it in the Cashfree dashboard
+        type: string
+      refundedAt:
+        type: string
+        x-nullable: true
+      status:
+        allOf:
+        - $ref: '#/definitions/paymentstatusenum.PaymentStatus'
+        enum:
+        - CREATED
+        - PAID
+        - EXPIRED
+        - REFUND_PENDING
+        - REFUNDED
+      stuck:
+        description: 'Stuck: paid, but it gave nothing; an admin returns the money'
+        type: boolean
+      test:
+        type: boolean
+    required:
+    - amountInr
+    - createdAt
+    - email
+    - id
+    - kind
+    - method
+    - paidAt
+    - planEndsAt
+    - problem
+    - product
+    - providerId
+    - refundedAt
+    - status
+    - stuck
+    - test
+    type: object
+  payment.CheckResponse:
+    properties:
+      payment:
+        $ref: '#/definitions/payment.PaymentResponse'
+      state:
+        enum:
+        - PAID
+        - PENDING
+        - NOT_PAID
+        type: string
+    required:
+    - payment
+    - state
+    type: object
+  payment.Offer:
+    properties:
+      amountInr:
+        type: integer
+      days:
+        description: of the plan this pays for
+        type: integer
+      endsAt:
+        description: when the plan would end
+        type: string
+        x-nullable: true
+      kind:
+        allOf:
+        - $ref: '#/definitions/productenum.Kind'
+        enum:
+        - NEW
+        - RENEW
+        - UPGRADE
+        - CREDITS
+      product:
+        allOf:
+        - $ref: '#/definitions/productenum.Product'
+        enum:
+        - PRO
+        - PRO_PLUS
+        - PACK
+      refused:
+        description: why it can't be bought now; "" when it can
+        type: string
+    required:
+    - amountInr
+    - days
+    - endsAt
+    - kind
+    - product
+    - refused
+    type: object
+  payment.OffersResponse:
+    properties:
+      enabled:
+        description: 'Enabled: this user can buy'
+        type: boolean
+      offers:
+        items:
+          $ref: '#/definitions/payment.Offer'
+        type: array
+      packReferrals:
+        type: integer
+      packTailoring:
+        description: PackCredits are what a pack adds
+        type: integer
+      test:
+        description: 'Test: test keys are in use and no money moves'
+        type: boolean
+    required:
+    - enabled
+    - offers
+    - packReferrals
+    - packTailoring
+    - test
+    type: object
+  payment.PaymentResponse:
+    properties:
+      amountInr:
+        type: integer
+      createdAt:
+        type: string
+      id:
+        type: string
+      kind:
+        allOf:
+        - $ref: '#/definitions/productenum.Kind'
+        enum:
+        - NEW
+        - RENEW
+        - UPGRADE
+        - CREDITS
+      method:
+        type: string
+      paidAt:
+        type: string
+        x-nullable: true
+      planEndsAt:
+        type: string
+        x-nullable: true
+      product:
+        allOf:
+        - $ref: '#/definitions/productenum.Product'
+        enum:
+        - PRO
+        - PRO_PLUS
+        - PACK
+      refundedAt:
+        type: string
+        x-nullable: true
+      status:
+        allOf:
+        - $ref: '#/definitions/paymentstatusenum.PaymentStatus'
+        enum:
+        - CREATED
+        - PAID
+        - EXPIRED
+        - REFUND_PENDING
+        - REFUNDED
+      stuck:
+        description: 'Stuck: paid, but it gave nothing; an admin returns the money'
+        type: boolean
+      test:
+        type: boolean
+    required:
+    - amountInr
+    - createdAt
+    - id
+    - kind
+    - method
+    - paidAt
+    - planEndsAt
+    - product
+    - refundedAt
+    - status
+    - stuck
+    - test
+    type: object
+  payment.StartRequest:
+    properties:
+      amountInr:
+        description: 'AmountInr is the price the user saw: refused when it is another
+          one by now'
+        minimum: 1
+        type: integer
+      phone:
+        description: the payment provider asks for it
+        maxLength: 20
+        type: string
+      product:
+        enum:
+        - PRO
+        - PRO_PLUS
+        - PACK
+        type: string
+    required:
+    - amountInr
+    - phone
+    - product
+    type: object
+  payment.StartResponse:
+    properties:
+      id:
+        type: string
+      mode:
+        enum:
+        - production
+        - sandbox
+        type: string
+      sessionId:
+        type: string
+    required:
+    - id
+    - mode
+    - sessionId
+    type: object
+  paymentstatusenum.PaymentStatus:
+    enum:
+    - CREATED
+    - PAID
+    - EXPIRED
+    - REFUND_PENDING
+    - REFUNDED
+    type: string
+    x-enum-comments:
+      CREATED: the user was sent to pay
+      EXPIRED: never paid
+    x-enum-descriptions:
+    - the user was sent to pay
+    - ""
+    - never paid
+    - ""
+    - ""
+    x-enum-varnames:
+    - CREATED
+    - PAID
+    - EXPIRED
+    - REFUND_PENDING
+    - REFUNDED
   pdftext.Layout:
     properties:
       footerText:
@@ -3318,10 +3598,13 @@ definitions:
     type: object
   plan.FeatureResponse:
     properties:
+      extra:
+        description: credits left from packs, spent after the plan's own
+        type: integer
       feature:
         $ref: '#/definitions/featureenum.Feature'
       left:
-        description: '-1: no limit'
+        description: '-1: no limit; the extra ones included'
         type: integer
       limit:
         description: '-1: no limit, 0: not in the plan'
@@ -3341,6 +3624,7 @@ definitions:
         description: credits spent this period (only for features that use credits)
         type: integer
     required:
+    - extra
     - feature
     - left
     - limit
@@ -3432,6 +3716,44 @@ definitions:
     - PRINTING
     - READY
     - FAILED
+  productenum.Kind:
+    enum:
+    - NEW
+    - RENEW
+    - UPGRADE
+    - CREDITS
+    type: string
+    x-enum-comments:
+      CREDITS: adds credits
+      NEW: starts a plan
+      RENEW: adds days to the end of the same plan
+      UPGRADE: Pro becomes Pro+ for the days left
+    x-enum-descriptions:
+    - starts a plan
+    - adds days to the end of the same plan
+    - Pro becomes Pro+ for the days left
+    - adds credits
+    x-enum-varnames:
+    - NEW
+    - RENEW
+    - UPGRADE
+    - CREDITS
+  productenum.Product:
+    enum:
+    - PRO
+    - PRO_PLUS
+    - PACK
+    type: string
+    x-enum-comments:
+      PACK: extra credits on top of a paid plan
+    x-enum-descriptions:
+    - ""
+    - ""
+    - extra credits on top of a paid plan
+    x-enum-varnames:
+    - PRO
+    - PRO_PLUS
+    - PACK
   profile.CompensationSection:
     properties:
       canJoinImmediately:
@@ -5096,6 +5418,42 @@ info:
   title: JobStride API
   version: "1.0"
 paths:
+  /api/v1/account/delete:
+    post:
+      consumes:
+      - application/json
+      description: Removes the account and everything in it at once. Payment records
+        stay, without the user.
+      parameters:
+      - description: The account's email, to confirm
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/account.DeleteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Deleted
+          schema:
+            $ref: '#/definitions/auth.MessageResponse'
+      summary: Delete my account
+      tags:
+      - Account
+  /api/v1/account/export:
+    get:
+      description: A zip with everything kept about the user and their resumes.
+      produces:
+      - application/zip
+      responses:
+        "200":
+          description: Zip
+          schema:
+            type: file
+      summary: Download my data
+      tags:
+      - Account
   /api/v1/admin/companies/{id}:
     post:
       consumes:
@@ -5236,6 +5594,39 @@ paths:
             additionalProperties: true
             type: object
       summary: Revoke an invite
+      tags:
+      - Admin
+  /api/v1/admin/payments:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Payments
+          schema:
+            items:
+              $ref: '#/definitions/payment.AdminPaymentResponse'
+            type: array
+      summary: Every payment (admin)
+      tags:
+      - Admin
+  /api/v1/admin/payments/{id}/refund:
+    post:
+      description: Returns the whole amount and takes back what it gave.
+      parameters:
+      - description: Payment id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Payment
+          schema:
+            $ref: '#/definitions/payment.PaymentResponse'
+      summary: Refund a payment (admin)
       tags:
       - Admin
   /api/v1/admin/plans:
@@ -7332,6 +7723,86 @@ paths:
       summary: Setup progress
       tags:
       - Onboarding
+  /api/v1/payments:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Payments
+          schema:
+            items:
+              $ref: '#/definitions/payment.PaymentResponse'
+            type: array
+      summary: My payments
+      tags:
+      - Payments
+    post:
+      consumes:
+      - application/json
+      description: Makes the order; the browser then opens the payment provider's
+        page with the session id.
+      parameters:
+      - description: What to buy
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/payment.StartRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Session
+          schema:
+            $ref: '#/definitions/payment.StartResponse'
+      summary: Start a payment
+      tags:
+      - Payments
+  /api/v1/payments/{id}/check:
+    post:
+      description: Asks the payment provider, and gives what was bought when it did.
+      parameters:
+      - description: Payment id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: State
+          schema:
+            $ref: '#/definitions/payment.CheckResponse'
+      summary: Did my payment go through?
+      tags:
+      - Payments
+  /api/v1/payments/offers:
+    get:
+      description: Pro, Pro+ and the credit pack with what each would cost and do
+        for this user now.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Offers
+          schema:
+            $ref: '#/definitions/payment.OffersResponse'
+      summary: What I can buy
+      tags:
+      - Payments
+  /api/v1/payments/webhook:
+    post:
+      consumes:
+      - application/json
+      description: Signed by Cashfree; no login.
+      responses:
+        "200":
+          description: Taken
+      summary: Payment events (Cashfree)
+      tags:
+      - Payments
   /api/v1/plan:
     get:
       description: The user's plan, what it gives of each feature, what is used, and

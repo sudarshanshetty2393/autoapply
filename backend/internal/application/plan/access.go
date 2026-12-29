@@ -19,6 +19,7 @@ type Access struct {
 	EndsAt     *time.Time
 	Since      time.Time // credits spent before this don't count
 	RefillsAt  time.Time
+	PaidSince  *time.Time // when the paid plan started: credits of packs bought since then count
 	limits     map[featureenum.Feature][]int
 }
 
@@ -80,6 +81,7 @@ func (s Settings) accessOf(st repository.PlanStanding, now time.Time) Access {
 			periods := max(0, now.Sub(*st.StartsAt)/s.Period)
 			a.Since = st.StartsAt.Add(periods * s.Period)
 			a.RefillsAt = a.Since.Add(s.Period)
+			a.PaidSince = st.StartsAt
 		}
 	case st.Role == roleenum.ADMIN:
 		a.Plan, a.Everything = planenum.PRO_PLUS, true

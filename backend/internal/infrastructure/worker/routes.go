@@ -6,9 +6,11 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/account"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/apply"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/discover"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/payment"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/writer"
@@ -39,7 +41,29 @@ func LoadWorkers(workers *river.Workers, s internal.Services) {
 	river.AddWorker(workers, &NotifyWorker{notificationService: s.NotificationService})
 	river.AddWorker(workers, &DailySummaryWorker{notificationService: s.NotificationService})
 	river.AddWorker(workers, &FollowAlertsWorker{discoverService: s.DiscoverService, notificationService: s.NotificationService})
+	river.AddWorker(workers, &DeleteFilesWorker{accountService: s.AccountService})
+	river.AddWorker(workers, &SettlePaymentsWorker{paymentService: s.PaymentService})
 	river.AddWorker(workers, &CleanupWorker{maintenanceService: s.MaintenanceService})
+}
+
+// DeleteFilesWorker removes the stored files of a deleted account.
+type DeleteFilesWorker struct {
+	river.WorkerDefaults[queue.DeleteFilesArgs]
+	accountService account.AccountService
+}
+
+func (w *DeleteFilesWorker) Work(ctx context.Context, job *river.Job[queue.DeleteFilesArgs]) error {
+	return asError(w.accountService.DeleteFiles(ctx, job.Args.Keys))
+}
+
+// SettlePaymentsWorker finishes payments whose result never came and reminds users whose plan ends soon.
+type SettlePaymentsWorker struct {
+	river.WorkerDefaults[queue.SettlePaymentsArgs]
+	paymentService payment.PaymentService
+}
+
+func (w *SettlePaymentsWorker) Work(ctx context.Context, _ *river.Job[queue.SettlePaymentsArgs]) error {
+	return asError(w.paymentService.Settle(ctx))
 }
 
 // FollowAlertsWorker sends new fitting jobs at followed companies.

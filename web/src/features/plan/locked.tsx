@@ -10,7 +10,7 @@ import { Button } from '@/ui/button'
 import { type FeatureName, isLimited, isLocked, isUsedUp, planQuery, useFeature } from './queries'
 import { nextPlanText } from './text'
 
-/** Says what the next plan gives, with the way to the Plans page (which says that nothing is on sale yet). */
+/** Says what the next plan gives, with the way to the Plans page. */
 export function NextPlan({ feature }: { feature: FeatureName }) {
   const f = useFeature(feature)
   const text = f ? nextPlanText(f) : ''

@@ -30,6 +30,22 @@ type ReadJobFactsArgs struct{}
 
 func (ReadJobFactsArgs) Kind() string { return KindReadJobFacts }
 
+const KindDeleteFiles = "delete_files"
+
+// DeleteFilesArgs removes the stored files of a deleted account.
+type DeleteFilesArgs struct {
+	Keys []string `json:"keys"`
+}
+
+func (DeleteFilesArgs) Kind() string { return KindDeleteFiles }
+
+const KindSettlePayments = "settle_payments"
+
+// SettlePaymentsArgs asks for payment results that never came and tells users whose plan ends soon (periodic).
+type SettlePaymentsArgs struct{}
+
+func (SettlePaymentsArgs) Kind() string { return KindSettlePayments }
+
 const KindFollowAlerts = "follow_alerts"
 
 // FollowAlertsArgs looks for new fitting jobs at the companies users follow (periodic).

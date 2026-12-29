@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"gorm.io/gorm"
@@ -36,6 +37,15 @@ type Credit struct {
 	PerDay   int
 	DayStart time.Time
 	Now      time.Time
+	// ExtraSince: credits of packs added since then are spent when the plan's own are gone; nil: the plan takes none
+	ExtraSince *time.Time
+}
+
+// EndingPlan is a plan its user should be told about.
+type EndingPlan struct {
+	UserId string
+	Plan   planenum.Plan
+	EndsAt time.Time
 }
 
 type CreditResult int
@@ -65,6 +75,15 @@ type PlanRepository interface {
 	SpentOn(ctx context.Context, userId string, features []featureenum.Feature, itemIds []string, db *gorm.DB) (
 		map[string]bool, httperror.AppError)
 	DeleteBefore(ctx context.Context, before time.Time, db *gorm.DB) (int64, httperror.AppError)
+	// Lock keeps others from spending credits or changing the plan of a user until the transaction ends
+	Lock(ctx context.Context, userId string, tx *gorm.DB) httperror.AppError
+	AddExtra(ctx context.Context, e entity.PlanExtra, db *gorm.DB) httperror.AppError
+	RemoveExtras(ctx context.Context, paymentId string, db *gorm.DB) httperror.AppError
+	// Extras are the credits of packs added since a time that are left, by feature
+	Extras(ctx context.Context, userId string, since time.Time, db *gorm.DB) (map[featureenum.Feature]int, httperror.AppError)
+	// Ending marks and returns the paid plans whose users should be told now: once in the first days before the end,
+	// once in the last
+	Ending(ctx context.Context, now time.Time, first, last time.Duration, db *gorm.DB) ([]EndingPlan, httperror.AppError)
 }
 
 type planRepository struct {
@@ -145,13 +164,25 @@ func (u planRepository) Take(ctx context.Context, c Credit, db *gorm.DB) (Credit
 		full := func(limit int, since time.Time) (bool, error) {
 			var n int64
 			err := tx.Model(&entity.PlanUse{}).
-				Where("user_id = ? AND feature = ? AND created_at >= ?", c.UserId, c.Feature, since).Count(&n).Error
+				Where("user_id = ? AND feature = ? AND created_at >= ? AND NOT extra", c.UserId, c.Feature, since).Count(&n).Error
 			return n >= int64(limit), err
 		}
+		extra := false
 		if c.Limit >= 0 {
-			if used, err := full(c.Limit, c.Since); err != nil || used {
-				result = CreditUsedUp
+			used, err := full(c.Limit, c.Since)
+			if err != nil {
 				return err
+			}
+			if used && c.ExtraSince != nil {
+				left, appErr := u.Extras(ctx, c.UserId, *c.ExtraSince, tx)
+				if appErr != nil {
+					return errors.New(appErr.Message)
+				}
+				extra = left[c.Feature] > 0
+			}
+			if used && !extra {
+				result = CreditUsedUp
+				return nil
 			}
 		}
 		if c.PerDay > 0 {
@@ -160,7 +191,7 @@ func (u planRepository) Take(ctx context.Context, c Credit, db *gorm.DB) (Credit
 				return err
 			}
 		}
-		use := entity.PlanUse{UserId: c.UserId, Feature: c.Feature, ItemId: c.ItemId, Tries: 1}
+		use := entity.PlanUse{UserId: c.UserId, Feature: c.Feature, ItemId: c.ItemId, Tries: 1, Extra: extra}
 		use.ID, use.CreatedAt, use.UpdatedAt = entity.NewID(), c.Now, c.Now
 
 		return tx.Session(&gorm.Session{SkipHooks: true}).Create(&use).Error // the hook would set its own time
@@ -192,7 +223,7 @@ func (u planRepository) Used(
 		N       int
 	}
 	err := u.tx(ctx, db).Model(&entity.PlanUse{}).Select("feature, count(*) AS n").
-		Where("user_id = ? AND created_at >= ?", userId, since).Group("feature").Scan(&rows).Error
+		Where("user_id = ? AND created_at >= ? AND NOT extra", userId, since).Group("feature").Scan(&rows).Error
 	out := make(map[featureenum.Feature]int, len(rows))
 	for _, r := range rows {
 		out[r.Feature] = r.N
@@ -232,7 +263,59 @@ func (u planRepository) SpentOn(
 }
 
 func (u planRepository) DeleteBefore(ctx context.Context, before time.Time, db *gorm.DB) (int64, httperror.AppError) {
-	res := u.tx(ctx, db).Unscoped().Where("created_at < ?", before).Delete(&entity.PlanUse{})
+	res := u.tx(ctx, db).Unscoped().Where("created_at < ? AND NOT extra", before).Delete(&entity.PlanUse{})
 
 	return res.RowsAffected, planErr(ctx, "deleting old credits", res.Error)
+}
+
+func (u planRepository) Lock(ctx context.Context, userId string, tx *gorm.DB) httperror.AppError {
+	return planErr(ctx, "locking the plan",
+		u.tx(ctx, tx).Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", "plan:"+userId).Error)
+}
+
+func (u planRepository) AddExtra(ctx context.Context, e entity.PlanExtra, db *gorm.DB) httperror.AppError {
+	return planErr(ctx, "adding credits", u.tx(ctx, db).Create(&e).Error)
+}
+
+func (u planRepository) RemoveExtras(ctx context.Context, paymentId string, db *gorm.DB) httperror.AppError {
+	return planErr(ctx, "removing credits", u.tx(ctx, db).Where("payment_id = ?", paymentId).Delete(&entity.PlanExtra{}).Error)
+}
+
+func (u planRepository) Extras(
+	ctx context.Context, userId string, since time.Time, db *gorm.DB,
+) (map[featureenum.Feature]int, httperror.AppError) {
+	var rows []struct {
+		Feature featureenum.Feature
+		N       int
+	}
+	err := u.tx(ctx, db).Raw(`
+		SELECT e.feature, SUM(e.amount) - (
+			SELECT count(*) FROM plan_uses x
+			WHERE x.user_id = @user AND x.feature = e.feature AND x.extra AND x.created_at >= @since AND x.deleted_at IS NULL
+		) AS n
+		FROM plan_extras e WHERE e.user_id = @user AND e.created_at >= @since GROUP BY e.feature`,
+		map[string]any{"user": userId, "since": since}).Scan(&rows).Error
+	out := make(map[featureenum.Feature]int, len(rows))
+	for _, r := range rows {
+		out[r.Feature] = max(0, r.N)
+	}
+
+	return out, planErr(ctx, "counting extra credits", err)
+}
+
+func (u planRepository) Ending(
+	ctx context.Context, now time.Time, first, last time.Duration, db *gorm.DB,
+) ([]EndingPlan, httperror.AppError) {
+	var rows []EndingPlan
+	err := u.tx(ctx, db).Raw(`
+		UPDATE user_plans SET reminded_at = @now
+		WHERE deleted_at IS NULL AND plan <> 'FREE' AND ends_at > @now AND ends_at - starts_at > @first * interval '1 second' AND (
+			(ends_at <= @firstFrom AND (reminded_at IS NULL OR reminded_at < ends_at - @first * interval '1 second')) OR
+			(ends_at <= @lastFrom AND reminded_at < ends_at - @last * interval '1 second'))
+		RETURNING user_id, plan, ends_at`,
+		map[string]any{
+			"now": now, "first": first.Seconds(), "last": last.Seconds(), "firstFrom": now.Add(first), "lastFrom": now.Add(last),
+		}).Scan(&rows).Error
+
+	return rows, planErr(ctx, "finding plans that end", err)
 }

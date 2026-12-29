@@ -34,7 +34,7 @@ export function CreditsLeft({
     <p className={cn('text-[12.5px] text-muted', className)}>
       {label ? `${label}: ` : ''}
       <span className={cn('font-medium tabular-nums', f.left <= FEW ? 'text-amber' : 'text-fg')}>
-        {f.left} of {f.limit} left
+        {f.extra ? `${f.left} left, ${f.extra} from your pack` : `${f.left} of ${f.limit} left`}
       </span>{' '}
       · {when}
       {f.left === 0 ? (

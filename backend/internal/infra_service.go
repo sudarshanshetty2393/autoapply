@@ -18,6 +18,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/maintenance"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/payment"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
@@ -26,8 +27,11 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/config"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/featureenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/productenum"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/applier"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/browser"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/cashfree"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/google"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/llm"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/infrastructure/client/storage"
@@ -74,6 +78,8 @@ type InfraServices struct {
 	CleanupSettings   maintenance.Settings
 	DashboardSettings dashboard.Settings
 	PlanSettings      plan.Settings
+	CashfreeClient    cashfree.Client
+	PaymentSettings   payment.Settings
 }
 
 func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
@@ -147,6 +153,8 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 		RateLimit:         c.RateLimit,
 		CleanupSettings:   newCleanupSettings(c),
 		PlanSettings:      planSettings,
+		CashfreeClient:    cashfree.NewClient(c.Cashfree),
+		PaymentSettings:   newPaymentSettings(c, location),
 		DashboardSettings: dashboard.Settings{ChartDays: c.Dashboard.ChartDays, ListItems: c.Dashboard.ListItems, DefaultTimezone: c.Timezone},
 
 		ControlSettings: control.Settings{
@@ -455,5 +463,24 @@ func referralSettings(c *config.Config) discover.ReferralSettings {
 		Retry:          time.Duration(c.Referral.RetryHours) * time.Hour,
 		SearchesPerAsk: c.Referral.SearchesPerAsk, MaxSearchesPerDay: c.Referral.MaxSearchesPerDay, Rewrites: c.Referral.Rewrites,
 		Hidden: common.SplitList(strings.ToLower(c.Referral.HiddenProfiles)),
+	}
+}
+
+func newPaymentSettings(c *config.Config, location *time.Location) payment.Settings {
+	const day = 24 * time.Hour
+
+	return payment.Settings{
+		Enabled: c.Payment.Enabled, TestForAll: c.IsLocal(),
+		Prices: map[productenum.Product]int{
+			productenum.PRO: c.Payment.PricePro, productenum.PRO_PLUS: c.Payment.PriceProPlus, productenum.PACK: c.Payment.PricePack,
+		},
+		PlanDays: c.Payment.PlanDays,
+		Pack: map[featureenum.Feature]int{
+			featureenum.TAILORING: c.Payment.PackTailoring, featureenum.REFERRALS: c.Payment.PackReferrals,
+		},
+		OrderTime:  time.Duration(c.Payment.OrderMinutes) * time.Minute,
+		SettleWait: time.Duration(c.Payment.SettleMinutes) * time.Minute,
+		MaxPerHour: c.Payment.MaxPerHour, Remind: time.Duration(c.Payment.RemindDays) * day,
+		MaxAhead: time.Duration(c.Plan.MaxDays) * day, WebBaseURL: strings.TrimRight(c.Auth.WebBaseURL, "/"), Location: location,
 	}
 }

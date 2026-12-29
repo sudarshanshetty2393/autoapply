@@ -100,5 +100,6 @@ func getMigrations() []*gormigrate.Migration {
 		Migration20261228160000_own_careers_sites(),
 		Migration20261228200000_plans(),
 		Migration20261229100000_referrals(),
+		Migration20261230100000_payments(),
 	}
 }

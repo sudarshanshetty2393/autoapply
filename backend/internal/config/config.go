@@ -40,6 +40,32 @@ type Config struct {
 	Referral              ReferralConfig
 	Writer                WriterConfig
 	Plan                  PlanConfig
+	Cashfree              CashfreeConfig
+	Payment               PaymentConfig
+}
+
+// CashfreeConfig is the payment provider's account.
+type CashfreeConfig struct {
+	AppID          string `default:""`
+	SecretKey      string `default:""`
+	Env            string `default:"sandbox"` // sandbox (test keys, no real money) or production
+	APIVersion     string `default:"2025-01-01"`
+	TimeoutSeconds int    `default:"20"`
+}
+
+// PaymentConfig is what is sold. With Cashfree's test keys on a server that isn't local, only admins can buy.
+type PaymentConfig struct {
+	Enabled       bool `default:"false"`
+	PricePro      int  `default:"499"` // rupees
+	PriceProPlus  int  `default:"899"`
+	PricePack     int  `default:"99"`
+	PlanDays      int  `default:"30"`
+	PackTailoring int  `default:"10"`
+	PackReferrals int  `default:"5"`
+	OrderMinutes  int  `default:"30"` // how long the user has to pay
+	SettleMinutes int  `default:"10"` // how often payments whose result never came are asked for
+	MaxPerHour    int  `default:"10"` // payments one user can start in an hour
+	RemindDays    int  `default:"3"`  // days before a plan ends its user is told, and again on the last day
 }
 
 type DBConfig struct {

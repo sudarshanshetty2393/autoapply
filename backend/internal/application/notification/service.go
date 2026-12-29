@@ -45,6 +45,8 @@ type NotificationService interface {
 	LiveApplyingPaused(ctx context.Context, userId string, reason string) httperror.AppError
 	// FollowedJobs queues an alert about new jobs at companies the user follows (discover.Alerts).
 	FollowedJobs(ctx context.Context, userId string, text string, tx *gorm.DB) httperror.AppError
+	// PlanNote queues a message about the user's own plan or payment (payment.Alerts); it has no switch.
+	PlanNote(ctx context.Context, userId string, text string, tx *gorm.DB) httperror.AppError
 	// Send delivers one queued notification (notify job). retryAfter > 0 means Telegram asked us to wait.
 	Send(ctx context.Context, notificationId string, final bool) (time.Duration, httperror.AppError)
 	// SendDailySummaries queues today's summary for users whose summary hour has come.
@@ -325,6 +327,10 @@ func (s *notificationService) CompanySwitchedToManual(ctx context.Context, userI
 // queue stores the message and adds a notify job (in tx when given).
 func (s *notificationService) FollowedJobs(ctx context.Context, userId string, text string, tx *gorm.DB) httperror.AppError {
 	return s.queue(ctx, userId, notificationkindenum.FOLLOWED, text, tx)
+}
+
+func (s *notificationService) PlanNote(ctx context.Context, userId string, text string, tx *gorm.DB) httperror.AppError {
+	return s.queue(ctx, userId, notificationkindenum.PLAN, text, tx)
 }
 
 func (s *notificationService) queue(

@@ -10,6 +10,7 @@ const (
 	SUMMARY  NotificationKind = "SUMMARY"
 	LINKED   NotificationKind = "LINKED"
 	FOLLOWED NotificationKind = "FOLLOWED"
+	PLAN     NotificationKind = "PLAN"
 )
 
 var NotificationKindEnumMap = map[string]NotificationKind{
@@ -19,4 +20,5 @@ var NotificationKindEnumMap = map[string]NotificationKind{
 	"SUMMARY":  SUMMARY,
 	"LINKED":   LINKED,
 	"FOLLOWED": FOLLOWED,
+	"PLAN":     PLAN,
 }

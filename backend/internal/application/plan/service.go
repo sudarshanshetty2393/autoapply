@@ -41,6 +41,7 @@ type Gate interface {
 
 type PlanService interface {
 	Gate
+	Buyer
 	Get(ctx context.Context, userId string) (PlanResponse, httperror.AppError)
 	Set(ctx context.Context, adminId string, userId string, req SetPlanRequest) (UserPlanResponse, httperror.AppError)
 	List(ctx context.Context) ([]UserPlanResponse, httperror.AppError)
@@ -134,7 +135,8 @@ func (s *planService) take(
 	now := s.now()
 	local := now.In(s.settings.Location)
 	c := repository.Credit{
-		UserId: userId, Feature: f, ItemId: itemId, Tries: s.settings.Tries[f], Limit: a.Limit(f), Since: a.Since, Now: now,
+		UserId: userId, Feature: f, ItemId: itemId, Tries: s.settings.Tries[f], Limit: a.Limit(f), Since: a.Since,
+		Now: now, ExtraSince: a.PaidSince,
 	}
 	if f == featureenum.JOB_VIEWS && !a.Everything {
 		c.PerDay = s.settings.JobViewsPerDay
@@ -176,7 +178,11 @@ func (s *planService) Left(ctx context.Context, userId string, f featureenum.Fea
 	if err != nil {
 		return Left{}, err
 	}
-	left := Left{Credits: max(0, a.Limit(f)-used[f])}
+	extra, err := s.extras(ctx, userId, a)
+	if err != nil {
+		return Left{}, err
+	}
+	left := Left{Credits: max(0, a.Limit(f)-used[f]) + extra[f]}
 	if tries := s.settings.Tries[f]; itemId != "" && tries > 0 {
 		done, err := s.repo.LastTries(ctx, userId, f, itemId, nil)
 		if err != nil {
@@ -188,6 +194,15 @@ func (s *planService) Left(ctx context.Context, userId string, f featureenum.Fea
 	}
 
 	return left, nil
+}
+
+// extras are the credits left from packs.
+func (s *planService) extras(ctx context.Context, userId string, a Access) (map[featureenum.Feature]int, httperror.AppError) {
+	if a.PaidSince == nil {
+		return map[featureenum.Feature]int{}, nil
+	}
+
+	return s.repo.Extras(ctx, userId, *a.PaidSince, nil)
 }
 
 // openedBy: opening a match also opens its job in Find jobs, not the other way round.
@@ -241,6 +256,10 @@ func (s *planService) Get(ctx context.Context, userId string) (PlanResponse, htt
 	if err != nil {
 		return PlanResponse{}, err
 	}
+	extra, err := s.extras(ctx, userId, a)
+	if err != nil {
+		return PlanResponse{}, err
+	}
 
 	resp := PlanResponse{
 		Plan: a.Plan, Everything: a.Everything, EndsAt: a.EndsAt, RefillsAt: a.RefillsAt,
@@ -254,7 +273,8 @@ func (s *planService) Get(ctx context.Context, userId string) (PlanResponse, htt
 			}
 			r.Left = r.Limit
 			if r.Limit > 0 {
-				r.Left = max(0, r.Limit-r.Used)
+				r.Extra = extra[f]
+				r.Left = max(0, r.Limit-r.Used) + r.Extra
 			}
 			r.NextPlan, r.NextLimit = a.Next(f)
 			resp.Features = append(resp.Features, r)

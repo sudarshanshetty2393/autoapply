@@ -11,6 +11,11 @@ export function daysLeftText(endsAt: string, now = Date.now()): string {
   return days <= 1 ? 'Last day' : `${days} days left`
 }
 
+const SOON_MS = 3 * 86_400_000
+
+/** The plan ends within three days */
+export const endsSoon = (endsAt: string, now = Date.now()) => new Date(endsAt).getTime() - now < SOON_MS
+
 /** What the next plan gives: "Pro (₹499 for 30 days) includes it." Empty when no plan has more. */
 export function nextPlanText(f: PlanFeature): string {
   if (!f.nextPlan) return ''

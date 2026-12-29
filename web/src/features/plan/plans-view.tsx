@@ -2,9 +2,9 @@ import { Check, Minus } from 'lucide-react'
 import { Fragment } from 'react'
 
 import { BOT_LIVE, formatInr, PLANS, pricePeriod } from '@/features/auth/plans'
+import { BuyButton } from '@/features/payment/buy-button'
 import { cn } from '@/lib/cn'
 import { formatDate } from '@/lib/format'
-import { Button } from '@/ui/button'
 import { Panel, PanelHeader } from '@/ui/panel'
 import { Pill } from '@/ui/pill'
 
@@ -86,7 +86,9 @@ export function MyPlanPanel({ plan }: { plan: MyPlan }) {
             <span className="flex items-baseline justify-between gap-3">
               <span className="text-muted">{label}</span>
               <span className="shrink-0 font-medium tabular-nums">
-                {f.limit === NO_LIMIT ? 'No limit' : `${f.used} of ${f.limit} used`}
+                {f.limit === NO_LIMIT
+                  ? 'No limit'
+                  : `${f.used} of ${f.limit} used${f.extra ? `, ${f.extra} extra left` : ''}`}
               </span>
             </span>
             {f.limit === NO_LIMIT ? null : (
@@ -104,7 +106,7 @@ export function MyPlanPanel({ plan }: { plan: MyPlan }) {
   )
 }
 
-/** The three plans with their prices. They can't be bought yet, and the buttons say so. */
+/** The three plans with their prices, and what buying each would do for this user. */
 export function PlanCards({ plan }: { plan: MyPlan }) {
   return (
     <ul className="grid gap-4 lg:grid-cols-3">
@@ -132,11 +134,7 @@ export function PlanCards({ plan }: { plan: MyPlan }) {
                   </li>
                 ))}
               </ul>
-              {p.priceInr > 0 && !mine ? (
-                <Button disabled aria-label={`${p.name} is not on sale yet`}>
-                  Not on sale yet
-                </Button>
-              ) : null}
+              {p.priceInr > 0 ? <BuyButton product={p.name === 'Pro' ? 'PRO' : 'PRO_PLUS'} /> : null}
             </Panel>
           </li>
         )
@@ -152,9 +150,7 @@ export function CreditPack() {
         <h3 className="text-[15px] font-semibold">Need a few more? Credit pack, ₹99</h3>
         <p className="text-[13px] text-muted">10 tailored resumes and 5 referral requests, added to Pro or Pro+.</p>
       </div>
-      <Button disabled aria-label="The credit pack is not on sale yet">
-        Not on sale yet
-      </Button>
+      <BuyButton product="PACK" />
     </Panel>
   )
 }
@@ -256,6 +252,8 @@ export function CameFor({ feature: f }: { feature: PlanFeature }) {
 export function GoodToKnow({ plan }: { plan: MyPlan }) {
   const lines = [
     'A paid plan lasts 30 days and never renews automatically. On paid plans, “a month” means those 30 days.',
+    'Renewing early adds the days to the end. Moving from Pro to Pro+ costs only the difference for the days left.',
+    'Purchases are final, no refunds. Unused credits from a pack end with your plan.',
     'When a plan ends, nothing you made is deleted. Jobs you haven’t opened are locked again, and you can’t add more than Free allows.',
     `One tailored resume covers one job and ${plan.tailorTries} tries. One letter covers one job and ${plan.messageTries} tries.`,
     'One referral request covers one job: 2 to 4 people and what to send them. If we find fewer than 2, it’s free.',

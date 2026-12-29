@@ -470,7 +470,7 @@ const TRUST = [
       ]
     : ['You click Submit', 'The extension only fills the form. It never submits and never ticks consent boxes.'],
   ['Contact details hidden from AI', 'Your name, email and phone are removed before the AI reads your resume.'],
-  ['Delete everything any time', 'Ask us, and your account and everything in it is removed within 30 days.'],
+  ['Delete everything any time', 'Download your data or delete your account in Settings. It’s gone straight away.'],
 ]
 
 export function Trust() {
@@ -510,7 +510,7 @@ const FAQ = [
   ],
   [
     'Is my data safe?',
-    'Your resume and answers are only used for your job search. Contact details are removed before anything reaches the AI, and you can edit or delete it in the app, or ask us to remove your whole account.',
+    'Your resume and answers are only used for your job search. Contact details are removed before anything reaches the AI, and you can edit it, download it or delete your whole account in the app.',
   ],
   [
     'Do I need the Chrome extension?',
@@ -519,6 +519,10 @@ const FAQ = [
   [
     'Will my plan renew automatically?',
     "No. You pay once for 30 days. When they end you're back on Free, nothing more is charged, and your data stays until you delete it.",
+  ],
+  [
+    'Can I get a refund?',
+    'No, purchases are final, so try the Free plan first. If you were charged twice, or paid and didn’t get your plan, write to us and we’ll fix it or return your money.',
   ],
 ]
 
@@ -595,9 +599,13 @@ export function SiteFooter() {
             <a href="#faq" className={colLink}>
               FAQ
             </a>
-            <p className="text-muted">
-              Contact: <span className="text-fg select-all">support@jobstride.in</span>
-            </p>
+            <Link to="/about" className={colLink}>
+              About us
+            </Link>
+            <Link to="/contact" className={colLink}>
+              Contact us
+            </Link>
+            <span className="text-fg select-all">support@jobstride.in</span>
           </div>
           <div className="flex flex-col gap-2">
             <p className={colTitle}>Legal</p>
@@ -606,6 +614,9 @@ export function SiteFooter() {
             </Link>
             <Link to="/terms" className={colLink}>
               Terms
+            </Link>
+            <Link to="/refunds" className={colLink}>
+              Refunds and cancellations
             </Link>
             <Link to="/bot" className={colLink}>
               About our crawler

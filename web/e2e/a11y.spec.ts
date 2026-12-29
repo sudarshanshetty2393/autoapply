@@ -27,7 +27,14 @@ const PAGES = [
   '/settings?tab=alerts',
   '/settings?tab=extension',
   '/settings?tab=salary',
+  '/settings?tab=account',
   '/admin',
+  '/admin?tab=payments',
+  '/about',
+  '/contact',
+  '/refunds',
+  '/terms',
+  '/privacy',
 ]
 
 async function audit(page: Page) {

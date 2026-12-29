@@ -4,6 +4,89 @@
  */
 
 export interface paths {
+  '/api/v1/account/delete': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Delete my account
+     * @description Removes the account and everything in it at once. Payment records stay, without the user.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      /** @description The account's email, to confirm */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['account.DeleteRequest']
+        }
+      }
+      responses: {
+        /** @description Deleted */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['auth.MessageResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/account/export': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Download my data
+     * @description A zip with everything kept about the user and their resumes.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Zip */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/zip': string
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/admin/companies/{id}': {
     parameters: {
       query?: never
@@ -271,6 +354,84 @@ export interface paths {
         }
       }
     }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/payments': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Every payment (admin) */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Payments */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['payment.AdminPaymentResponse'][]
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/payments/{id}/refund': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Refund a payment (admin)
+     * @description Returns the whole amount and takes back what it gave.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Payment id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Payment */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['payment.PaymentResponse']
+          }
+        }
+      }
+    }
+    delete?: never
     options?: never
     head?: never
     patch?: never
@@ -4344,6 +4505,188 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/payments': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** My payments */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Payments */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['payment.PaymentResponse'][]
+          }
+        }
+      }
+    }
+    put?: never
+    /**
+     * Start a payment
+     * @description Makes the order; the browser then opens the payment provider's page with the session id.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      /** @description What to buy */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['payment.StartRequest']
+        }
+      }
+      responses: {
+        /** @description Session */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['payment.StartResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/payments/offers': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * What I can buy
+     * @description Pro, Pro+ and the credit pack with what each would cost and do for this user now.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Offers */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['payment.OffersResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/payments/webhook': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Payment events (Cashfree)
+     * @description Signed by Cashfree; no login.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Taken */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/payments/{id}/check': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Did my payment go through?
+     * @description Asks the payment provider, and gives what was bought when it did.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Payment id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description State */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['payment.CheckResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/plan': {
     parameters: {
       query?: never
@@ -6434,6 +6777,9 @@ export interface paths {
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    'account.DeleteRequest': {
+      email: string
+    }
     'admin.CreateInviteRequest': {
       email: string
       /** @enum {unknown} */
@@ -7519,6 +7865,92 @@ export interface components {
       searchProfile: boolean
       telegram: boolean
     }
+    'payment.AdminPaymentResponse': {
+      amountInr: number
+      createdAt: string
+      /** @description "" when the account is gone */
+      email: string
+      id: string
+      /** @enum {unknown} */
+      kind: 'NEW' | 'RENEW' | 'UPGRADE' | 'CREDITS'
+      method: string
+      paidAt: string | null
+      planEndsAt: string | null
+      /** @description what an admin has to look at */
+      problem: string
+      /** @enum {unknown} */
+      product: 'PRO' | 'PRO_PLUS' | 'PACK'
+      /** @description to find it in the Cashfree dashboard */
+      providerId: string
+      refundedAt: string | null
+      /** @enum {unknown} */
+      status: 'CREATED' | 'PAID' | 'EXPIRED' | 'REFUND_PENDING' | 'REFUNDED'
+      /** @description Stuck: paid, but it gave nothing; an admin returns the money */
+      stuck: boolean
+      test: boolean
+    }
+    'payment.CheckResponse': {
+      payment: components['schemas']['payment.PaymentResponse']
+      /** @enum {string} */
+      state: 'PAID' | 'PENDING' | 'NOT_PAID'
+    }
+    'payment.Offer': {
+      amountInr: number
+      /** @description of the plan this pays for */
+      days: number
+      /** @description when the plan would end */
+      endsAt: string | null
+      /** @enum {unknown} */
+      kind: 'NEW' | 'RENEW' | 'UPGRADE' | 'CREDITS'
+      /** @enum {unknown} */
+      product: 'PRO' | 'PRO_PLUS' | 'PACK'
+      /** @description why it can't be bought now; "" when it can */
+      refused: string
+    }
+    'payment.OffersResponse': {
+      /** @description Enabled: this user can buy */
+      enabled: boolean
+      offers: components['schemas']['payment.Offer'][]
+      packReferrals: number
+      /** @description PackCredits are what a pack adds */
+      packTailoring: number
+      /** @description Test: test keys are in use and no money moves */
+      test: boolean
+    }
+    'payment.PaymentResponse': {
+      amountInr: number
+      createdAt: string
+      id: string
+      /** @enum {unknown} */
+      kind: 'NEW' | 'RENEW' | 'UPGRADE' | 'CREDITS'
+      method: string
+      paidAt: string | null
+      planEndsAt: string | null
+      /** @enum {unknown} */
+      product: 'PRO' | 'PRO_PLUS' | 'PACK'
+      refundedAt: string | null
+      /** @enum {unknown} */
+      status: 'CREATED' | 'PAID' | 'EXPIRED' | 'REFUND_PENDING' | 'REFUNDED'
+      /** @description Stuck: paid, but it gave nothing; an admin returns the money */
+      stuck: boolean
+      test: boolean
+    }
+    'payment.StartRequest': {
+      /** @description AmountInr is the price the user saw: refused when it is another one by now */
+      amountInr: number
+      /** @description the payment provider asks for it */
+      phone: string
+      /** @enum {string} */
+      product: 'PRO' | 'PRO_PLUS' | 'PACK'
+    }
+    'payment.StartResponse': {
+      id: string
+      /** @enum {string} */
+      mode: 'production' | 'sandbox'
+      sessionId: string
+    }
+    /** @enum {string} */
+    'paymentstatusenum.PaymentStatus': 'CREATED' | 'PAID' | 'EXPIRED' | 'REFUND_PENDING' | 'REFUNDED'
     'pdftext.Layout': {
       footerText?: string
       /** @description HeaderText and FooterText: text in the page's top or bottom margin, which many ATS skip */
@@ -7532,8 +7964,10 @@ export interface components {
       twoColumns: boolean
     }
     'plan.FeatureResponse': {
+      /** @description credits left from packs, spent after the plan's own */
+      extra: number
       feature: components['schemas']['featureenum.Feature']
-      /** @description -1: no limit */
+      /** @description -1: no limit; the extra ones included */
       left: number
       /** @description -1: no limit, 0: not in the plan */
       limit: number
@@ -7573,6 +8007,10 @@ export interface components {
     'planenum.Plan': 'FREE' | 'PRO' | 'PRO_PLUS'
     /** @enum {string} */
     'printstateenum.PrintState': 'NONE' | 'PRINTING' | 'READY' | 'FAILED'
+    /** @enum {string} */
+    'productenum.Kind': 'NEW' | 'RENEW' | 'UPGRADE' | 'CREDITS'
+    /** @enum {string} */
+    'productenum.Product': 'PRO' | 'PRO_PLUS' | 'PACK'
     'profile.CompensationSection': {
       canJoinImmediately: boolean | null
       currentCtcLpa: number | null

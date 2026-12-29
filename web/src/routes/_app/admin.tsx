@@ -16,6 +16,7 @@ import {
   useSetStatus,
 } from '@/features/admin/queries'
 import { meQuery } from '@/features/auth/queries'
+import { AdminPayments } from '@/features/payment/admin-list'
 import { cn } from '@/lib/cn'
 import { formatWhen } from '@/lib/format'
 import { Button } from '@/ui/button'
@@ -33,7 +34,8 @@ import { Switch } from '@/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { toast } from '@/ui/toaster'
 
-type Tab = 'users' | 'invites'
+type Tab = 'users' | 'invites' | 'payments'
+const tabOf = (v: unknown) => (v === 'invites' || v === 'payments' ? v : undefined)
 const ROLES = [
   { value: 'USER', label: 'User' },
   { value: 'ADMIN', label: 'Admin' },
@@ -45,7 +47,7 @@ const INVITE_STATUS: Record<Invite['status'], { label: string; tone: 'neutral' |
 }
 
 export const Route = createFileRoute('/_app/admin')({
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab } => ({ tab: s.tab === 'invites' ? 'invites' : undefined }),
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab } => ({ tab: tabOf(s.tab) }),
   component: AdminPage,
 })
 
@@ -82,16 +84,21 @@ function AdminPage() {
       <Tabs
         className="flex flex-col gap-6"
         value={tab}
-        onValueChange={(v) =>
-          void navigate({ search: { tab: v === 'invites' ? 'invites' : undefined }, replace: true })
-        }
+        onValueChange={(v) => void navigate({ search: { tab: tabOf(v) }, replace: true })}
       >
         <TabsList>
           <TabsTrigger value="users">Users</TabsTrigger>
           <TabsTrigger value="invites">Invites</TabsTrigger>
+          <TabsTrigger value="payments">Payments</TabsTrigger>
         </TabsList>
         <TabsContent value={tab} className="flex flex-col gap-6 outline-none">
-          {tab === 'users' ? <UsersTable meId={me.data?.id} /> : <InvitesList />}
+          {tab === 'users' ? (
+            <UsersTable meId={me.data?.id} />
+          ) : tab === 'invites' ? (
+            <InvitesList />
+          ) : (
+            <AdminPayments />
+          )}
         </TabsContent>
       </Tabs>
       <InviteDialog open={inviting} onOpenChange={setInviting} />

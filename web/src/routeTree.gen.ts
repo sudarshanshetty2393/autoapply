@@ -10,9 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as BotRouteImport } from './routes/bot'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as RefundsRouteImport } from './routes/refunds'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
@@ -27,6 +30,7 @@ import { Route as AppQueueRouteImport } from './routes/_app/queue'
 import { Route as AppResumesRouteImport } from './routes/_app/resumes'
 import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as ReceiptIdRouteImport } from './routes/receipt.$id'
 import { Route as AppHistoryIndexRouteImport } from './routes/_app/history.index'
 import { Route as AppHistoryIdRouteImport } from './routes/_app/history.$id'
 import { Route as AppJobsIndexRouteImport } from './routes/_app/jobs.index'
@@ -41,9 +45,19 @@ const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BotRoute = BotRouteImport.update({
   id: '/bot',
   path: '/bot',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -54,6 +68,11 @@ const LoginRoute = LoginRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefundsRoute = RefundsRouteImport.update({
+  id: '/refunds',
+  path: '/refunds',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -126,6 +145,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const ReceiptIdRoute = ReceiptIdRouteImport.update({
+  id: '/receipt/$id',
+  path: '/receipt/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppHistoryIndexRoute = AppHistoryIndexRouteImport.update({
   id: '/history/',
   path: '/history/',
@@ -174,9 +198,12 @@ const AppResumesIdBuildRoute = AppResumesIdBuildRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/about': typeof AboutRoute
   '/bot': typeof BotRoute
+  '/contact': typeof ContactRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
+  '/refunds': typeof RefundsRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
   '/admin': typeof AppAdminRoute
@@ -190,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/resumes': typeof AppResumesRoute
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
+  '/receipt/$id': typeof ReceiptIdRoute
   '/history/$id': typeof AppHistoryIdRoute
   '/jobs/$id': typeof AppJobsIdRoute
   '/writer/$id': typeof AppWriterIdRoute
@@ -201,9 +229,12 @@ export interface FileRoutesByFullPath {
   '/resumes/$id/build': typeof AppResumesIdBuildRoute
 }
 export interface FileRoutesByTo {
+  '/about': typeof AboutRoute
   '/bot': typeof BotRoute
+  '/contact': typeof ContactRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
+  '/refunds': typeof RefundsRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
   '/admin': typeof AppAdminRoute
@@ -217,6 +248,7 @@ export interface FileRoutesByTo {
   '/resumes': typeof AppResumesRoute
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
+  '/receipt/$id': typeof ReceiptIdRoute
   '/': typeof AppIndexRoute
   '/history/$id': typeof AppHistoryIdRoute
   '/jobs/$id': typeof AppJobsIdRoute
@@ -231,9 +263,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/about': typeof AboutRoute
   '/bot': typeof BotRoute
+  '/contact': typeof ContactRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
+  '/refunds': typeof RefundsRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
   '/_app/admin': typeof AppAdminRoute
@@ -247,6 +282,7 @@ export interface FileRoutesById {
   '/_app/resumes': typeof AppResumesRoute
   '/_app/search': typeof AppSearchRoute
   '/_app/settings': typeof AppSettingsRoute
+  '/receipt/$id': typeof ReceiptIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/history/$id': typeof AppHistoryIdRoute
   '/_app/jobs/$id': typeof AppJobsIdRoute
@@ -262,9 +298,12 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/bot'
+    | '/contact'
     | '/login'
     | '/privacy'
+    | '/refunds'
     | '/terms'
     | '/welcome'
     | '/admin'
@@ -278,6 +317,7 @@ export interface FileRouteTypes {
     | '/resumes'
     | '/search'
     | '/settings'
+    | '/receipt/$id'
     | '/history/$id'
     | '/jobs/$id'
     | '/writer/$id'
@@ -289,9 +329,12 @@ export interface FileRouteTypes {
     | '/resumes/$id/build'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/about'
     | '/bot'
+    | '/contact'
     | '/login'
     | '/privacy'
+    | '/refunds'
     | '/terms'
     | '/welcome'
     | '/admin'
@@ -305,6 +348,7 @@ export interface FileRouteTypes {
     | '/resumes'
     | '/search'
     | '/settings'
+    | '/receipt/$id'
     | '/'
     | '/history/$id'
     | '/jobs/$id'
@@ -318,9 +362,12 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
+    | '/about'
     | '/bot'
+    | '/contact'
     | '/login'
     | '/privacy'
+    | '/refunds'
     | '/terms'
     | '/welcome'
     | '/_app/admin'
@@ -334,6 +381,7 @@ export interface FileRouteTypes {
     | '/_app/resumes'
     | '/_app/search'
     | '/_app/settings'
+    | '/receipt/$id'
     | '/_app/'
     | '/_app/history/$id'
     | '/_app/jobs/$id'
@@ -348,11 +396,15 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  AboutRoute: typeof AboutRoute
   BotRoute: typeof BotRoute
+  ContactRoute: typeof ContactRoute
   LoginRoute: typeof LoginRoute
   PrivacyRoute: typeof PrivacyRoute
+  RefundsRoute: typeof RefundsRoute
   TermsRoute: typeof TermsRoute
   WelcomeRoute: typeof WelcomeRoute
+  ReceiptIdRoute: typeof ReceiptIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -364,11 +416,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/bot': {
       id: '/bot'
       path: '/bot'
       fullPath: '/bot'
       preLoaderRoute: typeof BotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -383,6 +449,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/refunds': {
+      id: '/refunds'
+      path: '/refunds'
+      fullPath: '/refunds'
+      preLoaderRoute: typeof RefundsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -482,6 +555,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/receipt/$id': {
+      id: '/receipt/$id'
+      path: '/receipt/$id'
+      fullPath: '/receipt/$id'
+      preLoaderRoute: typeof ReceiptIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/history/': {
       id: '/_app/history/'
@@ -601,11 +681,15 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  AboutRoute: AboutRoute,
   BotRoute: BotRoute,
+  ContactRoute: ContactRoute,
   LoginRoute: LoginRoute,
   PrivacyRoute: PrivacyRoute,
+  RefundsRoute: RefundsRoute,
   TermsRoute: TermsRoute,
   WelcomeRoute: WelcomeRoute,
+  ReceiptIdRoute: ReceiptIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

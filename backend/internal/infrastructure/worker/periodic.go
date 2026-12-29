@@ -33,6 +33,7 @@ func periodicSpecs(c *config.Config) []periodicSpec {
 		{queue.KindDescribeResumes, time.Duration(c.Resume.DescribeMinutes) * time.Minute, once(queue.DescribeResumesArgs{})},
 		// so jobs stored before facts were kept show in Find jobs soon after a deploy
 		{queue.KindReadJobFacts, time.Duration(c.Crawl.FactsMinutes) * time.Minute, once(queue.ReadJobFactsArgs{})},
+		{queue.KindSettlePayments, time.Duration(c.Payment.SettleMinutes) * time.Minute, once(queue.SettlePaymentsArgs{})},
 		{queue.KindCleanup, time.Duration(c.Cleanup.IntervalHours) * time.Hour, once(queue.CleanupArgs{})},
 	}
 }

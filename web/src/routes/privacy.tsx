@@ -34,6 +34,10 @@ function Privacy() {
             <strong>Telegram:</strong> if you link it, your Telegram chat id, so alerts reach you.
           </li>
           <li>
+            <strong>Payments:</strong> what you bought, when, the amount, the way you paid (such as UPI) and Cashfree’s
+            payment number. We never see or store card numbers, UPI PINs or bank logins.
+          </li>
+          <li>
             <strong>Security logs:</strong> sign-in sessions with the device's IP address and browser name.
           </li>
         </ul>
@@ -76,6 +80,10 @@ function Privacy() {
             files and screenshots), Telegram (alerts, if linked) and Sentry (error reports).
           </li>
           <li>
+            <strong>Cashfree Payments</strong> takes payments when you buy something. It gets your email, the mobile
+            number you enter for the payment and the amount, and what you type on its own page.
+          </li>
+          <li>
             <strong>Google</strong> handles sign-in.
           </li>
         </ul>
@@ -84,8 +92,9 @@ function Privacy() {
       <section>
         <h2>How long</h2>
         <p>
-          Your data stays while your account exists. Ended sessions are removed after 7 days and alert logs after 90
-          days. Data travels over HTTPS.
+          Your data stays while your account exists. After you delete the account, backup copies are gone within 30
+          days, and we keep payment records without your name or email. Ended sessions are removed after 7 days and
+          alert logs after 90 days. Data travels over HTTPS.
         </p>
       </section>
 
@@ -95,7 +104,8 @@ function Privacy() {
           <li>Edit or delete your profile details, answers and resumes at any time in the app.</li>
           <li>Unlink Telegram from Settings, or send /stop to the bot.</li>
           <li>
-            To delete your account and everything in it, ask the admin who invited you. It is removed within 30 days.
+            In Settings, under Account, download everything we keep about you, or delete your account. It is removed
+            straight away.
           </li>
         </ul>
       </section>

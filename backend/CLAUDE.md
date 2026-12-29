@@ -159,7 +159,7 @@ Go service following Clean Architecture, laid out like the cognito service.
 
 ### Plans and limits (`application/plan`)
 - Free / Pro / Pro+ (`planenum`); every limit is one `PLAN_*` setting, "Free,Pro,Pro+" (-1 no limit, 0 not in the plan). A paid
-  plan is a pass for some days (`user_plans`), never renewed automatically; for now admins give them (`POST /admin/users/:id/plan`).
+  plan is a pass for some days (`user_plans`), never renewed automatically; users buy it (Payments below) or an admin gives it.
   An admin without a plan row has everything (`Access.Everything`), but Pro+'s AI reviews and sizes; give yourself FREE to preview.
 - Services ask `plan.Gate`, never the plan's name: `Need` (in the plan?), `Room` (how many at once), `Take`/`GiveBack` (credits,
   `plan_uses`: one per job, with tries), `Show` (is this job opened?), `Opened` (which of these). Refusals are 402 with the text.
@@ -167,6 +167,19 @@ Go service following Clean Architecture, laid out like the cognito service.
   that returns a job must go through `Opened`/`Show`, and a search must not tell its company (`JobFilter.OpenedBy`).
 - After matching, `ReviewBest` queues AI reviews best first: each user's first MATCH_FIRSTREVIEWS go ahead of everyone's others.
 - Tests: `plantest.New(tx)` (launch numbers), `plantest.Give` puts a user on a plan; a test user is on Free otherwise.
+
+### Payments (`application/payment`) and accounts (`application/account`)
+- Cashfree (`client/cashfree`), on its own page. `payments` rows are made before the order and share its id. Something is given only in
+  `settle`, after Cashfree's own API says the order is PAID: the browser coming back, the signed webhook and the `settle_payments` job
+  only say when to ask. The row is locked, so it is given once. `plan.Buyer` (`plan/purchase.go`) does the giving: NEW, RENEW (days added to
+  the end), UPGRADE (Pro+ for the days left, at the difference in price), CREDITS (`plan_extras`, spent after the plan's own, end with it).
+- `PAYMENT_ENABLED` is off by default. With sandbox keys on a server that isn't local only admins can buy, or a test card would give Pro.
+- Purchases are final. Admins refund (Admin → Payments) only double charges and payments with a `problem` (paid, but it gave nothing).
+  Cashfree takes refunds only from servers in its IP whitelist. An attempt says NOT_ATTEMPTED while the bank is still deciding.
+- Prices are in `PAYMENT_PRICE*` and in the web's `features/auth/plans.ts`, `routes/about.tsx`: change them together.
+- `CASHFREE_SANDBOX_TEST=1` with test keys in the environment runs `TestSandbox` against Cashfree's test server.
+- `account`: a zip of the user's data and deletion. A new table with a `user_id` must be added to `repository.OwnedTables` or `NotCopied`
+  (a test fails otherwise) and cascade from `users`; new stored files go into `AccountRepository.Files`. Payments stay without the user.
 
 ### Resume writer (`application/writer`)
 - Resumes written as LaTeX-style source, on their own (`written_resumes`) until `Use` uploads the printed PDF as a resume.

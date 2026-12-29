@@ -25,7 +25,8 @@ type FeatureResponse struct {
 	Feature featureenum.Feature `json:"feature"`
 	Limit   int                 `json:"limit"` // -1: no limit, 0: not in the plan
 	Used    int                 `json:"used"`  // credits spent this period (only for features that use credits)
-	Left    int                 `json:"left"`  // -1: no limit
+	Left    int                 `json:"left"`  // -1: no limit; the extra ones included
+	Extra   int                 `json:"extra"` // credits left from packs, spent after the plan's own
 	// NextPlan has more of it; "" when no plan does
 	NextPlan  planenum.Plan `json:"nextPlan" swaggertype:"string"`
 	NextLimit int           `json:"nextLimit"`

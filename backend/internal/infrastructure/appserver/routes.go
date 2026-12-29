@@ -8,6 +8,7 @@ import (
 	ginSwagger "github.com/swaggo/gin-swagger"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/account"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/admin"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/answer"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/apply"
@@ -23,6 +24,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/onboarding"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/payment"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
@@ -54,6 +56,10 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerAdminRoutes(adminGroup, s.AdminService)
 	registerAdminCompanyRoutes(adminGroup, s.CompanyService)
 	registerAdminPlanRoutes(adminGroup, s.PlanService)
+	payments := payment.NewPaymentController(s.PaymentService)
+	adminGroup.GET("/payments", wrapHandler(payments.All))
+	adminGroup.POST("/payments/:id/refund", wrapHandler(payments.Refund))
+	v1.POST("/payments/webhook", wrapHandler(payments.Webhook)) // signed by Cashfree instead of a login
 
 	// everything below needs a logged-in user
 	user := v1.Group("", authMiddleware, RateLimitByUser(s.RateLimit))
@@ -77,6 +83,13 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	registerNotificationRoutes(user, s.NotificationService)
 	registerExtensionTokenRoutes(user, s.ExtensionService, s.ApplyService)
 	user.GET("/plan", wrapHandler(plan.NewPlanController(s.PlanService).Get))
+	accounts := account.NewAccountController(s.AccountService, s.AuthSettings.CookieSecure)
+	user.GET("/account/export", wrapHandler(accounts.Export))
+	user.POST("/account/delete", wrapHandler(accounts.Delete))
+	user.GET("/payments", wrapHandler(payments.Mine))
+	user.GET("/payments/offers", wrapHandler(payments.Offers))
+	user.POST("/payments", wrapHandler(payments.Start))
+	user.POST("/payments/:id/check", wrapHandler(payments.Check))
 
 	// the browser extension: an extension token or the session cookie, and a plan that has it at every call
 	ext := v1.Group("/extension", ExtensionAuthMiddleware(s.AuthService, s.ExtensionService), RateLimitByUser(s.RateLimit),

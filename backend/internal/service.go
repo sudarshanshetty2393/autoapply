@@ -3,6 +3,7 @@ package internal
 import (
 	"time"
 
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/account"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/admin"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/answer"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/apply"
@@ -19,6 +20,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/matching"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/notification"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/onboarding"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/payment"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
@@ -54,6 +56,8 @@ type Services struct {
 	OnboardingService   onboarding.OnboardingService
 	DashboardService    dashboard.DashboardService
 	PlanService         plan.PlanService
+	PaymentService      payment.PaymentService
+	AccountService      account.AccountService
 
 	AuthSettings     auth.Settings
 	ResumeSettings   resume.Settings
@@ -184,6 +188,9 @@ func addSupportServices(s *Services, repository repository.Repository, infraServ
 		s.ResumeService, browser.PDFPrinter{Pool: infraServices.BrowserPool}, s.PlanService, infraServices.WriterSettings)
 	s.DashboardService = dashboard.NewDashboardService(repository, s.ControlService, s.PlanService, infraServices.DashboardSettings)
 	s.MaintenanceService = maintenance.NewMaintenanceService(repository, infraServices.FileStorage, infraServices.CleanupSettings)
+	s.AccountService = account.NewAccountService(repository, infraServices.FileStorage, infraServices.JobQueue)
+	s.PaymentService = payment.NewPaymentService(repository, s.PlanService, infraServices.CashfreeClient, s.NotificationService,
+		infraServices.PaymentSettings)
 	s.OnboardingService = onboarding.NewOnboardingService(repository)
 }
 

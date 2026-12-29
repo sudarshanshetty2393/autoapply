@@ -26,4 +26,5 @@ type PlanUse struct {
 	Feature featureenum.Feature
 	ItemId  string
 	Tries   int
+	Extra   bool // a credit from a pack, spent after the plan's own
 }

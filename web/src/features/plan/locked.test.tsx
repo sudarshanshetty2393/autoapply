@@ -24,6 +24,7 @@ const feature = (f: Partial<PlanFeature>): PlanFeature => ({
   limit: 50,
   used: 12,
   left: 38,
+  extra: 0,
   nextPlan: 'PRO',
   nextLimit: -1,
   limits: [50, -1, -1],

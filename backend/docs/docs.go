@@ -15,6 +15,60 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/api/v1/account/delete": {
+            "post": {
+                "description": "Removes the account and everything in it at once. Payment records stay, without the user.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Account"
+                ],
+                "summary": "Delete my account",
+                "parameters": [
+                    {
+                        "description": "The account's email, to confirm",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/account.DeleteRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Deleted",
+                        "schema": {
+                            "$ref": "#/definitions/auth.MessageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/export": {
+            "get": {
+                "description": "A zip with everything kept about the user and their resumes.",
+                "produces": [
+                    "application/zip"
+                ],
+                "tags": [
+                    "Account"
+                ],
+                "summary": "Download my data",
+                "responses": {
+                    "200": {
+                        "description": "Zip",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/admin/companies/{id}": {
             "post": {
                 "consumes": [
@@ -219,6 +273,57 @@ const docTemplate = `{
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/payments": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Every payment (admin)",
+                "responses": {
+                    "200": {
+                        "description": "Payments",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/payment.AdminPaymentResponse"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/payments/{id}/refund": {
+            "post": {
+                "description": "Returns the whole amount and takes back what it gave.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Refund a payment (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Payment id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Payment",
+                        "schema": {
+                            "$ref": "#/definitions/payment.PaymentResponse"
                         }
                     }
                 }
@@ -3296,6 +3401,126 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/payments": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "My payments",
+                "responses": {
+                    "200": {
+                        "description": "Payments",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/payment.PaymentResponse"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Makes the order; the browser then opens the payment provider's page with the session id.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "Start a payment",
+                "parameters": [
+                    {
+                        "description": "What to buy",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/payment.StartRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Session",
+                        "schema": {
+                            "$ref": "#/definitions/payment.StartResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/payments/offers": {
+            "get": {
+                "description": "Pro, Pro+ and the credit pack with what each would cost and do for this user now.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "What I can buy",
+                "responses": {
+                    "200": {
+                        "description": "Offers",
+                        "schema": {
+                            "$ref": "#/definitions/payment.OffersResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/payments/webhook": {
+            "post": {
+                "description": "Signed by Cashfree; no login.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "Payment events (Cashfree)",
+                "responses": {
+                    "200": {
+                        "description": "Taken"
+                    }
+                }
+            }
+        },
+        "/api/v1/payments/{id}/check": {
+            "post": {
+                "description": "Asks the payment provider, and gives what was bought when it did.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "Did my payment go through?",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Payment id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "State",
+                        "schema": {
+                            "$ref": "#/definitions/payment.CheckResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/plan": {
             "get": {
                 "description": "The user's plan, what it gives of each feature, what is used, and what the next plan would give.",
@@ -4900,6 +5125,18 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "account.DeleteRequest": {
+            "type": "object",
+            "required": [
+                "email"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "maxLength": 320
+                }
+            }
+        },
         "admin.CreateInviteRequest": {
             "type": "object",
             "required": [
@@ -9367,6 +9604,385 @@ const docTemplate = `{
                 }
             }
         },
+        "payment.AdminPaymentResponse": {
+            "type": "object",
+            "required": [
+                "amountInr",
+                "createdAt",
+                "email",
+                "id",
+                "kind",
+                "method",
+                "paidAt",
+                "planEndsAt",
+                "problem",
+                "product",
+                "providerId",
+                "refundedAt",
+                "status",
+                "stuck",
+                "test"
+            ],
+            "properties": {
+                "amountInr": {
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "email": {
+                    "description": "\"\" when the account is gone",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "enum": [
+                        "NEW",
+                        "RENEW",
+                        "UPGRADE",
+                        "CREDITS"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/productenum.Kind"
+                        }
+                    ]
+                },
+                "method": {
+                    "type": "string"
+                },
+                "paidAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "planEndsAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "problem": {
+                    "description": "what an admin has to look at",
+                    "type": "string"
+                },
+                "product": {
+                    "enum": [
+                        "PRO",
+                        "PRO_PLUS",
+                        "PACK"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/productenum.Product"
+                        }
+                    ]
+                },
+                "providerId": {
+                    "description": "to find it in the Cashfree dashboard",
+                    "type": "string"
+                },
+                "refundedAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "status": {
+                    "enum": [
+                        "CREATED",
+                        "PAID",
+                        "EXPIRED",
+                        "REFUND_PENDING",
+                        "REFUNDED"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/paymentstatusenum.PaymentStatus"
+                        }
+                    ]
+                },
+                "stuck": {
+                    "description": "Stuck: paid, but it gave nothing; an admin returns the money",
+                    "type": "boolean"
+                },
+                "test": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "payment.CheckResponse": {
+            "type": "object",
+            "required": [
+                "payment",
+                "state"
+            ],
+            "properties": {
+                "payment": {
+                    "$ref": "#/definitions/payment.PaymentResponse"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "PAID",
+                        "PENDING",
+                        "NOT_PAID"
+                    ]
+                }
+            }
+        },
+        "payment.Offer": {
+            "type": "object",
+            "required": [
+                "amountInr",
+                "days",
+                "endsAt",
+                "kind",
+                "product",
+                "refused"
+            ],
+            "properties": {
+                "amountInr": {
+                    "type": "integer"
+                },
+                "days": {
+                    "description": "of the plan this pays for",
+                    "type": "integer"
+                },
+                "endsAt": {
+                    "description": "when the plan would end",
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "kind": {
+                    "enum": [
+                        "NEW",
+                        "RENEW",
+                        "UPGRADE",
+                        "CREDITS"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/productenum.Kind"
+                        }
+                    ]
+                },
+                "product": {
+                    "enum": [
+                        "PRO",
+                        "PRO_PLUS",
+                        "PACK"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/productenum.Product"
+                        }
+                    ]
+                },
+                "refused": {
+                    "description": "why it can't be bought now; \"\" when it can",
+                    "type": "string"
+                }
+            }
+        },
+        "payment.OffersResponse": {
+            "type": "object",
+            "required": [
+                "enabled",
+                "offers",
+                "packReferrals",
+                "packTailoring",
+                "test"
+            ],
+            "properties": {
+                "enabled": {
+                    "description": "Enabled: this user can buy",
+                    "type": "boolean"
+                },
+                "offers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/payment.Offer"
+                    }
+                },
+                "packReferrals": {
+                    "type": "integer"
+                },
+                "packTailoring": {
+                    "description": "PackCredits are what a pack adds",
+                    "type": "integer"
+                },
+                "test": {
+                    "description": "Test: test keys are in use and no money moves",
+                    "type": "boolean"
+                }
+            }
+        },
+        "payment.PaymentResponse": {
+            "type": "object",
+            "required": [
+                "amountInr",
+                "createdAt",
+                "id",
+                "kind",
+                "method",
+                "paidAt",
+                "planEndsAt",
+                "product",
+                "refundedAt",
+                "status",
+                "stuck",
+                "test"
+            ],
+            "properties": {
+                "amountInr": {
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "enum": [
+                        "NEW",
+                        "RENEW",
+                        "UPGRADE",
+                        "CREDITS"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/productenum.Kind"
+                        }
+                    ]
+                },
+                "method": {
+                    "type": "string"
+                },
+                "paidAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "planEndsAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "product": {
+                    "enum": [
+                        "PRO",
+                        "PRO_PLUS",
+                        "PACK"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/productenum.Product"
+                        }
+                    ]
+                },
+                "refundedAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "status": {
+                    "enum": [
+                        "CREATED",
+                        "PAID",
+                        "EXPIRED",
+                        "REFUND_PENDING",
+                        "REFUNDED"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/paymentstatusenum.PaymentStatus"
+                        }
+                    ]
+                },
+                "stuck": {
+                    "description": "Stuck: paid, but it gave nothing; an admin returns the money",
+                    "type": "boolean"
+                },
+                "test": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "payment.StartRequest": {
+            "type": "object",
+            "required": [
+                "amountInr",
+                "phone",
+                "product"
+            ],
+            "properties": {
+                "amountInr": {
+                    "description": "AmountInr is the price the user saw: refused when it is another one by now",
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "phone": {
+                    "description": "the payment provider asks for it",
+                    "type": "string",
+                    "maxLength": 20
+                },
+                "product": {
+                    "type": "string",
+                    "enum": [
+                        "PRO",
+                        "PRO_PLUS",
+                        "PACK"
+                    ]
+                }
+            }
+        },
+        "payment.StartResponse": {
+            "type": "object",
+            "required": [
+                "id",
+                "mode",
+                "sessionId"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "string",
+                    "enum": [
+                        "production",
+                        "sandbox"
+                    ]
+                },
+                "sessionId": {
+                    "type": "string"
+                }
+            }
+        },
+        "paymentstatusenum.PaymentStatus": {
+            "type": "string",
+            "enum": [
+                "CREATED",
+                "PAID",
+                "EXPIRED",
+                "REFUND_PENDING",
+                "REFUNDED"
+            ],
+            "x-enum-comments": {
+                "CREATED": "the user was sent to pay",
+                "EXPIRED": "never paid"
+            },
+            "x-enum-descriptions": [
+                "the user was sent to pay",
+                "",
+                "never paid",
+                "",
+                ""
+            ],
+            "x-enum-varnames": [
+                "CREATED",
+                "PAID",
+                "EXPIRED",
+                "REFUND_PENDING",
+                "REFUNDED"
+            ]
+        },
         "pdftext.Layout": {
             "type": "object",
             "required": [
@@ -9403,6 +10019,7 @@ const docTemplate = `{
         "plan.FeatureResponse": {
             "type": "object",
             "required": [
+                "extra",
                 "feature",
                 "left",
                 "limit",
@@ -9412,11 +10029,15 @@ const docTemplate = `{
                 "used"
             ],
             "properties": {
+                "extra": {
+                    "description": "credits left from packs, spent after the plan's own",
+                    "type": "integer"
+                },
                 "feature": {
                     "$ref": "#/definitions/featureenum.Feature"
                 },
                 "left": {
-                    "description": "-1: no limit",
+                    "description": "-1: no limit; the extra ones included",
                     "type": "integer"
                 },
                 "limit": {
@@ -9553,6 +10174,54 @@ const docTemplate = `{
                 "PRINTING",
                 "READY",
                 "FAILED"
+            ]
+        },
+        "productenum.Kind": {
+            "type": "string",
+            "enum": [
+                "NEW",
+                "RENEW",
+                "UPGRADE",
+                "CREDITS"
+            ],
+            "x-enum-comments": {
+                "CREDITS": "adds credits",
+                "NEW": "starts a plan",
+                "RENEW": "adds days to the end of the same plan",
+                "UPGRADE": "Pro becomes Pro+ for the days left"
+            },
+            "x-enum-descriptions": [
+                "starts a plan",
+                "adds days to the end of the same plan",
+                "Pro becomes Pro+ for the days left",
+                "adds credits"
+            ],
+            "x-enum-varnames": [
+                "NEW",
+                "RENEW",
+                "UPGRADE",
+                "CREDITS"
+            ]
+        },
+        "productenum.Product": {
+            "type": "string",
+            "enum": [
+                "PRO",
+                "PRO_PLUS",
+                "PACK"
+            ],
+            "x-enum-comments": {
+                "PACK": "extra credits on top of a paid plan"
+            },
+            "x-enum-descriptions": [
+                "",
+                "",
+                "extra credits on top of a paid plan"
+            ],
+            "x-enum-varnames": [
+                "PRO",
+                "PRO_PLUS",
+                "PACK"
             ]
         },
         "profile.CompensationSection": {

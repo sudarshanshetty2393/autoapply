@@ -15,7 +15,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
           <h1 className="text-[32px] leading-tight font-extrabold tracking-[-0.02em] sm:text-[40px]">{title}</h1>
           <p className="text-sm text-faint">Last updated {updated}</p>
         </header>
-        <div className="flex flex-col gap-6 text-[15px] leading-relaxed text-muted [&_a]:text-accent [&_a]:hover:underline [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-fg [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-fg [&_ul]:flex [&_ul]:flex-col [&_ul]:gap-1.5">
+        <div className="flex flex-col gap-6 text-[15px] leading-relaxed text-muted [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-fg [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-fg [&_ul]:flex [&_ul]:flex-col [&_ul]:gap-1.5">
           {children}
         </div>
         <LegalLinks className="border-t border-line pt-6" />
@@ -24,25 +24,26 @@ export function LegalPage({ title, updated, children }: { title: string; updated
   )
 }
 
+const LINKS = [
+  { to: '/about', label: 'About us' },
+  { to: '/contact', label: 'Contact us' },
+  { to: '/terms', label: 'Terms' },
+  { to: '/privacy', label: 'Privacy' },
+  { to: '/refunds', label: 'Refunds and cancellations' },
+  { to: '/bot', label: 'About our crawler' },
+] as const
+
 export function LegalLinks({ className }: { className?: string }) {
   return (
     <nav aria-label="Legal" className={className}>
       <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-faint">
-        <li>
-          <Link to="/privacy" className="hover:text-fg">
-            Privacy
-          </Link>
-        </li>
-        <li>
-          <Link to="/terms" className="hover:text-fg">
-            Terms
-          </Link>
-        </li>
-        <li>
-          <Link to="/bot" className="hover:text-fg">
-            About our crawler
-          </Link>
-        </li>
+        {LINKS.map((l) => (
+          <li key={l.to}>
+            <Link to={l.to} className="hover:text-fg">
+              {l.label}
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
   )

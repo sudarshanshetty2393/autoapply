@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 
 import { useBot } from '@/features/bot/use-bot'
+import { AccountSettings } from '@/features/settings/account'
 import { AlertSettingsPanel } from '@/features/settings/alerts'
 import { ApplyingSettings } from '@/features/settings/applying'
 import { ExtensionSettings } from '@/features/settings/extension'
@@ -13,6 +14,7 @@ const TABS = [
   { key: 'alerts', label: 'Alerts' },
   { key: 'extension', label: 'Extension' },
   { key: 'salary', label: 'Salary bands' },
+  { key: 'account', label: 'Account' },
 ] as const
 
 type Tab = (typeof TABS)[number]['key']
@@ -39,8 +41,8 @@ function SettingsPage() {
         title="Settings"
         description={
           bot
-            ? 'How fast and when the bot applies, where alerts go, and the browser extension.'
-            : 'Where alerts go, the browser extension, and usual salaries by company.'
+            ? 'How fast and when the bot applies, where alerts go, the browser extension and your account.'
+            : 'Where alerts go, the browser extension, usual salaries by company, and your account.'
         }
       />
       <Tabs
@@ -64,6 +66,8 @@ function SettingsPage() {
             <AlertSettingsPanel />
           ) : tab === 'extension' ? (
             <ExtensionSettings />
+          ) : tab === 'account' ? (
+            <AccountSettings />
           ) : (
             <SalaryBands />
           )}
