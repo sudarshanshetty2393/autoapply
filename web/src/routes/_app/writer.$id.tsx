@@ -40,8 +40,8 @@ import {
 import { ScorePanel } from '@/features/writer/score-panel'
 import { TEMPLATES } from '@/features/writer/templates'
 import { type SaveState, useAutosave } from '@/features/writer/use-autosave'
+import { CreditsLeft } from '@/features/plan/credits'
 import { isLocked, useFeature } from '@/features/plan/queries'
-import { withLeft } from '@/features/plan/text'
 import { cn } from '@/lib/cn'
 import { Button } from '@/ui/button'
 import { ErrorState } from '@/ui/empty-state'
@@ -249,6 +249,7 @@ function Workspace({ start }: { start: Written }) {
               onRetry={() => void flush()}
               onKeepMine={() => void keepMine()}
             />
+            <CreditsLeft feature="REWORDING" label="AI rewording" />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -258,7 +259,7 @@ function Workspace({ start }: { start: Written }) {
               onClick={() => void onReword()}
               title="Numbers, skills and names you didn't write are put back"
             >
-              <Sparkles /> {withLeft('Reword with AI', left, 'No rewordings left')}
+              <Sparkles /> {left === 0 ? 'No rewordings left' : 'Reword with AI'}
             </Button>
             <Button variant="secondary" loading={printing} disabled={use.isPending} onClick={() => void onPdf()}>
               <FileDown /> PDF

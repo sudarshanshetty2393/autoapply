@@ -26,7 +26,7 @@ type Access struct {
 // (AI reviews of every match) or size things (resumes, searches).
 var open = map[featureenum.Feature]bool{
 	featureenum.JOB_VIEWS: true, featureenum.MATCH_VIEWS: true, featureenum.TAILORING: true, featureenum.MESSAGES: true,
-	featureenum.JOB_CHECKS: true, featureenum.REWORDING: true, featureenum.FOLLOWS: true,
+	featureenum.REFERRALS: true, featureenum.JOB_CHECKS: true, featureenum.REWORDING: true, featureenum.FOLLOWS: true,
 }
 
 func limitOf(limits map[featureenum.Feature][]int, f featureenum.Feature, p planenum.Plan) int {

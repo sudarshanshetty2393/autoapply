@@ -26,7 +26,7 @@ import {
   useSkip,
   useSnooze,
 } from '@/features/manual/queries'
-import { JobReferral } from '@/features/discover/write-panel'
+import { JobReferral } from '@/features/discover/referral-card'
 import { useBot } from '@/features/bot/use-bot'
 import { isWorkday, MANUAL_TABS, type ManualTab, reasonOf } from '@/features/manual/reasons'
 import { cn } from '@/lib/cn'

@@ -1,6 +1,7 @@
 package discover
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -223,7 +224,7 @@ func (dc *DiscoverController) Compare(c *gin.Context) httperror.AppError {
 	return nil
 }
 
-// @Summary Draft a cover letter, answer or message
+// @Summary Draft a cover letter or answer
 // @Description Written from the resume; sentences it does not support are taken out. Nothing is sent or stored.
 // @Tags Find jobs
 // @Produce json
@@ -251,6 +252,88 @@ func (dc *DiscoverController) Draft(c *gin.Context) httperror.AppError {
 	c.JSON(http.StatusOK, resp)
 
 	return nil
+}
+
+// referralOf answers with what do makes of the user's referral for the job in the address.
+func referralOf(
+	c *gin.Context, do func(ctx context.Context, userId string, jobId string) (ReferralResponse, httperror.AppError),
+) httperror.AppError {
+	ctx := c.Request.Context()
+	userId, err := common.ExtractUserIdFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := do(ctx, userId, c.Param("id"))
+	if err != nil {
+		return err
+	}
+	c.JSON(http.StatusOK, resp)
+
+	return nil
+}
+
+// @Summary Ask for a referral
+// @Description People at the company to ask and what to send them. One credit per job, only when enough people are found; nothing is sent.
+// @Tags Find jobs
+// @Produce json
+// @Param id path string true "Job id"
+// @Success 200 {object} ReferralResponse "Referral"
+// @Router /api/v1/discover/jobs/{id}/referral [post]
+func (dc *DiscoverController) AskReferral(c *gin.Context) httperror.AppError {
+	return referralOf(c, dc.discoverService.AskReferral)
+}
+
+// @Summary Write the referral texts again
+// @Description The AI writes the message and the note again, a few times per job.
+// @Tags Find jobs
+// @Produce json
+// @Param id path string true "Job id"
+// @Success 200 {object} ReferralResponse "Referral"
+// @Router /api/v1/discover/jobs/{id}/referral/rewrite [post]
+func (dc *DiscoverController) RewriteReferral(c *gin.Context) httperror.AppError {
+	return referralOf(c, dc.discoverService.RewriteReferral)
+}
+
+// @Summary Edit the referral texts
+// @Description Keeps the user's own wording.
+// @Tags Find jobs
+// @Produce json
+// @Param id path string true "Job id"
+// @Accept json
+// @Param request body ReferralTexts true "The texts"
+// @Success 200 {object} ReferralResponse "Referral"
+// @Router /api/v1/discover/jobs/{id}/referral/texts [post]
+func (dc *DiscoverController) EditReferral(c *gin.Context) httperror.AppError {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, dc.maxBodyBytes)
+	var req ReferralTexts
+	if bindErr := c.ShouldBindJSON(&req); bindErr != nil {
+		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(bindErr, &req))
+	}
+
+	return referralOf(c, func(ctx context.Context, userId string, jobId string) (ReferralResponse, httperror.AppError) {
+		return dc.discoverService.EditReferral(ctx, userId, jobId, req)
+	})
+}
+
+// @Summary Mark a person
+// @Description Asked, replied, or not the right person (then the next one found is shown).
+// @Tags Find jobs
+// @Produce json
+// @Param id path string true "Job id"
+// @Accept json
+// @Param request body MarkPersonRequest true "The person"
+// @Success 200 {object} ReferralResponse "Referral"
+// @Router /api/v1/discover/jobs/{id}/referral/person [post]
+func (dc *DiscoverController) MarkPerson(c *gin.Context) httperror.AppError {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, dc.maxBodyBytes)
+	var req MarkPersonRequest
+	if bindErr := c.ShouldBindJSON(&req); bindErr != nil {
+		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(bindErr, &req))
+	}
+
+	return referralOf(c, func(ctx context.Context, userId string, jobId string) (ReferralResponse, httperror.AppError) {
+		return dc.discoverService.MarkPerson(ctx, userId, jobId, req)
+	})
 }
 
 // @Summary Check a job from elsewhere

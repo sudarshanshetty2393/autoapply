@@ -1925,7 +1925,7 @@
                 "tags": [
                     "Find jobs"
                 ],
-                "summary": "Draft a cover letter, answer or message",
+                "summary": "Draft a cover letter or answer",
                 "parameters": [
                     {
                         "description": "Job id",
@@ -2030,6 +2030,156 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/discover.PickResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/referral": {
+            "post": {
+                "description": "People at the company to ask and what to send them. One credit per job, only when enough people are found; nothing is sent.",
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Ask for a referral",
+                "parameters": [
+                    {
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Referral",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/discover.ReferralResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/referral/person": {
+            "post": {
+                "description": "Asked, replied, or not the right person (then the next one found is shown).",
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Mark a person",
+                "parameters": [
+                    {
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/discover.MarkPersonRequest"
+                            }
+                        }
+                    },
+                    "description": "The person",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Referral",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/discover.ReferralResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/referral/rewrite": {
+            "post": {
+                "description": "The AI writes the message and the note again, a few times per job.",
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Write the referral texts again",
+                "parameters": [
+                    {
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Referral",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/discover.ReferralResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/referral/texts": {
+            "post": {
+                "description": "Keeps the user's own wording.",
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Edit the referral texts",
+                "parameters": [
+                    {
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/discover.ReferralTexts"
+                            }
+                        }
+                    },
+                    "description": "The texts",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Referral",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/discover.ReferralResponse"
                                 }
                             }
                         }
@@ -7774,6 +7924,7 @@
                     "open",
                     "people",
                     "postedAt",
+                    "referral",
                     "resumeName",
                     "review",
                     "salaryCurrency",
@@ -7896,6 +8047,15 @@
                     "postedAt": {
                         "type": "string"
                     },
+                    "referral": {
+                        "description": "Referral is set once the user asked for one for this job",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/discover.ReferralResponse"
+                            }
+                        ],
+                        "nullable": true
+                    },
                     "resumeName": {
                         "type": "string"
                     },
@@ -7938,24 +8098,15 @@
             "discover.DraftRequest": {
                 "type": "object",
                 "required": [
-                    "kind",
-                    "person"
+                    "kind"
                 ],
                 "properties": {
                     "kind": {
                         "type": "string",
                         "enum": [
                             "COVER_LETTER",
-                            "WHY_ROLE",
-                            "LINKEDIN_NOTE",
-                            "REFERRAL_EMAIL",
-                            "RECRUITER_EMAIL"
+                            "WHY_ROLE"
                         ]
-                    },
-                    "person": {
-                        "description": "Person is who it is written to (their first name), for messages",
-                        "type": "string",
-                        "maxLength": 60
                     }
                 }
             },
@@ -8203,6 +8354,28 @@
                     }
                 }
             },
+            "discover.MarkPersonRequest": {
+                "type": "object",
+                "required": [
+                    "personId",
+                    "status"
+                ],
+                "properties": {
+                    "personId": {
+                        "type": "string",
+                        "maxLength": 300
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "NOT_ASKED",
+                            "ASKED",
+                            "REPLIED",
+                            "WRONG"
+                        ]
+                    }
+                }
+            },
             "discover.PeopleLink": {
                 "type": "object",
                 "required": [
@@ -8230,6 +8403,96 @@
                 "properties": {
                     "matchId": {
                         "type": "string"
+                    }
+                }
+            },
+            "discover.ReferralPerson": {
+                "type": "object",
+                "required": [
+                    "firstName",
+                    "id",
+                    "name",
+                    "role",
+                    "status",
+                    "statusAt",
+                    "url",
+                    "why"
+                ],
+                "properties": {
+                    "firstName": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/referralstatusenum.ReferralStatus"
+                    },
+                    "statusAt": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "url": {
+                        "type": "string"
+                    },
+                    "why": {
+                        "type": "string"
+                    }
+                }
+            },
+            "discover.ReferralResponse": {
+                "type": "object",
+                "required": [
+                    "enough",
+                    "message",
+                    "note",
+                    "people",
+                    "rewritesLeft"
+                ],
+                "properties": {
+                    "enough": {
+                        "description": "false: too few people found, no credit was used",
+                        "type": "boolean"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "description": "short enough for a LinkedIn connection note",
+                        "type": "string"
+                    },
+                    "people": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/discover.ReferralPerson"
+                        }
+                    },
+                    "rewritesLeft": {
+                        "description": "times the AI may still write the texts again",
+                        "type": "integer"
+                    }
+                }
+            },
+            "discover.ReferralTexts": {
+                "type": "object",
+                "required": [
+                    "message",
+                    "note"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "maxLength": 4000
+                    },
+                    "note": {
+                        "type": "string",
+                        "maxLength": 300
                     }
                 }
             },
@@ -8390,6 +8653,7 @@
                     "MATCH_VIEWS",
                     "TAILORING",
                     "MESSAGES",
+                    "REFERRALS",
                     "AI_REVIEWS",
                     "JOB_CHECKS",
                     "REWORDING",
@@ -8399,7 +8663,6 @@
                     "FOLLOWS",
                     "EXTENSION",
                     "JOB_REVIEW",
-                    "REFERRALS",
                     "SKIPPED_JOBS",
                     "ALERT_DETAILS",
                     "TEX_FILE",
@@ -8413,14 +8676,15 @@
                     "JOB_REVIEW": "asking the AI to read a job in Find jobs",
                     "JOB_VIEWS": "jobs opened in Find jobs",
                     "MATCH_VIEWS": "matches opened",
-                    "MESSAGES": "referral messages, cover letters, \"why this role\"",
-                    "REFERRALS": "who to ask at the company"
+                    "MESSAGES": "cover letters, \"why this role\"",
+                    "REFERRALS": "jobs people to ask are found for"
                 },
                 "x-enum-descriptions": [
                     "jobs opened in Find jobs",
                     "matches opened",
                     "",
-                    "referral messages, cover letters, \"why this role\"",
+                    "cover letters, \"why this role\"",
+                    "jobs people to ask are found for",
                     "",
                     "pasted jobs checked",
                     "",
@@ -8430,7 +8694,6 @@
                     "",
                     "",
                     "asking the AI to read a job in Find jobs",
-                    "who to ask at the company",
                     "",
                     "job names in alerts, not only counts",
                     "",
@@ -8442,6 +8705,7 @@
                     "MATCH_VIEWS",
                     "TAILORING",
                     "MESSAGES",
+                    "REFERRALS",
                     "AI_REVIEWS",
                     "JOB_CHECKS",
                     "REWORDING",
@@ -8451,7 +8715,6 @@
                     "FOLLOWS",
                     "EXTENSION",
                     "JOB_REVIEW",
-                    "REFERRALS",
                     "SKIPPED_JOBS",
                     "ALERT_DETAILS",
                     "TEX_FILE",
@@ -10409,6 +10672,30 @@
                 "x-enum-varnames": [
                     "OPEN",
                     "ANSWERED"
+                ]
+            },
+            "referralstatusenum.ReferralStatus": {
+                "type": "string",
+                "enum": [
+                    "NOT_ASKED",
+                    "ASKED",
+                    "REPLIED",
+                    "WRONG"
+                ],
+                "x-enum-comments": {
+                    "WRONG": "not the right person: hidden, the next one takes their place"
+                },
+                "x-enum-descriptions": [
+                    "",
+                    "",
+                    "",
+                    "not the right person: hidden, the next one takes their place"
+                ],
+                "x-enum-varnames": [
+                    "NOT_ASKED",
+                    "ASKED",
+                    "REPLIED",
+                    "WRONG"
                 ]
             },
             "resume.BuilderDocRequest": {

@@ -4,7 +4,7 @@ import { useState } from 'react'
 
 import { errorMessage } from '@/api/client'
 import { approveLabel, useApprovedToast, useBot } from '@/features/bot/use-bot'
-import { JobReferral } from '@/features/discover/write-panel'
+import { JobReferral } from '@/features/discover/referral-card'
 import { lockedTitle } from '@/features/plan/text'
 import { resumesQuery } from '@/features/resumes/queries'
 import { categoryLabel } from '@/features/search/options'

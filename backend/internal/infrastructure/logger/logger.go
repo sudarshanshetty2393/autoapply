@@ -32,9 +32,7 @@ func InitLogger() {
 }
 
 func GetLogger() *loggerlib.SlogLogger {
-	if logger == nil {
-		InitLogger()
-	}
+	InitLogger() // does nothing after the first time, and is safe from several goroutines
 
 	return logger
 }

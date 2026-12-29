@@ -2191,7 +2191,7 @@ export interface paths {
     get?: never
     put?: never
     /**
-     * Draft a cover letter, answer or message
+     * Draft a cover letter or answer
      * @description Written from the resume; sentences it does not support are taken out. Nothing is sent or stored.
      */
     post: {
@@ -2313,6 +2313,184 @@ export interface paths {
           }
           content: {
             'application/json': components['schemas']['discover.PickResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/jobs/{id}/referral': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Ask for a referral
+     * @description People at the company to ask and what to send them. One credit per job, only when enough people are found; nothing is sent.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Job id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Referral */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.ReferralResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/jobs/{id}/referral/person': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Mark a person
+     * @description Asked, replied, or not the right person (then the next one found is shown).
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Job id */
+          id: string
+        }
+        cookie?: never
+      }
+      /** @description The person */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['discover.MarkPersonRequest']
+        }
+      }
+      responses: {
+        /** @description Referral */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.ReferralResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/jobs/{id}/referral/rewrite': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Write the referral texts again
+     * @description The AI writes the message and the note again, a few times per job.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Job id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Referral */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.ReferralResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/discover/jobs/{id}/referral/texts': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Edit the referral texts
+     * @description Keeps the user's own wording.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Job id */
+          id: string
+        }
+        cookie?: never
+      }
+      /** @description The texts */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['discover.ReferralTexts']
+        }
+      }
+      responses: {
+        /** @description Referral */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['discover.ReferralResponse']
           }
         }
       }
@@ -6851,6 +7029,8 @@ export interface components {
       open: boolean
       people: components['schemas']['discover.PeopleLink'][]
       postedAt: string
+      /** @description Referral is set once the user asked for one for this job */
+      referral: components['schemas']['discover.ReferralResponse'] | null
       resumeName: string
       review: components['schemas']['discover.Review'] | null
       salaryCurrency: string | null
@@ -6863,9 +7043,7 @@ export interface components {
     }
     'discover.DraftRequest': {
       /** @enum {string} */
-      kind: 'COVER_LETTER' | 'WHY_ROLE' | 'LINKEDIN_NOTE' | 'REFERRAL_EMAIL' | 'RECRUITER_EMAIL'
-      /** @description Person is who it is written to (their first name), for messages */
-      person: string
+      kind: 'COVER_LETTER' | 'WHY_ROLE'
     }
     'discover.DraftResponse': {
       body: string
@@ -6932,6 +7110,11 @@ export interface components {
       strong: number
       total: number
     }
+    'discover.MarkPersonRequest': {
+      personId: string
+      /** @enum {string} */
+      status: 'NOT_ASKED' | 'ASKED' | 'REPLIED' | 'WRONG'
+    }
     'discover.PeopleLink': {
       label: string
       url: string
@@ -6939,6 +7122,30 @@ export interface components {
     }
     'discover.PickResponse': {
       matchId: string
+    }
+    'discover.ReferralPerson': {
+      firstName: string
+      id: string
+      name: string
+      role: string
+      status: components['schemas']['referralstatusenum.ReferralStatus']
+      statusAt: string | null
+      url: string
+      why: string
+    }
+    'discover.ReferralResponse': {
+      /** @description false: too few people found, no credit was used */
+      enough: boolean
+      message: string
+      /** @description short enough for a LinkedIn connection note */
+      note: string
+      people: components['schemas']['discover.ReferralPerson'][]
+      /** @description times the AI may still write the texts again */
+      rewritesLeft: number
+    }
+    'discover.ReferralTexts': {
+      message: string
+      note: string
     }
     'discover.Review': {
       gaps: string[]
@@ -6981,6 +7188,7 @@ export interface components {
       | 'MATCH_VIEWS'
       | 'TAILORING'
       | 'MESSAGES'
+      | 'REFERRALS'
       | 'AI_REVIEWS'
       | 'JOB_CHECKS'
       | 'REWORDING'
@@ -6990,7 +7198,6 @@ export interface components {
       | 'FOLLOWS'
       | 'EXTENSION'
       | 'JOB_REVIEW'
-      | 'REFERRALS'
       | 'SKIPPED_JOBS'
       | 'ALERT_DETAILS'
       | 'TEX_FILE'
@@ -7451,6 +7658,8 @@ export interface components {
     }
     /** @enum {string} */
     'questionstatusenum.QuestionStatus': 'OPEN' | 'ANSWERED'
+    /** @enum {string} */
+    'referralstatusenum.ReferralStatus': 'NOT_ASKED' | 'ASKED' | 'REPLIED' | 'WRONG'
     'resume.BuilderDocRequest': {
       /** @description BaseVersionId is the version the builder started from; a save is refused once another version is in use */
       baseVersionId: string

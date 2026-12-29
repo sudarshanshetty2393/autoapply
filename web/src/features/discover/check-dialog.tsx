@@ -1,3 +1,4 @@
+import { CreditsLeft } from '@/features/plan/credits'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -105,6 +106,7 @@ function Body({ onClose }: { onClose: () => void }) {
             onChange={(e) => setText(e.target.value)}
           />
         </Field>
+        <CreditsLeft feature="JOB_CHECKS" label="Job checks" />
         <Button type="submit" variant="primary" loading={check.isPending} disabled={!url.trim() && !text.trim()}>
           Check the fit
         </Button>

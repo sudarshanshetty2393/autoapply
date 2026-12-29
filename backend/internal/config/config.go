@@ -37,6 +37,7 @@ type Config struct {
 	Cleanup               CleanupConfig
 	Dashboard             DashboardConfig
 	Discover              DiscoverConfig
+	Referral              ReferralConfig
 	Writer                WriterConfig
 	Plan                  PlanConfig
 }
@@ -418,6 +419,18 @@ type DiscoverConfig struct {
 	MaxTextChars int `default:"20000"` // longest pasted job description that is read
 }
 
+// ReferralConfig is about finding people to ask for a referral (how many jobs: PLAN_REFERRALS).
+type ReferralConfig struct {
+	ShowPeople        int    `default:"4"`
+	MinPeople         int    `default:"2"`   // fewer found: no credit is used
+	KeepDays          int    `default:"14"`  // people found at a company are reused this long, then deleted
+	RetryHours        int    `default:"24"`  // … after a search that found too few
+	SearchesPerAsk    int    `default:"2"`   // web searches the AI may make for one company
+	MaxSearchesPerDay int    `default:"200"` // companies searched in a day, over all users
+	Rewrites          int    `default:"3"`   // times the AI writes the texts of one job again
+	HiddenProfiles    string // comma-separated ends of LinkedIn addresses (linkedin.com/in/<this>) never shown
+}
+
 // WriterConfig limits the resume writer (how many resumes and AI rewords: PLAN_WRITTENRESUMES, PLAN_REWORDING).
 type WriterConfig struct {
 	MaxSourceKB      int `default:"64"`    // longest source of one
@@ -477,7 +490,8 @@ type PlanConfig struct {
 	JobViews   string `default:"50,-1,-1"` // jobs opened in Find jobs
 	MatchViews string `default:"10,-1,-1"` // matches opened
 	Tailoring  string `default:"3,30,85"`  // jobs a resume is tailored for
-	Messages   string `default:"0,10,30"`  // jobs referral messages, cover letters and answers are written for
+	Messages   string `default:"0,10,30"`  // jobs cover letters and answers are written for
+	Referrals  string `default:"0,11,25"`  // jobs people to ask are found for
 	AiReviews  string `default:"20,150,300"`
 	JobChecks  string `default:"3,-1,-1"` // pasted jobs
 	Rewording  string `default:"0,30,60"`
@@ -489,7 +503,6 @@ type PlanConfig struct {
 	// in the plan (1) or not (0)
 	Extension    string `default:"0,1,1"`
 	JobReview    string `default:"0,1,1"`
-	Referrals    string `default:"0,1,1"`
 	SkippedJobs  string `default:"0,1,1"`
 	AlertDetails string `default:"0,1,1"`
 	TexFile      string `default:"0,1,1"`
@@ -497,7 +510,7 @@ type PlanConfig struct {
 	AddCompany   string `default:"0,1,1"`
 
 	TailorTries    int `default:"2"`   // tailorings of one job on one credit
-	MessageTries   int `default:"3"`   // messages about one job on one credit
+	MessageTries   int `default:"3"`   // letters and answers about one job on one credit
 	JobViewsPerDay int `default:"300"` // jobs anyone but an admin can open in a day (0: any number)
 	PeriodDays     int `default:"30"`  // how often a paid plan's credits refill (Free: with the calendar month)
 	MaxDays        int `default:"366"` // longest an admin gives a plan for

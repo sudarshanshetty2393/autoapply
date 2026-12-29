@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { gmailLink, placeLabel, salaryLabel, yearsLabel } from './labels'
+import { placeLabel, salaryLabel, yearsLabel } from './labels'
 
 describe('job labels', () => {
   it('reads years', () => {
@@ -21,9 +21,8 @@ describe('job labels', () => {
     )
   })
 
-  it('shortens places and keeps line breaks in mail', () => {
+  it('shortens places', () => {
     expect(placeLabel(['Pune', 'Mumbai', 'Delhi'])).toBe('Pune +2')
     expect(placeLabel([])).toBe('')
-    expect(new URL(gmailLink('A & B', 'Hi,\n\nYou')).searchParams.get('body')).toBe('Hi,\n\nYou')
   })
 })

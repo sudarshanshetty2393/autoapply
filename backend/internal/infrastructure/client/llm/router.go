@@ -20,6 +20,7 @@ type Router struct {
 	analyzers   []LLM
 	mappers     []LLM
 	embedder    Embedder
+	people      PeopleFinder
 	maxSkills   int
 	snoozeAfter time.Duration
 

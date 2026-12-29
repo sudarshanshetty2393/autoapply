@@ -22,8 +22,10 @@ export const builderQuery = (id: string) =>
 
 /** One AI rewrite (metered); the answer replaces the editor's content. */
 export function useRewrite(id: string) {
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: () => unwrap(api.POST('/api/v1/resumes/{id}/builder/rewrite', { params: { path: { id } } })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['plan'] }),
   })
 }
 

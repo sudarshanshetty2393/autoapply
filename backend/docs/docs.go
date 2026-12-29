@@ -1687,7 +1687,7 @@ const docTemplate = `{
                 "tags": [
                     "Find jobs"
                 ],
-                "summary": "Draft a cover letter, answer or message",
+                "summary": "Draft a cover letter or answer",
                 "parameters": [
                     {
                         "type": "string",
@@ -1776,6 +1776,146 @@ const docTemplate = `{
                         "description": "The match",
                         "schema": {
                             "$ref": "#/definitions/discover.PickResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/referral": {
+            "post": {
+                "description": "People at the company to ask and what to send them. One credit per job, only when enough people are found; nothing is sent.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Ask for a referral",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Referral",
+                        "schema": {
+                            "$ref": "#/definitions/discover.ReferralResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/referral/person": {
+            "post": {
+                "description": "Asked, replied, or not the right person (then the next one found is shown).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Mark a person",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The person",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/discover.MarkPersonRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Referral",
+                        "schema": {
+                            "$ref": "#/definitions/discover.ReferralResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/referral/rewrite": {
+            "post": {
+                "description": "The AI writes the message and the note again, a few times per job.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Write the referral texts again",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Referral",
+                        "schema": {
+                            "$ref": "#/definitions/discover.ReferralResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/discover/jobs/{id}/referral/texts": {
+            "post": {
+                "description": "Keeps the user's own wording.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Find jobs"
+                ],
+                "summary": "Edit the referral texts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The texts",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/discover.ReferralTexts"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Referral",
+                        "schema": {
+                            "$ref": "#/definitions/discover.ReferralResponse"
                         }
                     }
                 }
@@ -7117,6 +7257,7 @@ const docTemplate = `{
                 "open",
                 "people",
                 "postedAt",
+                "referral",
                 "resumeName",
                 "review",
                 "salaryCurrency",
@@ -7239,6 +7380,15 @@ const docTemplate = `{
                 "postedAt": {
                     "type": "string"
                 },
+                "referral": {
+                    "description": "Referral is set once the user asked for one for this job",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/discover.ReferralResponse"
+                        }
+                    ],
+                    "x-nullable": true
+                },
                 "resumeName": {
                     "type": "string"
                 },
@@ -7281,24 +7431,15 @@ const docTemplate = `{
         "discover.DraftRequest": {
             "type": "object",
             "required": [
-                "kind",
-                "person"
+                "kind"
             ],
             "properties": {
                 "kind": {
                     "type": "string",
                     "enum": [
                         "COVER_LETTER",
-                        "WHY_ROLE",
-                        "LINKEDIN_NOTE",
-                        "REFERRAL_EMAIL",
-                        "RECRUITER_EMAIL"
+                        "WHY_ROLE"
                     ]
-                },
-                "person": {
-                    "description": "Person is who it is written to (their first name), for messages",
-                    "type": "string",
-                    "maxLength": 60
                 }
             }
         },
@@ -7546,6 +7687,28 @@ const docTemplate = `{
                 }
             }
         },
+        "discover.MarkPersonRequest": {
+            "type": "object",
+            "required": [
+                "personId",
+                "status"
+            ],
+            "properties": {
+                "personId": {
+                    "type": "string",
+                    "maxLength": 300
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "NOT_ASKED",
+                        "ASKED",
+                        "REPLIED",
+                        "WRONG"
+                    ]
+                }
+            }
+        },
         "discover.PeopleLink": {
             "type": "object",
             "required": [
@@ -7573,6 +7736,96 @@ const docTemplate = `{
             "properties": {
                 "matchId": {
                     "type": "string"
+                }
+            }
+        },
+        "discover.ReferralPerson": {
+            "type": "object",
+            "required": [
+                "firstName",
+                "id",
+                "name",
+                "role",
+                "status",
+                "statusAt",
+                "url",
+                "why"
+            ],
+            "properties": {
+                "firstName": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/referralstatusenum.ReferralStatus"
+                },
+                "statusAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "url": {
+                    "type": "string"
+                },
+                "why": {
+                    "type": "string"
+                }
+            }
+        },
+        "discover.ReferralResponse": {
+            "type": "object",
+            "required": [
+                "enough",
+                "message",
+                "note",
+                "people",
+                "rewritesLeft"
+            ],
+            "properties": {
+                "enough": {
+                    "description": "false: too few people found, no credit was used",
+                    "type": "boolean"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "note": {
+                    "description": "short enough for a LinkedIn connection note",
+                    "type": "string"
+                },
+                "people": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/discover.ReferralPerson"
+                    }
+                },
+                "rewritesLeft": {
+                    "description": "times the AI may still write the texts again",
+                    "type": "integer"
+                }
+            }
+        },
+        "discover.ReferralTexts": {
+            "type": "object",
+            "required": [
+                "message",
+                "note"
+            ],
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "maxLength": 4000
+                },
+                "note": {
+                    "type": "string",
+                    "maxLength": 300
                 }
             }
         },
@@ -7733,6 +7986,7 @@ const docTemplate = `{
                 "MATCH_VIEWS",
                 "TAILORING",
                 "MESSAGES",
+                "REFERRALS",
                 "AI_REVIEWS",
                 "JOB_CHECKS",
                 "REWORDING",
@@ -7742,7 +7996,6 @@ const docTemplate = `{
                 "FOLLOWS",
                 "EXTENSION",
                 "JOB_REVIEW",
-                "REFERRALS",
                 "SKIPPED_JOBS",
                 "ALERT_DETAILS",
                 "TEX_FILE",
@@ -7756,14 +8009,15 @@ const docTemplate = `{
                 "JOB_REVIEW": "asking the AI to read a job in Find jobs",
                 "JOB_VIEWS": "jobs opened in Find jobs",
                 "MATCH_VIEWS": "matches opened",
-                "MESSAGES": "referral messages, cover letters, \"why this role\"",
-                "REFERRALS": "who to ask at the company"
+                "MESSAGES": "cover letters, \"why this role\"",
+                "REFERRALS": "jobs people to ask are found for"
             },
             "x-enum-descriptions": [
                 "jobs opened in Find jobs",
                 "matches opened",
                 "",
-                "referral messages, cover letters, \"why this role\"",
+                "cover letters, \"why this role\"",
+                "jobs people to ask are found for",
                 "",
                 "pasted jobs checked",
                 "",
@@ -7773,7 +8027,6 @@ const docTemplate = `{
                 "",
                 "",
                 "asking the AI to read a job in Find jobs",
-                "who to ask at the company",
                 "",
                 "job names in alerts, not only counts",
                 "",
@@ -7785,6 +8038,7 @@ const docTemplate = `{
                 "MATCH_VIEWS",
                 "TAILORING",
                 "MESSAGES",
+                "REFERRALS",
                 "AI_REVIEWS",
                 "JOB_CHECKS",
                 "REWORDING",
@@ -7794,7 +8048,6 @@ const docTemplate = `{
                 "FOLLOWS",
                 "EXTENSION",
                 "JOB_REVIEW",
-                "REFERRALS",
                 "SKIPPED_JOBS",
                 "ALERT_DETAILS",
                 "TEX_FILE",
@@ -9752,6 +10005,30 @@ const docTemplate = `{
             "x-enum-varnames": [
                 "OPEN",
                 "ANSWERED"
+            ]
+        },
+        "referralstatusenum.ReferralStatus": {
+            "type": "string",
+            "enum": [
+                "NOT_ASKED",
+                "ASKED",
+                "REPLIED",
+                "WRONG"
+            ],
+            "x-enum-comments": {
+                "WRONG": "not the right person: hidden, the next one takes their place"
+            },
+            "x-enum-descriptions": [
+                "",
+                "",
+                "",
+                "not the right person: hidden, the next one takes their place"
+            ],
+            "x-enum-varnames": [
+                "NOT_ASKED",
+                "ASKED",
+                "REPLIED",
+                "WRONG"
             ]
         },
         "resume.BuilderDocRequest": {

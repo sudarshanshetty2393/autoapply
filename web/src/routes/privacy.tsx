@@ -8,7 +8,7 @@ export const Route = createFileRoute('/privacy')({
 
 function Privacy() {
   return (
-    <LegalPage title="Privacy policy" updated="7 November 2026">
+    <LegalPage title="Privacy policy" updated="29 December 2026">
       <p>
         JobStride is an invite-only job search assistant. It finds openings that fit you, fills application forms for
         you to review and keeps a record of what was sent. This page says what it stores, why, and who else sees it.
@@ -37,6 +37,17 @@ function Privacy() {
             <strong>Security logs:</strong> sign-in sessions with the device's IP address and browser name.
           </li>
         </ul>
+      </section>
+
+      <section>
+        <h2>People we suggest for a referral</h2>
+        <p>
+          When a user asks for a referral, we search the web for public LinkedIn profiles of people at that company. We
+          keep the name, job title and link from the search result for 14 days, and with the user’s own request for as
+          long as they keep it. We don’t read LinkedIn itself, look for contact details or message anyone. If you don’t
+          want to be suggested, write to <span className="text-fg select-all">support@jobstride.in</span> with your
+          profile link and we will stop showing you.
+        </p>
       </section>
 
       <section>

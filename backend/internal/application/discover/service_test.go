@@ -3,6 +3,7 @@ package discover
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,10 +33,26 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/pkg/resumedoc"
 )
 
-type fakeAI struct{ err error }
+type fakeAI struct {
+	mu        sync.Mutex // the two texts are written at once
+	err       error
+	people    []llm.Person
+	searchErr error
+	searches  int
+	drafts    int
+}
+
+func (f *fakeAI) CanFindPeople() bool { return true }
+func (f *fakeAI) FindPeople(context.Context, llm.PeopleRequest) ([]llm.Person, error) {
+	f.searches++
+	return f.people, f.searchErr
+}
 
 func (f *fakeAI) HasLLM() bool { return true }
 func (f *fakeAI) WriteDraft(context.Context, llm.DraftRequest) (llm.Draft, string, error) {
+	f.mu.Lock()
+	f.drafts++
+	f.mu.Unlock()
 	return llm.Draft{Body: "I build Kafka consumers in Java. I led 40 engineers on Kubernetes."}, "fake", f.err
 }
 
@@ -88,6 +105,9 @@ func newEnv(t *testing.T) *env {
 	e.svc = NewDiscoverService(repo, &queue.RecordingQueue{}, e.ai, fakeReviewer{}, fakeHandlers{}, fakeResumes{}, storagetest.NewMemoryStorage(),
 		plantest.New(tx), Settings{
 			DefaultDays: 30, SeenDays: 14, PageSize: 20, FitWeight: 0.5, AlertMinFit: 45, AlertJobs: 5, MaxTextChars: 5000,
+			Referral: ReferralSettings{
+				ShowPeople: 4, MinPeople: 2, Keep: 14 * 24 * time.Hour, Retry: 24 * time.Hour, SearchesPerAsk: 2, MaxSearchesPerDay: 200, Rewrites: 3,
+			},
 		}).(*discoverService)
 	plantest.Give(t, tx, e.user.ID, planenum.PRO)
 	plantest.Give(t, tx, e.other.ID, planenum.PRO)
@@ -241,9 +261,9 @@ func TestDraftDropsWhatTheResumeDoesNotSay(t *testing.T) {
 	ctx := context.Background()
 	id := e.jobs["good"].ID
 	e.svc.plans = plantest.With(e.tx, plantest.Only(featureenum.MESSAGES, 1))
-	d, err := e.svc.Draft(ctx, e.user.ID, id, DraftRequest{Kind: llm.DraftReferralEmail, Person: "Meera Rao"})
+	d, err := e.svc.Draft(ctx, e.user.ID, id, DraftRequest{Kind: llm.DraftCoverLetter})
 	ok(t, err)
-	if !strings.HasPrefix(d.Body, "Hi Meera,") || !strings.Contains(d.Body, "Kafka consumers in Java") ||
+	if !strings.HasPrefix(d.Body, "Dear Zephyrtest hiring team,") || !strings.Contains(d.Body, "Kafka consumers in Java") ||
 		strings.Contains(d.Body, "Kubernetes") || len(d.Removed) != 1 || d.DraftsLeft != 0 || d.DraftTries != 2 {
 		t.Errorf("draft %+v", d)
 	}

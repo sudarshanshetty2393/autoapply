@@ -33,6 +33,8 @@ type Settings struct {
 	TailoredBatch int
 	// ExpiredMatchKeep: matches of closed jobs the user never acted on go after this (and then the jobs can)
 	ExpiredMatchKeep time.Duration
+	// PeopleKeep: people found at a company go after this
+	PeopleKeep time.Duration
 }
 
 // Result counts what one cleanup run removed.
@@ -47,6 +49,7 @@ type Result struct {
 	Analyses      int64
 	Skips         int64
 	Usage         int64
+	Searches      int64
 	Tailored      int
 	TrimmedTexts  int
 }
@@ -132,6 +135,12 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 		return result, err
 	}
 
+	if s.settings.PeopleKeep > 0 {
+		if result.Searches, err = s.repo.ReferralRepository.DeleteSearchesBefore(ctx, now.Add(-s.settings.PeopleKeep), nil); err != nil {
+			return result, err
+		}
+	}
+
 	if result.Tailored, err = s.sweepTailored(ctx, now.Add(-s.settings.TailoredKeep)); err != nil {
 		return result, err
 	}
@@ -143,10 +152,10 @@ func (s *maintenanceService) Cleanup(ctx context.Context) (Result, httperror.App
 	}
 
 	logger.GetLogger().InfoCtx(ctx, "cleanup: %d sessions, %d notifications, %d extension tokens, %d link codes removed; "+
-		"%d queue items expired; %d expired matches, %d closed jobs, %d unused job readings, %d skip records, %d old credits and "+
-		"%d unused tailored resumes deleted; %d job texts trimmed",
+		"%d queue items expired; %d expired matches, %d closed jobs, %d unused job readings, %d skip records, %d old credits, "+
+		"%d people searches and %d unused tailored resumes deleted; %d job texts trimmed",
 		result.Sessions, result.Notifications, result.Tokens, result.LinkCodes, result.QueueItems, result.Matches, result.Jobs, result.Analyses,
-		result.Skips, result.Usage, result.Tailored, result.TrimmedTexts)
+		result.Skips, result.Usage, result.Searches, result.Tailored, result.TrimmedTexts)
 
 	return result, nil
 }

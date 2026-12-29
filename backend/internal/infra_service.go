@@ -125,6 +125,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			DefaultDays: c.Discover.DefaultDays, SeenDays: c.Discover.SeenDays, PageSize: c.Discover.PageSize,
 			FitWeight: c.Match.FitWeight, WebBaseURL: c.Auth.WebBaseURL,
 			AlertMinFit: c.Notify.FollowedMinFit, AlertJobs: c.Notify.FollowedJobs, MaxTextChars: c.Discover.MaxTextChars,
+			Referral: referralSettings(c),
 		},
 		MaxAnswerLength:  c.Resume.MaxAnswerLength,
 		MaxSkillYears:    c.Resume.MaxSkillYears,
@@ -173,6 +174,10 @@ func newLLMRouter(c *config.Config) *llm.Router {
 		EmbeddingModel: c.LLM.GeminiEmbeddingModel, Dimensions: c.LLM.EmbeddingDimensions, RPM: c.LLM.GeminiRPM,
 		Timeout: timeout, MaxJdChars: c.LLM.MaxJdChars, Temperature: c.LLM.Temperature,
 	})
+	claude := llm.NewClaude(llm.ClaudeConfig{
+		APIKey: c.LLM.AnthropicAPIKey, Model: c.LLM.AnthropicModel, RPM: c.LLM.AnthropicRPM,
+		Timeout: timeout, MaxRetries: c.LLM.MaxRetries, MaxJdChars: c.LLM.MaxJdChars,
+	})
 	providers := map[string]llm.LLM{
 		"gemini": gemini,
 		"groq": llm.NewGroq(llm.GroqConfig{
@@ -183,10 +188,7 @@ func newLLMRouter(c *config.Config) *llm.Router {
 			Name: "deepseek", APIKey: c.LLM.DeepSeekAPIKey, BaseURL: c.LLM.DeepSeekBaseURL, Model: c.LLM.DeepSeekModel,
 			RPM: c.LLM.DeepSeekRPM, Timeout: timeout, MaxJdChars: c.LLM.MaxJdChars, Temperature: c.LLM.Temperature,
 		}),
-		"claude": llm.NewClaude(llm.ClaudeConfig{
-			APIKey: c.LLM.AnthropicAPIKey, Model: c.LLM.AnthropicModel, RPM: c.LLM.AnthropicRPM,
-			Timeout: timeout, MaxRetries: c.LLM.MaxRetries, MaxJdChars: c.LLM.MaxJdChars,
-		}),
+		"claude": claude,
 	}
 
 	// each Groq fallback model is its own provider (own daily limit, own cooldown)
@@ -213,6 +215,7 @@ func newLLMRouter(c *config.Config) *llm.Router {
 	router := llm.NewRouter(pick(c.LLM.AnalyzeProviders), pick(c.LLM.MapFieldProviders), gemini, c.Match.MaxSuggestedSkills,
 		time.Duration(c.LLM.RateLimitSnoozeSec)*time.Second).WithResumeChars(c.LLM.MaxResumeChars).
 		WithResumeSkills(c.Resume.MaxSkills).
+		WithPeople(claude).
 		WithMaxCooldown(time.Duration(c.LLM.MaxCooldownMinutes) * time.Minute).
 		WithTimeoutCooldown(time.Duration(c.LLM.TimeoutCooldownMinutes) * time.Minute)
 
@@ -380,6 +383,7 @@ func newCleanupSettings(c *config.Config) maintenance.Settings {
 		TailoredKeep:     time.Duration(c.Cleanup.TailoredKeepDays) * 24 * time.Hour,
 		TailoredBatch:    c.Cleanup.TailoredBatch,
 		ExpiredMatchKeep: time.Duration(c.Cleanup.ExpiredMatchKeepDays) * 24 * time.Hour,
+		PeopleKeep:       time.Duration(c.Referral.KeepDays) * 24 * time.Hour,
 	}
 }
 
@@ -441,5 +445,15 @@ func newCompanySettings(c config.CrawlConfig) company.Settings {
 		BlockedInterval:   time.Duration(c.BlockedRecheckDays) * 24 * time.Hour,
 		FailedMaxInterval: time.Duration(c.FailedMaxHours) * time.Hour,
 		UnseenKeep:        time.Duration(c.UnseenKeepDays) * 24 * time.Hour,
+	}
+}
+
+func referralSettings(c *config.Config) discover.ReferralSettings {
+	return discover.ReferralSettings{
+		ShowPeople: c.Referral.ShowPeople, MinPeople: max(c.Referral.MinPeople, 1),
+		Keep:           time.Duration(c.Referral.KeepDays) * 24 * time.Hour,
+		Retry:          time.Duration(c.Referral.RetryHours) * time.Hour,
+		SearchesPerAsk: c.Referral.SearchesPerAsk, MaxSearchesPerDay: c.Referral.MaxSearchesPerDay, Rewrites: c.Referral.Rewrites,
+		Hidden: common.SplitList(strings.ToLower(c.Referral.HiddenProfiles)),
 	}
 }

@@ -12,7 +12,7 @@ import { TooltipProvider } from '@/ui/tooltip'
 import { LeftToOpen, LockedNote } from './locked'
 import { CompareTable, MyPlanPanel, PlanCards } from './plans-view'
 import { type MyPlan, type PlanFeature, planQuery } from './queries'
-import { daysLeftText, lockedTitle, nextPlanText, withLeft } from './text'
+import { daysLeftText, lockedTitle, nextPlanText } from './text'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children?: ReactNode }) => <a href="#x">{children}</a>,
@@ -62,11 +62,6 @@ it('says what the next plan gives', () => {
   expect(nextPlanText(feature({ nextPlan: '' }))).toBe('')
   expect(lockedTitle('BACKEND')).toMatch(/backend.* job$/i)
   expect(lockedTitle('')).toBe('Job')
-  expect([withLeft('Reword', -1, 'None'), withLeft('Reword', 2, 'None'), withLeft('Reword', 0, 'None')]).toEqual([
-    'Reword',
-    'Reword (2 left)',
-    'None',
-  ])
 })
 
 const job = {

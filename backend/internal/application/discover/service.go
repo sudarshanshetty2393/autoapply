@@ -6,6 +6,7 @@ package discover
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net/url"
@@ -48,6 +49,7 @@ const (
 	unlistedTier    = 4
 	minCheckedWords = 30
 	hoursPerDay     = 24
+	hour            = time.Hour
 )
 
 type DiscoverService interface {
@@ -63,10 +65,16 @@ type DiscoverService interface {
 	Review(ctx context.Context, userId string, jobId string) (DetailResponse, httperror.AppError)
 	Check(ctx context.Context, userId string, req CheckRequest) (CheckResponse, httperror.AppError)
 	Draft(ctx context.Context, userId string, jobId string, req DraftRequest) (DraftResponse, httperror.AppError)
+	AskReferral(ctx context.Context, userId string, jobId string) (ReferralResponse, httperror.AppError)
+	RewriteReferral(ctx context.Context, userId string, jobId string) (ReferralResponse, httperror.AppError)
+	EditReferral(ctx context.Context, userId string, jobId string, req ReferralTexts) (ReferralResponse, httperror.AppError)
+	MarkPerson(ctx context.Context, userId string, jobId string, req MarkPersonRequest) (ReferralResponse, httperror.AppError)
 }
 
-// AI writes drafts.
+// AI writes drafts and finds people to ask.
 type AI interface {
+	CanFindPeople() bool
+	FindPeople(ctx context.Context, req llm.PeopleRequest) ([]llm.Person, error)
 	HasLLM() bool
 	WriteDraft(ctx context.Context, req llm.DraftRequest) (llm.Draft, string, error)
 }
@@ -482,7 +490,7 @@ func (s *discoverService) Get(ctx context.Context, userId string, jobId string) 
 	sc, checks := score{have: []string{}, missing: []string{}}, []Check{}
 	resp := DetailResponse{People: []PeopleLink{}}
 	if access.Has(featureenum.REFERRALS) {
-		resp.People = s.people(ctx, userId, *j, companyName)
+		resp.People = s.peopleLinks(ctx, userId, *j, companyName)
 	}
 	if ready {
 		b := s.jobBrief(ctx, *j)
@@ -497,6 +505,15 @@ func (s *discoverService) Get(ctx context.Context, userId string, jobId string) 
 	left, err := s.plans.Left(ctx, userId, featureenum.MESSAGES, jobId)
 	if err != nil {
 		return DetailResponse{}, err
+	}
+
+	ask, err := s.repo.ReferralRepository.Get(ctx, userId, jobId, nil)
+	if err != nil {
+		return DetailResponse{}, err
+	}
+	if ask != nil {
+		r := s.referral(ask)
+		resp.Referral = &r
 	}
 
 	resp.JobCard = card(*j, companyName, sc, saved[jobId], matches[jobId])
@@ -770,8 +787,8 @@ func (s *discoverService) Check(ctx context.Context, userId string, req CheckReq
 	}, nil
 }
 
-// people are searches for someone to ask: the user opens them signed in as themselves. We don't collect anyone's data.
-func (s *discoverService) people(ctx context.Context, userId string, j entity.Job, companyName string) []PeopleLink {
+// peopleLinks are searches for someone to ask: the user opens them signed in as themselves.
+func (s *discoverService) peopleLinks(ctx context.Context, userId string, j entity.Job, companyName string) []PeopleLink {
 	if companyName == "" {
 		return []PeopleLink{}
 	}
@@ -817,108 +834,99 @@ func teamWords(title string) string {
 	return strings.Join(keep, " ")
 }
 
-// Draft writes a cover letter, an answer or a message about the job from the resume. Sentences that claim something
-// the resume doesn't say are taken out and listed. Nothing is sent or stored.
-func (s *discoverService) Draft(ctx context.Context, userId string, jobId string, req DraftRequest) (DraftResponse, httperror.AppError) {
-	log := logger.GetLogger()
+// writing is what a text about a job is written from.
+type writing struct {
+	job     *entity.Job
+	company string
+	text    string // the resume's
+	doc     resumedoc.Doc
+	known   []string // skills the user confirmed
+	avoid   []string // asked for, not on the resume
+	years   float64
+	contact resumedoc.Contact
+}
+
+// writing reads the job and the resume a text is written from; refused for a job that isn't opened.
+func (s *discoverService) writing(ctx context.Context, userId string, jobId string) (writing, httperror.AppError) {
 	j, companyName, err := s.job(ctx, jobId)
 	if err != nil {
-		return DraftResponse{}, err
+		return writing{}, err
 	}
 	p, version, ready, err := s.person(ctx, userId)
 	if err != nil {
-		return DraftResponse{}, err
+		return writing{}, err
 	}
 	if !ready {
-		return DraftResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgNeedResume)
+		return writing{}, httperror.NewHTTPError(httperror.CONFLICT, MsgNeedResume)
 	}
 	if version.Structured.Val == nil || version.ExtractedText == nil {
-		return DraftResponse{}, httperror.NewHTTPError(httperror.CONFLICT, MsgNotRead)
+		return writing{}, httperror.NewHTTPError(httperror.CONFLICT, MsgNotRead)
 	}
 	if !s.ai.HasLLM() {
-		return DraftResponse{}, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
+		return writing{}, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
+	}
+	if err := s.plans.Show(ctx, userId, featureenum.JOB_VIEWS, jobId); err != nil {
+		return writing{}, err
+	}
+	w := writing{
+		job: j, company: companyName, text: *version.ExtractedText, doc: version.Structured.Val.Doc, known: []string{},
+		avoid: p.score(s.jobBrief(ctx, *j)).missing, years: valueOf(version.FocusExperienceYears), contact: s.resumes.Contact(ctx, userId),
+	}
+	if r, err := s.repo.ResumeRepository.GetById(ctx, userId, version.ResumeId, nil); err == nil && r != nil {
+		w.known = r.Skills
 	}
 
-	if err := s.plans.Show(ctx, userId, featureenum.JOB_VIEWS, jobId); err != nil {
+	return w, nil
+}
+
+var errNothingLeft = errors.New("the fact check left nothing")
+
+// write has the AI write a text and takes out the sentences that claim something the resume doesn't say.
+func (s *discoverService) write(ctx context.Context, w writing, kind string) (string, []string, error) {
+	draft, provider, err := s.ai.WriteDraft(ctx, llm.DraftRequest{
+		Kind: kind, Doc: w.doc, JobTitle: w.job.Title, Company: w.company, JD: w.job.JdText, Avoid: w.avoid,
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	body, removed := resumedoc.CheckText(w.doc, w.text, draft.Body, w.known, resumedoc.About{
+		Title: w.job.Title, Company: w.company, Years: w.years,
+	})
+	if strings.TrimSpace(body) == "" {
+		return "", nil, errNothingLeft
+	}
+	logger.GetLogger().InfoCtx(ctx, "drafted %s for job %s with %s: %d sentences taken out", kind, w.job.ID, provider, len(removed))
+
+	return body, removed, nil
+}
+
+// Draft writes a cover letter or an answer about the job from the resume. Nothing is sent or stored.
+func (s *discoverService) Draft(ctx context.Context, userId string, jobId string, req DraftRequest) (DraftResponse, httperror.AppError) {
+	w, err := s.writing(ctx, userId, jobId)
+	if err != nil {
 		return DraftResponse{}, err
 	}
 	if err := s.plans.Take(ctx, userId, featureenum.MESSAGES, jobId, nil); err != nil {
 		return DraftResponse{}, err
 	}
-	giveBack := func(why any) httperror.AppError {
-		log.WarnCtx(ctx, "drafting %s for job %s failed: %v", req.Kind, jobId, why)
-		s.plans.GiveBack(ctx, userId, featureenum.MESSAGES, jobId)
-		return httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
-	}
-
-	doc := version.Structured.Val.Doc
-	known := []string{}
-	if r, err := s.repo.ResumeRepository.GetById(ctx, userId, version.ResumeId, nil); err == nil && r != nil {
-		known = r.Skills
-	}
-	draft, provider, aiErr := s.ai.WriteDraft(ctx, llm.DraftRequest{
-		Kind: req.Kind, Doc: doc, JobTitle: j.Title, Company: companyName, JD: j.JdText, Avoid: p.score(s.jobBrief(ctx, *j)).missing,
-	})
+	body, removed, aiErr := s.write(ctx, w, req.Kind)
 	if aiErr != nil {
-		return DraftResponse{}, giveBack(aiErr)
+		logger.GetLogger().WarnCtx(ctx, "drafting %s for job %s failed: %v", req.Kind, jobId, aiErr)
+		s.plans.GiveBack(ctx, userId, featureenum.MESSAGES, jobId)
+		return DraftResponse{}, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgAIBusy)
 	}
-	body, removed := resumedoc.CheckText(doc, *version.ExtractedText, draft.Body, known, resumedoc.About{
-		Title: j.Title, Company: companyName, Years: valueOf(version.FocusExperienceYears),
-	})
-	if strings.TrimSpace(body) == "" {
-		return DraftResponse{}, giveBack("the fact check left nothing")
-	}
-	log.InfoCtx(ctx, "drafted %s for job %s with %s: %d sentences taken out", req.Kind, jobId, provider, len(removed))
-
 	left, err := s.plans.Left(ctx, userId, featureenum.MESSAGES, jobId)
 	if err != nil {
 		return DraftResponse{}, err
 	}
-	contact := s.resumes.Contact(ctx, userId)
 
-	return DraftResponse{
-		Subject: subject(req.Kind, j.Title, companyName, contact.Name), Body: frame(req.Kind, req.Person, body, contact, companyName, j.ApplyURL),
-		Removed: removed, DraftsLeft: left.Credits, DraftTries: left.Tries,
-	}, nil
-}
+	resp := DraftResponse{Body: body, Removed: removed, DraftsLeft: left.Credits, DraftTries: left.Tries}
+	if req.Kind == llm.DraftCoverLetter { // the greeting and sign-off need no AI and must have the right names
+		resp.Subject = strings.TrimSuffix(fmt.Sprintf("%s: %s", w.job.Title, w.contact.Name), ": ")
+		resp.Body = "Dear " + w.company + " hiring team,\n\n" + body + signed(w.contact, true)
+	}
 
-func subject(kind, title, companyName, name string) string {
-	switch kind {
-	case llm.DraftReferralEmail:
-		return fmt.Sprintf("Referral for %s at %s?", title, companyName)
-	case llm.DraftRecruiterEmail, llm.DraftCoverLetter:
-		return strings.TrimSuffix(fmt.Sprintf("%s: %s", title, name), ": ")
-	default:
-		return ""
-	}
-}
-
-// frame adds the greeting and the sign-off, which need no AI and must have the right names.
-func frame(kind, to, body string, me resumedoc.Contact, companyName, link string) string {
-	first, _, _ := strings.Cut(strings.TrimSpace(to), " ")
-	sign := func(parts ...string) string {
-		out := "\n\nThank you,\n" + me.Name
-		for _, p := range parts {
-			if p != "" {
-				out += "\n" + p
-			}
-		}
-		return out
-	}
-	hi := "Hi " + first + ","
-	if first == "" {
-		hi = "Hi,"
-	}
-	switch kind {
-	case llm.DraftWhyRole:
-		return body
-	case llm.DraftLinkedInNote:
-		return hi + " " + body
-	case llm.DraftCoverLetter:
-		return "Dear " + companyName + " hiring team,\n\n" + body + sign(me.Email, me.Phone)
-	default:
-		return hi + "\n\n" + body + "\n\nThe role: " + link + sign(append([]string{me.Phone}, me.Links...)...)
-	}
+	return resp, nil
 }
 
 func nonNil(list []string) []string {

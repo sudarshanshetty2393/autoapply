@@ -52,7 +52,3 @@ export function salaryLabel(
   const amount = range((n) => n.toLocaleString('en-IN', { maximumFractionDigits: 0 }))
   return `${j.salaryCurrency} ${amount}${j.salaryPeriod ? ` / ${j.salaryPeriod.toLowerCase()}` : ''}`
 }
-
-/** A Gmail window with the message filled in; the user picks who it goes to and sends it themselves. */
-export const gmailLink = (subject: string, body: string) =>
-  `https://mail.google.com/mail/?${new URLSearchParams({ view: 'cm', fs: '1', su: subject, body })}`

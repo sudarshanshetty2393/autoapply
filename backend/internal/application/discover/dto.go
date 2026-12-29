@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/atsenum"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/enum/referralstatusenum"
 )
 
 // Settings come from DISCOVER_* env settings.
@@ -16,6 +17,19 @@ type Settings struct {
 	WebBaseURL   string
 	AlertMinFit  int // the lowest fit an alert about a followed company names
 	AlertJobs    int // jobs named in one alert
+	Referral     ReferralSettings
+}
+
+// ReferralSettings come from REFERRAL_* env settings.
+type ReferralSettings struct {
+	ShowPeople        int
+	MinPeople         int           // fewer found: no credit is used
+	Keep              time.Duration // a search is reused for every user this long
+	Retry             time.Duration // … and one that found too few this long
+	SearchesPerAsk    int
+	MaxSearchesPerDay int // over all users
+	Rewrites          int
+	Hidden            []string // profiles (the end of their address) of people who asked not to be shown
 }
 
 // ListRequest is a Find jobs search. Mine narrows it to the kinds of work, places and years of the user's own search.
@@ -90,17 +104,19 @@ type PeopleLink struct {
 // DetailResponse is what the job page shows beside the posting.
 type DetailResponse struct {
 	JobCard
-	JdText      string       `json:"jdText"`
-	Checks      []Check      `json:"checks"`
-	People      []PeopleLink `json:"people"`
-	Open        bool         `json:"open"`
-	BotCanFill  bool         `json:"botCanFill"` // the bot can fill this job's form
-	Review      *Review      `json:"review" extensions:"x-nullable"`
-	CanReview   bool         `json:"canReview"`
-	DraftsLeft  int          `json:"draftsLeft"` // credits; -1: no limit
-	DraftTries  int          `json:"draftTries"` // drafts still free for this job
-	ResumeName  string       `json:"resumeName"`
-	ContactName string       `json:"contactName"`
+	JdText string       `json:"jdText"`
+	Checks []Check      `json:"checks"`
+	People []PeopleLink `json:"people"`
+	Open   bool         `json:"open"`
+	// Referral is set once the user asked for one for this job
+	Referral    *ReferralResponse `json:"referral" extensions:"x-nullable"`
+	BotCanFill  bool              `json:"botCanFill"` // the bot can fill this job's form
+	Review      *Review           `json:"review" extensions:"x-nullable"`
+	CanReview   bool              `json:"canReview"`
+	DraftsLeft  int               `json:"draftsLeft"` // credits; -1: no limit
+	DraftTries  int               `json:"draftTries"` // drafts still free for this job
+	ResumeName  string            `json:"resumeName"`
+	ContactName string            `json:"contactName"`
 }
 
 // Review is the AI's reading of the resume against the job.
@@ -167,9 +183,7 @@ type CompareResume struct {
 }
 
 type DraftRequest struct {
-	Kind string `json:"kind" validate:"required,oneof=COVER_LETTER WHY_ROLE LINKEDIN_NOTE REFERRAL_EMAIL RECRUITER_EMAIL"`
-	// Person is who it is written to (their first name), for messages
-	Person string `json:"person" validate:"omitempty,max=60"`
+	Kind string `json:"kind" validate:"required,oneof=COVER_LETTER WHY_ROLE"`
 }
 
 type DraftResponse struct {
@@ -178,6 +192,37 @@ type DraftResponse struct {
 	Removed    []string `json:"removed"`    // sentences the fact check took out
 	DraftsLeft int      `json:"draftsLeft"` // credits; -1: no limit
 	DraftTries int      `json:"draftTries"` // drafts still free for this job
+}
+
+// ReferralResponse is whom to ask about a job and what to send. The texts have no greeting: the web app adds each
+// person's first name.
+type ReferralResponse struct {
+	People       []ReferralPerson `json:"people"`
+	Message      string           `json:"message"`
+	Note         string           `json:"note"`         // short enough for a LinkedIn connection note
+	Enough       bool             `json:"enough"`       // false: too few people found, no credit was used
+	RewritesLeft int              `json:"rewritesLeft"` // times the AI may still write the texts again
+}
+
+type ReferralPerson struct {
+	Id        string                            `json:"id"`
+	URL       string                            `json:"url"`
+	Name      string                            `json:"name"`
+	FirstName string                            `json:"firstName"`
+	Role      string                            `json:"role"`
+	Why       string                            `json:"why"`
+	Status    referralstatusenum.ReferralStatus `json:"status"`
+	StatusAt  *time.Time                        `json:"statusAt" extensions:"x-nullable"`
+}
+
+type ReferralTexts struct {
+	Message string `json:"message" validate:"required,max=4000"`
+	Note    string `json:"note" validate:"required,max=300"`
+}
+
+type MarkPersonRequest struct {
+	PersonId string `json:"personId" validate:"required,max=300"`
+	Status   string `json:"status" validate:"required,oneof=NOT_ASKED ASKED REPLIED WRONG"`
 }
 
 type PickResponse struct {

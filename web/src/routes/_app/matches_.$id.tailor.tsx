@@ -29,7 +29,7 @@ import {
 } from '@/features/matches/queries'
 import { TailoredPdfLink } from '@/features/matches/tailoring'
 import { LockedMatch } from '@/features/matches/locked-match'
-import { NextPlan } from '@/features/plan/locked'
+import { CreditsLeft } from '@/features/plan/credits'
 import { isLimited, useFeature } from '@/features/plan/queries'
 import { cn } from '@/lib/cn'
 import { Button } from '@/ui/button'
@@ -130,13 +130,12 @@ function Loading({ making }: { making: boolean }) {
 
 /** What another tailoring costs; nothing on a plan without a limit. */
 function TailorsLeft() {
-  const f = useFeature('TAILORING')
-  if (!isLimited(f)) return null
+  if (!isLimited(useFeature('TAILORING'))) return null
   return (
-    <p className="text-[13px] text-muted">
-      {f!.left} of {f!.limit} jobs left to tailor for this month. One job can be tailored for twice.{' '}
-      {f!.left === 0 ? <NextPlan feature="TAILORING" /> : null}
-    </p>
+    <div className="flex flex-col gap-1 text-[12.5px] text-muted">
+      <CreditsLeft feature="TAILORING" />
+      <p>One credit covers one job, tailored up to twice.</p>
+    </div>
   )
 }
 

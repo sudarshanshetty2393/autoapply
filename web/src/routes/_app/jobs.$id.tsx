@@ -7,10 +7,12 @@ import { errorMessage } from '@/api/client'
 import { useBot } from '@/features/bot/use-bot'
 import { FollowButton } from '@/features/discover/follow-button'
 import { FIT_VERDICT, FIT, modeLabel, salaryLabel, yearsLabel } from '@/features/discover/labels'
+import { LettersPanel } from '@/features/discover/letters-panel'
 import { Checks, SaveButton, SkillChips } from '@/features/discover/parts'
 import { type JobDetail, jobDetailQuery, useOpenJob, useReviewJob } from '@/features/discover/queries'
 import { useTailor } from '@/features/discover/use-tailor'
-import { LettersPanel, ReferralCard } from '@/features/discover/write-panel'
+import { ReferralCard } from '@/features/discover/referral-card'
+import { CreditsLeft } from '@/features/plan/credits'
 import { LeftToOpen, LockedNote, OpenButton } from '@/features/plan/locked'
 import { isLocked, useFeature } from '@/features/plan/queries'
 import { lockedTitle } from '@/features/plan/text'
@@ -181,6 +183,7 @@ function Actions({ job: j }: { job: JobDetail }) {
           </a>
         </Button>
       </div>
+      {canTailor ? <CreditsLeft feature="TAILORING" label="Tailored resumes" /> : null}
       <p className="text-[13px] text-muted">
         {!bot
           ? 'Approve it in your matches and it goes to Apply by hand with your resume and answers ready.'

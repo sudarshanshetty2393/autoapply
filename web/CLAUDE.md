@@ -22,6 +22,9 @@
   runs, switch, limits and Questions page are hidden and copy says "Apply by hand". Anything new about the bot goes behind it.
   The public landing page can't ask and doesn't mention the bot while it is off: it follows `BOT_LIVE` in `features/auth/plans.ts`: turn both on together.
 
+- `src/features/discover/referral-card.tsx`: people to ask for a referral, one card wherever a job is open. Its links copy the
+  text (`copyNow`, before the new tab takes the focus) and open the profile; the user sends it. Never send anything for them.
+- `CreditsLeft` (`features/plan/credits.tsx`) goes beside every button that spends a credit; invalidate `['plan']` after it.
 - `src/features/plan/` – what the user's plan gives (`useFeature`, from `/plan`) and how locks look (`LockedNote`, `OpenButton`,
   `LeftToOpen`). The server decides and never sends a locked job's title or company: check `locked` before drawing one. Invalidate
   `['plan']` after anything that spends a credit. Prices shown come from `features/auth/plans.ts`. The Plans page (`/plans?for=<feature>`,

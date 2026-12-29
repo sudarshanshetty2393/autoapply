@@ -39,8 +39,8 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     title: 'Applying',
     rows: [
       { feature: 'TAILORING', label: 'Resumes tailored to a job', kind: 'month' },
-      { feature: 'MESSAGES', label: 'Referral messages and cover letters', kind: 'month' },
-      { feature: 'REFERRALS', label: 'Who to ask for a referral', kind: 'switch' },
+      { feature: 'REFERRALS', label: 'Referrals: people to ask, with a message', kind: 'month' },
+      { feature: 'MESSAGES', label: 'Cover letters and answers', kind: 'month' },
       { feature: 'EXTENSION', label: 'Browser extension that fills forms (on a computer)', kind: 'switch' },
     ],
   },
@@ -150,9 +150,7 @@ export function CreditPack() {
     <Panel className="flex flex-wrap items-center justify-between gap-4 p-5">
       <div className="flex min-w-0 flex-col gap-1">
         <h3 className="text-[15px] font-semibold">Need a few more? Credit pack, ₹99</h3>
-        <p className="text-[13px] text-muted">
-          10 tailored resumes and 5 referral messages or cover letters, added to Pro or Pro+.
-        </p>
+        <p className="text-[13px] text-muted">10 tailored resumes and 5 referral requests, added to Pro or Pro+.</p>
       </div>
       <Button disabled aria-label="The credit pack is not on sale yet">
         Not on sale yet
@@ -259,7 +257,8 @@ export function GoodToKnow({ plan }: { plan: MyPlan }) {
   const lines = [
     'A paid plan lasts 30 days and never renews automatically. On paid plans, “a month” means those 30 days.',
     'When a plan ends, nothing you made is deleted. Jobs you haven’t opened are locked again, and you can’t add more than Free allows.',
-    `One tailored resume covers one job and ${plan.tailorTries} tries. One message or letter covers one job and ${plan.messageTries} tries.`,
+    `One tailored resume covers one job and ${plan.tailorTries} tries. One letter covers one job and ${plan.messageTries} tries.`,
+    'One referral request covers one job: 2 to 4 people and what to send them. If we find fewer than 2, it’s free.',
     'Every plan has the ATS check and PDF downloads without a watermark.',
     ...(BOT_LIVE ? [] : ['The auto-apply bot isn’t part of any plan yet.']),
   ]

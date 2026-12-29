@@ -1769,6 +1769,11 @@ definitions:
         type: array
       postedAt:
         type: string
+      referral:
+        allOf:
+        - $ref: '#/definitions/discover.ReferralResponse'
+        description: Referral is set once the user asked for one for this job
+        x-nullable: true
       resumeName:
         type: string
       review:
@@ -1822,6 +1827,7 @@ definitions:
     - open
     - people
     - postedAt
+    - referral
     - resumeName
     - review
     - salaryCurrency
@@ -1838,17 +1844,9 @@ definitions:
         enum:
         - COVER_LETTER
         - WHY_ROLE
-        - LINKEDIN_NOTE
-        - REFERRAL_EMAIL
-        - RECRUITER_EMAIL
-        type: string
-      person:
-        description: Person is who it is written to (their first name), for messages
-        maxLength: 60
         type: string
     required:
     - kind
-    - person
     type: object
   discover.DraftResponse:
     properties:
@@ -2033,6 +2031,22 @@ definitions:
     - strong
     - total
     type: object
+  discover.MarkPersonRequest:
+    properties:
+      personId:
+        maxLength: 300
+        type: string
+      status:
+        enum:
+        - NOT_ASKED
+        - ASKED
+        - REPLIED
+        - WRONG
+        type: string
+    required:
+    - personId
+    - status
+    type: object
   discover.PeopleLink:
     properties:
       label:
@@ -2052,6 +2066,71 @@ definitions:
         type: string
     required:
     - matchId
+    type: object
+  discover.ReferralPerson:
+    properties:
+      firstName:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      role:
+        type: string
+      status:
+        $ref: '#/definitions/referralstatusenum.ReferralStatus'
+      statusAt:
+        type: string
+        x-nullable: true
+      url:
+        type: string
+      why:
+        type: string
+    required:
+    - firstName
+    - id
+    - name
+    - role
+    - status
+    - statusAt
+    - url
+    - why
+    type: object
+  discover.ReferralResponse:
+    properties:
+      enough:
+        description: 'false: too few people found, no credit was used'
+        type: boolean
+      message:
+        type: string
+      note:
+        description: short enough for a LinkedIn connection note
+        type: string
+      people:
+        items:
+          $ref: '#/definitions/discover.ReferralPerson'
+        type: array
+      rewritesLeft:
+        description: times the AI may still write the texts again
+        type: integer
+    required:
+    - enough
+    - message
+    - note
+    - people
+    - rewritesLeft
+    type: object
+  discover.ReferralTexts:
+    properties:
+      message:
+        maxLength: 4000
+        type: string
+      note:
+        maxLength: 300
+        type: string
+    required:
+    - message
+    - note
     type: object
   discover.Review:
     properties:
@@ -2165,6 +2244,7 @@ definitions:
     - MATCH_VIEWS
     - TAILORING
     - MESSAGES
+    - REFERRALS
     - AI_REVIEWS
     - JOB_CHECKS
     - REWORDING
@@ -2174,7 +2254,6 @@ definitions:
     - FOLLOWS
     - EXTENSION
     - JOB_REVIEW
-    - REFERRALS
     - SKIPPED_JOBS
     - ALERT_DETAILS
     - TEX_FILE
@@ -2188,13 +2267,14 @@ definitions:
       JOB_REVIEW: asking the AI to read a job in Find jobs
       JOB_VIEWS: jobs opened in Find jobs
       MATCH_VIEWS: matches opened
-      MESSAGES: referral messages, cover letters, "why this role"
-      REFERRALS: who to ask at the company
+      MESSAGES: cover letters, "why this role"
+      REFERRALS: jobs people to ask are found for
     x-enum-descriptions:
     - jobs opened in Find jobs
     - matches opened
     - ""
-    - referral messages, cover letters, "why this role"
+    - cover letters, "why this role"
+    - jobs people to ask are found for
     - ""
     - pasted jobs checked
     - ""
@@ -2204,7 +2284,6 @@ definitions:
     - ""
     - ""
     - asking the AI to read a job in Find jobs
-    - who to ask at the company
     - ""
     - job names in alerts, not only counts
     - ""
@@ -2215,6 +2294,7 @@ definitions:
     - MATCH_VIEWS
     - TAILORING
     - MESSAGES
+    - REFERRALS
     - AI_REVIEWS
     - JOB_CHECKS
     - REWORDING
@@ -2224,7 +2304,6 @@ definitions:
     - FOLLOWS
     - EXTENSION
     - JOB_REVIEW
-    - REFERRALS
     - SKIPPED_JOBS
     - ALERT_DETAILS
     - TEX_FILE
@@ -3673,6 +3752,25 @@ definitions:
     x-enum-varnames:
     - OPEN
     - ANSWERED
+  referralstatusenum.ReferralStatus:
+    enum:
+    - NOT_ASKED
+    - ASKED
+    - REPLIED
+    - WRONG
+    type: string
+    x-enum-comments:
+      WRONG: 'not the right person: hidden, the next one takes their place'
+    x-enum-descriptions:
+    - ""
+    - ""
+    - ""
+    - 'not the right person: hidden, the next one takes their place'
+    x-enum-varnames:
+    - NOT_ASKED
+    - ASKED
+    - REPLIED
+    - WRONG
   resume.BuilderDocRequest:
     properties:
       baseVersionId:
@@ -6158,7 +6256,7 @@ paths:
           description: Draft
           schema:
             $ref: '#/definitions/discover.DraftResponse'
-      summary: Draft a cover letter, answer or message
+      summary: Draft a cover letter or answer
       tags:
       - Find jobs
   /api/v1/discover/jobs/{id}/open:
@@ -6204,6 +6302,100 @@ paths:
           schema:
             $ref: '#/definitions/discover.PickResponse'
       summary: Add a job to my matches
+      tags:
+      - Find jobs
+  /api/v1/discover/jobs/{id}/referral:
+    post:
+      description: People at the company to ask and what to send them. One credit
+        per job, only when enough people are found; nothing is sent.
+      parameters:
+      - description: Job id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Referral
+          schema:
+            $ref: '#/definitions/discover.ReferralResponse'
+      summary: Ask for a referral
+      tags:
+      - Find jobs
+  /api/v1/discover/jobs/{id}/referral/person:
+    post:
+      consumes:
+      - application/json
+      description: Asked, replied, or not the right person (then the next one found
+        is shown).
+      parameters:
+      - description: Job id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The person
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/discover.MarkPersonRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Referral
+          schema:
+            $ref: '#/definitions/discover.ReferralResponse'
+      summary: Mark a person
+      tags:
+      - Find jobs
+  /api/v1/discover/jobs/{id}/referral/rewrite:
+    post:
+      description: The AI writes the message and the note again, a few times per job.
+      parameters:
+      - description: Job id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Referral
+          schema:
+            $ref: '#/definitions/discover.ReferralResponse'
+      summary: Write the referral texts again
+      tags:
+      - Find jobs
+  /api/v1/discover/jobs/{id}/referral/texts:
+    post:
+      consumes:
+      - application/json
+      description: Keeps the user's own wording.
+      parameters:
+      - description: Job id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The texts
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/discover.ReferralTexts'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Referral
+          schema:
+            $ref: '#/definitions/discover.ReferralResponse'
+      summary: Edit the referral texts
       tags:
       - Find jobs
   /api/v1/discover/jobs/{id}/review:

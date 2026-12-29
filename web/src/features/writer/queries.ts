@@ -120,10 +120,13 @@ export const previewQuery = (body: string) =>
 /** The page, score and problems for what is being edited; the last ones stay up while new ones come. */
 export const useWriterPreview = (body: string) => useQuery({ ...previewQuery(body), placeholderData: keepPreviousData })
 
-export const useReword = () =>
-  useMutation({
+export function useReword() {
+  const qc = useQueryClient()
+  return useMutation({
     mutationFn: (body: { source: string; target: string }) => unwrap(api.POST('/api/v1/writer/reword', { body })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['plan'] }),
   })
+}
 
 const PRINT_POLL_MS = 1500
 const PRINT_TRIES = 60

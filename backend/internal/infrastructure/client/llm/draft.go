@@ -10,16 +10,16 @@ import (
 
 // Kinds of draft.
 const (
-	DraftCoverLetter    = "COVER_LETTER"
-	DraftWhyRole        = "WHY_ROLE"
-	DraftLinkedInNote   = "LINKEDIN_NOTE"
-	DraftReferralEmail  = "REFERRAL_EMAIL"
-	DraftRecruiterEmail = "RECRUITER_EMAIL"
+	DraftCoverLetter = "COVER_LETTER"
+	DraftWhyRole     = "WHY_ROLE"
+	DraftReferral    = "REFERRAL"      // a message asking for a referral
+	DraftNote        = "REFERRAL_NOTE" // the same as a LinkedIn connection note
 )
 
 const (
-	draftJobChars   = 5000
-	linkedInNoteMax = 260 // LinkedIn allows 300 characters in a connection note; the greeting needs some
+	draftJobChars = 5000
+	// NoteMax: a free LinkedIn account may write 200 characters in a connection note; the greeting needs some
+	NoteMax = 175
 )
 
 // DraftRequest asks for a text about one job, written from a resume (contact details not included).
@@ -56,12 +56,11 @@ var draftAsk = map[string]string{
 		"the most relevant work and its result; what they would bring, and that they are glad to talk.",
 	DraftWhyRole: "an answer to \"Why are you interested in this role?\", 60-90 words: what in this job's work matches what the " +
 		"candidate has done, and what they want to do more of.",
-	DraftLinkedInNote: "a LinkedIn connection note to an employee, at most 240 characters in all: who the candidate is in a few words, " +
-		"the role they are applying for, and whether the person would be open to referring them or sharing a tip.",
-	DraftReferralEmail: "a message to an employee the candidate doesn't know, 70-100 words: the role, two facts that make the candidate " +
-		"worth referring, a polite ask for a referral if they feel comfortable, and an easy way out (a pointer is welcome too).",
-	DraftRecruiterEmail: "a message to a recruiter, 60-90 words: the role, two facts that show fit, and one question: whether the role is " +
-		"still open and what the next step is.",
+	DraftNote: "a LinkedIn connection note to an employee, at most 150 characters in all, two short sentences: who the candidate is in " +
+		"a few words and the role they are applying for; then whether the person would be open to referring them.",
+	DraftReferral: "a LinkedIn message to someone at the company the candidate doesn't know, an engineer, a manager or a recruiter, " +
+		"60-90 words: the role, two facts that make the candidate worth referring, a polite ask for a referral if they feel comfortable, " +
+		"and an easy way out (a pointer to the right person is welcome too).",
 }
 
 // WriteDraft writes a text for a job. It is a proposal: resumedoc.CheckText takes out what the resume doesn't support.
@@ -93,7 +92,7 @@ func (r *Router) WriteDraft(ctx context.Context, req DraftRequest) (Draft, strin
 	if out.Body == "" {
 		return Draft{}, "", fmt.Errorf("%w: empty draft", ErrInvalidOutput)
 	}
-	if req.Kind == DraftLinkedInNote {
+	if req.Kind == DraftNote {
 		out.Body = shortNote(out.Body)
 	}
 
@@ -104,12 +103,12 @@ func (r *Router) WriteDraft(ctx context.Context, req DraftRequest) (Draft, strin
 // stays when it can: the sentence before it goes first).
 func shortNote(body string) string {
 	parts := strings.SplitAfter(strings.Join(strings.Fields(body), " "), ". ")
-	for len([]rune(strings.Join(parts, ""))) > linkedInNoteMax && len(parts) > 1 {
+	for len([]rune(strings.Join(parts, ""))) > NoteMax && len(parts) > 1 {
 		drop := max(len(parts)-2, 0) //nolint:mnd // the one before the ask
 		parts = append(parts[:drop], parts[drop+1:]...)
 	}
 
-	return clip(strings.TrimSpace(strings.Join(parts, "")), linkedInNoteMax)
+	return clip(strings.TrimSpace(strings.Join(parts, "")), NoteMax)
 }
 
 // plainText turns the typographic hyphens and narrow spaces some models write ("full‑stack", "35 %") into plain ones.

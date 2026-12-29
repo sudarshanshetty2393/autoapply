@@ -143,7 +143,12 @@ Go service following Clean Architecture, laid out like the cognito service.
   to move it to the resume's current version (`refreshPicked`). A second posting of the same job returns the first match.
 - `Compare` (`compare.go`, PLAN_JOBCOMPARE: Pro+) quotes the posting and the resume side by side, skill by skill, without AI. Only
   jobs, projects, certificates and achievements show a skill in use; the summary and skills list just name it (LISTED).
-- `Draft` writes letters and referral messages (`llm/draft.go`), metered per job (PLAN_MESSAGES);
+- `AskReferral` (`referral.go`, PLAN_REFERRALS, `referral_asks`): 2-4 people at the company to ask plus a message and a short
+  note (no greeting: the web app adds the first name). People are public LinkedIn profiles from Claude's web search
+  (`llm/people.go`); LinkedIn itself is never read, and names, links and employer must be in a search result. A company's search is
+  shared by all users for REFERRAL_KEEPDAYS (`people_searches`). The credit is given back when fewer than REFERRAL_MINPEOPLE
+  are found or the AI fails. The user sends everything themselves. REFERRAL_HIDDENPROFILES: people who asked not to be shown.
+- `Draft` writes cover letters and answers (`llm/draft.go`), metered per job (PLAN_MESSAGES);
   `resumedoc.CheckText` drops each sentence claiming a skill, number, name or employer the resume lacks. Nothing is sent.
 - Followed companies (`company_follows`): the `follow_alerts` job (NOTIFY_FOLLOWEDMINUTES) sends each user one Telegram message
   about jobs that came in since the last look and fit at least NOTIFY_FOLLOWEDMINFIT.

@@ -24,7 +24,7 @@ func Settings() plan.Settings {
 			featureenum.MESSAGES: {0, 10, 30}, featureenum.AI_REVIEWS: {20, 150, 300}, featureenum.JOB_CHECKS: {3, -1, -1},
 			featureenum.REWORDING: {0, 30, 60}, featureenum.RESUMES: {1, 5, 5}, featureenum.WRITTEN_RESUMES: {1, 5, 5},
 			featureenum.SEARCHES: {1, 3, 5}, featureenum.FOLLOWS: {0, 25, -1}, featureenum.EXTENSION: {0, 1, 1},
-			featureenum.JOB_REVIEW: {0, 1, 1}, featureenum.REFERRALS: {0, 1, 1}, featureenum.SKIPPED_JOBS: {0, 1, 1},
+			featureenum.JOB_REVIEW: {0, 1, 1}, featureenum.REFERRALS: {0, 11, 25}, featureenum.SKIPPED_JOBS: {0, 1, 1},
 			featureenum.ALERT_DETAILS: {0, 1, 1}, featureenum.TEX_FILE: {0, 1, 1}, featureenum.ADD_COMPANY: {0, 1, 1},
 			featureenum.JOB_COMPARE: {0, 0, 1},
 		},

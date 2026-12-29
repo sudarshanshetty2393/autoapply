@@ -17,8 +17,7 @@ import {
 } from '@/features/builder/queries'
 import { atsScoreNote, atsVerdict } from '@/features/resumes/options'
 import { resumeQuery } from '@/features/resumes/queries'
-import { NextPlan } from '@/features/plan/locked'
-import { withLeft } from '@/features/plan/text'
+import { CreditsLeft } from '@/features/plan/credits'
 import { cn } from '@/lib/cn'
 import { Button } from '@/ui/button'
 import { ErrorState } from '@/ui/empty-state'
@@ -199,14 +198,10 @@ function Workspace({
           </div>
         ) : (
           <Button variant="secondary" loading={rewrite.isPending} disabled={left === 0} onClick={reword}>
-            <Sparkles /> {withLeft('Reword', left, 'No rewordings left')}
+            <Sparkles /> {left === 0 ? 'No rewordings left' : 'Reword'}
           </Button>
         )}
-        {left === 0 ? (
-          <p className="basis-full text-[13px] text-muted">
-            <NextPlan feature="REWORDING" />
-          </p>
-        ) : null}
+        <CreditsLeft feature="REWORDING" className="basis-full" />
       </Panel>
 
       {removed.length ? <Removed items={removed} /> : null}

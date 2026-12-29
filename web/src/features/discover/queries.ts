@@ -10,6 +10,8 @@ export type JobCompare = Schemas['discover.CompareResponse']
 export type CompareSkill = Schemas['discover.CompareSkill']
 export type JobCheck = Schemas['discover.CheckResponse']
 export type Draft = Schemas['discover.DraftResponse']
+export type Referral = Schemas['discover.ReferralResponse']
+export type ReferralPerson = Schemas['discover.ReferralPerson']
 export type DraftKind = Schemas['discover.DraftRequest']['kind']
 
 export interface JobSearch {
@@ -118,19 +120,66 @@ export function useReviewJob(id: string) {
 export function useDraft(id: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { kind: DraftKind; person: string }) =>
+    mutationFn: (body: { kind: DraftKind }) =>
       unwrap(api.POST('/api/v1/discover/jobs/{id}/draft', { params: { path: { id } }, body })),
-    onSuccess: (d) =>
+    onSuccess: (d) => {
       qc.setQueryData<JobDetail>(['discover', 'job', id], (j) =>
         j ? { ...j, draftsLeft: d.draftsLeft, draftTries: d.draftTries } : j,
-      ),
+      )
+      void qc.invalidateQueries({ queryKey: ['plan'] })
+    },
+  })
+}
+
+function useKeepReferral(id: string) {
+  const qc = useQueryClient()
+  return (referral: Referral) =>
+    qc.setQueryData<JobDetail>(['discover', 'job', id], (j) => (j ? { ...j, referral } : j))
+}
+
+/** Finds people to ask about the job and writes the texts: one credit, when enough people are found. */
+export function useAskReferral(id: string) {
+  const qc = useQueryClient()
+  const keep = useKeepReferral(id)
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/discover/jobs/{id}/referral', { params: { path: { id } } })),
+    onSuccess: keep,
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['plan'] }),
+  })
+}
+
+export function useRewriteReferral(id: string) {
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/discover/jobs/{id}/referral/rewrite', { params: { path: { id } } })),
+    onSuccess: useKeepReferral(id),
+    onError: (err) => toast.error(errorMessage(err)),
+  })
+}
+
+export function useEditReferral(id: string) {
+  return useMutation({
+    mutationFn: (body: { message: string; note: string }) =>
+      unwrap(api.POST('/api/v1/discover/jobs/{id}/referral/texts', { params: { path: { id } }, body })),
+    onSuccess: useKeepReferral(id),
+    onError: (err) => toast.error(errorMessage(err)),
+  })
+}
+
+export function useMarkPerson(id: string) {
+  return useMutation({
+    mutationFn: (body: { personId: string; status: ReferralPerson['status'] }) =>
+      unwrap(api.POST('/api/v1/discover/jobs/{id}/referral/person', { params: { path: { id } }, body })),
+    onSuccess: useKeepReferral(id),
+    onError: (err) => toast.error(errorMessage(err)),
   })
 }
 
 export function useCheckJob() {
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: { url: string; title: string; text: string }) =>
       unwrap(api.POST('/api/v1/discover/check', { body })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['plan'] }),
   })
 }
 
