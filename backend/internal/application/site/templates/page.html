@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en-IN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{.Title}} | JobStride</title>
+{{- if .Description}}
+<meta name="description" content="{{.Description}}">
+{{- end}}
+{{- if .NoIndex}}
+<meta name="robots" content="noindex, follow">
+{{- end}}
+{{- if .Canonical}}
+<link rel="canonical" href="{{.Canonical}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="JobStride">
+<meta property="og:title" content="{{.Title}}">
+<meta property="og:description" content="{{.Description}}">
+<meta property="og:url" content="{{.Canonical}}">
+<meta property="og:image" content="{{.BaseURL}}/og.png">
+<meta name="twitter:card" content="summary_large_image">
+{{- end}}
+<meta name="theme-color" content="#f6f3ec">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<script>try{var t=localStorage.getItem('aa-theme')||'light';if(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}catch(e){}</script>
+{{- if .Data}}
+<script type="application/ld+json">{{.Data}}</script>
+{{- end}}
+<style>
+@font-face{font-family:Geist;src:url(/fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Newsreader;src:url(/fonts/newsreader.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{--ink:#f6f3ec;--surface:#fff;--raised:#f1ede2;--line:#e6e0d3;--line-strong:#d3c9b4;--fg:#141b2d;--muted:#545a68;--faint:#646876;--accent:#141b2d;--accent-ink:#fbf9f4;--gold:#c9a14a;--amber:#7a5d2e;--soft:#f1e9d8;color-scheme:light}
+[data-theme=dark]{--ink:#0f1218;--surface:#161b24;--raised:#1c2230;--line:#2a3140;--line-strong:#3a4254;--fg:#ece6d8;--muted:#b3aea3;--faint:#9a968c;--accent:#d2ab66;--accent-ink:#141b2d;--gold:#d2ab66;--amber:#e0b46a;--soft:#2d2414;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{background:var(--ink);color:var(--fg);font:400 15px/1.6 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}a:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:6px}
+ul,ol{list-style:none;padding:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.top{border-bottom:1px solid var(--line)}.top .wrap{display:flex;align-items:center;justify-content:space-between;height:68px}
+.logo{display:inline-flex;align-items:center;gap:10px;font-size:19px;font-weight:700;letter-spacing:-.025em}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 20px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font-size:14.5px;font-weight:500;white-space:nowrap}
+.btn:hover{opacity:.9}.btn.line{background:var(--surface);color:var(--fg);border-color:var(--line-strong)}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:26px;font-size:13px;color:var(--faint)}.crumbs a{text-decoration:underline;text-underline-offset:3px}.crumbs li+li:before{content:"/";margin-right:8px}
+h1,h2.big{font-family:Newsreader,Georgia,serif;letter-spacing:-.02em;text-wrap:balance}
+h1{padding-top:26px;font-size:clamp(32px,5.4vw,50px);line-height:1.08;font-weight:700}nav+h1{padding-top:12px}
+.intro{max-width:66ch;margin-top:14px;font-size:17px;color:var(--muted)}
+.facts{display:flex;flex-wrap:wrap;gap:14px 40px;margin:26px 0 30px;padding:18px 0;border-block:1px solid var(--line)}
+.facts b{display:block;font:700 26px/1.1 Newsreader,Georgia,serif;font-variant-numeric:tabular-nums}.facts span{font-size:13px;color:var(--faint)}
+.cols{display:grid;gap:22px;align-items:start}@media(min-width:900px){.cols{grid-template-columns:minmax(0,1fr) 320px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.card h2,.group h2{font-size:15px;font-weight:600}
+.card>h2{padding:18px 20px 14px}
+.job{display:flex;justify-content:space-between;gap:16px;padding:14px 20px;border-top:1px solid var(--line)}
+.job h3{font-size:15px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}.job p{font-size:13.5px;color:var(--muted)}.job a{text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}.job a:hover{text-decoration-color:currentColor}
+.job .when{flex:none;padding-top:2px;font-size:12.5px;color:var(--faint);white-space:nowrap}
+.more{display:flex;flex-direction:column;gap:12px;align-items:flex-start;padding:22px 20px;border-top:1px solid var(--line);background:var(--soft)}
+.more h2.big{font-size:23px;line-height:1.2;font-weight:700}.more p{max-width:58ch;font-size:14.5px;color:var(--muted)}.more small{font-size:13px;color:var(--muted)}
+.side{display:grid;gap:22px}.bars{padding:0 20px 18px;display:grid;gap:11px;font-size:13.5px}
+.bars li>span{display:flex;justify-content:space-between;gap:12px}.bars a{text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}.bars i{display:block;height:5px;margin-top:5px;border-radius:9px;background:var(--raised);overflow:hidden}.bars u{display:block;height:100%;border-radius:9px;background:var(--gold)}
+.bars em{font-style:normal;color:var(--faint);font-variant-numeric:tabular-nums}
+.note{padding:0 20px 18px;font-size:12.5px;color:var(--faint)}
+.group{margin-top:36px}.group ul{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+.group a{display:inline-flex;gap:8px;align-items:baseline;min-height:36px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:14px}.group a:hover{border-color:var(--line-strong)}.group a span{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+footer{margin-top:56px;padding:26px 0 40px;border-top:1px solid var(--line);font-size:13px;color:var(--faint)}footer ul{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:10px}footer a:hover{color:var(--fg)}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="logo" href="/login" aria-label="JobStride home"><svg viewBox="15 9 76 76" width="32" height="32" aria-hidden="true"><path d="M48 17H85L78.5 29H48z" fill="var(--gold)"/><path d="M72.5 28V49A16.5 16.5 0 0 1 39.5 49" fill="none" stroke="var(--gold)" stroke-width="12"/><path d="M34 30H71L64.5 42H34z" fill="var(--fg)"/><path d="M58.5 41V62A16.5 16.5 0 0 1 25.5 62" fill="none" stroke="var(--fg)" stroke-width="12"/></svg>JobStride</a>
+<a class="btn line" href="/login?next=/jobs" rel="nofollow">Sign in</a>
+</div></header>
+<main class="wrap">
+{{- if .Crumbs}}
+<nav aria-label="Breadcrumb"><ol class="crumbs">{{range .Crumbs}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}</ol></nav>
+{{- end}}
+<h1>{{.Heading}}</h1>
+<p class="intro">{{.Intro}}</p>
+{{- if .Facts}}
+<ul class="facts">{{range .Facts}}<li><b>{{.Value}}</b><span>{{.Label}}</span></li>{{end}}</ul>
+{{- end}}
+{{- if .Jobs}}
+<div class="cols">
+<section class="card" aria-labelledby="newest">
+<h2 id="newest">Newest openings</h2>
+<ul>
+{{- range .Jobs}}
+<li class="job"><div><h3>{{.Title}}</h3><p>{{if .CompanyHref}}<a href="{{.CompanyHref}}">{{.Company}}</a>{{else}}{{.Company}}{{end}}{{if .Meta}} · {{.Meta}}{{end}}</p></div><span class="when">{{.Posted}}</span></li>
+{{- end}}
+</ul>
+<div class="more">
+<h2 class="big">{{if .Rest}}{{.Rest}} more. Which ones fit you?{{else}}Which ones fit you?{{end}}</h2>
+<p>JobStride reads your resume, compares it with each job and tells you how well it fits and why. You apply on the company’s own site.</p>
+{{- if .SignupOpen}}
+<a class="btn" href="/login?next=/jobs" rel="nofollow">Start free with Google</a>
+{{- else}}
+<a class="btn" href="/login?next=/jobs" rel="nofollow">Sign in</a>
+<small>JobStride is open by invite for now. To ask for one, write to {{.SupportEmail}}.</small>
+{{- end}}
+</div>
+</section>
+<div class="side">
+{{- if .Experience}}
+<section class="card"><h2>Experience asked for</h2><ul class="bars">{{range .Experience}}<li><span>{{.Name}}<em>{{.Percent}}%</em></span><i><u style="width:{{.Percent}}%"></u></i></li>{{end}}</ul><p class="note">Of the jobs that say how many years they want.</p></section>
+{{- end}}
+{{- if .Skills}}
+<section class="card"><h2>Skills asked for</h2><ul class="bars">{{range .Skills}}<li><span>{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}<em>{{.Percent}}%</em></span><i><u style="width:{{.Percent}}%"></u></i></li>{{end}}</ul><p class="note">Jobs that have it among the skills they mention most.</p></section>
+{{- end}}
+</div>
+</div>
+{{- end}}
+{{- range .Groups}}
+<section class="group"><h2>{{.Title}}</h2><ul>{{range .Links}}<li><a href="{{.Href}}">{{.Name}} <span>{{.Note}}</span></a></li>{{end}}</ul></section>
+{{- end}}
+</main>
+<footer><div class="wrap">
+<p>{{if .Updated}}Updated {{.Updated}}. {{end}}Openings come from companies’ own careers pages. JobStride isn’t a recruiter and never charges for a job.</p>
+<ul><li><a href="/job-openings">Jobs in India</a></li><li><a href="/about">About us</a></li><li><a href="/contact">Contact us</a></li><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li></ul>
+</div></footer>
+</body>
+</html>

@@ -22,6 +22,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/plan"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/site"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/writer"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/common"
@@ -67,6 +68,7 @@ type InfraServices struct {
 	TailorSettings    tailor.Settings
 	WriterSettings    writer.Settings
 	DiscoverSettings  discover.Settings
+	SiteSettings      site.Settings
 	ApplySettings     apply.Settings
 	ApplyJobTimeout   time.Duration
 	CrawlJobTimeout   time.Duration
@@ -133,6 +135,7 @@ func NewInfraServices(c *config.Config, db *gorm.DB) (InfraServices, error) {
 			AlertMinFit: c.Notify.FollowedMinFit, AlertJobs: c.Notify.FollowedJobs, MaxTextChars: c.Discover.MaxTextChars,
 			Referral: referralSettings(c),
 		},
+		SiteSettings:     newSiteSettings(c),
 		MaxAnswerLength:  c.Resume.MaxAnswerLength,
 		MaxSkillYears:    c.Resume.MaxSkillYears,
 		SearchSettings:   newSearchSettings(c.Search),
@@ -482,5 +485,13 @@ func newPaymentSettings(c *config.Config, location *time.Location) payment.Setti
 		SettleWait: time.Duration(c.Payment.SettleMinutes) * time.Minute,
 		MaxPerHour: c.Payment.MaxPerHour, Remind: time.Duration(c.Payment.RemindDays) * day,
 		MaxAhead: time.Duration(c.Plan.MaxDays) * day, WebBaseURL: strings.TrimRight(c.Auth.WebBaseURL, "/"), Location: location,
+	}
+}
+
+func newSiteSettings(c *config.Config) site.Settings {
+	return site.Settings{
+		BaseURL: strings.TrimRight(c.Auth.WebBaseURL, "/"), Refresh: time.Duration(c.Site.RefreshMinutes) * time.Minute,
+		SeenDays: c.Discover.SeenDays, JobsShown: c.Site.JobsShown, MinJobs: c.Site.MinJobs, MinComboJobs: c.Site.MinComboJobs,
+		MinCompanyJobs: c.Site.MinCompanyJobs, TopSkills: c.Site.TopSkills, SignupOpen: c.Site.SignupOpen, SupportEmail: c.Site.SupportEmail,
 	}
 }

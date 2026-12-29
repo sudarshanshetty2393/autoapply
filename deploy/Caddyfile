@@ -17,17 +17,46 @@
 	# the API (Swagger stays private: it is not routed here)
 	@api path /api/* /health
 	handle @api {
+		header X-Robots-Tag noindex
 		reverse_proxy appserver:8080
 	}
 
-	# the web app: hashed assets cached for a year, everything else (index.html) checked on every visit
+	# the public job pages and the sitemap: HTML made by the API server (internal/application/site)
+	@jobpages path /job-openings /job-openings/* /sitemap.xml
+	handle @jobpages {
+		reverse_proxy appserver:8080
+	}
+
+	# the pages of the signed-in app. A test (web/scripts/caddy.test.mjs) keeps this list in step with the routes
+	@app path /welcome /receipt/* /admin /companies /history /history/* /jobs /jobs/* /manual /matches /matches/* /plans /profile /questions /queue /resumes /resumes/* /search /settings /writer /writer/*
+	handle @app {
+		root * /srv
+		header Cache-Control "no-cache"
+		header X-Robots-Tag noindex
+		rewrite * /app.html
+		file_server
+	}
+
+	# the public pages (written out as HTML by web/scripts/prerender.mjs) and files: hashed assets cached for a year,
+	# pages checked on every visit
 	handle {
 		root * /srv
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
-		@pages not path /assets/*
+		@fixed path /fonts/* /og.png
+		header @fixed Cache-Control "public, max-age=604800"
+		@pages not path /assets/* /fonts/* /og.png
 		header @pages Cache-Control "no-cache"
-		try_files {path} /index.html
+		try_files {path} {path}.html
 		file_server
+	}
+
+	# anything else: the app's own "Nothing here", said with a 404
+	handle_errors 404 {
+		root * /srv
+		rewrite * /app.html
+		file_server {
+			status 404
+		}
 	}
 }

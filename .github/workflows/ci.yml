@@ -114,7 +114,9 @@ jobs:
         run: npm test
 
       - name: Build
-        run: npx vite build
+        run: |
+          npx vite build
+          node scripts/prerender.mjs
 
       - name: Performance budget
         run: npm run budget
@@ -290,7 +292,15 @@ jobs:
         run: |
           docker run -d --name web -e SITE_DOMAIN=:80 -p 8088:80 vighnax-web:ci
           for i in $(seq 1 20); do curl -sf http://localhost:8088/ >/dev/null && break; sleep 1; done
-          curl -sf http://localhost:8088/privacy | grep -q '<title>JobStride</title>'
+          # what search engines get without running the app
+          curl -sf http://localhost:8088/ | grep -q 'rel="canonical" href="https://jobstride.in/"'
+          curl -sf http://localhost:8088/privacy | grep -q '<title>Privacy | JobStride</title>'
+          curl -sf http://localhost:8088/about | grep -q 'We are not a recruiter'
+          curl -sf http://localhost:8088/robots.txt | grep -q '^Sitemap: https://jobstride.in/sitemap.xml'
+          curl -sfI http://localhost:8088/jobs/some-id | grep -qi 'x-robots-tag: noindex'
+          curl -sf http://localhost:8088/fonts/geist.woff2 -o /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8088/no-such-page)" = 404
+          curl -s http://localhost:8088/no-such-page | grep -q 'id="root"'
           curl -sf http://localhost:8088/bot | grep -q 'id="root"'
           test -z "$(docker exec web find /srv -name '*.map')"
           curl -sfI http://localhost:8088/ | grep -qi 'cache-control: no-cache'

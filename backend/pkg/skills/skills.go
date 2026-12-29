@@ -57,6 +57,9 @@ func Default() *Dictionary {
 	return defaultDict
 }
 
+// Skills lists every skill with its group. Not to be changed.
+func (d *Dictionary) Skills() []Skill { return d.skills }
+
 func New(list []Skill) *Dictionary {
 	d := &Dictionary{skills: list, byLookup: map[string]string{}, byStart: map[string][]pattern{}}
 

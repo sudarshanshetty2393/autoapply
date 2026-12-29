@@ -1,0 +1,5 @@
+User-agent: *
+# signing in, not a page
+Disallow: /api/v1/auth/login
+
+Sitemap: https://jobstride.in/sitemap.xml

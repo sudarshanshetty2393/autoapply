@@ -596,6 +596,10 @@ export function SiteFooter() {
           </div>
           <div className="flex flex-col gap-2">
             <p className={colTitle}>Help</p>
+            {/* a page of the backend's, not of this app */}
+            <a href="/job-openings" className={colLink}>
+              Jobs in India
+            </a>
             <a href="#faq" className={colLink}>
               FAQ
             </a>

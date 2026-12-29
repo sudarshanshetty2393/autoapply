@@ -25,6 +25,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/site"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skillyear"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/writer"
@@ -65,6 +66,7 @@ type Services struct {
 	WriterSettings   writer.Settings
 	DiscoverService  discover.DiscoverService
 	DiscoverSettings discover.Settings
+	SiteService      site.SiteService
 	ApplyJobTimeout  time.Duration
 	CrawlJobTimeout  time.Duration
 	RateLimit        config.RateLimitConfig
@@ -153,6 +155,7 @@ func NewServices(repository repository.Repository, infraServices InfraServices) 
 		TailorSettings:   infraServices.TailorSettings,
 		DiscoverService:  discoverService,
 		DiscoverSettings: infraServices.DiscoverSettings,
+		SiteService:      site.NewSiteService(repository, infraServices.SiteSettings),
 		ApplyJobTimeout:  infraServices.ApplyJobTimeout,
 		CrawlJobTimeout:  infraServices.CrawlJobTimeout,
 		RateLimit:        infraServices.RateLimit,

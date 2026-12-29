@@ -32,6 +32,10 @@
 - `src/features/payment/` – buying (`BuyButton`; `/payments/offers` says what is possible and at what price), coming back (`/plans?payment=<id>`),
   history, `/receipt/<id>` and the admin list. Cashfree's script is loaded only on Pay. The public pages' address, phone and email are in `features/legal/business.ts`.
 
+- `src/seo/pages.ts` – title and description of every public page; `scripts/prerender.mjs` (part of `npm run build`) writes them out as
+  HTML for search engines, and `app.html` for the signed-in app. A new route must be in `PUBLIC_PAGES` or in the `@app` list of
+  `deploy/Caddyfile` (a test checks), or it answers 404. `/job-openings` is made by the backend, so link to it with a plain `<a>`.
+
 ## Rules
 - Matches, History and Apply by hand never show a score: every job that passes the filters is listed and the user
   decides. Find jobs shows fit scores, and resumes show ATS scores.

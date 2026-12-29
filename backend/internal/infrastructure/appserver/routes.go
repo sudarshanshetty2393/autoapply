@@ -29,6 +29,7 @@ import (
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/profile"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/resume"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/searchprofile"
+	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/site"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skill"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/skillyear"
 	"github.com/sudarshanshetty2393/autoapply/backend/internal/application/tailor"
@@ -44,6 +45,12 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	registerHealthCheckRoutes(r, s.HealthService)
+
+	// plain HTML for people without an account and search engines (deploy/Caddyfile sends these paths here)
+	public := site.NewSiteController(s.SiteService)
+	r.GET(site.Path, wrapHandler(public.Page))
+	r.GET(site.Path+"/:slug", wrapHandler(public.Page))
+	r.GET("/sitemap.xml", wrapHandler(public.Sitemap))
 
 	api := r.Group("/api")
 	v1 := api.Group("/v1")

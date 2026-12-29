@@ -42,6 +42,7 @@ type Config struct {
 	Plan                  PlanConfig
 	Cashfree              CashfreeConfig
 	Payment               PaymentConfig
+	Site                  SiteConfig
 }
 
 // CashfreeConfig is the payment provider's account.
@@ -435,6 +436,18 @@ type CleanupConfig struct {
 	TailoredKeepDays     int `default:"7"`     // tailored resumes of rejected, stopped or expired matches go after this
 	TailoredBatch        int `default:"200"`   // tailored resumes deleted per cleanup run
 	ExpiredMatchKeepDays int `default:"14"`    // matches of closed jobs the user never acted on are deleted after this
+}
+
+// SiteConfig is about the public job pages (/job-openings) that search engines read.
+type SiteConfig struct {
+	RefreshMinutes int    `default:"60"`    // how often the pages are worked out again
+	JobsShown      int    `default:"10"`    // openings a page shows without signing in
+	MinJobs        int    `default:"10"`    // pages with fewer jobs are kept out of search engines
+	MinComboJobs   int    `default:"20"`    // … for a kind of work or a skill in one city
+	MinCompanyJobs int    `default:"5"`     // … for a company
+	TopSkills      int    `default:"5"`     // a job is listed under the skills it mentions most
+	SignupOpen     bool   `default:"false"` // what the pages say: anyone can sign in, or by invite
+	SupportEmail   string `default:"support@jobstride.in"`
 }
 
 // DiscoverConfig tunes Find jobs.

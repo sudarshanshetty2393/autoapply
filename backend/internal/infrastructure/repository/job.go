@@ -26,6 +26,8 @@ type JobRepository interface {
 	// GetWithoutFacts returns open jobs whose facts haven't been read; SaveFacts stores the facts of these jobs
 	GetWithoutFacts(ctx context.Context, limit int, db *gorm.DB) ([]entity.Job, httperror.AppError)
 	SaveFacts(ctx context.Context, jobs []entity.Job, db *gorm.DB) httperror.AppError
+	// Public lists what the public job pages show, newest first, with at most this many skills each
+	Public(ctx context.Context, seenFrom time.Time, skills int, db *gorm.DB) ([]PublicJob, httperror.AppError)
 	// Discover returns the jobs a Find jobs search covers, with only what scoring needs
 	Discover(ctx context.Context, f JobFilter, db *gorm.DB) ([]JobBrief, httperror.AppError)
 	// FindOpenByURL returns the open job a posting's link belongs to, "" when we don't have it

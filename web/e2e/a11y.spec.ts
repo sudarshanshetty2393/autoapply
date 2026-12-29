@@ -55,6 +55,15 @@ for (const theme of ['dark', 'light'] as const) {
       expect(await audit(page)).toEqual([])
     })
 
+    test('the public job pages', async ({ page }) => {
+      // made by the backend, for people without an account and search engines
+      expect((await page.goto('/job-openings'))?.status()).toBe(200)
+      await expect(page.getByRole('heading', { name: 'Jobs in India', level: 1 })).toBeVisible()
+      expect(await audit(page)).toEqual([])
+      expect((await page.goto('/job-openings/no-such-page'))?.status()).toBe(404)
+      expect(await audit(page)).toEqual([])
+    })
+
     for (const path of PAGES) {
       test(path, async ({ page }) => {
         await skipSetup(page)
