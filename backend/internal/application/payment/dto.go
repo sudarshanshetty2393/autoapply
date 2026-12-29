@@ -51,6 +51,7 @@ type StartRequest struct {
 	// AmountInr is the price the user saw: refused when it is another one by now
 	AmountInr int    `json:"amountInr" validate:"required,gte=1"`
 	Phone     string `json:"phone" validate:"required,max=20"` // the payment provider asks for it
+	Coupon    string `json:"coupon" validate:"max=40"`
 }
 
 // StartResponse opens the provider's page.
@@ -65,6 +66,8 @@ type PaymentResponse struct {
 	Product    productenum.Product             `json:"product" enums:"PRO,PRO_PLUS,PACK"`
 	Kind       productenum.Kind                `json:"kind" enums:"NEW,RENEW,UPGRADE,CREDITS"`
 	AmountInr  int                             `json:"amountInr"`
+	FullInr    int                             `json:"fullInr"` // before the coupon
+	Coupon     string                          `json:"coupon"`  // "" without one
 	Status     paymentstatusenum.PaymentStatus `json:"status" enums:"CREATED,PAID,EXPIRED,REFUND_PENDING,REFUNDED"`
 	Test       bool                            `json:"test"`
 	Method     string                          `json:"method"`

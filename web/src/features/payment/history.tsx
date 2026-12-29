@@ -27,6 +27,7 @@ export function PaymentHistory() {
                 <span className="text-sm font-medium">{whatText(p)}</span>
                 <span className="text-[13px] text-muted">
                   {formatDate(p.paidAt)} · {methodText(p.method)}
+                  {p.coupon ? ` · ${p.coupon}` : ''}
                   {p.test ? ' · test' : ''}
                 </span>
               </div>

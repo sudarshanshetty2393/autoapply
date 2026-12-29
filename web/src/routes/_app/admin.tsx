@@ -16,6 +16,7 @@ import {
   useSetStatus,
 } from '@/features/admin/queries'
 import { meQuery } from '@/features/auth/queries'
+import { AdminCoupons } from '@/features/payment/admin-coupons'
 import { AdminPayments } from '@/features/payment/admin-list'
 import { cn } from '@/lib/cn'
 import { formatWhen } from '@/lib/format'
@@ -34,8 +35,8 @@ import { Switch } from '@/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { toast } from '@/ui/toaster'
 
-type Tab = 'users' | 'invites' | 'payments'
-const tabOf = (v: unknown) => (v === 'invites' || v === 'payments' ? v : undefined)
+type Tab = 'users' | 'invites' | 'payments' | 'coupons'
+const tabOf = (v: unknown) => (v === 'invites' || v === 'payments' || v === 'coupons' ? v : undefined)
 const ROLES = [
   { value: 'USER', label: 'User' },
   { value: 'ADMIN', label: 'Admin' },
@@ -90,14 +91,17 @@ function AdminPage() {
           <TabsTrigger value="users">Users</TabsTrigger>
           <TabsTrigger value="invites">Invites</TabsTrigger>
           <TabsTrigger value="payments">Payments</TabsTrigger>
+          <TabsTrigger value="coupons">Coupons</TabsTrigger>
         </TabsList>
         <TabsContent value={tab} className="flex flex-col gap-6 outline-none">
           {tab === 'users' ? (
             <UsersTable meId={me.data?.id} />
           ) : tab === 'invites' ? (
             <InvitesList />
-          ) : (
+          ) : tab === 'payments' ? (
             <AdminPayments />
+          ) : (
+            <AdminCoupons />
           )}
         </TabsContent>
       </Tabs>

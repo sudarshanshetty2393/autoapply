@@ -63,6 +63,69 @@ func (pc *PaymentController) Start(c *gin.Context) httperror.AppError {
 	})
 }
 
+// @Summary Price with a coupon
+// @Tags Payments
+// @Accept json
+// @Produce json
+// @Param request body QuoteRequest true "Product and coupon"
+// @Success 200 {object} QuoteResponse "Price"
+// @Failure 409 {object} map[string]interface{} "The coupon can't be used, and why"
+// @Router /api/v1/payments/quote [post]
+func (pc *PaymentController) Quote(c *gin.Context) httperror.AppError {
+	var req QuoteRequest
+	if bindErr := c.ShouldBindJSON(&req); bindErr != nil {
+		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(bindErr, &req))
+	}
+
+	return forUser(c, func(userId string) (any, httperror.AppError) {
+		return pc.paymentService.Quote(c.Request.Context(), userId, req)
+	})
+}
+
+// @Summary Every coupon (admin)
+// @Tags Admin
+// @Produce json
+// @Success 200 {array} CouponResponse "Coupons"
+// @Router /api/v1/admin/coupons [get]
+func (pc *PaymentController) Coupons(c *gin.Context) httperror.AppError {
+	return forUser(c, func(string) (any, httperror.AppError) { return pc.paymentService.Coupons(c.Request.Context()) })
+}
+
+// @Summary Make a coupon (admin)
+// @Tags Admin
+// @Accept json
+// @Produce json
+// @Param request body CouponRequest true "Coupon"
+// @Success 200 {object} CouponResponse "Coupon"
+// @Router /api/v1/admin/coupons [post]
+func (pc *PaymentController) CreateCoupon(c *gin.Context) httperror.AppError {
+	return pc.saveCoupon(c, "")
+}
+
+// @Summary Change a coupon (admin)
+// @Description Name and percent only while nobody has used it.
+// @Tags Admin
+// @Accept json
+// @Produce json
+// @Param id path string true "Coupon id"
+// @Param request body CouponRequest true "Coupon"
+// @Success 200 {object} CouponResponse "Coupon"
+// @Router /api/v1/admin/coupons/{id} [post]
+func (pc *PaymentController) UpdateCoupon(c *gin.Context) httperror.AppError {
+	return pc.saveCoupon(c, c.Param("id"))
+}
+
+func (pc *PaymentController) saveCoupon(c *gin.Context, id string) httperror.AppError {
+	var req CouponRequest
+	if bindErr := c.ShouldBindJSON(&req); bindErr != nil {
+		return httperror.NewHTTPError(httperror.BAD_REQUEST, customvalidator.ConvertValidationErrorsGeneric(bindErr, &req))
+	}
+
+	return forUser(c, func(adminId string) (any, httperror.AppError) {
+		return pc.paymentService.SaveCoupon(c.Request.Context(), adminId, id, req)
+	})
+}
+
 // @Summary Did my payment go through?
 // @Description Asks the payment provider, and gives what was bought when it did.
 // @Tags Payments

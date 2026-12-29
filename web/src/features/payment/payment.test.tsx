@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { api } from '@/api/client'
 
 import { BuyButton } from './buy-button'
 import { type Offer, type Offers, offersQuery } from './queries'
@@ -50,6 +52,30 @@ describe('buying', () => {
     fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '12345' } })
     fireEvent.click(screen.getByRole('button', { name: 'Pay ₹134' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a 10-digit Indian mobile number')
+  })
+
+  it('shows the price with a coupon, and why one is refused', async () => {
+    const answers = [
+      { status: 409, body: { message: 'This coupon has been fully used.' } },
+      { status: 200, body: { coupon: 'FIRST10', percentOff: 20, fullInr: 134, amountInr: 108 } },
+    ]
+    const calls = vi.spyOn(api, 'POST').mockImplementation((async () => {
+      const a = answers.shift()!
+      const response = new Response(null, { status: a.status })
+      return response.ok ? { data: a.body, response } : { error: a.body, response }
+    }) as never)
+    show({})
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Pro+ for ₹134' }))
+    fireEvent.change(await screen.findByLabelText('Have a coupon?'), { target: { value: 'old' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('This coupon has been fully used.')
+    fireEvent.change(screen.getByLabelText('Have a coupon?'), { target: { value: 'first10' } })
+    // Pay with a coupon that isn't applied yet applies it first
+    fireEvent.click(screen.getByRole('button', { name: 'Pay ₹134' }))
+    expect(await screen.findByRole('button', { name: 'Pay ₹108' })).toBeEnabled()
+    expect(screen.getByRole('dialog')).toHaveTextContent('FIRST10: 20% off')
+    expect(calls).toHaveBeenCalledTimes(2)
+    calls.mockRestore()
   })
 
   it('says why something cannot be bought', () => {

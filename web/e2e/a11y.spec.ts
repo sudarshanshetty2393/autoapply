@@ -30,6 +30,7 @@ const PAGES = [
   '/settings?tab=account',
   '/admin',
   '/admin?tab=payments',
+  '/admin?tab=coupons',
   '/about',
   '/contact',
   '/refunds',

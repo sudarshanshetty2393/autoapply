@@ -176,6 +176,8 @@ Go service following Clean Architecture, laid out like the cognito service.
 - `PAYMENT_ENABLED` is off by default. With sandbox keys on a server that isn't local only admins can buy, or a test card would give Pro.
 - Purchases are final. Admins refund (Admin → Payments) only double charges and payments with a `problem` (paid, but it gave nothing).
   Cashfree takes refunds only from servers in its IP whitelist. An attempt says NOT_ATTEMPTED while the bank is still deciding.
+- Coupons (`coupon.go`, Admin → Coupons): a percent off for a number of payments, test and real ones alike, any number per person.
+  Uses are counted from `payments`: paid ones, and open ones hold a use until they end. A user's own open try is closed when they start again.
 - Prices are in `PAYMENT_PRICE*` and in the web's `features/auth/plans.ts`, `routes/about.tsx`: change them together.
 - `CASHFREE_SANDBOX_TEST=1` with test keys in the environment runs `TestSandbox` against Cashfree's test server.
 - `account`: a zip of the user's data and deletion. A new table with a `user_id` must be added to `repository.OwnedTables` or `NotCopied`

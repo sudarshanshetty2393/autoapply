@@ -104,6 +104,8 @@ type Client interface {
 	Mode() string
 	CreateOrder(ctx context.Context, o NewOrder) (Order, error)
 	Order(ctx context.Context, id string) (Order, error)
+	// EndOrder closes an order that isn't paid, so it can't be paid any more
+	EndOrder(ctx context.Context, id string) error
 	Attempts(ctx context.Context, orderId string) ([]Attempt, error)
 	// Refund returns an order's money. Asking again with the same order is the same refund
 	Refund(ctx context.Context, orderId string, amountInr int) (Refund, error)
@@ -161,6 +163,11 @@ func (c *client) CreateOrder(ctx context.Context, o NewOrder) (Order, error) {
 func (c *client) Order(ctx context.Context, id string) (Order, error) {
 	var out Order
 	return out, c.call(ctx, http.MethodGet, "/orders/"+url.PathEscape(id), nil, &out)
+}
+
+func (c *client) EndOrder(ctx context.Context, id string) error {
+	var out Order
+	return c.call(ctx, http.MethodPatch, "/orders/"+url.PathEscape(id), map[string]string{"order_status": OrderTerminated}, &out)
 }
 
 func (c *client) Attempts(ctx context.Context, orderId string) ([]Attempt, error) {

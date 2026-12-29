@@ -3300,11 +3300,17 @@ definitions:
     properties:
       amountInr:
         type: integer
+      coupon:
+        description: '"" without one'
+        type: string
       createdAt:
         type: string
       email:
         description: '"" when the account is gone'
         type: string
+      fullInr:
+        description: before the coupon
+        type: integer
       id:
         type: string
       kind:
@@ -3355,8 +3361,10 @@ definitions:
         type: boolean
     required:
     - amountInr
+    - coupon
     - createdAt
     - email
+    - fullInr
     - id
     - kind
     - method
@@ -3383,6 +3391,57 @@ definitions:
     required:
     - payment
     - state
+    type: object
+  payment.CouponRequest:
+    properties:
+      active:
+        type: boolean
+      code:
+        maxLength: 20
+        type: string
+      maxUses:
+        maximum: 100000
+        minimum: 1
+        type: integer
+      percentOff:
+        maximum: 99
+        minimum: 1
+        type: integer
+    required:
+    - active
+    - code
+    - maxUses
+    - percentOff
+    type: object
+  payment.CouponResponse:
+    properties:
+      active:
+        type: boolean
+      code:
+        type: string
+      createdAt:
+        type: string
+      held:
+        description: paying now
+        type: integer
+      id:
+        type: string
+      maxUses:
+        type: integer
+      percentOff:
+        type: integer
+      used:
+        description: paid
+        type: integer
+    required:
+    - active
+    - code
+    - createdAt
+    - held
+    - id
+    - maxUses
+    - percentOff
+    - used
     type: object
   payment.Offer:
     properties:
@@ -3449,8 +3508,14 @@ definitions:
     properties:
       amountInr:
         type: integer
+      coupon:
+        description: '"" without one'
+        type: string
       createdAt:
         type: string
+      fullInr:
+        description: before the coupon
+        type: integer
       id:
         type: string
       kind:
@@ -3495,7 +3560,9 @@ definitions:
         type: boolean
     required:
     - amountInr
+    - coupon
     - createdAt
+    - fullInr
     - id
     - kind
     - method
@@ -3507,6 +3574,37 @@ definitions:
     - stuck
     - test
     type: object
+  payment.QuoteRequest:
+    properties:
+      coupon:
+        maxLength: 40
+        type: string
+      product:
+        enum:
+        - PRO
+        - PRO_PLUS
+        - PACK
+        type: string
+    required:
+    - coupon
+    - product
+    type: object
+  payment.QuoteResponse:
+    properties:
+      amountInr:
+        type: integer
+      coupon:
+        type: string
+      fullInr:
+        type: integer
+      percentOff:
+        type: integer
+    required:
+    - amountInr
+    - coupon
+    - fullInr
+    - percentOff
+    type: object
   payment.StartRequest:
     properties:
       amountInr:
@@ -3514,6 +3612,9 @@ definitions:
           one by now'
         minimum: 1
         type: integer
+      coupon:
+        maxLength: 40
+        type: string
       phone:
         description: the payment provider asks for it
         maxLength: 20
@@ -3526,6 +3627,7 @@ definitions:
         type: string
     required:
     - amountInr
+    - coupon
     - phone
     - product
     type: object
@@ -5496,6 +5598,67 @@ paths:
           schema:
             $ref: '#/definitions/company.MessageResponse'
       summary: Crawl a company now (admin)
+      tags:
+      - Admin
+  /api/v1/admin/coupons:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Coupons
+          schema:
+            items:
+              $ref: '#/definitions/payment.CouponResponse'
+            type: array
+      summary: Every coupon (admin)
+      tags:
+      - Admin
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Coupon
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/payment.CouponRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Coupon
+          schema:
+            $ref: '#/definitions/payment.CouponResponse'
+      summary: Make a coupon (admin)
+      tags:
+      - Admin
+  /api/v1/admin/coupons/{id}:
+    post:
+      consumes:
+      - application/json
+      description: Name and percent only while nobody has used it.
+      parameters:
+      - description: Coupon id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Coupon
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/payment.CouponRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Coupon
+          schema:
+            $ref: '#/definitions/payment.CouponResponse'
+      summary: Change a coupon (admin)
       tags:
       - Admin
   /api/v1/admin/invites:
@@ -7790,6 +7953,32 @@ paths:
           schema:
             $ref: '#/definitions/payment.OffersResponse'
       summary: What I can buy
+      tags:
+      - Payments
+  /api/v1/payments/quote:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Product and coupon
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/payment.QuoteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Price
+          schema:
+            $ref: '#/definitions/payment.QuoteResponse'
+        "409":
+          description: The coupon can't be used, and why
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Price with a coupon
       tags:
       - Payments
   /api/v1/payments/webhook:

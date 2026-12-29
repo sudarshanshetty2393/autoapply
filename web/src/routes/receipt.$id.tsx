@@ -33,6 +33,12 @@ function Receipt() {
         ['Paid with', methodText(p.method)],
         ['For', whatText(p)],
         ...(p.planEndsAt ? [['Valid until', formatDate(p.planEndsAt)] as [string, string]] : []),
+        ...(p.coupon
+          ? ([
+              ['Price', formatInr(p.fullInr)],
+              [`Coupon ${p.coupon}`, `−${formatInr(p.fullInr - p.amountInr)}`],
+            ] as [string, string][])
+          : []),
         ['Status', p.refundedAt ? `Refunded on ${formatDate(p.refundedAt)}` : statusText(p).label],
       ]
     : []

@@ -15,7 +15,10 @@ type Payment struct {
 	UserId     *string
 	Product    productenum.Product
 	Kind       productenum.Kind
-	AmountInr  int
+	AmountInr  int // paid
+	FullInr    int // before the coupon
+	CouponId   *string
+	CouponCode string
 	Days       int // of the plan this pays for
 	Status     paymentstatusenum.PaymentStatus
 	Test       bool    // made with the provider's test keys: no money moved

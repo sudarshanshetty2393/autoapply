@@ -137,6 +137,100 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/admin/coupons": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Every coupon (admin)",
+                "responses": {
+                    "200": {
+                        "description": "Coupons",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/payment.CouponResponse"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Make a coupon (admin)",
+                "parameters": [
+                    {
+                        "description": "Coupon",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/payment.CouponRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Coupon",
+                        "schema": {
+                            "$ref": "#/definitions/payment.CouponResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/coupons/{id}": {
+            "post": {
+                "description": "Name and percent only while nobody has used it.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Change a coupon (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Coupon id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Coupon",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/payment.CouponRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Coupon",
+                        "schema": {
+                            "$ref": "#/definitions/payment.CouponResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/admin/invites": {
             "get": {
                 "description": "Lists invites, newest first, optionally filtered by status. Admin only.",
@@ -3470,6 +3564,46 @@ const docTemplate = `{
                         "description": "Offers",
                         "schema": {
                             "$ref": "#/definitions/payment.OffersResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/payments/quote": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "Price with a coupon",
+                "parameters": [
+                    {
+                        "description": "Product and coupon",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/payment.QuoteRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Price",
+                        "schema": {
+                            "$ref": "#/definitions/payment.QuoteResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The coupon can't be used, and why",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
                         }
                     }
                 }
@@ -9608,8 +9742,10 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "amountInr",
+                "coupon",
                 "createdAt",
                 "email",
+                "fullInr",
                 "id",
                 "kind",
                 "method",
@@ -9627,12 +9763,20 @@ const docTemplate = `{
                 "amountInr": {
                     "type": "integer"
                 },
+                "coupon": {
+                    "description": "\"\" without one",
+                    "type": "string"
+                },
                 "createdAt": {
                     "type": "string"
                 },
                 "email": {
                     "description": "\"\" when the account is gone",
                     "type": "string"
+                },
+                "fullInr": {
+                    "description": "before the coupon",
+                    "type": "integer"
                 },
                 "id": {
                     "type": "string"
@@ -9728,6 +9872,75 @@ const docTemplate = `{
                 }
             }
         },
+        "payment.CouponRequest": {
+            "type": "object",
+            "required": [
+                "active",
+                "code",
+                "maxUses",
+                "percentOff"
+            ],
+            "properties": {
+                "active": {
+                    "type": "boolean"
+                },
+                "code": {
+                    "type": "string",
+                    "maxLength": 20
+                },
+                "maxUses": {
+                    "type": "integer",
+                    "maximum": 100000,
+                    "minimum": 1
+                },
+                "percentOff": {
+                    "type": "integer",
+                    "maximum": 99,
+                    "minimum": 1
+                }
+            }
+        },
+        "payment.CouponResponse": {
+            "type": "object",
+            "required": [
+                "active",
+                "code",
+                "createdAt",
+                "held",
+                "id",
+                "maxUses",
+                "percentOff",
+                "used"
+            ],
+            "properties": {
+                "active": {
+                    "type": "boolean"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "held": {
+                    "description": "paying now",
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "maxUses": {
+                    "type": "integer"
+                },
+                "percentOff": {
+                    "type": "integer"
+                },
+                "used": {
+                    "description": "paid",
+                    "type": "integer"
+                }
+            }
+        },
         "payment.Offer": {
             "type": "object",
             "required": [
@@ -9819,7 +10032,9 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "amountInr",
+                "coupon",
                 "createdAt",
+                "fullInr",
                 "id",
                 "kind",
                 "method",
@@ -9835,8 +10050,16 @@ const docTemplate = `{
                 "amountInr": {
                     "type": "integer"
                 },
+                "coupon": {
+                    "description": "\"\" without one",
+                    "type": "string"
+                },
                 "createdAt": {
                     "type": "string"
+                },
+                "fullInr": {
+                    "description": "before the coupon",
+                    "type": "integer"
                 },
                 "id": {
                     "type": "string"
@@ -9904,10 +10127,55 @@ const docTemplate = `{
                 }
             }
         },
+        "payment.QuoteRequest": {
+            "type": "object",
+            "required": [
+                "coupon",
+                "product"
+            ],
+            "properties": {
+                "coupon": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "product": {
+                    "type": "string",
+                    "enum": [
+                        "PRO",
+                        "PRO_PLUS",
+                        "PACK"
+                    ]
+                }
+            }
+        },
+        "payment.QuoteResponse": {
+            "type": "object",
+            "required": [
+                "amountInr",
+                "coupon",
+                "fullInr",
+                "percentOff"
+            ],
+            "properties": {
+                "amountInr": {
+                    "type": "integer"
+                },
+                "coupon": {
+                    "type": "string"
+                },
+                "fullInr": {
+                    "type": "integer"
+                },
+                "percentOff": {
+                    "type": "integer"
+                }
+            }
+        },
         "payment.StartRequest": {
             "type": "object",
             "required": [
                 "amountInr",
+                "coupon",
                 "phone",
                 "product"
             ],
@@ -9916,6 +10184,10 @@ const docTemplate = `{
                     "description": "AmountInr is the price the user saw: refused when it is another one by now",
                     "type": "integer",
                     "minimum": 1
+                },
+                "coupon": {
+                    "type": "string",
+                    "maxLength": 40
                 },
                 "phone": {
                     "description": "the payment provider asks for it",

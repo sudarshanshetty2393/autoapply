@@ -37,6 +37,12 @@ func TestSandbox(t *testing.T) {
 	if tries, err := c.Attempts(ctx, id); err != nil || len(tries) != 0 {
 		t.Errorf("attempts: %v %v", tries, err)
 	}
+	if err := c.EndOrder(ctx, id); err != nil {
+		t.Errorf("closing it: %v", err)
+	}
+	if o, err := c.Order(ctx, id); err != nil || o.Status != OrderTerminated {
+		t.Errorf("after closing it: %s %v", o.Status, err)
+	}
 	if _, err := c.Order(ctx, "NOSUCHORDER1"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("an unknown order: %v", err)
 	}

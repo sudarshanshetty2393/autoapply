@@ -35,6 +35,7 @@ type fakeCashfree struct {
 	refund   cashfree.Refund
 	err      error
 	made     cashfree.NewOrder
+	stuck    bool // orders can't be closed: the bank is still deciding
 }
 
 func (f *fakeCashfree) Configured() bool { return true }
@@ -44,6 +45,8 @@ func (f *fakeCashfree) CreateOrder(_ context.Context, o cashfree.NewOrder) (cash
 	if f.err != nil {
 		return cashfree.Order{}, f.err
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.made = o
 	f.orders[o.Id] = cashfree.Order{Status: cashfree.OrderActive, Amount: float64(o.AmountInr), Currency: "INR", SessionId: "s"}
 	return f.orders[o.Id], nil
@@ -60,6 +63,16 @@ func (f *fakeCashfree) Order(_ context.Context, id string) (cashfree.Order, erro
 		return o, cashfree.ErrNotFound
 	}
 	return o, nil
+}
+
+func (f *fakeCashfree) EndOrder(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if o := f.orders[id]; o.Status == cashfree.OrderActive && !f.stuck {
+		o.Status = cashfree.OrderTerminated
+		f.orders[id] = o
+	}
+	return nil
 }
 
 func (f *fakeCashfree) Attempts(_ context.Context, id string) ([]cashfree.Attempt, error) {

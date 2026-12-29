@@ -48,6 +48,7 @@ export function AdminPayments() {
                 <span className="text-[13px] text-muted">
                   {whatText(p)} · {formatWhen(p.paidAt ?? p.createdAt)}
                   {p.paidAt ? ` · ${methodText(p.method)}` : ''} · {p.id}
+                  {p.coupon ? ` · ${p.coupon}` : ''}
                   {p.test ? ' · test' : ''}
                 </span>
                 {p.problem ? <span className="text-[13px] text-amber">Look at this: {p.problem}</span> : null}

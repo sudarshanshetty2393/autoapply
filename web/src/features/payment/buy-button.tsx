@@ -10,7 +10,7 @@ import { Dialog, DialogContent } from '@/ui/dialog'
 import { Field } from '@/ui/field'
 import { Input } from '@/ui/input'
 
-import { type Offer, type Offers, offersQuery, usePay } from './queries'
+import { type Offer, type Offers, offersQuery, usePay, useQuote } from './queries'
 import { mobileOf, offerText, PRODUCT, whatText } from './text'
 
 /** Buys one thing. Says "Not on sale yet" while the server doesn't sell to this user. */
@@ -53,6 +53,14 @@ function PayDialog({ offer, offers }: { offer: Offer; offers: Offers }) {
   const [tried, setTried] = useState(false)
   const phone = typed ?? (saved?.countryCode === '+91' ? saved.number : '')
   const mobile = mobileOf(phone)
+  const [code, setCode] = useState('')
+  const quote = useQuote()
+  const coupon = quote.data
+  const price = coupon?.amountInr ?? offer.amountInr
+  const apply = () => {
+    pay.reset()
+    if (code.trim()) quote.mutate({ product: offer.product, coupon: code.trim() })
+  }
 
   return (
     <DialogContent
@@ -64,13 +72,78 @@ function PayDialog({ offer, offers }: { offer: Offer; offers: Offers }) {
         onSubmit={(e) => {
           e.preventDefault()
           setTried(true)
-          if (mobile) pay.mutate({ product: offer.product, amountInr: offer.amountInr, phone: mobile })
+          // a coupon typed but not applied: show its price first instead of charging the full one
+          if (code.trim() && !coupon) return apply()
+          if (mobile)
+            pay.mutate({ product: offer.product, amountInr: price, phone: mobile, coupon: coupon?.coupon ?? '' })
         }}
       >
         <p className="flex items-baseline justify-between gap-3 border-y border-line py-4">
           <span className="text-sm text-muted">You pay once</span>
-          <b className="font-display text-[28px] leading-none font-bold tabular-nums">{formatInr(offer.amountInr)}</b>
+          <span className="flex items-baseline gap-2.5">
+            {coupon ? (
+              <s className="text-sm text-muted tabular-nums">
+                <span className="sr-only">Before the coupon: </span>
+                {formatInr(coupon.fullInr)}
+              </s>
+            ) : null}
+            <b className="font-display text-[28px] leading-none font-bold tabular-nums">{formatInr(price)}</b>
+          </span>
         </p>
+        {coupon ? (
+          <p
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl border border-good/40 bg-good-soft px-4 py-2 text-[13px]"
+          >
+            <span>
+              <b className="font-semibold">{coupon.coupon}</b>: {coupon.percentOff}% off
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                quote.reset()
+                pay.reset()
+                setCode('')
+              }}
+            >
+              Remove
+            </Button>
+          </p>
+        ) : (
+          <Field
+            id="pay-coupon"
+            label="Have a coupon?"
+            optional
+            error={quote.isError ? errorMessage(quote.error) : undefined}
+          >
+            <div className="flex gap-2">
+              <Input
+                id="pay-coupon"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={40}
+                className="uppercase"
+                aria-invalid={quote.isError}
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value)
+                  quote.reset()
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return
+                  e.preventDefault()
+                  apply()
+                }}
+              />
+              <Button type="button" disabled={!code.trim()} loading={quote.isPending} onClick={apply}>
+                Apply
+              </Button>
+            </div>
+          </Field>
+        )}
         <Field
           id="pay-phone"
           label="Mobile number"
@@ -99,7 +172,7 @@ function PayDialog({ offer, offers }: { offer: Offer; offers: Offers }) {
         ) : null}
         <div className="flex flex-col gap-2.5">
           <Button type="submit" variant="primary" size="lg" loading={pay.isPending || pay.isSuccess}>
-            {pay.isPending || pay.isSuccess ? null : <Lock />} Pay {formatInr(offer.amountInr)}
+            {pay.isPending || pay.isSuccess ? null : <Lock />} Pay {formatInr(price)}
           </Button>
           <p className="text-center text-[13px] text-muted">
             <b className="font-medium text-fg">Purchases are final, no refunds.</b> By paying you agree to the{' '}

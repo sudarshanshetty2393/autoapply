@@ -35,6 +35,7 @@ type Repository struct {
 	PlanRepository         PlanRepository
 	PaymentRepository      PaymentRepository
 	AccountRepository      AccountRepository
+	CouponRepository       CouponRepository
 	SkippedJobRepository   SkippedJobRepository
 	PeriodicRunRepository  PeriodicRunRepository
 
@@ -82,6 +83,7 @@ func NewRepository(db *gorm.DB) Repository {
 		PlanRepository:         NewPlanRepository(db),
 		PaymentRepository:      NewPaymentRepository(db),
 		AccountRepository:      NewAccountRepository(db),
+		CouponRepository:       NewCouponRepository(db),
 		SkippedJobRepository:   NewSkippedJobRepository(db),
 		PeriodicRunRepository:  NewPeriodicRunRepository(db),
 

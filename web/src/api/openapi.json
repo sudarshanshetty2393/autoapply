@@ -134,6 +134,85 @@
                 }
             }
         },
+        "/api/v1/admin/coupons": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Every coupon (admin)",
+                "responses": {
+                    "200": {
+                        "description": "Coupons",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/payment.CouponResponse"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Make a coupon (admin)",
+                "requestBody": {
+                    "$ref": "#/components/requestBodies/payment.CouponRequest"
+                },
+                "responses": {
+                    "200": {
+                        "description": "Coupon",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/payment.CouponResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/coupons/{id}": {
+            "post": {
+                "description": "Name and percent only while nobody has used it.",
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Change a coupon (admin)",
+                "parameters": [
+                    {
+                        "description": "Coupon id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "$ref": "#/components/requestBodies/payment.CouponRequest"
+                },
+                "responses": {
+                    "200": {
+                        "description": "Coupon",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/payment.CouponResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/admin/invites": {
             "get": {
                 "description": "Lists invites, newest first, optionally filtered by status. Admin only.",
@@ -3909,6 +3988,48 @@
                 }
             }
         },
+        "/api/v1/payments/quote": {
+            "post": {
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "Price with a coupon",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/payment.QuoteRequest"
+                            }
+                        }
+                    },
+                    "description": "Product and coupon",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Price",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/payment.QuoteResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The coupon can't be used, and why",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/payments/webhook": {
             "post": {
                 "description": "Signed by Cashfree; no login.",
@@ -5784,6 +5905,17 @@
                     }
                 },
                 "description": "The edited resume and template",
+                "required": true
+            },
+            "payment.CouponRequest": {
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/payment.CouponRequest"
+                        }
+                    }
+                },
+                "description": "Coupon",
                 "required": true
             }
         },
@@ -10279,8 +10411,10 @@
                 "type": "object",
                 "required": [
                     "amountInr",
+                    "coupon",
                     "createdAt",
                     "email",
+                    "fullInr",
                     "id",
                     "kind",
                     "method",
@@ -10298,12 +10432,20 @@
                     "amountInr": {
                         "type": "integer"
                     },
+                    "coupon": {
+                        "description": "\"\" without one",
+                        "type": "string"
+                    },
                     "createdAt": {
                         "type": "string"
                     },
                     "email": {
                         "description": "\"\" when the account is gone",
                         "type": "string"
+                    },
+                    "fullInr": {
+                        "description": "before the coupon",
+                        "type": "integer"
                     },
                     "id": {
                         "type": "string"
@@ -10399,6 +10541,75 @@
                     }
                 }
             },
+            "payment.CouponRequest": {
+                "type": "object",
+                "required": [
+                    "active",
+                    "code",
+                    "maxUses",
+                    "percentOff"
+                ],
+                "properties": {
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "code": {
+                        "type": "string",
+                        "maxLength": 20
+                    },
+                    "maxUses": {
+                        "type": "integer",
+                        "maximum": 100000,
+                        "minimum": 1
+                    },
+                    "percentOff": {
+                        "type": "integer",
+                        "maximum": 99,
+                        "minimum": 1
+                    }
+                }
+            },
+            "payment.CouponResponse": {
+                "type": "object",
+                "required": [
+                    "active",
+                    "code",
+                    "createdAt",
+                    "held",
+                    "id",
+                    "maxUses",
+                    "percentOff",
+                    "used"
+                ],
+                "properties": {
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    },
+                    "held": {
+                        "description": "paying now",
+                        "type": "integer"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "maxUses": {
+                        "type": "integer"
+                    },
+                    "percentOff": {
+                        "type": "integer"
+                    },
+                    "used": {
+                        "description": "paid",
+                        "type": "integer"
+                    }
+                }
+            },
             "payment.Offer": {
                 "type": "object",
                 "required": [
@@ -10490,7 +10701,9 @@
                 "type": "object",
                 "required": [
                     "amountInr",
+                    "coupon",
                     "createdAt",
+                    "fullInr",
                     "id",
                     "kind",
                     "method",
@@ -10506,8 +10719,16 @@
                     "amountInr": {
                         "type": "integer"
                     },
+                    "coupon": {
+                        "description": "\"\" without one",
+                        "type": "string"
+                    },
                     "createdAt": {
                         "type": "string"
+                    },
+                    "fullInr": {
+                        "description": "before the coupon",
+                        "type": "integer"
                     },
                     "id": {
                         "type": "string"
@@ -10575,10 +10796,55 @@
                     }
                 }
             },
+            "payment.QuoteRequest": {
+                "type": "object",
+                "required": [
+                    "coupon",
+                    "product"
+                ],
+                "properties": {
+                    "coupon": {
+                        "type": "string",
+                        "maxLength": 40
+                    },
+                    "product": {
+                        "type": "string",
+                        "enum": [
+                            "PRO",
+                            "PRO_PLUS",
+                            "PACK"
+                        ]
+                    }
+                }
+            },
+            "payment.QuoteResponse": {
+                "type": "object",
+                "required": [
+                    "amountInr",
+                    "coupon",
+                    "fullInr",
+                    "percentOff"
+                ],
+                "properties": {
+                    "amountInr": {
+                        "type": "integer"
+                    },
+                    "coupon": {
+                        "type": "string"
+                    },
+                    "fullInr": {
+                        "type": "integer"
+                    },
+                    "percentOff": {
+                        "type": "integer"
+                    }
+                }
+            },
             "payment.StartRequest": {
                 "type": "object",
                 "required": [
                     "amountInr",
+                    "coupon",
                     "phone",
                     "product"
                 ],
@@ -10587,6 +10853,10 @@
                         "description": "AmountInr is the price the user saw: refused when it is another one by now",
                         "type": "integer",
                         "minimum": 1
+                    },
+                    "coupon": {
+                        "type": "string",
+                        "maxLength": 40
                     },
                     "phone": {
                         "description": "the payment provider asks for it",

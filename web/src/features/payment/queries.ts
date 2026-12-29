@@ -18,6 +18,34 @@ export const paymentsQuery = queryOptions({
   queryFn: () => unwrap(api.GET('/api/v1/payments')),
 })
 
+export type Coupon = Schemas['payment.CouponResponse']
+
+export const couponsQuery = queryOptions({
+  queryKey: ['admin', 'coupons'],
+  queryFn: () => unwrap(api.GET('/api/v1/admin/coupons')),
+})
+
+/** Makes a coupon, or changes the one with `id` */
+export function useSaveCoupon() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...body }: Schemas['payment.CouponRequest'] & { id?: string }) =>
+      unwrap(
+        id
+          ? api.POST('/api/v1/admin/coupons/{id}', { params: { path: { id } }, body })
+          : api.POST('/api/v1/admin/coupons', { body }),
+      ),
+    onSettled: () => qc.invalidateQueries({ queryKey: couponsQuery.queryKey }),
+  })
+}
+
+/** The price of something with a coupon; fails with the reason when it can't be used */
+export function useQuote() {
+  return useMutation({
+    mutationFn: (body: Schemas['payment.QuoteRequest']) => unwrap(api.POST('/api/v1/payments/quote', { body })),
+  })
+}
+
 export const checkQuery = (id: string) =>
   queryOptions({
     queryKey: ['payments', 'check', id],

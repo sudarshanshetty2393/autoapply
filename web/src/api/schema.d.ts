@@ -170,6 +170,104 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/admin/coupons': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Every coupon (admin) */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Coupons */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['payment.CouponResponse'][]
+          }
+        }
+      }
+    }
+    put?: never
+    /** Make a coupon (admin) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody: components['requestBodies']['payment.CouponRequest']
+      responses: {
+        /** @description Coupon */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['payment.CouponResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/coupons/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Change a coupon (admin)
+     * @description Name and percent only while nobody has used it.
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Coupon id */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody: components['requestBodies']['payment.CouponRequest']
+      responses: {
+        /** @description Coupon */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['payment.CouponResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/admin/invites': {
     parameters: {
       query?: never
@@ -4608,6 +4706,58 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/payments/quote': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Price with a coupon */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      /** @description Product and coupon */
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['payment.QuoteRequest']
+        }
+      }
+      responses: {
+        /** @description Price */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['payment.QuoteResponse']
+          }
+        }
+        /** @description The coupon can't be used, and why */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': {
+              [key: string]: unknown
+            }
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/payments/webhook': {
     parameters: {
       query?: never
@@ -7867,9 +8017,13 @@ export interface components {
     }
     'payment.AdminPaymentResponse': {
       amountInr: number
+      /** @description "" without one */
+      coupon: string
       createdAt: string
       /** @description "" when the account is gone */
       email: string
+      /** @description before the coupon */
+      fullInr: number
       id: string
       /** @enum {unknown} */
       kind: 'NEW' | 'RENEW' | 'UPGRADE' | 'CREDITS'
@@ -7893,6 +8047,24 @@ export interface components {
       payment: components['schemas']['payment.PaymentResponse']
       /** @enum {string} */
       state: 'PAID' | 'PENDING' | 'NOT_PAID'
+    }
+    'payment.CouponRequest': {
+      active: boolean
+      code: string
+      maxUses: number
+      percentOff: number
+    }
+    'payment.CouponResponse': {
+      active: boolean
+      code: string
+      createdAt: string
+      /** @description paying now */
+      held: number
+      id: string
+      maxUses: number
+      percentOff: number
+      /** @description paid */
+      used: number
     }
     'payment.Offer': {
       amountInr: number
@@ -7919,7 +8091,11 @@ export interface components {
     }
     'payment.PaymentResponse': {
       amountInr: number
+      /** @description "" without one */
+      coupon: string
       createdAt: string
+      /** @description before the coupon */
+      fullInr: number
       id: string
       /** @enum {unknown} */
       kind: 'NEW' | 'RENEW' | 'UPGRADE' | 'CREDITS'
@@ -7935,9 +8111,21 @@ export interface components {
       stuck: boolean
       test: boolean
     }
+    'payment.QuoteRequest': {
+      coupon: string
+      /** @enum {string} */
+      product: 'PRO' | 'PRO_PLUS' | 'PACK'
+    }
+    'payment.QuoteResponse': {
+      amountInr: number
+      coupon: string
+      fullInr: number
+      percentOff: number
+    }
     'payment.StartRequest': {
       /** @description AmountInr is the price the user saw: refused when it is another one by now */
       amountInr: number
+      coupon: string
       /** @description the payment provider asks for it */
       phone: string
       /** @enum {string} */
@@ -8529,6 +8717,12 @@ export interface components {
     'resume.BuilderDocRequest': {
       content: {
         'application/json': components['schemas']['resume.BuilderDocRequest']
+      }
+    }
+    /** @description Coupon */
+    'payment.CouponRequest': {
+      content: {
+        'application/json': components['schemas']['payment.CouponRequest']
       }
     }
   }

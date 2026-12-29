@@ -31,11 +31,15 @@ type PaymentService interface {
 	Start(ctx context.Context, userId string, req StartRequest) (StartResponse, httperror.AppError)
 	// Check asks the provider whether the user's payment went through, and gives what was bought
 	Check(ctx context.Context, userId string, id string) (CheckResponse, httperror.AppError)
+	// Quote is a price with a coupon
+	Quote(ctx context.Context, userId string, req QuoteRequest) (QuoteResponse, httperror.AppError)
 	Mine(ctx context.Context, userId string) ([]PaymentResponse, httperror.AppError)
 	// Webhook is the provider saying that something happened to an order
 	Webhook(ctx context.Context, timestamp string, signature string, body []byte) httperror.AppError
 
 	All(ctx context.Context) ([]AdminPaymentResponse, httperror.AppError)
+	Coupons(ctx context.Context) ([]CouponResponse, httperror.AppError)
+	SaveCoupon(ctx context.Context, adminId string, id string, req CouponRequest) (CouponResponse, httperror.AppError)
 	Refund(ctx context.Context, adminId string, id string) (PaymentResponse, httperror.AppError)
 
 	// Settle asks for the results that never came (periodic), and tells users whose plan ends soon
@@ -133,6 +137,12 @@ func (s *paymentService) offers(st repository.PlanStanding) []Offer {
 	return append(out, pack)
 }
 
+func (s *paymentService) offerOf(st repository.PlanStanding, product string) Offer {
+	offers := s.offers(st)
+
+	return offers[slices.IndexFunc(offers, func(o Offer) bool { return string(o.Product) == product })]
+}
+
 func (s *paymentService) standing(ctx context.Context, userId string) (*repository.PlanStanding, httperror.AppError) {
 	st, err := s.repo.PlanRepository.Standing(ctx, userId, nil)
 	if err == nil && st == nil {
@@ -165,16 +175,26 @@ func (s *paymentService) Start(ctx context.Context, userId string, req StartRequ
 	if phone == "" {
 		return StartResponse{}, httperror.NewHTTPError(httperror.BAD_REQUEST, MsgBadPhone)
 	}
-	offers := s.offers(*st)
-	o := offers[slices.IndexFunc(offers, func(o Offer) bool { return string(o.Product) == req.Product })]
+	o := s.offerOf(*st, req.Product)
 	if o.Refused != "" {
 		return StartResponse{}, httperror.NewHTTPError(httperror.CONFLICT, o.Refused)
 	}
-	// an upgrade gets cheaper by the hour: the user never pays more than what they saw
-	if req.AmountInr < o.AmountInr {
-		return StartResponse{}, httperror.NewHTTPError(httperror.CONFLICT, fmt.Sprintf(MsgNewPrice, o.AmountInr))
-	}
 	now := s.now()
+	p := entity.Payment{
+		ID: entity.NewID(), UserId: &userId, Product: o.Product, Kind: o.Kind, AmountInr: o.AmountInr, FullInr: o.AmountInr, Days: o.Days,
+		Status: paymentstatusenum.CREATED, Test: !s.provider.Live(), CreatedAt: now, UpdatedAt: now,
+	}
+	if strings.TrimSpace(req.Coupon) != "" {
+		c, err := s.coupon(ctx, userId, req.Coupon)
+		if err != nil {
+			return StartResponse{}, err
+		}
+		p.CouponId, p.CouponCode, p.AmountInr = &c.ID, c.Code, discounted(o.AmountInr, c.PercentOff)
+	}
+	// an upgrade gets cheaper by the hour: the user never pays more than what they saw
+	if req.AmountInr < p.AmountInr {
+		return StartResponse{}, httperror.NewHTTPError(httperror.CONFLICT, fmt.Sprintf(MsgNewPrice, p.AmountInr))
+	}
 	n, err := s.repo.PaymentRepository.CountSince(ctx, userId, now.Add(-time.Hour), nil)
 	if err != nil {
 		return StartResponse{}, err
@@ -191,11 +211,12 @@ func (s *paymentService) Start(ctx context.Context, userId string, req StartRequ
 	}
 
 	// stored before the order exists, so an order that is paid always has its payment here
-	p := entity.Payment{
-		ID: entity.NewID(), UserId: &userId, Product: o.Product, Kind: o.Kind, AmountInr: o.AmountInr, Days: o.Days,
-		Status: paymentstatusenum.CREATED, Test: !s.provider.Live(), CreatedAt: now, UpdatedAt: now,
+	if p.CouponId != nil {
+		if err := s.letGo(ctx, userId, *p.CouponId); err != nil {
+			return StartResponse{}, err
+		}
 	}
-	if err := s.repo.PaymentRepository.Save(ctx, &p, nil); err != nil {
+	if err := s.hold(ctx, &p); err != nil {
 		return StartResponse{}, err
 	}
 	order := cashfree.NewOrder{
@@ -209,6 +230,9 @@ func (s *paymentService) Start(ctx context.Context, userId string, req StartRequ
 	made, callErr := s.provider.CreateOrder(ctx, order)
 	if callErr != nil {
 		logger.GetLogger().ErrorCtx(ctx, "creating the order of payment %s failed: %v", p.ID, callErr)
+		// nobody was given the page to pay it on
+		p.Status = paymentstatusenum.EXPIRED
+		_ = s.repo.PaymentRepository.Save(ctx, &p, nil)
 		return StartResponse{}, httperror.NewHTTPError(httperror.SERVICE_UNAVAILABLE, MsgBusy)
 	}
 	logger.GetLogger().InfoCtx(ctx, "payment %s started: %s %s for ₹%d", p.ID, p.Kind, p.Product, p.AmountInr)
@@ -550,7 +574,8 @@ func valueOf(s *string) string {
 
 func response(p entity.Payment) PaymentResponse {
 	return PaymentResponse{
-		Id: p.ID, Product: p.Product, Kind: p.Kind, AmountInr: p.AmountInr, Status: p.Status, Test: p.Test, Method: valueOf(p.Method),
+		Id: p.ID, Product: p.Product, Kind: p.Kind, AmountInr: p.AmountInr, FullInr: p.FullInr, Coupon: p.CouponCode,
+		Status: p.Status, Test: p.Test, Method: valueOf(p.Method),
 		PlanEndsAt: p.PlanEndsAt, PaidAt: p.PaidAt, RefundedAt: p.RefundedAt, CreatedAt: p.CreatedAt,
 		Stuck: p.Problem != nil && p.Status == paymentstatusenum.PAID,
 	}

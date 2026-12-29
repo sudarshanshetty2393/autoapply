@@ -59,6 +59,9 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	payments := payment.NewPaymentController(s.PaymentService)
 	adminGroup.GET("/payments", wrapHandler(payments.All))
 	adminGroup.POST("/payments/:id/refund", wrapHandler(payments.Refund))
+	adminGroup.GET("/coupons", wrapHandler(payments.Coupons))
+	adminGroup.POST("/coupons", wrapHandler(payments.CreateCoupon))
+	adminGroup.POST("/coupons/:id", wrapHandler(payments.UpdateCoupon))
 	v1.POST("/payments/webhook", wrapHandler(payments.Webhook)) // signed by Cashfree instead of a login
 
 	// everything below needs a logged-in user
@@ -88,6 +91,7 @@ func LoadRoutes(r *gin.Engine, s internal.Services) {
 	user.POST("/account/delete", wrapHandler(accounts.Delete))
 	user.GET("/payments", wrapHandler(payments.Mine))
 	user.GET("/payments/offers", wrapHandler(payments.Offers))
+	user.POST("/payments/quote", wrapHandler(payments.Quote))
 	user.POST("/payments", wrapHandler(payments.Start))
 	user.POST("/payments/:id/check", wrapHandler(payments.Check))
 
