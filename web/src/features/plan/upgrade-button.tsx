@@ -5,13 +5,14 @@ import { Sparkles } from 'lucide-react'
 import { Button } from '@/ui/button'
 
 import { planQuery } from './queries'
-import { daysLeftText, endsSoon, PLAN_LABEL } from './text'
+import { daysLeftText, endsSoon } from './text'
 
-/** In the top bar: "Upgrade" on Free, "Pro · 12 days left" on a paid plan. An admin's open account needs neither. */
+/** In the top bar: "Upgrade" on Free, "12 days left" on a paid plan (its name is beside the logo). */
 export function UpgradeButton() {
   const plan = useQuery(planQuery).data
   if (!plan || plan.everything) return null
   const free = plan.plan === 'FREE'
+  if (!free && !plan.endsAt) return null
   const ending = !!plan.endsAt && endsSoon(plan.endsAt)
   return (
     <Button asChild size="sm" variant={free ? 'primary' : 'secondary'} className="h-9">
@@ -21,15 +22,7 @@ export function UpgradeButton() {
             <Sparkles aria-hidden /> Upgrade
           </>
         ) : (
-          <span>
-            {PLAN_LABEL[plan.plan]}
-            {plan.endsAt ? (
-              <span className={ending ? 'text-amber' : 'text-muted max-sm:sr-only'}>
-                {' '}
-                · {daysLeftText(plan.endsAt)}
-              </span>
-            ) : null}
-          </span>
+          <span className={ending ? 'text-amber' : 'text-muted'}>{plan.endsAt ? daysLeftText(plan.endsAt) : null}</span>
         )}
       </Link>
     </Button>

@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { BotComingSoon } from '@/features/bot/coming-soon'
 import { useBot } from '@/features/bot/use-bot'
 import type { Dashboard } from '@/features/dashboard/queries'
+import { PlanBadge } from '@/features/plan/plan-badge'
 import { cn } from '@/lib/cn'
 
 import { Logo } from './logo'
@@ -23,9 +24,12 @@ export function Sidebar({
     // stays put (sticky, one screen tall) while the page scrolls.
     <div className="hidden w-[248px] shrink-0 border-r border-line bg-surface/60 lg:block">
       <aside className="sticky top-0 flex h-dvh flex-col gap-2 px-3 pt-5 pb-3">
-        <Link to="/" className="mb-1.5 px-2" aria-label="JobStride home">
-          <Logo />
-        </Link>
+        <div className="mb-1.5 flex items-center gap-2.5 px-2">
+          <Link to="/" className="flex" aria-label="JobStride home">
+            <Logo />
+          </Link>
+          <PlanBadge />
+        </div>
         <nav
           aria-label="Main"
           className="-mx-1 flex min-h-0 flex-1 [scrollbar-width:thin] flex-col overflow-y-auto px-1"

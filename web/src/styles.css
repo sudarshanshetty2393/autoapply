@@ -25,6 +25,7 @@
   --amber: #7a5d2e;
   --amber-soft: #f1e9d8;
   --gold: #c9a14a;
+  --gold-ink: #141b2d; /* text on gold, in both themes */
   --good: #2b6a4c;
   --good-soft: #e3efe7;
   --bad: #a8323a;
@@ -88,6 +89,7 @@
   --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
   --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-bad: var(--bad);
